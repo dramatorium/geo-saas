@@ -57,7 +57,7 @@ enum JobType {
   ASSET_GEN
   COMPARISON
   /// Teknik SEO taraması (kırık link + yönlendirme zinciri + kopya içerik).
-  /// ⚠️ "SEO Danışmanlığı" paketinde haftalık nöbet ATIF taraması yerine bunu
+  /// ⚠️ "SEO Paketi" paketinde haftalık nöbet ATIF taraması yerine bunu
   ///    kuyruğa alıyor (08-14 ürün kararı: o pakette AI ölçümü yerine SEO
   ///    ölçümü). Ücretli API harcamaz; müşterinin KENDİ sitesine sınırlı HTTP.
   SEO_CRAWL

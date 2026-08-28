@@ -290,7 +290,7 @@ function sayfaOrtami({ jeton = '', yanit = null, httpOk = true, agHatasi = false
 }
 
 const MAKBUZ = {
-  odemeKimligi: 'pay-42', paket: 'SEO Danışmanlığı', paketKimligi: 'seo-danismanlik',
+  odemeKimligi: 'pay-42', paket: 'SEO Paketi', paketKimligi: 'seo-danismanlik',
   tutar: 10000, paraBirimi: 'TRY',
 };
 const GECERLI_YANIT = { error: false, dogrulandi: true, makbuz: MAKBUZ };
@@ -324,7 +324,7 @@ test('geçerli jeton: özet gerçek değerlerle doluyor, panel bağlantısı hı
   assert.equal(o.dugumler.tkOnay.hidden, false);
   assert.equal(o.dugumler.tkBilgi.hidden, true);
   assert.equal(o.dugumler.tkYukleniyor.hidden, true);
-  assert.equal(o.dugumler.tkPaket.textContent, 'SEO Danışmanlığı');
+  assert.equal(o.dugumler.tkPaket.textContent, 'SEO Paketi');
   assert.match(o.dugumler.tkTutar.textContent, /10\.000,00/);
   assert.equal(o.dugumler.tkKimlik.textContent, 'pay-42');
   assert.equal(o.dugumler.tkKimlikSatir.hidden, false);

@@ -5,7 +5,7 @@
  *    HİÇBİR yaşayan ekran onu çekmiyordu: tek çizici (`competitorSeoPanelHtml`)
  *    `route()`tan hiç çağrılmayan eski tenant ekranındaydı. Bu yalnız "eksik
  *    özellik" değil, bir SATIŞ VAADİNİN karşılıksız kalması:
- *    `config/plans.js`, SEO Danışmanlığı paketinde rakip AI ölçümünü kapatırken
+ *    `config/plans.js`, SEO Paketi paketinde rakip AI ölçümünü kapatırken
  *    gerekçeyi TAM BU UCA dayandırıyor ("rakip kıyası kaybolmuyor, SEO
  *    tarafından geliyor"). Müşteri karşılığında verilen şeyi göremiyordu.
  *    Bu depoda dokuzuncu kez aynı sınıf: sunucu üretiyor, panel göstermiyor.

@@ -595,7 +595,7 @@ export async function getTenant(req, res) {
   // tek Promise.all ile paralel (6 ardışık tur yerine 2). Sıralı await DEĞİL.
   const [tenantPlanAccess, recentMetrics, boostRuns, verifiedBoost, anomalies, latestSerp] = await Promise.all([
     // Etkin plan erişimi = kademe + satın alınan paketin övergüsü. Kademeye bakan
-    // eski sürüm "SEO Danışmanlığı" (₺10.000) müşterisine landing matrisinde ✗ olan
+    // eski sürüm "SEO Paketi" (₺10.000) müşterisine landing matrisinde ✗ olan
     // injector kurulumunu açıyordu (bkz. services/billing/planLimits.js).
     getTenantPlanAccess(tenant),
     prisma.citationMetric.findMany({ where: { tenantId: tenant.id }, orderBy: { scannedAt: 'desc' }, take: 8 }),

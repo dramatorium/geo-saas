@@ -59,10 +59,21 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
       ölçümle çürütülmüştü. Bu ekleme animasyonu değil BOŞLUĞU kapatıyor.
    ⚠️ SIRA OBJELERLE AYNI: sunucu modülü, fiş, dosya yığını. Sırayı
       bozarsan etiket yanlış objeyi gösterir. */
+/* ⚠️⚠️ 2026-08-28 ÜÇÜ DE YENİDEN ADLANDIRILDI (kullanıcı, sayfa 10: "Çok
+   teknik. Basitleştir"). Eskiler: "MCP sunucusu" · "Search Console
+   bağlantısı" · "Keşif dosyaları".
+   ⚠️ Üçü de PROTOKOL/DOSYA ADIYLA anılıyordu. Ziyaretçi "MCP" ya da
+      "llms.txt" nedir bilmiyor; bilse zaten müşteri değil, geliştirici olurdu.
+      Yeni adlar NE OLDUĞUNU değil NE İŞE YARADIĞINI söylüyor.
+   ⚠️ Teknik adlar açıklama satırında PARANTEZ İÇİNDE duruyor: bilen kişi
+      neyin kastedildiğini görebilsin, bilmeyen takılmasın.
+   ⚠️ SIRA OBJELERLE AYNI OLMAK ZORUNDA (sunucu modülü, fiş, dosya yığını);
+      sırayı bozarsan etiket yanlış objeyi gösterir ve videoyu yeniden render
+      etmen gerekir. */
 const UCLU: { ad: string; not: string }[] = [
-  { ad: "MCP sunucusu", not: "Yapay zekâ araçları panelinize doğrudan bağlanıp veriyi kendisi okuyor." },
-  { ad: "Search Console bağlantısı", not: "Hangi sorularda göründüğünüz tahminle değil, Google'ın ham verisiyle." },
-  { ad: "Keşif dosyaları", not: "llms.txt ve yapısal işaretleme sitenize yazılıyor; kod yazmıyorsunuz." },
+  { ad: "Yapay zekâya açık panel", not: "Yapay zekâ araçları panelinize bağlanıp verinizi doğrudan okuyabiliyor (MCP)." },
+  { ad: "Google bağlantısı", not: "Hangi sorularda göründüğünüz tahminle değil, Google'ın kendi verisiyle." },
+  { ad: "Sitenize yazılan tanıtım", not: "Markanızı yapay zekâya tanıtan dosyalar sitenize kuruluyor; kod yazmıyorsunuz." },
 ];
 
 /* Tek isim: kendi sırası gelince beliriyor, altındaki terrakota şerit
@@ -322,11 +333,9 @@ function Sahne() {
     return (
       <div ref={kap} className="bg-bg py-14">
         <div className="wrap text-center">
-          <p className="font-mono text-[0.7rem] font-bold tracking-[0.32em] text-t3 uppercase">
-            Bunlarda var
-          </p>
-          <h2 className="mt-3 font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-t1 uppercase text-balance">
-            Panel sadece başlangıç
+          {/* ⚠️ Masaüstüyle aynı: üst etiket kaldırıldı, başlık değişti. */}
+          <h2 className="font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-t1 uppercase text-balance">
+            Kullanımı basit panel
           </h2>
 
           {/* ⚠️ AFİŞ, VİDEO DEĞİL. `loading="lazy"` ŞART: bu görsel sayfanın
@@ -391,11 +400,15 @@ function Sahne() {
               bağlantı, kaç çıktı); yenisi doğrudan alttaki logolara işaret
               ediyor, yani etiket bir sayım değil bir giriş cümlesi.
               ⚠️ CSS versal yapıyor; kaynağa BÜYÜK HARFLE yazma. */}
-          <p className="font-mono text-[0.7rem] font-bold tracking-[0.32em] text-t3 uppercase sm:text-xs">
-            Bunlarda var
-          </p>
-          <h2 className="mt-3 font-display text-[clamp(1.75rem,5vw,4.25rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-t1 uppercase">
-            Panel sadece başlangıç
+          {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 10): "'Kullanımı basit panel'
+              olarak değiştir ve 'bunlarda var'ı kaldır."
+              ⚠️ Üst etiket TAMAMEN silinmedi, `h2`nin üstündeki boşluk
+                 kompozisyonun parçası; etiketi kaldırıp yerine hiçbir şey
+                 koymamak başlığı nav hapına yaklaştırıyordu (bu dosyanın
+                 üst-boşluk notuna bak). O yüzden etiket `aria-hidden` bir
+                 ayraç değil, KALDIRILDI ve boşluk `pt` ile korundu. */}
+          <h2 className="font-display text-[clamp(1.75rem,5vw,4.25rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-t1 uppercase">
+            Kullanımı basit panel
           </h2>
         </motion.div>
 

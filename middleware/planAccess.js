@@ -8,7 +8,7 @@ import { AppError } from './errorHandler.js';
  * 403 metninde geçecek Türkçe özellik adları.
  *
  * ⚠️ NEDEN VAR: tek tip cümle ("Bu özellik ücretli abonelik gerektirir.")
- *    ₺10.000 ödeyen SEO Danışmanlığı müşterisine YANLIŞ bilgi veriyor; o zaten
+ *    ₺10.000 ödeyen SEO Paketi müşterisine YANLIŞ bilgi veriyor; o zaten
  *    ödüyor, eksik olan ABONELİK değil PAKET. Aynı hata bu depoda bir kez çıktı
  *    ve `assertTenantInjectorAccess` içinde tek tek düzeltilmişti; burası o
  *    düzeltmenin genel hâli.
@@ -81,7 +81,7 @@ export function kapatanKaynak(access, feature, enAz = 1) {
 /**
  * Özellik kapısı: ETKİN limitlere bakar (kademe + satın alınan paket övergüsü).
  * ⚠️ Eskiden `getPlanLimits(workspace.plan)` çağırıyordu; üç paketin de kademesi
- *    PRO olduğu için "SEO Danışmanlığı" müşterisine satmadığımız injector
+ *    PRO olduğu için "SEO Paketi" müşterisine satmadığımız injector
  *    açılıyordu. Gerekçenin tamamı `services/billing/planLimits.js` başlığında.
  *
  * @param {string} feature  `PLAN_LIMITS` anahtarı (bayrak ya da sayı).
@@ -182,7 +182,7 @@ export async function assertTenantInjectorAccess(tenantId) {
   if (access.adminOwned) return 'ADMIN';
   if (!access.limits.injector) {
     /* ⚠️ Mesaj artık kademeyi değil PAKETİ de anlatıyor: PRO kademesindeki bir
-       "SEO Danışmanlığı" müşterisi "PRO'ya geçin" yazısını görüp haklı olarak
+       "SEO Paketi" müşterisi "PRO'ya geçin" yazısını görüp haklı olarak
        destek açardı (zaten ödüyor).
        ⚠️ KAYNAK ÖLÇÜLÜYOR (08-14): eskiden yalnız `packageId` doluluğuna bakıyordu
           ve FREE'ye düşürülmüş ama ACTIVE `yapay-zeka-danismanlik` satırı duran

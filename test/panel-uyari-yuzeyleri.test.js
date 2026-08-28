@@ -313,7 +313,7 @@ test('gizlenen düğme sonraki turda geri açılıyor (dosyanın kuralı)', () =
       "kart bilgilerin bize ulaşmaz" güvencesini GÖRMEDEN giriyordu. */
 test('panelin faturalandırma ekranı paket kataloğunu checkout ile paylaşıyor', async () => {
   let katalog = [];
-  const paketler = [{ id: 'seo-danismanlik', name: 'SEO Danışmanlığı', priceTRY: 10000 }];
+  const paketler = [{ id: 'seo-danismanlik', name: 'SEO Paketi', priceTRY: 10000 }];
   const bosEkran = { querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {} };
   const bindBilling = calistir('async function bindBilling(', {
     // Atama parametre üzerinden yakalanıyor (sloppy modda global sızmasın).

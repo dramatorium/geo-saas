@@ -683,7 +683,7 @@ export const REHBERLER: Rehber[] = [
       {
         baslik: "Okami'nin bu addaki paketi neyi kapsıyor",
         paragraflar: [
-          "Bizim \u201CYapay Zeka Danışmanlığı\u201D paketimiz işin görünürlük tarafını kapsıyor: markanızın yapay zekâ cevaplarında nasıl temsil edildiğini ölçmek ve bunu iyileştirmek.",
+          "Bizim \u201CSEO + AI SEO Paketi\u201D paketimiz işin görünürlük tarafını kapsıyor: markanızın yapay zekâ cevaplarında nasıl temsil edildiğini ölçmek ve bunu iyileştirmek.",
           "Genel kurumsal yapay zekâ dönüşümü (süreç otomasyonu, iç asistanlar) ayrı bir kapsam. Bu ayrımı baştan söylüyoruz ki beklenti yanlış kurulmasın.",
         ],
       },

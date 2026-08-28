@@ -60,7 +60,16 @@ const KOYU = "#1b1b1e";
 const ASAMALAR = [
   {
     ara: [0, 0.25] as [number, number],
-    baslik: "Marka ve büyüme ekipleri",
+    /* ⚠️⚠️ 2026-08-28 ÜÇ AŞAMA DA YENİDEN ADLANDIRILDI (kullanıcı, PC tasarım
+       geri bildirimi sayfa 7-9). Eskiler: "Marka ve büyüme ekipleri" /
+       "İçerik ajansları" / "Kurucular ve KOBİ'ler".
+       ⚠️ Sıra artık GÖRSELLE UYUŞUYOR ve bu tesadüf değil: görseller küçük
+          dükkân (ölçek 0,52) → orta bina (0,74) → gökdelen (1,00) diye
+          büyüyor. Eski adlandırma bu büyümeye karşılık gelmiyordu (ajans →
+          KOBİ bir büyüme değil, tür değişimiydi); yenisi tam oturuyor:
+          kuruluş aşaması → KOBİ → dev şirket.
+       ⚠️ Görsel dosyaları ve ölçekler DEĞİŞMEDİ. */
+    baslik: "Startup ve kuruluş aşamasındaki ekipler",
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ihtiyacı
        varsayıyordu ("…bilmek, …kapatmak istiyorsunuz"); yenisi doğrudan eylem
        veriyor ve üç şeyi birden adlandırıyor: kim önerildi, rakip nerede önde,
@@ -68,7 +77,10 @@ const ASAMALAR = [
        ⚠️ AYNI CÜMLE `Audiences.tsx`te de vardı; o dosya sayfada DEĞİL ama iki
           kopya ayrışmasın diye orası da güncellendi. */
     metin:
-      "AI'ın kimi önerdiğini, rakiplerinizin nerede öne çıktığını ve hangi alanlarda fırsat olduğunu keşfedin.",
+      /* ⚠️ 2026-08-28: kullanıcı "açıklamaya gerek bile yok, ama istersen
+         kendin 1-2 cümle ekle, 'işletmenizi büyütmenizde yardımcı oluyoruz'
+         falan yazabilirsin" dedi. Kısa tutuldu. */
+      "İşletmenizi büyütürken yapay zekâda da görünür olun. Nereden başlayacağınızı biz söyleyelim.",
     gorsel: "/img/buyume-1.webp",
     olcek: 0.52,
     /* alfa kutusu x %20,6-78,9 · dip y %75,5 → elips dipten YUKARI alındı */
@@ -79,7 +91,7 @@ const ASAMALAR = [
     /* ⚠️ "SEO ve içerik ajansları" İDİ, "SEO ve" ATILDI — kullanıcı isteği.
        Audiences.tsx'te eski hâli duruyor ama o dosya sayfada DEĞİL; geri
        açarsan başlığı buradakiyle eşitle. */
-    baslik: "İçerik ajansları",
+    baslik: "KOBİ'ler",
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ajansın
        ihtiyacını varsayıyordu ("…satmak ve …yönetmek istiyorsunuz"); yenisi
        doğrudan eylem veriyor.
@@ -90,7 +102,7 @@ const ASAMALAR = [
           gerçekten var. Tabloyu değiştirirsen buraya da bak.
        ⚠️ Aynı cümle sayfada olmayan `Audiences.tsx`te de vardı, o da güncellendi. */
     metin:
-      "AI görünürlüğünü tek panelden takip edin, fırsatları bulun ve sonuçları kolayca raporlayın.",
+      "Müşterileriniz artık yapay zekâya soruyor. O cevaplarda sizin de adınızın geçmesini sağlıyoruz.",
     gorsel: "/img/buyume-2.webp",
     olcek: 0.74,
     /* alfa kutusu x %23,4-76,2 · dip y %86,2 */
@@ -98,20 +110,20 @@ const ASAMALAR = [
   },
   {
     ara: [0.6, 1] as [number, number],
-    baslik: "Kurucular ve KOBİ'ler",
+    baslik: "Büyük ve kurumsal şirketler",
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Üç kitle metninin
        sonuncusu; hepsi artık "…istiyorsunuz" varsayımından eylem kipine geçti.
        ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU KALIYOR ama gerekçesi
           08-14'te DEĞİŞTİ: eskiden "her sütunda AI ölçümü var" diye
           dayanıyordu, artık öyle değil. Fiyat matrisinde "AI görünürlük
-          ölçümü" satırı SEO Danışmanlığı sütununda ✗ (o kademe SEO ölçümü
+          ölçümü" satırı SEO Paketi sütununda ✗ (o kademe SEO ölçümü
           satıyor) ve "Takip edilen rakip" satırı sayı taşıyor (1/3/25).
           Cümle yine de geçerli: eksiği bulma işi her kademede var, DEĞİŞEN
           hangi ölçümle bulunduğu. Buraya "her pakette AI ölçümü" ya da
           koşulsuz bir deploy vaadi EKLEME; "Yapısal sinyal deploy" satırı
           Deneme ve SEO sütunlarında hâlâ boş. */
     metin:
-      "Teknik detaylarla uğraşmadan markanızı yapay zekâ çağına hazırlayın. Eksikleri biz bulalım ve doğru adımları birlikte atalım.",
+      "Marka görünürlüğünüzü tek panelden takip edin, eksikleri biz bulalım, ekiplerinize kolayca raporlayın.",
     gorsel: "/img/buyume-3.webp",
     olcek: 1,
     /* alfa kutusu x %34,7-66,0 · dip y %86,8 (kule + yanındaki küçük bina) */
@@ -432,6 +444,12 @@ export function Buyume() {
           >
             Kimlerle çalışıyoruz
           </h2>
+          {/* ⚠️ Masaüstündeki giriş açıklamasının aynısı; iki dal aynı şeyi
+              söylemeli, yoksa mobil ziyaretçi bu cümleyi hiç görmüyor. */}
+          <p className="mt-3 text-lead leading-relaxed" style={{ color: "#4a423b" }}>
+            Kuruluş aşamasındaki bir ekip de olsanız, dev bir şirket de
+            olsanız fark etmez; hepsiyle çalışıyoruz.
+          </p>
 
           {/* ——— YATAY RAY ———
               ⚠️ Dikey liste DEĞİL (2026-08-24 prototip kararı). Üç kitle bir
@@ -515,6 +533,15 @@ export function Buyume() {
         >
           <div className="wrap w-full">
             <GirisBasligi reduce={!!reduce} />
+            {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 7): "Hemen altına açıklama,
+                'Startup (kuruluş aşaması) - dev şirket farketmeksizin herkez
+                ile çalışıyoruz.'"
+                Cümle bu bölümün ÜÇ AŞAMASINI birden özetliyor: dizinin iki
+                ucunu adlandırıp arayı "farketmeksizin" ile kapatıyor. */}
+            <p className="mt-5 max-w-[42ch] text-lead leading-relaxed" style={{ color: "#4a423b" }}>
+              Kuruluş aşamasındaki bir ekip de olsanız, dev bir şirket de
+              olsanız fark etmez; hepsiyle çalışıyoruz.
+            </p>
           </div>
         </motion.div>
 
@@ -614,6 +641,9 @@ function GirisBasligi({ reduce }: { reduce: boolean }) {
       ref={ref}
       className="max-w-[16ch] font-display text-h1 leading-[1.05] font-semibold tracking-[-0.03em] text-t1"
     >
+      {/* ⚠️ Başlık `h2`nin İÇİNDE kelime kelime açılıyor; alt açıklama
+          BAŞLIĞIN DIŞINDA, `GirisBasligi`i çağıran yerde (aşağıya bak).
+          Buraya koymak `h2`nin içine paragraf gömmek olurdu. */}
       {KELIMELER.map((k, i) => (
         <motion.span
           key={k}

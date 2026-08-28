@@ -143,7 +143,7 @@ export const metadata: Metadata = {
       Burada "Ücretsiz ₺0 · Pro ₺2.990 · Ajans ₺9.990" yazıyordu ve eski not
       "rakamlar config/plans.js ile birebir" diyordu. İkisi de doğruydu ama
       MESELE O DEĞİLDİ: sayfanın kendi fiyat bölümü ₺10.000 / ₺15.000 /
-      ₺20.000 gösteriyor (SEO, Yapay Zeka ve Kurumsal Danışmanlık). Yani
+      ₺20.000 gösteriyor (SEO, Yapay Zeka ve SEO + AI SEO Paketi Pro). Yani
       arama motorlarına ve AI motorlarına, sitede görünenin 5-7 KATI DÜŞÜK
       fiyat bildiriliyordu.
       ⚠️ Billing kataloğu (`config/plans.js`) ile İLAN EDİLEN fiyat AYNI ŞEY

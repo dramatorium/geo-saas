@@ -1161,7 +1161,7 @@ function operationLabel(operation) {
    Eşleme eksik kalırsa `jobStatusBadge`in kardeşi olan `jobTypeLabel` ham
    sabiti ekrana basıyor: bu dosyada aynı sınıf Boost durum rozetinde bir kez
    yaşandı (`GENERATED` çevrilmeden çıkıyordu).
-   ⚠️ `SEO_CRAWL` 08-14'te eklendi: "SEO Danışmanlığı" paketinde haftalık nöbet
+   ⚠️ `SEO_CRAWL` 08-14'te eklendi: "SEO Paketi" paketinde haftalık nöbet
       atıf taraması yerine teknik SEO taraması kuyruğa alıyor. Bu satır olmadan
       o paketin müşterisi "Son işlemler" listesinde HER HAFTA `SEO_CRAWL`
       görürdü, yani panelin İngilizce sistem sabiti bastığı tek yer olurdu. */

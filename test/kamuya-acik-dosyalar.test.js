@@ -8,9 +8,9 @@
  *    ama yeri depo (`brain/CONTEXT.md`), yayına çıkan artefakt değil.
  *
  * ⚠️⚠️ `llms.txt`te İKİ YANLIŞ İDDİA VARDI ve bu ürünün tezine ters:
- *      · "SEO Danışmanlığı … tüm rakipler"  → gerçekte site başına 3 rakip,
+ *      · "SEO Paketi … tüm rakipler"  → gerçekte site başına 3 rakip,
  *        yani üç paketin EN KISITLISI.
- *      · "Kurumsal Danışmanlık — çok siteli" → gerçekte 3 site, diğer ikisiyle
+ *      · "SEO + AI SEO Paketi Pro — çok siteli" → gerçekte 3 site, diğer ikisiyle
  *        AYNI; farkı günlük tarama.
  *    Dürüst ölçüm satan bir ürünün, AI motorlarının okuduğu dosyada yanlış
  *    kapsam ilan etmesi en pahalı hata türü.

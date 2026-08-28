@@ -267,7 +267,7 @@ export function buildCitationCoaching({
       'critical',
       'AI yanıtlarında marka görünürlüğü düşük',
       /* ⚠️ `avgCompetitorScore` NULL GELEBİLİR (08-15): rakip ATIF ölçümü koşmayan
-         pakette (SEO Danışmanlığı) kıyas yok. Eski satır `?? 0` ile "rakip
+         pakette (SEO Paketi) kıyas yok. Eski satır `?? 0` ile "rakip
          ortalaması %0" yazıyordu, yani hiç yapılmamış bir ölçümü sayıya
          çeviriyordu. Varsayılan hâlâ 0 (parametre imzası): sayı veren çağıranlar
          için davranış aynı. */

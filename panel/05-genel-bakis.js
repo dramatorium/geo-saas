@@ -1526,7 +1526,7 @@ function panelOzellikAcik(ad){
 const PAKET_GIZLI_EKRANLAR = Object.freeze({
   /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
   FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup'],
-  /* SEO Danışmanlığı: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
+  /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   'seo-danismanlik': ['content', 'studio', 'setup'],
 });
 

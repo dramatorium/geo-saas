@@ -102,7 +102,7 @@ test('her kota anahtarı ÜÇ kademede de tanımlı (yarım eklenen limit sını
 });
 
 /* ⚠️ Paket övergüsü = satılan ile verilen arasındaki tek bağ. Landing matrisinde
-   "SEO Danışmanlığı"nda yapısal sinyal deploy ✗; kademesi PRO olduğu için
+   "SEO Paketi"nda yapısal sinyal deploy ✗; kademesi PRO olduğu için
    kademeye bakan kod injector'ı AÇIYORDU (08-14 düzeltmesi). */
 test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun)', () => {
   assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').injector, false);
@@ -177,7 +177,7 @@ test('boostRuns: SEO paketinde kapalı, diğer paketlerde kademe değeri', () =>
    verilen hizmetler kilitli olmalı". Yani: ÖLÇÜM VAR (sınırlı), DÜZELTME YOK.
    Aşağıdaki satırlar hem ESKİ KODDA (bayraklar yoktu, SEO her şeyi alıyordu) hem
    İLK TUR KODUNDA (ölçüm tamamen kapalıydı) DÜŞER. */
-test('SEO Danışmanlığı: AI ölçümü SINIRLI açık, düzeltme araçları kilitli', () => {
+test('SEO Paketi: AI ölçümü SINIRLI açık, düzeltme araçları kilitli', () => {
   const seo = getPaketLimitleri('PRO', 'seo-danismanlik');
   // ÖLÇÜM AÇIK, ama talep üzerine ve aylık sınırlı.
   assert.equal(seo.aiVisibility, true, 'ölçüm bu pakette VAR (freedeki gibi)');

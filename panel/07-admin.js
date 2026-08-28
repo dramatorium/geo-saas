@@ -1039,8 +1039,8 @@ async function bindBilling(root, status, statusHatasi){
   const fmt = (n) => '₺' + Number(n||0).toLocaleString('tr-TR');
   /* ⚠️⚠️ FİYATLAR ARTIK SABİT DEĞİL — TEK KAYNAK config/plans.js.
      Burada 'plan-pro': 2990 / 'plan-agency': 9990 yazıyordu ve ikisi de
-     GERÇEK KATALOGLA ALAKASIZDI: güncel paketler SEO Danışmanlığı 10.000,
-     Yapay Zeka Danışmanlığı 15.000, Kurumsal Danışmanlık 20.000. Yani panel,
+     GERÇEK KATALOGLA ALAKASIZDI: güncel paketler SEO Paketi 10.000,
+     SEO + AI SEO Paketi 15.000, SEO + AI SEO Paketi Pro 20.000. Yani panel,
      müşteriye gerçeğin ~1/4'ü olan bir fiyat gösteriyordu. Aynı sürüklenme
      08-08'de JSON-LD'de, 08-11'de llms-full.txt'te de yakalandı; üçüncü yer
      burasıydı. Buraya bir daha rakam YAZMA. */
@@ -1288,7 +1288,7 @@ async function bindBilling(root, status, statusHatasi){
       return '<div class="plan' + (i === 0 ? ' sel' : '') + '" data-plan data-id="' + esc(p.id) + '" data-price="' + esc(p.priceTRY) + '">'
         + '<div class="ph"><span class="radio"></span>'
         /* ⚠️ `p.plan` (PRO/AGENCY) BURAYA YAZILMAZ — o iç plan kodumuz, müşteri
-           için anlamsız ve paket adıyla çelişiyor ("SEO Danışmanlığı" ama
+           için anlamsız ve paket adıyla çelişiyor ("SEO Paketi" ama
            altında "PRO plan" yazıyordu). Katalogda müşteriye dönük bir
            açıklama alanı olursa buraya o gelmeli. */
         + '<div><div class="pname">' + esc(p.name) + '</div></div>'

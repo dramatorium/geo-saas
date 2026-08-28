@@ -121,23 +121,28 @@ function Spark({ points, play, tone }: { points: string; play: boolean; tone: "p
   );
 }
 
+/* ⚠️ 2026-08-28 (kullanıcı, sayfa 2): "Fazla teknik".
+   Eski etiketler: "Taranan prompt" · "Aylık atıf" · "Rakip açığı".
+   "Prompt" ve "atıf" sektör jargonu; ziyaretçi panelin ekran görüntüsüne
+   bakıp ne ölçtüğümüzü ANLAMALI, terim öğrenmek zorunda kalmamalı.
+   ⚠️ Sayılar ve eğriler DEĞİŞMEDİ, yalnız adlandırma. */
 const KPI = [
   {
-    label: "Taranan prompt",
+    label: "Sorulan soru",
     to: 24,
     delta: "6",
     up: true,
     points: "0,22 14,20 28,18 42,15 56,13 70,10 82,9 96,6",
   },
   {
-    label: "Aylık atıf",
+    label: "Aylık anılma",
     to: 7,
     delta: "2",
     up: true,
     points: "0,24 14,22 28,21 42,17 56,15 70,12 82,11 96,8",
   },
   {
-    label: "Rakip açığı",
+    label: "Rakip farkı",
     to: -12,
     delta: "3",
     up: false,
@@ -145,10 +150,20 @@ const KPI = [
   },
 ];
 
+/* ⚠️ 2026-08-28 (kullanıcı, sayfa 5): "Çok fazla teknik kelime var, türkçe
+   ve geleneksel şeyler kullan."
+   Eski maddeler dosya adı ve şema adı söylüyordu:
+     "FAQPage schema ekle (hizmet sayfaları)"
+     "\"laminat parke\" promptuna içerik üret"
+     "llms.txt'e hizmet kapsamı satırı ekle"
+   Yenileri AYNI İŞİ tarif ediyor ama işletme sahibinin diliyle. Panelde
+   işin teknik adı zaten görünüyor; buradaki LANDING MOCKUP'ı, ziyaretçiye
+   "bana ne yapacağımı söylüyor" hissini vermeli.
+   ⚠️ "Etki/Efor" da değişti → "Kazanç/Zahmet". */
 const ACTIONS = [
-  { t: "FAQPage schema ekle (hizmet sayfaları)", etki: "yüksek", efor: "düşük" },
-  { t: '"laminat parke" promptuna içerik üret', etki: "yüksek", efor: "orta" },
-  { t: "llms.txt'e hizmet kapsamı satırı ekle", etki: "orta", efor: "düşük" },
+  { t: "Sık sorulan sorular bölümü ekle", etki: "yüksek", efor: "düşük" },
+  { t: '"laminat parke" sorusu için içerik yaz', etki: "yüksek", efor: "orta" },
+  { t: "Hizmet kapsamını sitene tanıt", etki: "orta", efor: "düşük" },
 ];
 
 /* ——— AI Görünürlük Aktivitesi: dört dönem, dört seri ———
@@ -403,7 +418,9 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
         <span className="rounded-lg bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white/85">
           Genel Bakış
         </span>
-        {["AI Görünürlük", "SEO", "İçerik", "Rakipler"].map((t) => (
+        {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 2): "'AI Görünürlülüğü' yazsın,
+            çeviri ile çevirilmiş gibi duruyor." */}
+        {["AI Görünürlülüğü", "SEO", "İçerik", "Rakipler"].map((t) => (
           <span key={t} className="text-xs text-white/55">
             {t}
           </span>
@@ -464,12 +481,24 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
                 sayısı artarsa bu kırılım noktasını yeniden bak. */}
             <div className="flex flex-row items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-white/90">AI Görünürlük Aktivitesi</p>
+                <p className="text-sm font-semibold text-white/90">AI Görünürlülüğü</p>
                 {/* ⚠️ Altyazı seçili dönemi İZLER. Sabitken "Haftalık ... oranı"
                     yazıyordu ama eksende aylar vardı — kartın kendi içinde
                     çelişiyordu. Artık tek kaynak seri adı. */}
                 <p className="mt-0.5 text-xs text-white/55">
-                  {seri.ad} birleşik atıf oranı · 8 motor
+                  {/* ⚠️ "birleşik atıf oranı" jargondu (kullanıcı sayfa 2:
+                      "fazla teknik").
+                      ⚠️⚠️ SAYI 8 VE ELLE YAZILI, AMA NÖBETÇİLİ. Landing derleme
+                         zamanında üretiliyor, çalışma anındaki anahtarları
+                         bilemez; buradaki iddia ürünün DESTEKLEDİĞİ küme.
+                         `motor-sayisi-iddiasi` testi landing'deki her "N motor"
+                         yazısını `ALL_ENGINES.length` ile karşılaştırıyor, yani
+                         9. motor eklenirse bu satır KIRMIZI verir.
+                      ⚠️ Kullanıcı 08-28'de "bizde 6 ai motoru yok mu?" diye
+                         sordu; ÖLÇÜLDÜ, kayıtta 8 motor var (Gemini · ChatGPT ·
+                         Perplexity · Claude · Google AI Overviews · Google AI
+                         Mode · Copilot · Grok). 6'ya düşürme, sayı yanlış olur. */}
+                  {seri.ad} görünürlük oranı · 8 yapay zekâ motoru
                 </p>
               </div>
 
@@ -523,7 +552,7 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
               ref={grafikRef}
               role="group"
               tabIndex={0}
-              aria-label={`AI Görünürlük Aktivitesi grafiği, ${seri.ad.toLowerCase()}. Sol ve sağ ok tuşlarıyla noktalar arasında gezinebilirsiniz.`}
+              aria-label={`AI görünürlülüğü grafiği, ${seri.ad.toLowerCase()}. Sol ve sağ ok tuşlarıyla noktalar arasında gezinebilirsiniz.`}
               onPointerMove={(e) => sec(indeksBul(e.clientX))}
               onPointerDown={(e) => sec(indeksBul(e.clientX))}
               /* ⚠️ SADECE FARE. Dokunmada pointerleave, parmak kalkar kalkmaz
@@ -710,8 +739,11 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
           </motion.div>
 
           <motion.div {...rise(2)} className="rounded-xl bg-white/[0.03] p-4">
-            <p className="text-sm font-semibold text-white/90">Öncelikli Aksiyonlar</p>
-            <p className="mt-0.5 text-xs text-white/55">Skoru en çok yükseltecek işler</p>
+            {/* ⚠️ "Öncelikli Aksiyonlar" → "Sırada ne var" (kullanıcı sayfa 5:
+                "türkçe ve geleneksel şeyler kullan"). "Aksiyon" İngilizceden
+                doğrudan alınmış; karşılığı zaten var. */}
+            <p className="text-sm font-semibold text-white/90">Sırada ne var</p>
+            <p className="mt-0.5 text-xs text-white/55">En çok işe yarayacak işler</p>
             <ul className="mt-3 flex flex-col gap-3">
               {ACTIONS.map((a, i) => (
                 <motion.li
@@ -730,10 +762,10 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
                     <span className="block text-xs leading-snug text-white/85">{a.t}</span>
                     <span className="mt-1 flex gap-1.5">
                       <span className="rounded bg-pos/12 px-1.5 py-0.5 font-mono text-[9px] text-pos">
-                        Etki: {a.etki}
+                        Kazanç: {a.etki}
                       </span>
                       <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-white/50">
-                        Efor: {a.efor}
+                        Zahmet: {a.efor}
                       </span>
                     </span>
                   </span>

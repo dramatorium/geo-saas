@@ -134,7 +134,7 @@ export default function DanismanlikKategori() {
             paketi neyi kapsıyor") ve danismanlik/yapay-zeka-roi (giriş). */}
         <Bolum baslik="Okami'nin bu addaki paketi neyi kapsıyor">
           <p>
-            Okami&rsquo;nin &ldquo;Yapay Zeka Danışmanlığı&rdquo; paketi işin{" "}
+            Okami&rsquo;nin &ldquo;SEO + AI SEO Paketi&rdquo; paketi işin{" "}
             <V>görünürlük tarafını</V> kapsıyor: markanızın yapay zekâ
             cevaplarında nasıl temsil edildiğini ölçmek ve bunu iyileştirmek.
           </p>

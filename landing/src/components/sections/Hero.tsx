@@ -77,12 +77,19 @@ import { snap } from "@/lib/motion";
 type Parca = { t?: string; cls?: string; ikon?: boolean };
 
 const LINES: Parca[][] = [
-  [{ t: "Yapay zekâda" }, { ikon: true }],
-  /* ⚠️ İTALİK SERİF KALDIRILDI (08-15 kullanıcı isteği: "lider kelimesini
-     'olun' kelimesi gibi yap, aynı font"). Artık başlığın tamamı tek font ve
-     tek stil. Sonucu: `.font-accent` sınıfının SİTEDE BAŞKA KULLANANI YOK,
-     yani EB Garamond fiilen ölü (gerekçe globals.css'teki kuralın başında). */
-  [{ t: "lider" }, { t: "olun." }],
+  /* ⚠️⚠️ 2026-08-28 (kullanıcı, PC tasarım geri bildirimi sayfa 1):
+     "Yazı alt alta yazmasın ve yazıdaki simgeyi kaldır, 'yapay zekada
+     görünür olun' olarak değiştirilebilir."
+     · İKİ SATIR → TEK SATIR: dizi artık tek eleman.
+     · GEMİNİ SİMGESİ KALDIRILDI (`{ ikon: true }`). `GeminiIkon` bileşeni
+       ve `.gemini-parilti` sınıfı DOSYADA DURUYOR ama burada çağrılmıyor;
+       geri istenirse tek satırla döner.
+     ⚠️ "lider" → "görünür": iddia değişti. "Lider olun" bir SONUÇ vaadi,
+        "görünür olun" ürünün gerçekten yaptığı iş. Sayfanın geri kalanı
+        (ölçüm + görünürlük skoru) ikincisini anlatıyor.
+     ⚠️ Kelime aralığındaki kırılmaz boşluk tuzağı HÂLÂ GEÇERLİ — aşağıdaki
+        `\u00A0` notuna bak, tek satıra düşmek onu ortadan kaldırmıyor. */
+  [{ t: "Yapay zekâda görünür olun." }],
 ];
 
 /* ——— GEMINI İKONU (başlığın içinde) ———
@@ -263,7 +270,17 @@ export function Hero() {
              belirir; ölçmeden oynatma.
           ⚠️ Perde `-z-10`: fon katmanıyla aynı düzlemde ama DOM'da ondan
              sonra geldiği için üstünde, metnin ise altında kalıyor. */}
-      <div className="relative mx-auto max-w-4xl text-center">
+      <div /* ⚠️⚠️ `max-w-4xl` (896px) → `max-w-5xl` (1024px), 2026-08-28.
+              GEREKÇE ÖLÇÜM: kullanıcı "yazı alt alta yazmasın" dedi; zorunlu
+              satır sonu kaldırıldı ama başlık YİNE sarıyordu. 1440px'te
+              ölçüldü — punto 76px'te (clamp tavanı) tek satır 905px istiyor,
+              kap 896px veriyordu. DOKUZ PİKSEL eksikti.
+              ⚠️ Alt metin (`max-w-[36rem]`) ve arama formu (`max-w-xl`) KENDİ
+                 genişliklerini taşıyor, yani bu değişiklik YALNIZ başlığı
+                 etkiliyor; ölçüm satırı yerleşimi bozmuyor.
+              ⚠️ 1280px'te punto zaten 69,12px'e iniyor ve 896'ya tam sığıyordu;
+                 kusur yalnız clamp tavanına ulaşan geniş ekranlarda vardı. */
+              className="relative mx-auto max-w-5xl text-center">
         {/* ⚠️ PERDE METİN KABININ İÇİNDE, BÖLÜMÜN DEĞİL. Önce bölüm çocuğu
             olarak `top-0 h-[62%]` ile konmuştu ve İŞE YARAMADI: kutu y=58..446
             arasına düşüyordu, alt cümle ise y=407..462'de, yani gradyanın
@@ -405,10 +422,13 @@ export function Hero() {
 
               ⚠️ MOTOR ADI LİSTESİ YOK (ChatGPT + Gemini + Perplexity üçlüsü
                  31 global hero'nun 15'inde var, jenerikleşmiş). */}
-          Yapay zekâ danışmanlığı{" "}
-          <strong className="font-semibold text-t1">Okami</strong>&rsquo;nin{" "}
-          <strong className="font-semibold text-t1">GEO</strong> hizmetiyle, yapay zekâya sorarak
-          marka keşfeden binlerce tüketiciye ulaşın.
+          {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 1): eski metin "GEO hizmetiyle …
+              binlerce tüketiciye ulaşın" idi. Yenisi hizmeti KENDİ ADIYLA
+              söylüyor ve parantez içinde Türkçesini veriyor; "GEO" tek başına
+              ziyaretçiye bir şey anlatmıyordu. */}
+          <strong className="font-semibold text-t1">Okami</strong>&rsquo;nin sunduğu{" "}
+          <strong className="font-semibold text-t1">AI SEO</strong> (yapay zekâ görünürlüğü)
+          hizmeti ile yapay zekâdan müşteri kazanın.
         </p>
 
         <form

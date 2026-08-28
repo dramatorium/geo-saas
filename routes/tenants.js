@@ -100,8 +100,8 @@ router.post(
   requireTenantAccess((req) => req.params.id),
   asyncHandler(rollbackBoostRunHandler)
 );
-/* "Öncesi ve sonrası" = Yapay Zeka Danışmanlığı'nın vaadi (landing matrisi).
-   ⚠️ 08-14 ÜRÜN KARARI: SEO Danışmanlığı'nda KAPALI. Uç iki şey yapıyor ve
+/* "Öncesi ve sonrası" = SEO + AI SEO Paketi'nın vaadi (landing matrisi).
+   ⚠️ 08-14 ÜRÜN KARARI: SEO Paketi'nda KAPALI. Uç iki şey yapıyor ve
       ikisi de bu pakette satılmıyor: canlı dağıtımı doğrulamak (injector yok)
       ve atıf ölçümüyle etki hesaplamak (AI ölçümü yok).
    ⚠️ Kapı `aiVisibility` üzerinden: 403 gövdesi `kapatan:'PAKET'` + paket adını
@@ -121,7 +121,7 @@ router.delete('/:id', writeLimiter, requireTenantAccess((req) => req.params.id),
 router.put('/:id/profile', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(updateTenantProfile));
 /* Manuel ATIF taraması = AI görünürlük ölçümü.
    ⚠️⚠️ 08-14 ÜRÜN KARARI ("Seo paketinde SEO ölçümü olur ai ölçüm yerine"):
-      SEO Danışmanlığı'nda kapalı. Kapı SIRASI önemli: `requirePlanFeature`
+      SEO Paketi'nda kapalı. Kapı SIRASI önemli: `requirePlanFeature`
       `usageGuard`tan ÖNCE, çünkü aynı pakette `manualScans` kotası da 0 ve
       kota kapısı 402 "kotanız dolu" derdi. Doğru cümle "bu paket AI ölçümü
       içermiyor" (403, `kapatan:'PAKET'`), çünkü kullanıcının dolduracağı bir
@@ -145,7 +145,7 @@ router.post(
   writeLimiter,
   requireTenantAccess((req) => req.params.id),
   /* ⚠️ 08-14 ÜRÜN KARARI: rakip GÖRÜNÜRLÜK karşılaştırması da AI ölçümünün
-     parçası, SEO Danışmanlığı'nda kapalı. Gerekçe ölçüldü, tahmin değil:
+     parçası, SEO Paketi'nda kapalı. Gerekçe ölçüldü, tahmin değil:
      `ComparisonMetric`in tek tüketicisi AI görünürlük zaman çizgisinin RAKİP
      çizgisi (`controllers/insightsController.js` → `buildVisibilityTimeline`).
      AI alanları boşaltılmış bir pakette bu iş yalnız kimsenin bakmadığı satır

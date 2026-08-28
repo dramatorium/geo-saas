@@ -95,10 +95,10 @@ function kartlar() {
       kademeye bakmak `seo-danismanlik`in 3'e kısılmasını görmezden gelirdi;
       tam da landing'in dört ay boyunca yaptığı hata bu. */
 const SUTUN_LIMITLERI = {
-  'Deneme': () => getPlanLimits('FREE'),
-  'SEO Danışmanlığı': () => getPaketLimitleri('PRO', 'seo-danismanlik'),
-  'Yapay Zeka Danışmanlığı': () => getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
-  'Kurumsal Danışmanlık': () => getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
+  'Test et': () => getPlanLimits('FREE'),
+  'SEO Paketi': () => getPaketLimitleri('PRO', 'seo-danismanlik'),
+  'SEO + AI SEO Paketi': () => getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
+  'SEO + AI SEO Paketi Pro': () => getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
   'Ajans Ortaklığı': () => getPlanLimits('AGENCY'),
 };
 
@@ -195,7 +195,7 @@ test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 
     );
   });
   assert.equal(
-    SUTUN_LIMITLERI['SEO Danışmanlığı']().manualScans, 2,
+    SUTUN_LIMITLERI['SEO Paketi']().manualScans, 2,
     'Katalog değişmiş: SEO paketinin AI ölçüm kotası artık 2 değil; kart ve tablo birlikte güncellenmeli.',
   );
 });
@@ -215,14 +215,14 @@ test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR
     }
   });
   assert.equal(
-    SUTUN_LIMITLERI['SEO Danışmanlığı']().otomatikAiTaramasi, false,
+    SUTUN_LIMITLERI['SEO Paketi']().otomatikAiTaramasi, false,
     'Katalog değişmiş: SEO paketinde haftalık AI nöbeti açılmış (haftada ~240 sağlayıcı çağrısı).',
   );
 });
 
 test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + deploy)', () => {
-  const seo = kartlar().find((k) => k.ad === 'SEO Danışmanlığı');
-  assert.ok(seo, 'SEO Danışmanlığı kartı bulunamadı');
+  const seo = kartlar().find((k) => k.ad === 'SEO Paketi');
+  assert.ok(seo, 'SEO Paketi kartı bulunamadı');
   assert.ok(
     seo.yok.some((y) => /otomatik AI/i.test(y)),
     `SEO kartı otomatik AI taramasının olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}). `
@@ -246,12 +246,14 @@ test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + deploy)', (
 });
 
 test('ücretsiz kart rakip KEŞFİNİN kapalı olduğunu söylüyor', () => {
-  const deneme = kartlar().find((k) => k.ad === 'Deneme');
-  assert.ok(deneme, 'Deneme kartı bulunamadı');
+  /* ⚠️ Kart adı 2026-08-28'de "Deneme" → "Test et" oldu (kullanıcı isteği).
+     Bu test adı ARIYOR, o yüzden burası da güncellendi. */
+  const deneme = kartlar().find((k) => k.ad === 'Test et');
+  assert.ok(deneme, 'Test et kartı bulunamadı');
   assert.equal(getPlanLimits('FREE').competitorDiscovery, false, 'katalog değişmiş: keşif FREE\'ye açılmış');
   assert.ok(
     deneme.yok.some((y) => /bulma yok|keşif/i.test(y)),
-    `Deneme kartı keşfin kapalı olduğunu söylemiyor (yok: ${JSON.stringify(deneme.yok)}). `
+    `Test et kartı keşfin kapalı olduğunu söylemiyor (yok: ${JSON.stringify(deneme.yok)}). `
     + 'Kullanıcı rakibini elle yazmak zorunda olduğunu ancak sihirbazda öğrenir.',
   );
 });

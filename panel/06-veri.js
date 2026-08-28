@@ -1126,7 +1126,7 @@ function aiOlcumuKilitli(ins){
   return null;
 }
 /* Kilit cümlesi: ÖNCE SUNUCUNUN CÜMLESİ.
-   ⚠️⚠️ `aiVisibilityLock.message` paket ADIYLA kuruluyor ("SEO Danışmanlığı
+   ⚠️⚠️ `aiVisibilityLock.message` paket ADIYLA kuruluyor ("SEO Paketi
       paketi AI motorlarında alıntılanma ölçümü içermiyor…"). Panelin kendi
       genel cümlesi doğru ama paket adını bilmiyor; iki yüzey aynı olayı iki
       farklı cümleyle anlatmasın diye sunucununki tercih ediliyor (bu dosyada

@@ -241,7 +241,7 @@ const workers = [
   startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: ESZAMANLILIK.CITATION_SCAN }),
   startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: ESZAMANLILIK.ASSET_GEN }),
   startWorker({ name: QUEUE_NAMES.COMPARISON, jobType: 'COMPARISON', processor: processComparison, concurrency: ESZAMANLILIK.COMPARISON }),
-  /* SEO Danışmanlığı paketinin haftalık ölçümü. Eşzamanlılık 2: iş ücretli API
+  /* SEO Paketi paketinin haftalık ölçümü. Eşzamanlılık 2: iş ücretli API
      harcamıyor ama MÜŞTERİNİN sitesine ≤52 istek atıyor; 5'e çıkarmak aynı anda
      beş müşteri sitesine yüklenmek demek, kazancı da yok (nöbet haftada bir). */
   startWorker({ name: QUEUE_NAMES.SEO_CRAWL, jobType: 'SEO_CRAWL', processor: processSeoCrawl, concurrency: ESZAMANLILIK.SEO_CRAWL }),

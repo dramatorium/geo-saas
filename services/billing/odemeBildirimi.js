@@ -86,7 +86,7 @@ export async function odemeOnayiGonder(payment, { yenileme = false, db = prisma 
     const paket = getAnyPackage(payment.packageId);
     const icerik = renderOdemeOnayEmail({
       /* ⚠️ Paket ADI katalogtan, kimliğinden DEĞİL: müşteri
-         "seo-danismanlik" değil "SEO Danışmanlığı" satın aldı. Katalogda
+         "seo-danismanlik" değil "SEO Paketi" satın aldı. Katalogda
          yoksa kimliğe düşüyoruz, hiç yazmamaktan iyi. */
       paketAdi: paket?.name || payment.packageId,
       tutarYazi: tutarYazisi(payment.amount, payment.currency),

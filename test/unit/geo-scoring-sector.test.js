@@ -65,7 +65,7 @@ test('generic LocalBusiness receives partial credit, while exact Restaurant scor
 test('Service is accepted as a meaningful ProfessionalService alternative', () => {
   const service = {
     '@type': 'Service',
-    name: 'Kurumsal Danışmanlık',
+    name: 'SEO + AI SEO Paketi Pro',
     url: 'https://example.com/danismanlik',
     provider: { '@id': 'https://example.com/#organization' },
     areaServed: 'Türkiye',

@@ -24,9 +24,9 @@
 ## Planlar
 Güncel fiyatlar: https://www.okamihub.com/#fiyat
 - Deneme: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site ve ömür boyu 1 manuel tarama.
-- SEO Danışmanlığı: genel SEO çalışması, haftalık otomatik tarama, tüm rakipler.
-- Yapay Zeka Danışmanlığı: GEO çalışması ve yapısal sinyal deploy'u dâhil.
-- Kurumsal Danışmanlık: çok siteli kurumsal kapsam.
+- SEO Paketi: genel SEO çalışması, haftalık otomatik tarama, tüm rakipler.
+- SEO + AI SEO Paketi: GEO çalışması ve yapısal sinyal deploy'u dâhil.
+- SEO + AI SEO Paketi Pro: çok siteli kurumsal kapsam.
 - Ajans Ortaklığı: white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 ## Dürüstlük ilkesi

@@ -50,11 +50,11 @@ beforeEach(() => {
 
 test('SABLON: paket, tutar, tarih ve odeme numarasi metinde', () => {
   const m = renderOdemeOnayEmail({
-    paketAdi: 'SEO Danışmanlığı', tutarYazi: '₺9.000',
+    paketAdi: 'SEO Paketi', tutarYazi: '₺9.000',
     tarihYazi: '18 Ağustos 2026', odemeKimligi: 'pay_abc',
   });
 
-  for (const parca of ['SEO Danışmanlığı', '₺9.000', '18 Ağustos 2026', 'pay_abc']) {
+  for (const parca of ['SEO Paketi', '₺9.000', '18 Ağustos 2026', 'pay_abc']) {
     assert.ok(m.text.includes(parca), `duz metinde eksik: ${parca}`);
     assert.ok(m.html.includes(parca), `HTML de eksik: ${parca}`);
   }

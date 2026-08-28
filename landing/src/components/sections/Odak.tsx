@@ -12,6 +12,7 @@ import {
   type MotionValue,
 } from "motion/react";
 import { ENGINES } from "@/components/ui/EngineLogos";
+import { REHBERLER } from "@/lib/rehberler";
 import { useScrubSpring } from "@/lib/motion";
 import { useVideoUyandirma } from "@/lib/videoUyandirma";
 
@@ -341,6 +342,38 @@ function Metin({
           </li>
         ))}
       </ul>
+
+      {/* ——— DEVAMINI OKU ———
+          ⚠️ 2026-08-28 (kullanıcı, sayfa 6): "hatta en alta Blogların
+             linkinide ekleyebilirsin."
+          ⚠️ Slug'lar `lib/rehberler.ts`ten ELLE seçildi, otomatik değil:
+             18 rehberin yalnız üçü bu bölümün konusunu (GEO nedir · SEO'dan
+             farkı · nasıl ölçülür) sürdürüyor. Hepsini listelemek "kısa
+             tutmaya çalış" isteğiyle çelişirdi.
+          ⚠️ Başlıkları da elle yazmadım: `REHBERLER`den okunuyor, yoksa
+             rehberin adı değişince burası sessizce eskir. Slug bulunamazsa
+             bağlantı hiç basılmıyor (aşağıdaki `filter`). */}
+      <ul className="mt-10 flex flex-col gap-1 border-t border-line pt-6">
+        {["geo/geo-nedir", "seo/seo-ve-geo", "geo/yapay-zeka-gorunurlugu"]
+          .map((slug) => REHBERLER.find((r) => r.slug === slug))
+          .filter((r): r is NonNullable<typeof r> => Boolean(r))
+          .map((r) => (
+            <li key={r.slug}>
+              <a
+                href={`/${r.slug}`}
+                className="group inline-flex min-h-11 items-center gap-2 text-sm text-t2 transition-colors duration-200 hover:text-ac"
+              >
+                {r.baslik}
+                <span
+                  aria-hidden
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  &rarr;
+                </span>
+              </a>
+            </li>
+          ))}
+      </ul>
     </div>
   );
 }
@@ -402,7 +435,19 @@ export function Odak() {
         + keskin katman); `aria-hidden` erişilebilirlik ağacını koruyor ama
         tarayıcı metin çıkarımı onu dinlemiyor, yani her cümle iki kez
         çıkarılıyordu. */
-  const masaustu = genis >= 1024;
+  /* ⚠️⚠️ 2026-08-28: SABİTLENMİŞ SAHNE HER YERDE KAPATILDI (kullanıcı, PC
+     tasarım geri bildirimi sayfa 6): "GEO ve SEO'nun ne olduğunu açıklayan
+     kısa bölüm, animasyona gerek yok ya da çok minimal şeyler. … Bölümü kısa
+     tutmaya çalış."
+     ⚠️ `masaustu` ARTIK HEP FALSE. Değişkeni silmedim çünkü sahne kodunun
+        TAMAMI (kamera, maske, satır-satır ölçek, `y` sürücüsü, kurt) ona
+        bağlı; silmek yüzlerce satırı da silmek olurdu ve kullanıcı "çok
+        minimal şeyler" diyerek kapıyı aralık bıraktı. Bir gün geri
+        isterse tek satır: `genis >= 1024`.
+     ⚠️ Bölüm artık HER GENİŞLİKTE normal akışta okunuyor: 462svh'lik pist ve
+        satır-satır ölçekleme yok.
+     ⚠️ SEO içeriği DEĞİŞMEDİ; metin aynı, yalnız nasıl gösterildiği değişti. */
+  const masaustu = false as boolean;
   const [pist, setPist] = useState(0);
 
   useEffect(() => {
@@ -624,7 +669,11 @@ export function Odak() {
             (vh 900), mobilde 3816px (vh 812) ve iki durumda da bitis = 0,894;
             tabana uzak, sahnenin son yarım ekranlık duruşu duruyor. Daha
             aşağı inersen bu çarpımı YENİDEN hesapla, gözle karar verme. */
-      className="relative z-20 h-auto lg:h-[462svh] lg:-mt-[100svh]"
+      /* ⚠️ `lg:h-[462svh]` ve `lg:-mt-[100svh]` KALDIRILDI (2026-08-28).
+         Sabitlenmiş sahne kapandığı için pist de bindirme de anlamsız;
+         bırakılsaydı bölüm masaüstünde 4,6 EKRAN yer kaplamaya devam
+         ederdi (ölçüldü). */
+      className="relative z-20 h-auto"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
       data-bolum="fark"
@@ -634,7 +683,7 @@ export function Odak() {
           ⚠️ `position: sticky` kendi yığın bağlamını kuruyor; kurdun
              `mix-blend-lighten`i tam da bu kabın zeminiyle karışıyor. Buradaki
              `bg-bg`yi bir üst kaba taşırsan kurdun siyah kutusu geri gelir. */}
-      <div className="relative flex flex-col overflow-hidden bg-bg py-16 lg:sticky lg:top-0 lg:h-[100svh] lg:flex-row lg:items-center lg:py-0">
+      <div className="relative flex flex-col overflow-hidden bg-bg py-16">
         {/* ——— KURT ———
             ⚠️ aria-hidden: dekoratif. Metin bağımsız okunuyor. */}
         {/* ⚠️ SARMALAYICI EKLENDİ (eskiden `<video>` doğrudan konumlanıyordu):
@@ -660,7 +709,7 @@ export function Odak() {
             ⚠️ Masaüstü dalı AYNEN duruyor: `mix-blend-lighten`, gölge, seek
                yönetimi, `Golge` konumu — hiçbirine dokunulmadı. */}
         {masaustu && !reduce && (
-          <div className="pointer-events-none relative order-2 mt-6 mr-[-3%] ml-auto h-[13rem] w-auto aspect-[828/1108] lg:absolute lg:order-none lg:mt-0 lg:right-[-3%] lg:bottom-0 lg:h-[88%]">
+          <div className="pointer-events-none relative order-2 mt-6 mr-[-3%] ml-auto h-[13rem] w-auto aspect-[828/1108]">
             {/* taban y %89,6 · ayak x %32,6-66,9 (klipten ölçüldü) */}
             <Golge x={51.3} y={89.6} w={55} guc={0.55} />
           <video
@@ -693,8 +742,8 @@ export function Odak() {
             metnin kendi kutusuna DEĞİL. Metin kutusuna uygulanınca bant metinle
             birlikte kayıyor ve "ekranın ortasında sabit netlik" diye bir şey
             kalmıyor — istenen tam tersi. */}
-        <div className="wrap relative order-1 lg:absolute lg:inset-0 lg:order-none">
-          <div className="relative lg:h-full">
+        <div className="wrap relative order-1">
+          <div className="relative">
             {/* bulanık taban — dekoratif kopya */}
             {/* ⚠️ Bulanık taban YALNIZ MASAÜSTÜNDE. Mobilde sahne
                 sabitlenmediği için netlik bandı diye bir şey yok; katman
@@ -716,12 +765,12 @@ export function Odak() {
                 mobilde bırakmak metnin çoğunu görünmez yapardı (bant
                 ekranın ortasında sabit, blok ise kaymıyor). */}
             <div
-              className="lg:absolute lg:inset-0 lg:overflow-hidden"
+              className=""
               style={masaustu ? { maskImage: BANT, WebkitMaskImage: BANT } : undefined}
             >
               <motion.div
                 style={masaustu ? { y } : undefined}
-                className="max-w-[46rem] lg:absolute lg:inset-x-0 lg:top-0"
+                className="max-w-[46rem]"
               >
                 <Metin
                   y={y}

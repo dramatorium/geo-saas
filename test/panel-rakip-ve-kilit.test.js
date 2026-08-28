@@ -408,8 +408,8 @@ const SUNUCU_KILIDI = {
   aiVisibilityLock: {
     reason: 'PACKAGE_WITHOUT_AI_VISIBILITY',
     packageId: 'seo-danismanlik',
-    packageName: 'SEO Danışmanlığı',
-    message: 'SEO Danışmanlığı paketi AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.',
+    packageName: 'SEO Paketi',
+    message: 'SEO Paketi paketi AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.',
     seoSurfaces: ['technical-crawl', 'serp-rank', 'competitor-seo', 'robots-audit', 'entity-audit'],
   },
 };
@@ -435,7 +435,7 @@ function kilitNotu(ins, yetki) {
 
 test('kilit notu SUNUCUNUN cümlesini basıyor (paket adıyla) ve karşılığını gösteriyor', () => {
   const h = kilitNotu(SUNUCU_KILIDI, null);
-  assert.match(h, /SEO Danışmanlığı paketi AI motorlarında alıntılanma ölçümü içermiyor/,
+  assert.match(h, /SEO Paketi paketi AI motorlarında alıntılanma ölçümü içermiyor/,
     'Sunucunun cümlesi yerine panelin genel cümlesi basılıyor; iki yüzey ayrışır.');
   assert.match(h, /teknik tarama/, 'Kilidin KARŞILIĞI (açık SEO ölçümleri) söylenmiyor.');
   assert.ok(!/robots-audit/.test(h), 'Ham uç adı (slug) ekrana basılıyor.');

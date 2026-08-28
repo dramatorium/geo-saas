@@ -54,10 +54,19 @@ export function TrustBand() {
           içinde kaldı.
           ⚠️ Geri sarmak istersen önce eşiği düzelt ve İKİ SANİYE SONRA
              opaklığı ÖLÇ; ilk karede bakmak yanıltıyor. */}
-      <div>
-        <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
+      {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 1): "Kaydırmalı yap, 2 tane marka
+          olsa bile kaydırılabilir olması daha fazla marka hissi verebilir."
+          ⚠️ `justify-center` KALDI ama `sm:` üstünde: iki logo dar ekranda
+             rayın soluna yaslanıyor (kaydırılabilir olduğu böyle okunuyor),
+             geniş ekranda ortalanıyor.
+          ⚠️ `flex-wrap` GİTTİ: sarma ile yatay kaydırma aynı anda olmaz —
+             sararsa hiç kaymaz. `shrink-0` da o yüzden şart.
+          ⚠️ Marka sayısı artınca burada değişecek bir şey YOK; ray kendiliğinden
+             uzuyor. Bu düzenlemenin amacı da tam olarak buydu. */}
+      <div className="w-full">
+        <ul className="scroll-x -mx-[var(--gutter)] flex snap-x snap-mandatory items-center gap-x-12 gap-y-6 overscroll-x-contain px-[var(--gutter)] sm:justify-center">
           {LOGOS.map((l) => (
-            <li key={l.src}>
+            <li key={l.src} className="shrink-0 snap-center">
               {/* ⚠️⚠️ `sizes` ŞART VE 08-20'DE EKSİKTİ. `width` burada ORAN için
                   veriliyor (720x271), çizim boyutu değil: logo `style.height`
                   ile 25-40 piksele iniyor, yani ekranda ~106-134 px genişlikte.
@@ -189,7 +198,10 @@ const KAMERA: Durak[] = [
        söylüyor: anlık fotoğraf değil, trendi olan hikâye.
        ⚠️ "yapay zekâ" şapkalı: sayfanın geri kalanıyla aynı yazım. */
     metin:
-      "Ekranda öylece duran, dilsiz rakamları unutun. Sitenizin yapay zekâdaki performansını anlık bir fotoğraf gibi değil, geçmişi ve trendi olan bir hikâye gibi okuyun.",
+      /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (PC tasarım geri bildirimi
+         sayfa 2). Eskisi "dilsiz rakamları unutun … hikâye gibi okuyun" idi:
+         edebîydi ama ne yaptığımızı söylemiyordu. */
+      "Dümdüz sayılar bir anlam ifade etmez. Biz sitenizin performansını gerçek zamanlı ölçüp daha kolay anlaşılır şekilde önünüze sunuyoruz.",
   },
   {
     s: 1.55,
@@ -204,7 +216,15 @@ const KAMERA: Durak[] = [
          veriyor"); yenisi ne işe yaradığını söylüyor.
          ⚠️ "yıllık" ve imleç etkileşimi metinden düştü ama panelde DURUYOR;
             metin özellik saymayı bıraktı, özellik kaybolmadı. */
-      "Sekiz motorun ortak nabzı. Sadece genel gidişatı değil; günlük, haftalık ve aylık bazda tam olarak hangi noktada olduğunuzu net verilerle inceleyin.",
+      /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 3).
+         ⚠️⚠️ SAYI 6 DEĞİL 8. Kullanıcı "bizde 6 ai motoru yok mu?" diye sordu
+            ve cümlesini 6 üzerinden yazdı; ÖLÇÜLDÜ, motor kaydında 8 var
+            (Gemini · ChatGPT · Perplexity · Claude · Google AI Overviews ·
+            Google AI Mode · Copilot · Grok). 6 yazmak ürünü OLDUĞUNDAN AZ
+            gösterir ve `motor-sayisi-iddiasi` nöbetçisi kırmızı verir — o
+            nöbetçi zaten tam bu hata için (panel bir zamanlar "6 motor"
+            diyordu) yazılmıştı. */
+      "8 yapay zekâ motoruyla sadece genel gidişatı değil, planınıza göre günlük, haftalık ve aylık durum raporunu da sunuyoruz. Her motordaki performansınızı tek tek görüyorsunuz.",
   },
   {
     s: 2.2,
@@ -220,7 +240,8 @@ const KAMERA: Durak[] = [
          ⚠️ İki noktadan sonra KÜÇÜK HARF: devamı bağımsız bir cümle değil,
             sıralama. TDK kuralı bu yönde; kullanıcının taslağında "Geçen"
             büyüktü, düzeltildi. */
-      "Çıplak bir rakam kafa karıştırır. Görünürlüğünüzü her zaman üç eksende okuyun: geçen dönemki hâliniz, şu anki konumunuz ve pazarın sizden beklediği sektör hedefi.",
+      /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 4). */
+      "Panelimizle geçen dönem, şu anki dönem ve hedef olmak üzere üç ayrı bazda performansınızı kolayca görüntüleyebilirsiniz.",
   },
   {
     s: 2.05,
@@ -234,7 +255,10 @@ const KAMERA: Durak[] = [
          sonuncusu; eskisi ekrandaki alanı tarif ediyordu, yenisi seçim
          yorgunluğuyla açıp önceliklendirmeyle kapıyor. Turdaki beş metin artık
          aynı dilde: acı, sonra fayda. */
-      "Yüzlerce olasılık arasında kaybolmayın. En düşük eforla en yüksek etkiyi yaratacak öncelikli görevleriniz her an elinizin altında.",
+      /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 5). "Efor" ve "etki"
+         gibi terimler de metinden çıktı; kullanıcı "türkçe ve geleneksel
+         şeyler kullan" dedi. */
+      "Performansınızı incelemekle kalmıyor, ne yapmanız gerektiğini de kafanızı karıştırmayacak şekilde anlatıyoruz.",
   },
 ];
 

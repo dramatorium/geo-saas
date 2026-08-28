@@ -90,7 +90,18 @@ function validateBody(body) {
   if (!name || name.length < 2) {
     throw new AppError('Adını yazar mısın?', 400);
   }
-  if (!looksLikeEmail(email)) {
+  /* ⚠️⚠️ 2026-08-28: E-POSTA ARTIK ZORUNLU DEĞİL (kullanıcı, PC tasarım
+     geri bildirimi sayfa 12): "E-Posta zorunlu olmamalı. Ya telefon
+     (whatsapp) yada email ile iletişime geçilebilmeli, isteğe bağlı."
+     Kural: İKİSİNDEN EN AZ BİRİ. Hiçbiri yoksa mesaja dönüş yapmanın yolu
+     kalmıyor, o yüzden "ikisi de boş" hâlâ hata.
+     ⚠️ E-posta VARSA biçimi yine denetleniyor; boşsa denetim atlanıyor.
+        `looksLikeEmail('')` false döndüğü için koşulu ayırmak ŞART, yoksa
+        boş e-posta "geçersiz" sayılıp telefonla gönderim engellenirdi. */
+  if (!email && !phone) {
+    throw new AppError('E-posta adresi ya da telefon numarasından en az birini yazar mısın?', 400);
+  }
+  if (email && !looksLikeEmail(email)) {
     throw new AppError('E-posta adresi geçerli görünmüyor.', 400);
   }
   if (!message || message.length < 10) {
@@ -166,15 +177,20 @@ export async function contactHandler(req, res) {
     const { cacheGet, cacheSet } = await import('../services/cache/redisCache.js');
     emailCache = { get: (k) => cacheGet(k), set: (k, v) => cacheSet(k, v, 7 * 24 * 3600) };
   }
-  const emailCheck = await validateRegistrationEmail(data.email, {
+  /* ⚠️ GUARD YALNIZ E-POSTA VARSA KOŞUYOR. `validateRegistrationEmail('')`
+     boş adresi "geçersiz" sayıp telefonla gelen mesajı 400'e düşürürdü —
+     yani yukarıdaki kuralı sessizce iptal ederdi. */
+  const emailCheck = data.email
+    ? await validateRegistrationEmail(data.email, {
     blockDisposable: env.BLOCK_DISPOSABLE_EMAILS === 'true',
     extraBlocked: env.EXTRA_BLOCKED_EMAIL_DOMAINS ? env.EXTRA_BLOCKED_EMAIL_DOMAINS.split(',') : [],
     requireMx: env.REQUIRE_EMAIL_MX === 'true',
     useApi,
     apiUrl: env.EMAIL_DISPOSABLE_API_URL || undefined,
     cache: emailCache,
-    blockedDomainCheck: (d) => isDomainBlocked(d, prisma),
-  });
+        blockedDomainCheck: (d) => isDomainBlocked(d, prisma),
+      })
+    : { ok: true };
   if (!emailCheck.ok) throw new AppError(emailCheck.message, 400, { code: emailCheck.code });
 
   const { text, html } = buildMail(data);

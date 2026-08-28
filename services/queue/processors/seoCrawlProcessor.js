@@ -1,7 +1,7 @@
 /**
  * SEO Crawl Processor: teknik SEO taramasının KUYRUK yolu.
  *
- * ⚠️⚠️ NEDEN VAR (08-14, AI ölçümü turu): "SEO Danışmanlığı" paketi haftalık
+ * ⚠️⚠️ NEDEN VAR (08-14, AI ölçümü turu): "SEO Paketi" paketi haftalık
  *    otomatik tarama satıyor ama AI ölçümü satmıyor; o pakette haftalık nöbet
  *    artık atıf taraması yerine BU işi kuyruğa alıyor. `crawlTenantSite` bugüne
  *    kadar yalnız HTTP ucundan, istek içinde senkron koşuyordu.

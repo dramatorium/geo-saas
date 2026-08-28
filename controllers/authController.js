@@ -334,9 +334,9 @@ const PROFILE_SELECT = {
       "burada pro kısmı gözükmemeli" dedi. Haklı, çünkü ürünün iki ayrı plan
       kavramı var ve panel yanlış olanı basıyordu:
         · `Workspace.plan` = İÇ KADEME (FREE / PRO / AGENCY). Yetki tavanı.
-        · `BILLING_PACKAGES` = SATILAN PAKET (SEO Danışmanlığı, Yapay Zeka
-          Danışmanlığı, Kurumsal Danışmanlık).
-      Müşteri "Yapay Zeka Danışmanlığı" satın alıyor, "PRO" diye bir şey satın
+        · `BILLING_PACKAGES` = SATILAN PAKET (SEO Paketi, Yapay Zeka
+          Danışmanlığı, SEO + AI SEO Paketi Pro).
+      Müşteri "SEO + AI SEO Paketi" satın alıyor, "PRO" diye bir şey satın
       almıyor. Üstelik üç paketin ikisi de kademe olarak PRO, yani kod
       müşterinin hangi paketi aldığını SÖYLEMİYOR bile; sadece iç bir
       uygulama ayrıntısını sızdırıyor.

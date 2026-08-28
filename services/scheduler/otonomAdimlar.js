@@ -28,7 +28,7 @@
  *    nöbetçi yalnız `services/scheduler/` altına bakar, yani BAŞKA bir dizinden
  *    gelen yeni bir otonom çağıran hâlâ kapıyı atlayabilir. Bilinen açık.
  *
- * NE KAPANIYOR ("SEO Danışmanlığı" paketinde, ölçülen davranış):
+ * NE KAPANIYOR ("SEO Paketi" paketinde, ölçülen davranış):
  *   1) Boost doğrulaması: kurulumda üretilen tek Boost (`source:'ONBOARDING'`,
  *      kotadan muaf) GENERATED kalıyor ve doğrulama HER HAFTA canlı siteyi çekip
  *      "Dağıtılamadı · Injector canlıda görünmüyor, eklenti kurulu/etkin mi?"

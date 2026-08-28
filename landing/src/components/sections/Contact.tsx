@@ -141,12 +141,25 @@ export function Contact() {
     const al = (k: string) => String(d[k] ?? "").trim();
     if (!al("name")) h.name = "Adınızı yazın.";
     const eposta = al("email");
-    if (!eposta) h.email = "E-posta adresinizi yazın.";
+    const telefon = al("phone");
+    /* ⚠️⚠️ 2026-08-28: E-POSTA ARTIK ZORUNLU DEĞİL (kullanıcı, sayfa 12):
+       "E-Posta zorunlu olmamalı. Ya telefon (whatsapp) yada email ile
+       iletişime geçilebilmeli, isteğe bağlı."
+       Kural İKİSİNDEN EN AZ BİRİ; ikisi de boşsa mesaja dönüş yapmanın yolu
+       kalmıyor.
+       ⚠️ BACKEND DE GÜNCELLENDİ (controllers/contactController.js). Yalnız
+          burayı gevşetmek formu 400'e düşürürdü: controller `looksLikeEmail`
+          ile zorunlu tutuyordu ve geçici-e-posta guard'ı boş adresi
+          geçersiz sayıyordu. */
+    if (!eposta && !telefon) {
+      h.email = "E-posta ya da telefon numaranızdan en az birini yazın.";
+    }
     /* ⚠️ Kasten GEVŞEK desen: katı e-posta regex'leri geçerli adresleri
        (artı işareti, yeni uzantılar, unicode alan adları) eliyor. Asıl
        doğrulama backend'de; buradaki iş yalnız gözden kaçan yazım hatasını
-       yakalamak. */
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) h.email = "Geçerli bir e-posta adresi yazın.";
+       yakalamak.
+       ⚠️ Yalnız DOLUYSA denetleniyor: boş e-posta artık geçerli bir durum. */
+    else if (eposta && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) h.email = "Geçerli bir e-posta adresi yazın.";
     if (!al("message")) h.message = "Mesajınızı yazın.";
     if (!d.consent) h.consent = "Devam etmek için aydınlatma metnini onaylayın.";
     return h;
@@ -236,7 +249,20 @@ export function Contact() {
                 </li>
                 <li className="flex items-center gap-3">
                   <Pin className="size-[18px] shrink-0 text-ac" />
-                  <span className="font-medium">Rize/Merkez, Türkiye</span>
+                  {/* ⚠️⚠️ 2026-08-28 (kullanıcı, sayfa 12): "Boşluk eşit değil."
+                      SEBEP: üstteki iki satır `<a>` ve o bağlantılar dokunma
+                      hedefi için `min-h-11 py-2.5` taşıyor (44px). Bu satır
+                      düz bir `<span>`di, yani ~24px. `gap-4` üçüne de eşit
+                      uygulanıyordu ama SATIR YÜKSEKLİKLERİ farklı olduğu için
+                      ikinci ve üçüncü arasındaki boşluk gözle daha dar
+                      görünüyordu.
+                      ⚠️ Çözüm gap'i oynatmak DEĞİL — o zaman ilk boşluk
+                         bozulurdu. Satır yüksekliği eşitlendi.
+                      ⚠️ `min-h-11` burada dokunma hedefi için değil (bu bir
+                         bağlantı değil), yalnız HİZA için. */}
+                  <span className="flex min-h-11 items-center py-2.5 font-medium">
+                    Rize/Merkez, Türkiye
+                  </span>
                 </li>
               </ul>
             </RevealItem>
@@ -277,14 +303,16 @@ export function Contact() {
                 <Hata ad="name" metin={hata.name} />
               </div>
               <div className="flex flex-col gap-2">
+                {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 12): etiket "E-posta" →
+                    "E-Posta adresiniz"; `required` KALKTI. */}
                 <label htmlFor="cf-email" className="text-sm font-medium text-t2">
-                  E-posta
+                  E-Posta adresiniz{" "}
+                  <span className="font-normal text-t3">· telefon yazarsanız zorunlu değil</span>
                 </label>
                 <input
                   id="cf-email"
                   name="email"
                   type="email"
-                  required
                   autoComplete="email"
                   placeholder="adiniz@eposta.com"
                   className={alanCls("email")}
@@ -303,7 +331,8 @@ export function Contact() {
                      `topic` alanında tam olarak bu olmuştu. */}
               <div className="flex flex-col gap-2">
                 <label htmlFor="cf-phone" className="text-sm font-medium text-t2">
-                  Telefon <span className="font-normal text-t3">· isteğe bağlı</span>
+                  Telefon{" "}
+                  <span className="font-normal text-t3">· WhatsApp&rsquo;tan da yazabiliriz</span>
                 </label>
                 <input
                   id="cf-phone"

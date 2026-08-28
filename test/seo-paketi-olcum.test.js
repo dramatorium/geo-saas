@@ -137,7 +137,7 @@ test('402 kota gövdesi: hak HİÇ YOKSA kota dili değil KAPSAM dili', async ()
   );
   assert.equal(err?.statusCode, 402);
   assert.equal(err.details.kapatan, 'PAKET');
-  assert.match(err.message, /SEO Danışmanlığı içerik taslağı üretimi içermiyor/);
+  assert.match(err.message, /SEO Paketi içerik taslağı üretimi içermiyor/);
   assert.doesNotMatch(err.message, /doldu/, 'hiç olmayan hak "doldu" diye anlatılmamalı');
 });
 
@@ -697,7 +697,7 @@ test('kilit sözleşmesi: aiVisibility kapalı bir planda alanlar boşalıyor', 
   const kilit = await aiOlcumKilidi({ id: TENANT, workspaceId: WS }, { accessFn: kapaliAccess });
   assert.equal(kilit.kilitli, true);
   assert.equal(kilit.lock.reason, 'PACKAGE_WITHOUT_AI_VISIBILITY');
-  assert.equal(kilit.lock.packageName, 'SEO Danışmanlığı');
+  assert.equal(kilit.lock.packageName, 'SEO Paketi');
   assert.ok(kilit.lock.seoSurfaces.includes('technical-crawl'));
   assert.match(kilit.lock.message, /AI motorlarında alıntılanma ölçümü içermiyor/);
   assert.equal(res.statusCode, 200);

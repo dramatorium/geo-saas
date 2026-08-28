@@ -973,7 +973,7 @@ export async function getInsights(req, res) {
     /* ⚠️ Kilitli dal önce: "taramayı yeniden çalıştırın" tavsiyesi bu pakette
        yapılamayacak bir şeyi öneriyordu (uç 403 veriyor). */
     recommendation = aiKilitli
-      ? 'Bu pakette AI motorlarındaki alıntılanma ölçülmüyor. Teknik SEO taraması, SERP sırası ve rakip SEO karşılaştırması ekranlarını kullanın; AI ölçümü için Yapay Zeka Danışmanlığı paketine geçiş gerekir.'
+      ? 'Bu pakette AI motorlarındaki alıntılanma ölçülmüyor. Teknik SEO taraması, SERP sırası ve rakip SEO karşılaştırması ekranlarını kullanın; AI ölçümü için SEO + AI SEO Paketi paketine geçiş gerekir.'
       : clientScore === null
       ? 'Aktif AI motorlarının tamamı ölçülemedi. Sistem eksik sonucu yüzde olarak yayınlamadı; taramayı yeniden çalıştırın.'
       /* ⚠️ RAKİP KIYASI YOKKEN KIYAS CÜMLESİ KURMA. `clientGap` null olduğu için
@@ -1383,7 +1383,7 @@ export async function getPilot(req, res) {
   const { tenantId } = req.params;
   const assembled = await assemblePilotReport(tenantId);
   if (!assembled) throw new AppError('Tenant bulunamadı.', 404);
-  /* "Öncesi ve sonrası" Yapay Zeka Danışmanlığı'nın vaadi; SEO paketinde rapor
+  /* "Öncesi ve sonrası" SEO + AI SEO Paketi'nın vaadi; SEO paketinde rapor
      ÜRETİLMİYOR. ⚠️ Rapor zaten toplandı (DB okuması, sağlayıcı parası yok);
      kilit yalnız GÖNDERİMİ kesiyor. Toplamadan önce kilide bakmak ikinci bir
      tenant okuması demekti ve `assemblePilotReport` zaten tenant'ı getiriyor. */

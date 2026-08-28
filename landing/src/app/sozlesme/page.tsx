@@ -28,7 +28,7 @@ export const metadata: Metadata = {
         (b) MADDE 5 GÜNCEL FİYATLANDIRMAYLA ÖRTÜŞMÜYOR: "PRO ve AGENCY
             planları Iyzico üzerinden aylık tekrarlayan abonelik olarak tahsil
             edilir" diyor. Landing'deki kademeler artık Deneme / SEO
-            Danışmanlığı / Yapay Zeka Danışmanlığı / Kurumsal Danışmanlık /
+            Danışmanlığı / SEO + AI SEO Paketi / SEO + AI SEO Paketi Pro /
             Ajans Ortaklığı ve ÜCRETLİ KADEMELERDE SELF-SERVİS CHECKOUT YOK
             (kartların CTA'sı `#iletisim`e gidiyor). Katalog (`config/plans.js`)
             da hâlâ eski PRO/AGENCY fiyatlarında. Fiyat turu backend'de

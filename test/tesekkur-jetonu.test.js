@@ -118,7 +118,7 @@ function sahteRedis({ getdelPatlasin = false } = {}) {
 
 const ORNEK_MAKBUZ = {
   odemeKimligi: 'pay_ornek',
-  paket: 'SEO Danışmanlığı',
+  paket: 'SEO Paketi',
   paketKimligi: 'seo-danismanlik',
   tutar: 9000,
   paraBirimi: 'TRY',
@@ -267,7 +267,7 @@ test('başarılı abonelik dönüşü /tesekkur adresine 303 ile gider ve panele
   assert.equal(dogrulama.kod, 200);
   assert.equal(dogrulama.govde.dogrulandi, true);
   assert.equal(dogrulama.govde.makbuz.odemeKimligi, 'pay-tesekkur');
-  assert.equal(dogrulama.govde.makbuz.paket, 'SEO Danışmanlığı');
+  assert.equal(dogrulama.govde.makbuz.paket, 'SEO Paketi');
   assert.equal(dogrulama.govde.makbuz.paraBirimi, 'TRY');
   /* ⚠️⚠️ 9000 = KARTTAN GERÇEKTEN ÇEKİLEN tutar (iyzico giriş planı
      `indirimliTRY` ile kurulu). Liste fiyatını (10.000) göndermek Ads'e

@@ -165,7 +165,7 @@ export const RAKIP_HEPSI = 25;
           KALICI yapardı: müşteri üst pakete geçince skoru artmış ya da azalmış
           gibi görünür, yükseltme kararını yanlış veriye dayandırırdı.
    PAKET FARKI (bu ayrımın satış karşılığı, aylık ve site başına):
-     SEO Danışmanlığı  : 2 manuel tarama × 120 = 240 çağrı/ay/site (otomatik YOK;
+     SEO Paketi  : 2 manuel tarama × 120 = 240 çağrı/ay/site (otomatik YOK;
                          5 sorgu varsayımıyla, tavan 8 sorguda 384)
      Yapay Zeka/Kurumsal: haftalık otomatik (120 + 3 rakip × 40) ≈ 1.030
                          çağrı/ay/site + 30 manuel tarama hakkı
@@ -259,7 +259,7 @@ export const PLAN_LIMITS = Object.freeze({
  * ⚠️⚠️ `plan` (iç yetki kademesi) İLE `limitler` AYRI ŞEYLER, karıştırma.
  *    Prisma'daki `Plan` enum'u FREE/PRO/AGENCY ve veritabanında kullanılıyor;
  *    landing ise 5 basamaklı bir merdiven satıyor. İkisi birebir oturmuyor:
- *    örneğin "SEO Danışmanlığı" YAPISAL SİNYAL DEPLOY İÇERMİYOR (landing
+ *    örneğin "SEO Paketi" YAPISAL SİNYAL DEPLOY İÇERMİYOR (landing
  *    matrisinde ✗) ama `PLAN_LIMITS.PRO` `injector: true` veriyor. Paketi
  *    körlemesine kademeye eşlemek, ₺10.000 ödeyen müşteriye satın almadığı
  *    injector'ı açardı. Bu yüzden her paket kendi `limitler` övergüsünü
@@ -295,7 +295,7 @@ export const PLAN_LIMITS = Object.freeze({
 export const BILLING_PACKAGES = Object.freeze({
   'seo-danismanlik': Object.freeze({
     id: 'seo-danismanlik',
-    name: 'SEO Danışmanlığı',
+    name: 'SEO Paketi',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
@@ -379,7 +379,7 @@ export const BILLING_PACKAGES = Object.freeze({
   }),
   'yapay-zeka-danismanlik': Object.freeze({
     id: 'yapay-zeka-danismanlik',
-    name: 'Yapay Zeka Danışmanlığı',
+    name: 'SEO + AI SEO Paketi',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
@@ -411,7 +411,7 @@ export const BILLING_PACKAGES = Object.freeze({
   }),
   'kurumsal-danismanlik': Object.freeze({
     id: 'kurumsal-danismanlik',
-    name: 'Kurumsal Danışmanlık',
+    name: 'SEO + AI SEO Paketi Pro',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
@@ -559,7 +559,7 @@ export function getPaketLimitleri(plan, packageId) {
   /* ⚠️⚠️ İKİ KATALOGDA DA ARANIYOR (08-17). Eskiden yalnız `BILLING_PACKAGES`e
      bakıyordu; tek çekim paketleri eklenince o katalogda bulunamayacakları için
      övergü ÇÖZÜLEMEZ ve müşteri kademenin TAMAMINI alırdı. Yani banka kartıyla
-     ödeyen bir SEO Danışmanlığı müşterisi, kredi kartıyla ödeyenin alamadığı
+     ödeyen bir SEO Paketi müşterisi, kredi kartıyla ödeyenin alamadığı
      injector'ı açardı: 08-14'te ölçülerek kapatılan deliğin birebir aynısı,
      bu sefer ödeme yöntemine göre.
      ⚠️ Tek çekim paketleri `limitler`i abonelik kardeşinden AYNEN devralıyor
@@ -663,7 +663,7 @@ function testPaketi() {
   const kaynak = BILLING_PACKAGES['yapay-zeka-danismanlik'];
   return Object.freeze({
     id: TEST_PAKETI_ID,
-    name: 'Yapay Zeka Danışmanlığı (₺100 sembolik test)',
+    name: 'SEO + AI SEO Paketi (₺100 sembolik test)',
     billingType: 'ONE_TIME',
     interval: 'AYLIK',
     ayAdedi: 1,
@@ -701,7 +701,7 @@ function testAbonelikPaketi() {
   const kaynak = BILLING_PACKAGES['yapay-zeka-danismanlik'];
   return Object.freeze({
     id: TEST_ABONELIK_ID,
-    name: 'Yapay Zeka Danışmanlığı (₺100 sembolik abonelik testi)',
+    name: 'SEO + AI SEO Paketi (₺100 sembolik abonelik testi)',
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: kaynak.plan,

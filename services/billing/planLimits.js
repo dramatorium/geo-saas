@@ -4,7 +4,7 @@
  * ⚠️⚠️ NEDEN VAR (08-14, canlıda ölçülen para kaybı): `config/plans.js` her paket
  *    için `limitler` övergüsü tanımlıyordu (`seo-danismanlik` → `injector:false`)
  *    ama yetki kapılarının HEPSİ `getPlanLimits(workspace.plan)` çağırıyordu.
- *    Üç paketin de kademesi PRO olduğu için ₺10.000'lik SEO Danışmanlığı alan
+ *    Üç paketin de kademesi PRO olduğu için ₺10.000'lik SEO Paketi alan
  *    müşteriye landing matrisinde ✗ olan injector (eklenti .zip indirmesi + edge
  *    anahtarı üretimi) AÇILIYORDU. Kapılar artık buradan geçiyor.
  *

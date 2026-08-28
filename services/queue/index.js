@@ -26,7 +26,7 @@ export const QUEUE_NAMES = {
   ASSET_GEN: 'asset-generation-queue',
   COMPARISON: 'comparison-queue',
   /* Teknik SEO taraması (kırık link + yönlendirme zinciri + kopya içerik).
-     ⚠️⚠️ NEDEN YENİ KUYRUK (08-14, AI ölçümü turu): "SEO Danışmanlığı" paketinde
+     ⚠️⚠️ NEDEN YENİ KUYRUK (08-14, AI ölçümü turu): "SEO Paketi" paketinde
         haftalık nöbet artık ATIF taraması değil TEKNİK SEO taraması koşturuyor.
         `crawlTenantSite` bugüne kadar YALNIZ HTTP ucundan, istek içinde senkron
         çağrılıyordu; nöbetten doğrudan çağırmak tenant başına ≤12 sayfa GET +

@@ -192,7 +192,7 @@ export async function otonomAdimKapisi(tenant, { adim = NOBET_ADIMLARI.HAFTALIK_
          tenant için duruyor. Pilot varsayımının kırıldığı hâl de tam olarak bu,
          o yüzden sessiz geçmiyoruz.
          ⚠️ `aiVisibility` eksikse bu bir ARIZA DEĞİL, SATIN ALINAN PAKETİN
-            TANIMI (SEO Danışmanlığı AI ölçümü içermiyor). Yine de `sessizDurus`
+            TANIMI (SEO Paketi AI ölçümü içermiyor). Yine de `sessizDurus`
             bırakıldı: operatör "bu tenant'ta AI ölçümü koşmuyor" bilgisini
             haftalık özette görmeli, yoksa bir sonraki destek biletinde tahmin
             yürütür. WARN gürültüsü çoğalırsa ayrım burada yapılır. */
@@ -206,7 +206,7 @@ export async function otonomAdimKapisi(tenant, { adim = NOBET_ADIMLARI.HAFTALIK_
  * Nöbet bu tenant için HANGİ ÖLÇÜMÜ koşturacak: AI atıf taraması mı, teknik SEO
  * taraması mı, hiçbiri mi?
  *
- * ⚠️⚠️ NEDEN VAR (08-14 ürün kararı): "SEO Danışmanlığı" paketi haftalık otomatik
+ * ⚠️⚠️ NEDEN VAR (08-14 ürün kararı): "SEO Paketi" paketi haftalık otomatik
  *    tarama SATIYOR ama OTOMATİK ATIF taraması satmıyor. Nöbet o güne kadar TÜM
  *    aktif tenant'lar için atıf taraması kuyruğa alıyordu; bu paket için haftada
  *    240 ücretli çağrı demekti (ölçüm: tenant başına 5 sorgu × 3 tekrar × etkin

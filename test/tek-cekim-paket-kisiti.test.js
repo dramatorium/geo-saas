@@ -3,7 +3,7 @@
  *
  * ⚠️⚠️ NEDEN VAR (08-18). Depo 08-14'te şu para kaybını kapatmıştı: paketin
  *    `limitler` övergüsü tanımlıydı ama yetki kapıları kademeye bakıyordu, yani
- *    ₺10.000'lik SEO Danışmanlığı müşterisine pakette ✗ olan injector AÇILIYORDU.
+ *    ₺10.000'lik SEO Paketi müşterisine pakette ✗ olan injector AÇILIYORDU.
  *    Çözüm `getWorkspacePlanAccess`ti: kademe + paket övergüsü.
  *
  *    O çözüm paket kimliğini YALNIZ `BillingSubscription` satırından okuyor.

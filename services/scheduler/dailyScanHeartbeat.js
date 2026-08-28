@@ -1,6 +1,6 @@
 /**
  * Günlük tarama nöbeti: YALNIZ paketinde `taramaSikligi: 'GÜNLÜK'` yazan
- * workspace'ler için (bugün: Kurumsal Danışmanlık, ₺20.000/ay).
+ * workspace'ler için (bugün: SEO + AI SEO Paketi Pro, ₺20.000/ay).
  *
  * ⚠️⚠️ NEDEN VAR: paket "günlük otomatik tarama" satıyordu ama zamanlayıcıda tek
  *    bir HAFTALIK cron vardı (`agentHeartbeat`), yani vaat karşılıksızdı. Bu dosya

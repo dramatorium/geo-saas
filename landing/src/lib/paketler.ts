@@ -43,7 +43,8 @@ export const PAKETLER = [
        ⚠️ Değiştirirsen ÜÇ YERİ birden değiştir: buradaki `ad`, SEO kartının
           `devam` metni ("Deneme'deki her şey") ve `SUTUNLAR` başlığı.
           Tablo başlığı kart adından TÜRETİLMİYOR, elle yazılı. */
-    ad: "Deneme",
+    ad: "Test et",
+    kitle: "Önce görmek isteyen herkes",
     ayl: 0,
     ikon: "/img/plan-lego-1.webp",
     /* ⚠️ Deneme kartının CTA'sı `/register` — o akış GERÇEKTEN çalışıyor (FREE
@@ -85,7 +86,8 @@ export const PAKETLER = [
   },
   {
     id: "seo-danismanlik",
-    ad: "SEO Danışmanlığı",
+    ad: "SEO Paketi",
+    kitle: "Kuruluş aşamasındaki ekipler",
     ayl: 10000,
     ikon: "/img/plan-lego-2.webp",
     cta: { et: "Hemen başla", href: "/register?paket=seo-danismanlik" },
@@ -100,7 +102,7 @@ export const PAKETLER = [
        taraması koşturuyor).
        ⚠️ Bu yüzden "Deneme'deki her şey +" başlığı GERİ GELDİ ve doğru: Deneme
           ömür boyu 1 ölçüm veriyor, bu paket ayda 2 veriyor. */
-    devam: "Deneme'deki her şey",
+    devam: "Test et'teki her şey",
     ozet: [
       "Genel SEO çalışması",
       "Ayda 2 AI görünürlük ölçümü",
@@ -119,7 +121,8 @@ export const PAKETLER = [
   },
   {
     id: "yapay-zeka-danismanlik",
-    ad: "Yapay Zeka Danışmanlığı",
+    ad: "SEO + AI SEO Paketi",
+    kitle: "KOBİ'ler ve büyüyen markalar",
     /* 08-15: 08-12'de konan geçici ₺1 test fiyatı geri alındı, liste fiyatı.
        ⚠️ Katalogla (`config/plans.js` → `priceTRY`/`indirimliTRY`) EŞİT olmak
           zorunda; `test/billing-landing-fiyat.test.js` şart koşuyor, tek
@@ -131,7 +134,7 @@ export const PAKETLER = [
     ayl: 15000,
     ikon: "/img/plan-lego-3.webp",
     cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
-    devam: "SEO Danışmanlığı'ndaki her şey",
+    devam: "SEO Paketi'ndeki her şey",
     populer: true,
     /* ⚠️⚠️ BU KADEMENİN ASIL FARKI ARTIK "AI ÖLÇÜMÜ VAR" DEĞİL, "OTOMATİK VE
        BOL": alt kademe de ölçüyor (ayda 2, talep üzerine). Kart bu yüzden
@@ -152,7 +155,7 @@ export const PAKETLER = [
     yok: null,
   },
   {
-    /* ⚠️ "Yapay Zeka Danışmanlığı Pro" İDİ. "Pro" bu kademenin ne kattığını
+    /* ⚠️ "SEO + AI SEO Paketi Pro" İDİ. "Pro" bu kademenin ne kattığını
        söylemiyordu (geniş içerik kapsamı + günlük tarama + öncelikli destek)
        ve dört kelime kartta iki satıra sarıyordu. "Kurumsal" üçünü birden
        ima ediyor.
@@ -160,11 +163,12 @@ export const PAKETLER = [
           şirket, Ajans Ortaklığı = müşterisine satan ajans (çok kiracılı
           panel + white-label onda). İkisini "kurumsal" diye birleştirme. */
     id: "kurumsal-danismanlik",
-    ad: "Kurumsal Danışmanlık",
+    ad: "SEO + AI SEO Paketi Pro",
+    kitle: "Büyük ve kurumsal şirketler",
     ayl: 20000,
     ikon: "/img/plan-lego-4.webp",
     cta: { et: "Hemen başla", href: "/register?paket=kurumsal-danismanlik" },
-    devam: "Yapay Zeka Danışmanlığı'ndaki her şey",
+    devam: "SEO + AI SEO Paketi'ndeki her şey",
     /* ⚠️ "Günlük tarama" İDİ, neyin günlük olduğu belirsizdi; katalogda karşılığı
        `taramaSikligi:'GÜNLÜK'` ve o alan ATIF (AI) taramasını sürüyor. */
     ozet: ["Daha geniş içerik kapsamı", "Günlük otomatik AI taraması", "Öncelikli destek"],
@@ -172,10 +176,11 @@ export const PAKETLER = [
   },
   {
     ad: "Ajans Ortaklığı",
+    kitle: "Ajanslar ve dev kuruluşlar",
     ayl: null,
     ikon: "/img/plan-lego-5.webp",
     cta: { et: "Teklif al", href: "#iletisim" },
-    devam: "Kurumsal Danışmanlık'taki her şey",
+    devam: "SEO + AI SEO Paketi Pro'daki her şey",
     ozet: ["Çok kiracılı panel", "Ekip & roller", "White-label rapor", "Müşteri sayısına göre kapsam"],
     yok: null,
   },

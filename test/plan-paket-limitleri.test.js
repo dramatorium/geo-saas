@@ -4,7 +4,7 @@
  * ⚠️ Bulgu: `config/plans.js` her paket için `limitler` övergüsü tanımlıyordu
  *    (`seo-danismanlik` → `injector:false`) ama TÜM kapılar kademeye
  *    (`getPlanLimits(workspace.plan)`) bakıyordu. Üç paketin de kademesi PRO
- *    olduğu için ₺10.000'lik SEO Danışmanlığı müşterisine landing matrisinde ✗
+ *    olduğu için ₺10.000'lik SEO Paketi müşterisine landing matrisinde ✗
  *    olan injector (eklenti .zip + edge anahtarı) açılıyordu.
  * ⚠️ Bu dosyadaki "seo-danismanlik → 403" testleri ESKİ KODDA DÜŞER (eski kod
  *    hiç hata döndürmezdi). "yapay-zeka/kurumsal → geçer" ve "abonelik yok →
@@ -62,7 +62,7 @@ beforeEach(() => {
 
 // ───────────── etkin limit çözümü ─────────────
 
-test('SEO Danışmanlığı (PRO kademe) injector VERMEZ, AI ölçümünü SINIRLI verir', async () => {
+test('SEO Paketi (PRO kademe) injector VERMEZ, AI ölçümünü SINIRLI verir', async () => {
   abonelikEkle('seo-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.plan, 'PRO');
@@ -77,13 +77,13 @@ test('SEO Danışmanlığı (PRO kademe) injector VERMEZ, AI ölçümünü SINIR
   assert.equal(access.limits.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
 });
 
-test('Yapay Zeka Danışmanlığı injector VERİR (ödeme yapan müşterinin hakkı kapanmıyor)', async () => {
+test('SEO + AI SEO Paketi injector VERİR (ödeme yapan müşterinin hakkı kapanmıyor)', async () => {
   abonelikEkle('yapay-zeka-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.limits.injector, true);
 });
 
-test('Kurumsal Danışmanlık GÜNLÜK tarama sıklığı taşır', async () => {
+test('SEO + AI SEO Paketi Pro GÜNLÜK tarama sıklığı taşır', async () => {
   abonelikEkle('kurumsal-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.limits.taramaSikligi, 'GÜNLÜK');

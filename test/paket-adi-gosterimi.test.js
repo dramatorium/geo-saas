@@ -80,8 +80,8 @@ function paketEtiketiniKostur(user) {
 
 test('DAVRANIŞ: çip etiketi paket adını basıyor, kademeyi basmıyor', () => {
   assert.equal(
-    paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: 'Yapay Zeka Danışmanlığı' } }),
-    'Yapay Zeka Danışmanlığı',
+    paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: 'SEO + AI SEO Paketi' } }),
+    'SEO + AI SEO Paketi',
   );
   assert.equal(paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: null } }), '',
     'paket adı yokken kademe koduna düşülüyor; kullanıcının kaldırttığı davranış tam olarak bu.');

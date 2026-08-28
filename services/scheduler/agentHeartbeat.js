@@ -310,7 +310,7 @@ export async function runWeeklyHeartbeat() {
       // Önce önceki Boost'un etkisini taze taramayla ölç. Böylece stop-loss ve
       // başarılı strateji genişletmesi aynı heartbeat'te trend kararına girer.
       /* ⚠️⚠️ "ÖNCESİ VE SONRASI" YAPAY ZEKA PAKETİNİN VAADİ (08-14 ürün kararı):
-         SEO Danışmanlığı'nda kapalı. Kapı `otonomBoostDogrulama`nın içinde, bu
+         SEO Paketi'nda kapalı. Kapı `otonomBoostDogrulama`nın içinde, bu
          satırda değil (yeni bir çağıran atlayamasın). SEO paketinde neyi
          kapattığı ölçüldü: kurulumda üretilen tek Boost (ONBOARDING kotadan muaf)
          GENERATED kalıyor ve doğrulama her hafta canlı siteyi çekip "Dağıtılamadı
@@ -379,7 +379,7 @@ export async function runWeeklyHeartbeat() {
       /* Pilot/Growth: önce/sonra + hedefler + koçluk içeren haftalık e-posta.
          Asla fırlatmaz (mailer fallback + iç try/catch).
          ⚠️ PLAN KAPISI `otonomPilotEpostasi`NİN İÇİNDE: `PILOT_EMAILS_ENABLED`
-            VARSAYILAN 'true', yani AI ölçümü satın almamış (SEO Danışmanlığı)
+            VARSAYILAN 'true', yani AI ölçümü satın almamış (SEO Paketi)
             müşteriye her hafta "AI görünürlüğünüz / önce-sonra" e-postası
             gidiyordu. Env bayrağı üretenin içinde, plan kararı sarmalayıcıda. */
       await nobetAdimiCalistir(tenant, {

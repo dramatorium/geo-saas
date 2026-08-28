@@ -41,9 +41,9 @@ ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok 
 ## Planlar
 
 - **Deneme** — hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Yapısal sinyal deploy'u yoktur.
-- **SEO Danışmanlığı** — genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
-- **Yapay Zeka Danışmanlığı** — GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
-- **Kurumsal Danışmanlık** — Yapay Zeka Danışmanlığı kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
+- **SEO Paketi** — genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 3 rakip. Yapısal sinyal deploy'u dâhil değildir.
+- **SEO + AI SEO Paketi** — GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
+- **SEO + AI SEO Paketi Pro** — SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
 - **Ajans Ortaklığı** — white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 Güncel tutarlar için: https://www.okamihub.com/#fiyat

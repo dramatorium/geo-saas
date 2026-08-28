@@ -54,8 +54,8 @@ export default function Iade() {
       <Madde baslik="2. Abonelik ve Tahsilat">
         {/* ⚠️⚠️ BURAYA FİYAT YAZMA. Önce "PRO ₺2.990/ay, Ajans ₺9.990/ay"
             yazıyordu; rakamlar `config/plans.js`ten alınmıştı ama SİTEDE
-            GÖRÜNEN fiyatlar bambaşkaydı (Pricing.tsx: SEO Danışmanlığı
-            ₺10.000, Yapay Zeka Danışmanlığı ₺15.000, Kurumsal ₺20.000).
+            GÖRÜNEN fiyatlar bambaşkaydı (Pricing.tsx: SEO Paketi
+            ₺10.000, SEO + AI SEO Paketi ₺15.000, Kurumsal ₺20.000).
             Yani ticari bir taahhüt sayfası, sayfanın kendisiyle çelişen
             rakamlar ilan ediyordu.
             İade politikası tutardan BAĞIMSIZ — hangi plan, ne kadar, fark

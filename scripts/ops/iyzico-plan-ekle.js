@@ -4,8 +4,8 @@
  *
  * ⚠️⚠️ NEDEN VAR, `--kur` NEDEN OLMAZ: `iyzico-plan-kur.js --kur` üç ÜRÜNÜ de
  *    sıfırdan yaratır ve idempotent değildir; tek bir paketin fiyatını
- *    değiştirmek için çalıştırırsan katalogda ikinci bir "SEO Danışmanlığı",
- *    ikinci bir "Kurumsal Danışmanlık" belirir. Bu betik ürüne DOKUNMAZ,
+ *    değiştirmek için çalıştırırsan katalogda ikinci bir "SEO Paketi",
+ *    ikinci bir "SEO + AI SEO Paketi Pro" belirir. Bu betik ürüne DOKUNMAZ,
  *    yalnız var olanın altına plan ekler.
  *
  * ⚠️⚠️ İYZİCO'DA PLAN FİYATI GÜNCELLENEMEZ. Plan güncelleme ucu yalnız ad ve

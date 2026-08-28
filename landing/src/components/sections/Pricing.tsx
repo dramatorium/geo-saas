@@ -114,10 +114,10 @@ const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
    burası sessizce eskiyor. İlk sütun "Ücretsiz" idi, kartla birlikte
    "Deneme" oldu. */
 const SUTUNLAR = [
-  "Deneme",
-  "SEO Danışmanlığı",
-  "Yapay Zeka Danışmanlığı",
-  "Kurumsal Danışmanlık",
+  "Test et",
+  "SEO Paketi",
+  "SEO + AI SEO Paketi",
+  "SEO + AI SEO Paketi Pro",
   "Ajans Ortaklığı",
 ];
 type Hucre = boolean | string;
@@ -327,8 +327,11 @@ export function Pricing() {
             className="inline-flex rounded-full border border-line bg-panel p-1"
           >
             {[
-              { et: "Aylık öde", v: false, ek: `ilk ${AY_INDIRIM_AY} ay %10 indirim` },
-              { et: "Yıllık öde", v: true, ek: "%20 indirim" },
+              /* ⚠️ 2026-08-28 (kullanıcı, sayfa 11): "'Öde' yerine 'Plan' yaz."
+                 Anahtar bir ÖDEME EYLEMİ değil, bir plan seçimi; "öde"
+                 kullanıcıyı henüz seçim yaparken ödemeye çağırıyordu. */
+              { et: "Aylık plan", v: false, ek: `ilk ${AY_INDIRIM_AY} ay %10 indirim` },
+              { et: "Yıllık plan", v: true, ek: "%20 indirim" },
             ].map(({ et, v, ek }) => {
               const secili = yillik === v;
               return (
@@ -394,7 +397,13 @@ export function Pricing() {
               kredi kartı olmayan müşteri banka kartıyla ödeyebiliyor. Kart tipi
               seçimi ödeme adımında (`panel/01-sihirbaz.js`). */}
           <p className="text-sm text-t3">
-            Fiyatlara KDV dahildir · Kredi kartıyla aylık abonelik, banka kartıyla tek çekim
+            {/* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 11). Eskisi
+                "Kredi kartıyla aylık abonelik, banka kartıyla tek çekim" idi;
+                "tek çekim" ne anlama geldiği belirsizdi. Yenisi ödemenin
+                OTOMATİK mi ELDE mi olduğunu söylüyor — müşterinin sorduğu şey bu.
+                ⚠️ İÇERİK AYNI KALDI: kredi kartı yinelenen abonelik, banka
+                   kartı yinelenmeyen. Yalnız anlatım değişti. */}
+            Fiyatlara KDV dahildir. Kredi kartı ile otomatik, banka kartı ile manuel ödeme
           </p>
         </Reveal>
 
@@ -458,7 +467,7 @@ export function Pricing() {
                        olmadan sayfaya göre konumlanıp uçar.
                     ⚠️ İkon sol üstte, rozet sağ üstte; ikisi çakışmıyor.
 
-                    ⚠️ BAŞLIK BLOĞU `min-h` İLE SABİT: "Yapay Zeka Danışmanlığı"
+                    ⚠️ BAŞLIK BLOĞU `min-h` İLE SABİT: "SEO + AI SEO Paketi"
                        iki satır, "Deneme" tek satır. Ölçü olmazsa kısa
                        adlı kartlarda fiyat yukarı kayıyor. Ad değiştirirken
                        en uzun ad iki satırı AŞMAMALI, yoksa aynı hizasızlık
@@ -468,8 +477,24 @@ export function Pricing() {
                     Popüler
                   </span>
                 )}
-                <div className="mt-4 flex min-h-[3.4rem] items-center">
+                {/* ⚠️⚠️ `min-h` ŞART VE DEĞERİ ÖLÇÜLDÜ. Eski `min-h-[3.4rem]`
+                    yalnız BAŞLIK içindi; altına `kitle` satırı girince yetmez
+                    oldu ve kaldırdım — sonuç: kartların CTA'ları hizadan çıktı
+                    (1440px'te ölçüldü, buton üstleri 740/740/788/766/740).
+                    Blok boyları 51/51/99/78/51 px; en yükseği 99, o yüzden
+                    6,25rem (100px).
+                    ⚠️ Kartların eşit BOYU ızgaranın `items-stretch`inden
+                       geliyor ama İÇ HİZA ondan gelmiyor: butonun nerede
+                       başladığını üstündeki blokların toplamı belirliyor.
+                    ⚠️ Yeni bir paket adı eklersen ya da adı uzatırsan bu
+                       değeri YENİDEN ÖLÇ; gözle "yeterli görünüyor" deme. */}
+                <div className="mt-4 flex min-h-[6.25rem] flex-col gap-1">
                   <h3 className="text-h4">{p.ad}</h3>
+                  {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 11): "Paketlerin altına
+                      hangi tür kuruluşlar için uygun olduğunu yazabilirsin
+                      (kobi vs)." Metin `paketler.ts`te, kartla tabloda tek
+                      kaynak olsun diye. */}
+                  <p className="text-mini text-t3">{p.kitle}</p>
                 </div>
 
                 {/* ⚠️ ÜSTÜ ÇİZİLİ LİSTE FİYATI — anahtardaki "%10/%20 indirim"
@@ -685,7 +710,7 @@ export function Pricing() {
                     className="sticky top-0 z-10 bg-bg px-3 py-3 text-center font-semibold text-t1 sm:static sm:bg-transparent sm:whitespace-nowrap"
                   >
                     {/* ⚠️ MOBİLDE `whitespace-nowrap` YOK ve başlık SARIYOR.
-                        Ölçüldü: `nowrap` ile "Yapay Zeka Danışmanlığı" tek
+                        Ölçüldü: `nowrap` ile "SEO + AI SEO Paketi" tek
                         satırda 244px istiyor, sütun 116px — yatay kayarken
                         başlık kendi hücresinden TAŞIP komşunun üstüne
                         biniyordu ve ekranda "...apay Zeka Danışmanlığı" diye
