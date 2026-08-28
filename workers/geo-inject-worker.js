@@ -159,6 +159,23 @@ function esc(value) {
 }
 
 /**
+ * `robots` etiketinin icerigi.
+ *
+ * ⚠️⚠️ SADECE ACIK `false` "noindex/nofollow" URETIR. Alan hic gelmemisse
+ *    (eski bir manifest, kismi bir govde) dogru okuma "dizine acik"tir;
+ *    `deger ? 'index' : 'noindex'` yazmak eksik bir alan yuzunden musterinin
+ *    sayfasini SESSIZCE dizin disi birakirdi. Iki yonlu hatanin maliyeti esit
+ *    degil: yanlislikla noindex basmak trafigi sifirlar.
+ *    `normalizeSeo` bu iki alani zaten her zaman boolean birakiyor, yani
+ *    normal yolda iki yazim ayni sonucu verir; fark yalnizca bozuk girdide.
+ */
+function robotsIcerigi(seo) {
+  const index = seo?.robotsIndex === false ? 'noindex' : 'index';
+  const follow = seo?.robotsFollow === false ? 'nofollow' : 'follow';
+  return `${index}, ${follow}`;
+}
+
+/**
  * Studio SEO alanlarını sayfaya uygular.
  *
  * ⚠️⚠️ VAR OLAN ETİKET DEĞİŞTİRİLİR, İKİNCİSİ EKLENMEZ. İki `<title>` ya da iki
@@ -178,13 +195,22 @@ function applyPageSeo(rewriter, seo) {
      `onEndTag`te yeni etiket basmak yetmez: origin sayfasinin kendi
      `<meta name="robots">` etiketi oldugu gibi kaliyor ve sayfada IKI TANE
      robots etiketi olusuyordu. Diger alanlarda zaten "gordugunu guncelle,
-     gormedigini bir kez ekle" kalibi var; robots atlanmisti. */
-  if (seo.robotsIndex === false || seo.robotsFollow === false) {
-    const robotsDegeri = `${seo.robotsIndex === false ? 'noindex' : 'index'}, ${seo.robotsFollow === false ? 'nofollow' : 'follow'}`;
-    rewriter.on('meta[name="robots"]', {
-      element(el) { seen.robots = true; el.setAttribute('content', robotsDegeri); },
-    });
-  }
+     gormedigini bir kez ekle" kalibi var; robots atlanmisti.
+     ⚠️⚠️ KOSUL KALDIRILDI (08-28 duzeltmesi). Etiket eskiden YALNIZ `noindex`
+        ya da `nofollow` istendiginde yaziliyordu. "Dizine alinsin" (varsayilan)
+        durumunda origin sayfasinin KENDI `noindex` etiketine hic
+        dokunulmuyordu: musterinin temasindan/staging'inden kalma bir
+        `noindex` varsa panel "dagitildi" diyor, sayfa HALA dizin disi
+        kaliyordu. Ustelik `liveVerifier` canli sayfadan `robotsIndex` okuyup
+        her turda kalici `mismatch` yaziyordu, yani sistem kendi ciktisini
+        dogrulayamiyordu. Manuel export (`manualConnector.buildMetaBlock`) ve
+        WP eklentisi bu etiketi KOSULSUZ basiyor; ayni urun vaadinin hedefe
+        gore farkli sonuc vermesi 08-17'de zaten bir kez isirmisti (o turda
+        etiketin ADI duzeltilmis, KOSULU duzeltilmemisti). */
+  const robotsDegeri = robotsIcerigi(seo);
+  rewriter.on('meta[name="robots"]', {
+    element(el) { seen.robots = true; el.setAttribute('content', robotsDegeri); },
+  });
   if (seo.metaDescription) {
     rewriter.on('meta[name="description"]', {
       element(el) { seen.description = true; el.setAttribute('content', seo.metaDescription); },
@@ -240,10 +266,13 @@ function applyPageSeo(rewriter, seo) {
            ⚠️ Ayrıca `liveVerifier` canlı sayfadan `meta[name="robots"]` okuyor
               ve `robotsIndex` her zaman karşılaştırılıyor (normalizeSeo bu alanı
               hiç null bırakmıyor). Yanlış adla basıldığı sürece EDGE dağıtımları
-              kalıcı olarak `robotsIndex: mismatch` raporluyordu. */
-        if ((seo.robotsIndex === false || seo.robotsFollow === false) && !seen.robots) {
-          const robots = `${seo.robotsIndex === false ? 'noindex' : 'index'}, ${seo.robotsFollow === false ? 'nofollow' : 'follow'}`;
-          parts.push(`<meta name="robots" content="${esc(robots)}">`);
+              kalıcı olarak `robotsIndex: mismatch` raporluyordu.
+           ⚠️⚠️ KOSUL KALDIRILDI (08-28): "index, follow" da BASILIYOR, cunku
+              sessiz kalmak origin'in kendi `noindex` etiketini oldugu gibi
+              birakmak demekti (bkz. yukaridaki uzun not). Diger alanlarla ayni
+              kalip: gordugunu guncelle, gormedigini bir kez ekle. */
+        if (!seen.robots) {
+          parts.push(`<meta name="robots" content="${esc(robotsIcerigi(seo))}">`);
         }
 
         if (seo.schemaJson) {

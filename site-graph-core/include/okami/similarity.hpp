@@ -29,6 +29,15 @@ inline constexpr std::size_t kMinSharedQueries = 1;
 /// İç bağlantı fırsatı için asgari konu benzerliği.
 inline constexpr double kMinLinkSimilarity = 0.25;
 
+/* ⚠️⚠️ CANNIBALIZATION ÇIKTI TAVANI (08-28). Bu arama da çift bazlı, yani
+   en kötü hâlde n^2 aday üretir; tavansız biriktirmek `kMaxPages` ölçeğinde
+   gigabaytlara çıkıyordu (ölçüldü). Tavan `kMaxLinkOpportunities` ile aynı
+   büyüklükte tutuldu: iki liste de aynı ekranda, aynı amaçla okunuyor.
+   ⚠️ Tavana takılan koşu SESSİZ KALMIYOR: motor çıktısında
+      `metrics.cannibalizationTruncated` var. Bu depoda sessiz kesme ölçülmüş
+      bir hata sınıfı ("yanlış" değil, "yanlış olduğu görünmez"). */
+inline constexpr std::size_t kMaxCannibalizationCandidates = 500u;
+
 struct DocumentFingerprint {
   std::string documentId;
   std::uint64_t simhash = 0;
@@ -66,16 +75,22 @@ struct InternalLinkOpportunity {
 /// Yakın kopya kümeleri (birleşim-bul ile geçişli kapanış).
 std::vector<SimilarityCluster> findDuplicateClusters(const std::vector<DocumentFingerprint>& docs);
 
-/// Aynı sorguyu hedefleyen benzer sayfalar.
+/* ⚠️ `totalFound` = tavan uygulanmadan ÖNCE eşiği geçen aday sayısı. Çağıran
+   bunu "kesildi mi" sorusunu yanıtlamak için kullanıyor; nullptr geçilebilir. */
+
+/// Aynı sorguyu hedefleyen benzer sayfalar (en fazla `maxResults` kayıt).
 std::vector<CannibalizationCandidate> findCannibalization(
     const std::vector<DocumentFingerprint>& docs,
-    const std::vector<double>& pageRank);
+    const std::vector<double>& pageRank,
+    std::size_t maxResults = kMaxCannibalizationCandidates,
+    std::size_t* totalFound = nullptr);
 
 /// İç bağlantı fırsatları: konu olarak yakın ama HENÜZ BAĞLI OLMAYAN çiftler.
 std::vector<InternalLinkOpportunity> findLinkOpportunities(
     const std::vector<DocumentFingerprint>& docs,
     const std::vector<std::vector<std::size_t>>& existingLinks,
     const std::vector<double>& pageRank,
-    std::size_t maxResults);
+    std::size_t maxResults,
+    std::size_t* totalFound = nullptr);
 
 }  // namespace okami

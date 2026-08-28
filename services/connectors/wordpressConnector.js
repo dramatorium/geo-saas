@@ -24,6 +24,8 @@ import axios from 'axios';
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { decryptSecret } from '../crypto/secretBox.js';
+import logger from '../logger.js';
+import { extractLinks } from '../seo/technicalCrawl.js';
 import { assertPublicHttpUrl, assertRedirectAllowed, safeHttpAgents, FETCH_LIMITS } from '../ssrfGuard.js';
 import { normalizeSeo } from '../studio/seoShape.js';
 import { FAILURE_REASONS } from './contract.js';
@@ -33,6 +35,26 @@ export const CONNECTOR_VERSION = '2.0.0';
 const REST_TIMEOUT_MS = 15_000;
 const USER_AGENT = 'OkamiConnector/2.0';
 const MAX_DISCOVER_PER_TYPE = 100;
+
+/* ⚠️⚠️ İÇ BAĞLANTI KEŞFİ (08-28). `connectorMetadata.internalLinks` alanını
+   ÜRETİMDE HİÇBİR ŞEY YAZMIYORDU; yalnız testler dolduruyordu. Sonucu site
+   grafiği ödüyordu: her müşteride, her koşuda edges=0 çıkıyor ve bütün sayfalar
+   "yetim" + "çıkışsız" ilan ediliyordu (ölçüldü: 6 sayfa, edges=0, orphan 5,
+   deadEnd 6). Yani para ödeyen müşteriye kendi sitesi hakkında uydurma bir
+   teşhis gösterilip olmayan bir iş yaptırılıyordu.
+   ⚠️ AYRIŞTIRICI TEKRAR YAZILMADI: `services/seo/technicalCrawl.js`
+      `extractLinks` zaten bu işi yapıyor (aynı host = iç, tekilleştirilmiş,
+      `mailto:`/`tel:`/`#` atlanıyor). İkinci bir ayrıştırıcı iki farklı "iç
+      bağlantı" tanımı üretirdi. */
+
+/** Doküman başına saklanacak en fazla iç bağlantı (connectorMetadata şişmesin). */
+export const MAX_INTERNAL_LINKS_PER_DOCUMENT = 200;
+
+/* ⚠️ Bağlantı turu BEST-EFFORT ve AYRI istek: keşif isteğine `content` eklemek
+   yanıtı 100 yazıda megabaytlara çıkarır ve `JSON_API` tavanına takılıp
+   keşfin TAMAMINI düşürürdü. Bu tur patlarsa keşif ayakta kalır, yalnız
+   bağlantı verisi gelmez (ve site grafiği o zaman bulgu üretmez). */
+const LINK_DISCOVERY_TIMEOUT_MS = 8_000;
 
 /**
  * Diğer SEO eklentilerinin KAMUYA AÇIK wordpress.org dizin slug"ları.
@@ -63,15 +85,21 @@ function authHeader(username, applicationPassword) {
   return `Basic ${token}`;
 }
 
-/** SSRF"e karşı sertleştirilmiş istek (mevcut katmanın aynısı). */
-async function safeRequest(method, rawUrl, { body, headers = {} } = {}) {
+/**
+ * SSRF"e karşı sertleştirilmiş istek (mevcut katmanın aynısı).
+ *
+ * ⚠️ `maxBytes` ve `timeoutMs` VARSAYILANLARI DEĞİŞMEDİ: yalnız gövde taşıyan
+ *    (içerik) turu daha yüksek tavan ve daha kısa süreyle çağırabilsin diye
+ *    parametreleştirildi. Sınırsız çağrı YOK, her yol bir tavanla gidiyor.
+ */
+async function safeRequest(method, rawUrl, { body, headers = {}, maxBytes = FETCH_LIMITS.JSON_API, timeoutMs = REST_TIMEOUT_MS } = {}) {
   const url = await assertPublicHttpUrl(rawUrl);
   const { httpAgent, httpsAgent } = safeHttpAgents();
   return axios({
     method,
     url,
     ...(body !== undefined ? { data: body } : {}),
-    timeout: REST_TIMEOUT_MS,
+    timeout: timeoutMs,
     /* ⚠️⚠️ YANIT BOYUTU TAVANI (08-17 hata düzeltmesi). axios varsayılanı
        `maxContentLength: -1`, yani SINIRSIZ. Tenant `wpConnection.siteUrl`ünü
        kendi sunucusuna ayarlayıp bitmeyen bir gövde akıtırsa (chunked) 15
@@ -80,8 +108,8 @@ async function safeRequest(method, rawUrl, { body, headers = {} } = {}) {
        Bu, `services/ssrfGuard.js` içinde uzun uzun belgelenmiş ve düzeltilmiş
        hatanın AYNISI: `safeRequest`, `safeGet`i kullanmayan YENİ bir fetch yolu
        açtığı için o düzeltmenin dışında kalmıştı. */
-    maxContentLength: FETCH_LIMITS.JSON_API,
-    maxBodyLength: FETCH_LIMITS.JSON_API,
+    maxContentLength: maxBytes,
+    maxBodyLength: maxBytes,
     /* ⚠️⚠️ YÖNLENDİRME KAPALI (08-17). `assertRedirectAllowed` yalnız protokolü
        ve özel ağ biçimini denetliyor, ORİJİN HOST'a eşitlik aramıyordu.
        `follow-redirects` çapraz host yönlendirmede yalnız Authorization, Cookie
@@ -120,6 +148,68 @@ function wpError(response) {
   return typeof message === 'string' ? message.slice(0, 300) : `HTTP ${response?.status || 0}`;
 }
 
+/**
+ * Bir HTML gövdesinden İÇ bağlantıları çıkarır.
+ *
+ * @param {string} html Yazı gövdesi (rendered ya da raw).
+ * @param {string} baseUrl Yazının kendi adresi; göreli adresler buna göre çözülür.
+ */
+export function icBaglantilariCikar(html, baseUrl) {
+  if (!html || !baseUrl) return [];
+  try {
+    // ⚠️ TEK AYRIŞTIRICI: `technicalCrawl.extractLinks`. "İç bağlantı" tanımı
+    //    ürünün tamamında aynı olmalı; ikinci bir uygulama zamanla ayrışır.
+    const { internal } = extractLinks(html, baseUrl);
+    return internal.slice(0, MAX_INTERNAL_LINKS_PER_DOCUMENT);
+  } catch (err) {
+    // Bozuk gövde keşfi düşürmez; bağlantı verisi gelmez, o kadar.
+    logger.warn('[wp-connector] iç bağlantı ayrıştırılamadı', { message: err?.message });
+    return [];
+  }
+}
+
+/**
+ * Bir yazı tipi için `externalDocumentId -> iç bağlantılar` haritası.
+ *
+ * ⚠️ ASLA FIRLATMAZ ve keşfi bloke etmez: hata hâlinde boş harita döner.
+ *    Boş harita "bağlantı yok" DEĞİL "bakamadık" demek; site grafiği tarafında
+ *    `linkDataAvailable` bayrağı bu ikisini ayırıyor ve veri yokken bulgu
+ *    üretilmiyor.
+ * ⚠️ SAĞLAYICI HATASI YUTULMUYOR: WordPress'in kendi durum kodu ve mesajı
+ *    loglanıyor, yoksa "grafik neden boş" sorusu yanlış katmanda aranır.
+ */
+async function icBaglantiHaritasi({ connection, password, postType, requestFn }) {
+  const harita = new Map();
+  try {
+    const response = await requestFn(
+      'GET',
+      restUrl(connection.siteUrl, `wp/v2/${postType}?per_page=${MAX_DISCOVER_PER_TYPE}&status=publish&_fields=id,link,content`),
+      {
+        headers: { Authorization: authHeader(connection.username, password) },
+        // Gövde taşıyor: JSON_API tavanı (256 KB) 100 yazıya yetmez.
+        maxBytes: FETCH_LIMITS.PAGE_HTML,
+        timeoutMs: LINK_DISCOVERY_TIMEOUT_MS,
+      }
+    );
+    if (response.status !== 200 || !Array.isArray(response.data)) {
+      logger.warn('[wp-connector] iç bağlantı turu reddedildi', {
+        postType,
+        status: response?.status || 0,
+        detail: wpError(response),
+      });
+      return harita;
+    }
+    for (const item of response.data) {
+      if (!item?.link || item?.id === undefined) continue;
+      const html = item?.content?.rendered ?? item?.content?.raw ?? '';
+      harita.set(String(item.id), icBaglantilariCikar(html, item.link));
+    }
+  } catch (err) {
+    logger.warn('[wp-connector] iç bağlantı turu başarısız', { postType, message: err?.message });
+  }
+  return harita;
+}
+
 export const wordpressConnector = {
   connectorType: 'WORDPRESS',
   version: CONNECTOR_VERSION,
@@ -152,8 +242,23 @@ export const wordpressConnector = {
       );
       if (response.status !== 200 || !Array.isArray(response.data)) continue;
 
+      /* ⚠️⚠️ İÇ BAĞLANTILAR AYRI VE BEST-EFFORT BİR TURDA (08-28). Bu tur
+         olmadan `connectorMetadata.internalLinks` üretimde HİÇ yazılmıyordu ve
+         site grafiği her sayfayı "yetim" ilan ediyordu. Keşif isteğine
+         `content` eklemek daha ucuz görünüyor ama yanıtı megabaytlara çıkarıp
+         `JSON_API` tavanına takıyor ve keşfin TAMAMINI düşürüyordu; bu yüzden
+         ayrı istek, daha yüksek tavan, daha kısa süre.
+         ⚠️ Tur başarısızsa `internalLinks` HİÇ yazılmıyor (boş dizi de değil):
+            "bağlantı yok" ile "bakamadık" farklı cümleler.
+         ⚠️ Bilinen sınır: `upsertDocument` `connectorMetadata`yı BÜTÜN olarak
+            değiştiriyor, yani başarısız bir tur önceki koşudan kalan bağlantı
+            verisini siler. Sonraki başarılı tur geri yazar; aradaki koşularda
+            grafik bulgu üretmez (yanlış bulgu üretmektense üretmemek). */
+      const baglantilar = await icBaglantiHaritasi({ connection, password, postType, requestFn });
+
       for (const item of response.data) {
         if (!item?.link) continue;
+        const icBaglantilar = baglantilar.get(String(item.id));
         documents.push({
           canonicalUrl: item.link,
           title: typeof item?.title?.rendered === 'string' ? item.title.rendered : null,
@@ -162,7 +267,11 @@ export const wordpressConnector = {
           // ⚠️ WordPress kimliği STRING olarak, nullable bir adapter alanında.
           externalDocumentId: String(item.id),
           externalSiteId: connection.siteUrl,
-          connectorMetadata: { postType: item.type || postType, modified: item.modified || null },
+          connectorMetadata: {
+            postType: item.type || postType,
+            modified: item.modified || null,
+            ...(icBaglantilar ? { internalLinks: icBaglantilar } : {}),
+          },
         });
       }
     }
@@ -184,6 +293,9 @@ export const wordpressConnector = {
     );
     if (response.status !== 200) return { ok: false, reason: FAILURE_REASONS.TARGET_NOT_FOUND, detail: wpError(response) };
 
+    const bodyHtml = response.data?.content?.raw ?? response.data?.content?.rendered ?? null;
+    const link = response.data?.link ?? document.canonicalUrl ?? null;
+
     return {
       ok: true,
       document: {
@@ -191,7 +303,13 @@ export const wordpressConnector = {
         title: response.data?.title?.raw ?? response.data?.title?.rendered ?? null,
         bodyHtml: response.data?.content?.raw ?? null,
         status: response.data?.status ?? null,
-        link: response.data?.link ?? null,
+        link,
+        /* ⚠️ Gövde ZATEN elde: iç bağlantıları burada çıkarmak ek istek
+           GEREKTİRMİYOR. Bu yol bugün hiçbir üretim çağrısı taşımıyor
+           (`fetchDocument` çağıran yok), yani asıl düzeltme `discoverDocuments`
+           turunda; buradaki alan sözleşmeyi tek şekilde tutuyor ki ilk çağıran
+           bağlandığında ikinci bir yol yazılmasın. */
+        connectorMetadata: { internalLinks: icBaglantilariCikar(bodyHtml, link) },
       },
     };
   },

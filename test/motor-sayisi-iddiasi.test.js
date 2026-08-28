@@ -130,6 +130,68 @@ for (const dosya of ['public/llms.txt', 'public/llms-full.txt']) {
   });
 }
 
+/* ⚠️⚠️ SATIŞ MATERYALİ DE BİR İDDİADIR (08-28). `outreach/ajans-one-pager.md`
+   "6 motorda ölçüm" diyordu ve iki motoru (Google AI Mode, Grok) hiç saymıyordu;
+   dosya bugüne kadar HİÇBİR nöbetçinin kapsamında değildi. Bu metin ajanslara
+   PDF olarak gidiyor, yani yanlış sayı panelde olduğundan daha pahalı: yazılı
+   bir vaat oluyor. Motor listesi de İSİM üzerinden denetleniyor, çünkü sekiz
+   satırlık ama yanlış isimli bir liste yalnız sayı bakan bir testi geçerdi. */
+test('⚠️⚠️ OUTREACH materyalinin motor sayısı ve LİSTESİ kayıtla AYNI', () => {
+  const beklenen = ALL_ENGINES.length;
+  const sayilar = { iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
+  const hatalar = [];
+
+  const gez = (dizin) => {
+    for (const ad of readdirSync(path.join(root, dizin), { withFileTypes: true })) {
+      const yol = `${dizin}/${ad.name}`;
+      if (ad.isDirectory()) { gez(yol); continue; }
+      if (!/\.(md|txt)$/i.test(ad.name)) continue;
+      const metin = oku(yol);
+
+      for (const m of metin.matchAll(/(\d+)\s*(AI\s*)?motor/gi)) {
+        if (Number(m[1]) !== beklenen) hatalar.push(`${yol}: "${m[0]}"`);
+      }
+      for (const m of metin.matchAll(/(iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)\s+(AI\s*)?motor/gi)) {
+        if (sayilar[m[1].toLocaleLowerCase('tr')] !== beklenen) hatalar.push(`${yol}: "${m[0]}"`);
+      }
+
+      /* Sayı doğru olup liste eksik kalabilir: motor ADLARI da aranıyor, ama
+         yalnız motor sayısını İDDİA EDEN dosyalarda (her outreach notu motor
+         listelemek zorunda değil). */
+      const sayiIddiasi = /(\d+|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)\s*(AI\s*)?motor/i.test(metin);
+      if (!sayiIddiasi) continue;
+      for (const e of ALL_ENGINES) {
+        const iz = e.label.replace(/\s*\(.*$/, '');
+        if (!metin.includes(iz)) hatalar.push(`${yol}: "${iz}" motoru listede yok`);
+      }
+    }
+  };
+  gez('outreach');
+
+  assert.deepEqual(hatalar, [],
+    `motor kaydı ${beklenen} motor tanımlıyor, outreach materyali başka şey söylüyor:\n  ` + hatalar.join('\n  '));
+});
+
+/* ⚠️ Yasaklı sözcük ürün konumlandırmasının MERKEZİNDEYDİ: one-pager'ın başlığı
+   ve tablo satırı bu kelimeyle yazılmıştı. Kullanıcının açık kuralı: ne panelde
+   ne de dilimizde geçmeyecek, yerine ölçüm/sonuç/doğrulama. */
+test('⚠️ OUTREACH materyalinde yasaklı sözcük yok (ölçüm/sonuç/doğrulama)', () => {
+  /* ⚠️ Yasaklı sözcük aşağıdaki kalıpta GEÇMEK ZORUNDA (nöbetçi neyi aradığını
+     yazmadan arayamaz). Tarama yalnız `outreach/` altını geziyor, yani bu dosya
+     kendi kalıbını bulgu sanmıyor. Aynı tuzak bu depoda üç kez ısırdı. */
+  const hatalar = [];
+  const gez = (dizin) => {
+    for (const ad of readdirSync(path.join(root, dizin), { withFileTypes: true })) {
+      const yol = `${dizin}/${ad.name}`;
+      if (ad.isDirectory()) { gez(yol); continue; }
+      if (!/\.(md|txt)$/i.test(ad.name)) continue;
+      for (const m of oku(yol).matchAll(/kanıt\w*|proof/gi)) hatalar.push(`${yol}: "${m[0]}"`);
+    }
+  };
+  gez('outreach');
+  assert.deepEqual(hatalar, [], 'yasaklı sözcük satış materyalinde:\n  ' + hatalar.join('\n  '));
+});
+
 test('⚠️⚠️ LANDING MOTOR ŞERİDİNDE KAYITTAKİ KADAR LOGO VAR', () => {
   /* ⚠️⚠️ SAYIYI DENETLEYEN TEST VARDI, LİSTEYİ DENETLEYEN YOKTU ve kaçak tam
      oradan geçti: 2026-08-28'de `EngineLogos.tsx` ALTI logo taşıyordu (ChatGPT,

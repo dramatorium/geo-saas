@@ -83,7 +83,19 @@ export async function buildSnapshot({ tenantId, textProvider = null, previousSna
       text = new TextDecoder('utf-8', { fatal: false }).decode(kesik).replace(/\uFFFD+$/, '');
     }
 
-    // İç bağlantılar connectorMetadata içinden geliyor (connector keşfi doldurur).
+    /* İç bağlantılar `connectorMetadata.internalLinks` içinden geliyor.
+       ⚠️⚠️ 08-28'e kadar BU ALANI ÜRETİMDE HİÇBİR ŞEY YAZMIYORDU (tek yazıcı
+          `wordpressConnector.discoverDocuments` idi ve yalnız
+          `{postType, modified}` yazıyordu; alanı dolduran tek yer testlerdi).
+          Yani bu döngü her müşteride, her koşuda boş dönüyor, motor edges=0
+          görüyor ve BÜTÜN sayfalar "yetim" + "çıkışsız" ilan ediliyordu.
+          Ölçüldü (derlenmiş motor): 6 sayfa, edges=0, orphanCount=5,
+          deadEndCount=6, clickDepth kök dışında hep null.
+          İki ucu birden düzeltildi: connector artık bağlantıları çıkarıyor
+          (aynı ayrıştırıcı: `technicalCrawl.extractLinks`) ve aşağıdaki
+          `linkDataAvailable` kapısı veri gerçekten yokken bulgu ürettirmiyor.
+       ⚠️ Bağlantı verisi olmayan kaynaklar HÂLÂ VAR (elle eklenen sayfa,
+          sitemap keşfi, EDGE/manuel connector), o yüzden kapı kalıcı. */
     const rawLinks = Array.isArray(doc.connectorMetadata?.internalLinks)
       ? doc.connectorMetadata.internalLinks
       : [];
@@ -121,6 +133,22 @@ export async function buildSnapshot({ tenantId, textProvider = null, previousSna
     rootDocumentIds,
     pages,
   };
+}
+
+/**
+ * Bu snapshot'ta GERÇEK iç bağlantı verisi var mı.
+ *
+ * ⚠️⚠️ "SIFIR BAĞLANTI" İLE "BAĞLANTIYA BAKMADIK" AYNI ŞEY DEĞİL. Grafiğin
+ *    hiç kenarı yoksa motor matematiksel olarak doğru bir cevap veriyor
+ *    ("her sayfa yetim") ama ÜRÜN olarak bu cevap yanlış: kullanıcının
+ *    sitesinde bağlantı vardır, biz toplamamışızdır. Bu ayrımı yapmadan
+ *    üretilen her bulgu uydurma bir teşhis olur.
+ * ⚠️ Tek sayfalık bir sitede de `false` döner; o hâlde de bulgu üretmemek
+ *    doğru davranış (tek sayfaya "yetim" demek anlamsız).
+ */
+export function baglantiVerisiVar(snapshot) {
+  const pages = Array.isArray(snapshot?.pages) ? snapshot.pages : [];
+  return pages.some((page) => Array.isArray(page?.outgoingInternalLinks) && page.outgoingInternalLinks.length > 0);
 }
 
 /**
@@ -231,7 +259,30 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
   }
 
   const result = outcome.result;
-  const findings = buildFindings(result, kesildi);
+  const linkDataAvailable = baglantiVerisiVar(snapshot);
+  const findings = buildFindings(result, kesildi, { linkDataAvailable });
+
+  /* ⚠️⚠️ BAĞLANTI VERİSİ YOKKEN GRAFİK SAYILARI METRİĞE DE YAZILMIYOR
+     (08-28 düzeltmesi). Panel `metrics.orphanCount` / `deadEndCount` alanlarını
+     doğrudan basıyor ("N yetim · M çıkışsız"). Bulguları susturup metriği
+     olduğu gibi bırakmak, aynı uydurma teşhisi başka bir satırda göstermek
+     olurdu. Alanlar SİLİNMİYOR, `null` yazılıyor: "ölçemedik" ile "sıfır"
+     farklı cümleler ve bu deponun her yerinde bu ayrım korunuyor.
+     ⚠️ `edgeCount` ve `pageCount` KALIYOR: ikisi de ölçülen gerçek değerler
+        (edges gerçekten 0, çünkü elimizde bağlantı verisi yok). */
+  const grafikMetrikleri = linkDataAvailable
+    ? {
+      clickDepths: result.clickDepths,
+      orphanDocumentIds: result.orphanDocumentIds,
+      deadEndDocumentIds: result.deadEndDocumentIds,
+    }
+    : {
+      clickDepths: null,
+      orphanDocumentIds: null,
+      deadEndDocumentIds: null,
+      orphanCount: null,
+      deadEndCount: null,
+    };
 
   await prisma.analysisRun.updateMany({
     where: { id: run.id, tenantId },
@@ -243,11 +294,17 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
       findings: findings.length ? findings : Prisma.DbNull,
       metrics: {
         ...result.metrics,
+        ...grafikMetrikleri,
+        /* ⚠️ Bayrak METRİKTE: panel, rapor ve denetim aynı koşuya bakıp
+           "bu koşuda bağlantı verisi var mıydı" sorusunu yanıtlayabilsin. */
+        linkDataAvailable,
+        /* ⚠️ KAPSAM DA YAZILIYOR: bağlantılar sayfa GÖVDESİNDEN çıkarılıyor,
+           menü/footer (tema) bağlantıları bu ölçüme girmiyor. Kapsamı
+           yazmayan bir metrik, ileride "hiçbir yerden bağlantı yok" diye
+           genişletilmeye açık kalırdı. */
+        linkDataScope: 'page_body',
         documentFingerprints: result.documentFingerprints,
         pageRanks: result.pageRanks,
-        clickDepths: result.clickDepths,
-        orphanDocumentIds: result.orphanDocumentIds,
-        deadEndDocumentIds: result.deadEndDocumentIds,
         similarityClusters: result.similarityClusters,
         cannibalizationCandidates: result.cannibalizationCandidates,
         internalLinkOpportunities: result.internalLinkOpportunities,
@@ -279,8 +336,10 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
  *
  * @param {object} result Motor çıktısı.
  * @param {boolean} [kesildi] Snapshot `MAX_SNAPSHOT_PAGES` sınırında kesildi mi.
+ * @param {object} [opts]
+ * @param {boolean} [opts.linkDataAvailable] Snapshot"ta gerçek iç bağlantı var mıydı.
  */
-export function buildFindings(result, kesildi = false) {
+export function buildFindings(result, kesildi = false, { linkDataAvailable = true } = {}) {
   const findings = [];
   const orphans = Array.isArray(result?.orphanDocumentIds) ? result.orphanDocumentIds : [];
   const deadEnds = Array.isArray(result?.deadEndDocumentIds) ? result.deadEndDocumentIds : [];
@@ -300,20 +359,46 @@ export function buildFindings(result, kesildi = false) {
      ⚠️ Kopya kümeleri ve cannibalization kesmeden ETKİLENMİYOR (ikisi de sayfa
         çiftleri üzerinde çalışıyor, grafiğin tamamına bağlı değil), o yüzden
         onlar üretilmeye devam ediyor. */
-  if (orphans.length && !kesildi) {
+
+  /* ⚠️⚠️ BAĞLANTI VERİSİ YOKSA YETİM/ÇIKMAZ BULGUSU DA YOK (08-28 düzeltmesi).
+     `connectorMetadata.internalLinks` üretimde hiç doldurulmadığı sürece motor
+     her koşuda edges=0 görüyor ve MATEMATİKSEL OLARAK DOĞRU ama ÜRÜN OLARAK
+     YANLIŞ bir cevap veriyordu: "bütün sayfalarınız yetim". Para ödeyen
+     müşteriye kendi sitesi hakkında uydurma teşhis göstermek ve olmayan bir iş
+     yaptırmak, bu ürünün "veri yoksa basma" ilkesinin tam karşıtı.
+     ⚠️ Sessizce gizlemiyoruz: durumu AÇIKÇA söyleyen bir bilgi bulgusu
+        üretiliyor ve `metrics.linkDataAvailable` yazılıyor. */
+  if (!linkDataAvailable) {
+    findings.push({
+      code: 'GRAPH_LINK_DATA_MISSING',
+      severity: 'info',
+      message: 'Sayfalarınızın iç bağlantı verisi toplanamadı; bu koşuda yetim/çıkmaz sayfa analizi YAPILMADI.',
+      suggestion: 'WordPress bağlantınızı kontrol edip keşfi yeniden çalıştırın; bağlantı verisi geldiğinde bu analiz otomatik açılır.',
+    });
+  }
+
+  /* ⚠️⚠️ İDDİA ÖLÇTÜĞÜMÜZ ŞEYLE SINIRLI (08-28). Bağlantılar sayfa GÖVDESİNDEN
+     çıkarılıyor; WordPress'te menü, kenar çubuğu ve footer bağlantıları
+     `post_content` içinde DEĞİL, temada durur. "Sitenizin hiçbir yerinden
+     bağlantı verilmemiş" cümlesi bu yüzden ölçemediğimiz bir şeyi iddia
+     ediyordu: ana menüde duran bir sayfa da yetim görünür. Cümle daraltıldı,
+     kapsam `metrics.linkDataScope` ile ayrıca yazılıyor.
+     ⚠️ Bulgu yine değerli: GEO/SEO tarafında ağırlık taşıyan şey bağlam içi
+        (gövde) bağlantısıdır, menü bağlantısı değil. */
+  if (orphans.length && !kesildi && linkDataAvailable) {
     findings.push({
       code: 'GRAPH_ORPHAN_PAGES',
       severity: 'warning',
-      message: `${orphans.length} sayfaya sitenizin hiçbir yerinden iç bağlantı verilmemiş.`,
-      suggestion: 'İlgili sayfalardan bu sayfalara bağlantı ekleyin.',
+      message: `${orphans.length} sayfaya, diğer sayfaların METİN İÇİNDEN hiç bağlantı verilmemiş (menü ve footer bağlantıları bu ölçüme dahil değil).`,
+      suggestion: 'İlgili sayfaların metnine bu sayfalara bağlam içi bağlantı ekleyin.',
       documentIds: orphans.slice(0, 50),
     });
   }
-  if (deadEnds.length && !kesildi) {
+  if (deadEnds.length && !kesildi && linkDataAvailable) {
     findings.push({
       code: 'GRAPH_DEAD_ENDS',
       severity: 'info',
-      message: `${deadEnds.length} sayfadan başka hiçbir sayfaya bağlantı yok.`,
+      message: `${deadEnds.length} sayfanın METNİNDE başka bir sayfaya bağlantı yok (menü ve footer dahil değil).`,
       suggestion: 'Okuyucuyu bir sonraki adıma taşıyacak bağlantılar ekleyin.',
       documentIds: deadEnds.slice(0, 50),
     });
@@ -344,6 +429,7 @@ export default {
   SITE_GRAPH_ENGINE,
   MAX_SNAPSHOT_PAGES,
   buildSnapshot,
+  baglantiVerisiVar,
   normalizeForEngine,
   runSiteGraphAnalysis,
   buildFindings,

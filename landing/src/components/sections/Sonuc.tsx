@@ -412,7 +412,24 @@ export function PanelSonuc() {
      (stiffness 52); sönümü de ona bağlayınca hızlı kaydırmada sahne geride
      kalıyor ve çoktan geçilmiş bir bölümün ilerleme rayı ekranda asılı
      görünüyordu. Sönüm gecikmemeli: sahne gittiyse gitmiş olmalı. */
-  const sahneOpak = useTransform(cikisHam, [0, 0.4], [1, 0]);
+  /* ⚠️⚠️ SÖNÜM 0'DA DEĞİL 0,3'TE BAŞLIYOR (2026-08-28, ÖLÇÜLDÜ). Kamera
+     sıkıştırması kaldırılınca kamera beşinci durağa tam kabın dibinde varır
+     oldu ve sönüm de orada başlıyordu: turun VARDIĞI kare, yani bütün turun
+     kurduğu son kare, en kısa görünen kare oluyordu.
+     ÖLÇÜLDÜ (yerel derleme, 1440x900, 60px adımlarla örnekleme):
+       durak 1-4 -> her biri ~480px tam opaklıkta
+       durak 5   -> 120px
+     ⚠️ ÇÖZÜM KAMERAYI YENİDEN SIKIŞTIRMAK DEĞİL. Sıkıştırma turu hızlandırıyor
+        ve sinematik tempo iki kez açıkça istendi; eski kod tempoyu korumak için
+        kabı 340vh'den 440vh'ye çıkarmak zorunda kalmıştı. Sönümü geciktirmek
+        aynı sonucu kabı büyütmeden veriyor: tur ne hızlanıyor ne uzuyor.
+     ⚠️ SÖNÜM YİNE GECİKMEMELİ, yalnız BAŞLAMASI geç: aralık 0,3-0,7, yani
+        çıkışın ilk üçte biri beşinci durağa ayrıldı, sönümün kendisi hâlâ
+        çıkış bitmeden tamamlanıyor. Bu satırın üstündeki not geçerli: sahne
+        gittiyse gitmiş olmalı, ekranda "dolu ama boş" bir kare kalmamalı.
+     ⚠️ Bu sayı kabın boyuna (`lg:h-[340vh]`) BAĞLI. Kabı değiştiren burayı da
+        ÖLÇMELİ; nöbetçi ikisini birlikte kolluyor. */
+  const sahneOpak = useTransform(cikisHam, [0.3, 0.7], [1, 0]);
 
   /* ⚠️⚠️ DİP MASKESİ VE KAMERA SIKIŞTIRMASI KALDIRILDI (2026-08-28).
      İkisi de TEK BİR VARSAYIMA dayanıyordu: `#fark` (Odak) bu sahnenin çıkış

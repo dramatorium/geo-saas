@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { isPrivateIp, resolvePublicAddress } from '../../geo-render-service/ssrf.js';
-import { resolveConnectProxyTarget, resolveHttpProxyTarget } from '../../geo-render-service/safeProxy.js';
+import { createSafeProxy, resolveConnectProxyTarget, resolveHttpProxyTarget } from '../../geo-render-service/safeProxy.js';
 import {
   DEFAULT_MAX_HTML_BYTES,
   assertHtmlWithinLimit,
@@ -36,6 +37,63 @@ test('safe proxy her HTTP hedefinde private IP bağlantısını kurulmadan redde
     () => resolveConnectProxyTarget('169.254.169.254:443'),
     /SSRF/
   );
+});
+
+/* ⚠️⚠️ NÖBETÇİ (08-28): HAM SOKETİ DEVRALAN İŞLEYİCİ HATA DİNLEMEZSE SÜREÇ ÖLÜR.
+   `http` sunucusu 'connect'/'upgrade' olaylarını yaymadan önce kendi soket
+   dinleyicilerini kaldırıyor. Dinleyicisiz kalan soketteki tek bir RST uncaught
+   exception'a dönüşüyor ve `geo-render-service/server.js`te yakalayıcı YOK:
+   süreç gerçekten ölüyor. Servis `concurrency=1` ve paylaşılan, yani uçuştaki
+   BÜTÜN kiracıların render'ı 502 alıyor; `restart: unless-stopped` bunu gizliyor.
+   Ölçüldü (düzeltmeden önce, gerçek modül + sahte lookup): iki senaryo da
+   ECONNRESET ile exit 42.
+   ⚠️ DIŞ AĞA ÇIKMIYOR: `lookup` asla çözülmeyen bir söz döndürüyor, yani
+      işleyici tam da açık pencerede (DNS beklerken) yakalanıyor ve hiçbir
+      upstream bağlantısı kurulmuyor. */
+async function rstSenaryosu(istek, { veriBekle = false } = {}) {
+  const yakalanan = [];
+  const dinleyici = (err) => yakalanan.push(err);
+  process.on('uncaughtException', dinleyici);
+
+  let lookupCagrildi;
+  const lookupSozu = new Promise((resolve) => { lookupCagrildi = resolve; });
+  const proxy = createSafeProxy({
+    lookup: () => { lookupCagrildi(); return new Promise(() => {}); },
+  });
+  await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+
+  const client = net.connect(proxy.address().port, '127.0.0.1');
+  client.on('error', () => {});
+  await new Promise((resolve) => client.once('connect', resolve));
+
+  const ilkVeri = new Promise((resolve) => client.once('data', resolve));
+  client.write(istek);
+  // ⚠️ SABİT UYKU YOK: sunucunun isteği GERÇEKTEN aldığını bekliyoruz, yoksa
+  //    yavaş bir makinede test hiç senaryoyu koşmadan yeşil geçerdi.
+  await (veriBekle ? ilkVeri : lookupSozu);
+
+  client.resetAndDestroy();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  process.off('uncaughtException', dinleyici);
+  proxy.close();
+  proxy.unref();
+  return yakalanan;
+}
+
+test('⚠️⚠️ CONNECT tünelinde istemci RST\'i render servisini DÜŞÜRMÜYOR', async () => {
+  const yakalanan = await rstSenaryosu('CONNECT ornek.example:443 HTTP/1.1\r\nHost: ornek.example:443\r\n\r\n');
+  assert.deepEqual(yakalanan.map((e) => e.code || e.message), [],
+    'CONNECT soketinde yakalanmayan hata var; süreç üretimde ölürdü');
+});
+
+test('⚠️⚠️ upgrade isteğinde istemci RST\'i render servisini DÜŞÜRMÜYOR', async () => {
+  const yakalanan = await rstSenaryosu(
+    'GET / HTTP/1.1\r\nHost: ornek.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+    { veriBekle: true }
+  );
+  assert.deepEqual(yakalanan.map((e) => e.code || e.message), [],
+    'upgrade soketinde yakalanmayan hata var; süreç üretimde ölürdü');
 });
 
 test('render HTML boyut sınırı geçersiz ayarlarda güvenli varsayılana döner ve büyük çıktıyı reddeder', () => {

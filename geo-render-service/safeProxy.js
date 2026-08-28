@@ -71,25 +71,82 @@ export function createSafeProxy({ lookup } = {}) {
     }
   });
 
+  /* ⚠️⚠️ HAM SOKETİ DEVRALAN HER İŞLEYİCİ İLK İŞ OLARAK `error` DİNLER
+     (08-28 hata düzeltmesi). `http` sunucusu 'connect'/'upgrade' olaylarını
+     yaymadan ÖNCE kendi soket dinleyicilerini kaldırıyor; soket bu andan
+     itibaren SAHİPSİZ. Dinleyici bağlanana kadar geçen sürede istemciden gelen
+     tek bir RST, dinleyicisiz bir `error` olayına ve oradan UNCAUGHT
+     EXCEPTION'a dönüşüyordu. `geo-render-service/server.js` içinde
+     `uncaughtException` yakalayıcısı YOK, yani süreç gerçekten ölüyordu.
+     Ölçüldü (gerçek modül, sahte lookup, dış ağa çıkmadan): CONNECT + istemci
+     RST -> exit 42 (ECONNRESET), upgrade + RST -> exit 42; nazik FIN'de ayakta.
+     Servis `concurrency=1` ve PAYLAŞILAN: süreç ölünce uçuştaki BÜTÜN
+     kiracıların render'ı 502 alıyor ve `restart: unless-stopped` arızayı
+     görünmez kılıyor.
+     ⚠️ `writeSocketError` içindeki `!socket.destroyed` kontrolü BU SORUNU
+        ÇÖZMEZ: sorun yazmada değil OKUMADA. RST, hiçbir şey yazmasak da
+        soketin okuma tarafında hata üretir.
+     ⚠️ Açık pencere `'connect'` olayı ile `upstream.once('connect')` ARASIYDI:
+        DNS çözümü `await` edildiği için pencere milisaniyeler değil, çözüm
+        süresi kadar. */
   proxy.on('connect', async (req, clientSocket, head) => {
+    let upstream = null;
+    let istemciKapandi = false;
+
+    clientSocket.on('error', () => {
+      clientSocket.destroy();
+      if (upstream) upstream.destroy();
+    });
+    /* ⚠️ Kapanış dinleyicisi de EN BAŞTA: eskiden yalnız upstream kurulduktan
+       sonra bağlanıyordu, yani DNS beklenirken kapanan bir istemcide upstream
+       sahipsiz açılıp asılı kalabiliyordu. */
+    clientSocket.once('close', () => {
+      istemciKapandi = true;
+      if (upstream) upstream.destroy();
+    });
+
     try {
       const { address, family, port } = await resolveConnectProxyTarget(req.url, lookup);
-      const upstream = net.connect({ host: address, family, port });
+      upstream = net.connect({ host: address, family, port });
+
+      let tunelAcik = false;
+      /* ⚠️ `on`, `once` DEĞİL: tünel kurulduktan sonra gelen İKİNCİ bir hata da
+         dinleyicisiz kalmamalı (`once` ilk hatadan sonra kendini siliyordu). */
+      upstream.on('error', () => {
+        upstream.destroy();
+        // Tünel açıldıktan sonra HTTP durum satırı yazmak tünele çöp basmaktır;
+        // o hâlde yapılacak tek doğru şey soketi kapatmak.
+        if (tunelAcik) {
+          clientSocket.destroy();
+          return;
+        }
+        writeSocketError(clientSocket, 502, 'Bad Gateway');
+      });
       upstream.setTimeout(SOCKET_TIMEOUT_MS, () => upstream.destroy(new Error('proxy zaman aşımı')));
+
+      // İstemci beklerken gittiyse hedefe hiç bağlanmayalım.
+      if (istemciKapandi) {
+        upstream.destroy();
+        return;
+      }
+
       upstream.once('connect', () => {
+        tunelAcik = true;
         clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
         if (head.length) upstream.write(head);
         upstream.pipe(clientSocket);
         clientSocket.pipe(upstream);
       });
-      upstream.once('error', () => writeSocketError(clientSocket, 502, 'Bad Gateway'));
-      clientSocket.once('close', () => upstream.destroy());
     } catch (err) {
       writeSocketError(clientSocket, 403, 'Forbidden');
     }
   });
 
-  proxy.on('upgrade', (_req, socket) => writeSocketError(socket, 403, 'Forbidden'));
+  proxy.on('upgrade', (_req, socket) => {
+    // ⚠️ Yukarıdaki gerekçenin aynısı: 403 yazmadan ÖNCE hata dinleyicisi.
+    socket.on('error', () => socket.destroy());
+    writeSocketError(socket, 403, 'Forbidden');
+  });
   return proxy;
 }
 

@@ -27,6 +27,7 @@ import {
   validateSnapshot,
 } from '../services/sitegraph/engineClient.js';
 import {
+  baglantiVerisiVar,
   buildFindings,
   buildSnapshot,
   normalizeForEngine,
@@ -39,6 +40,10 @@ const TENANT = 'tenant-a';
 
 const ENGINE = resolveEnginePath();
 const HAS_ENGINE = isEngineAvailable();
+
+/* ⚠️ C++ motoru CI'da derlenmiyor; sözleşmeyi taklit eden sahte motor sayesinde
+   Node tarafındaki KARAR mantığı her yerde sınanıyor (bkz. betiğin başlığı). */
+const SAHTE_MOTOR = path.join(ROOT, 'test', 'helpers', 'sahte-sitegraph-motoru.sh');
 
 function snapshot(pages, extra = {}) {
   return {
@@ -231,6 +236,99 @@ test('site graph koşusu motor varken COMPLETED yazar', async (t) => {
   assert.equal(run.score, null, 'site graph tek sayılık skor ÜRETMEZ');
   assert.ok(result.documentFingerprints);
   assert.ok(run.metrics.pageRanks);
+});
+
+// ───────────── UYDURMA TEŞHİS NÖBETÇİSİ (08-28) ─────────────
+
+/* ⚠️⚠️ NEDEN VAR. `connectorMetadata.internalLinks` alanını üretimde HİÇBİR ŞEY
+   yazmıyordu (tek yazıcı `wordpressConnector.discoverDocuments` idi ve yalnız
+   `{postType, modified}` yazıyordu; alanı dolduran tek yer TESTLERDİ). Motor
+   her müşteride, her koşuda edges=0 görüyor ve bütün sayfaları "yetim" +
+   "çıkışsız" ilan ediyordu. Ölçüldü (derlenmiş motor): 6 sayfa, edges=0,
+   orphanCount=5, deadEndCount=6. Panel bunu "N sayfaya sitenizin hiçbir
+   yerinden iç bağlantı verilmemiş" diye basıyordu: para ödeyen müşteriye kendi
+   sitesi hakkında UYDURMA TEŞHİS ve olmayan bir iş.
+   İki uç birden kapandı: connector bağlantıları çıkarıyor + veri yokken bulgu
+   üretilmiyor. Aşağıdaki testler ikinci ucu kilitliyor. */
+
+test('⚠️⚠️ BAĞLANTI VERİSİ YOKKEN yetim/çıkmaz bulgusu ÜRETİLMİYOR', () => {
+  const motorCiktisi = {
+    orphanDocumentIds: ['a', 'b', 'c'],
+    deadEndDocumentIds: ['a', 'b', 'c'],
+    similarityClusters: [{ documentIds: ['a', 'b'] }],
+  };
+
+  const veriYok = buildFindings(motorCiktisi, false, { linkDataAvailable: false });
+  const kodlar = veriYok.map((f) => f.code);
+  assert.ok(!kodlar.includes('GRAPH_ORPHAN_PAGES'), 'bağlantı verisi yokken yetim bulgusu basılıyor');
+  assert.ok(!kodlar.includes('GRAPH_DEAD_ENDS'), 'bağlantı verisi yokken çıkmaz bulgusu basılıyor');
+  assert.ok(kodlar.includes('GRAPH_LINK_DATA_MISSING'), 'durum kullanıcıya HİÇ söylenmiyor (sessiz gizleme)');
+  // ⚠️ Kopya kümesi bağlantıdan bağımsız: susturulmamalı (aşırı düzeltme yok).
+  assert.ok(kodlar.includes('GRAPH_DUPLICATE_CONTENT'), 'bağlantısız veri kopya bulgusunu da susturmuş');
+
+  const veriVar = buildFindings(motorCiktisi, false, { linkDataAvailable: true }).map((f) => f.code);
+  assert.ok(veriVar.includes('GRAPH_ORPHAN_PAGES'), 'veri VARKEN bulgu üretilmiyor (aşırı düzeltme)');
+  assert.ok(veriVar.includes('GRAPH_DEAD_ENDS'));
+  assert.ok(!veriVar.includes('GRAPH_LINK_DATA_MISSING'));
+});
+
+test('⚠️ `baglantiVerisiVar` yalnız GERÇEK kenar görünce true diyor', () => {
+  assert.equal(baglantiVerisiVar({ pages: [{ outgoingInternalLinks: [] }, { outgoingInternalLinks: [] }] }), false);
+  assert.equal(baglantiVerisiVar({ pages: [{ outgoingInternalLinks: [] }, { outgoingInternalLinks: ['x'] }] }), true);
+  assert.equal(baglantiVerisiVar({ pages: [] }), false);
+  assert.equal(baglantiVerisiVar(null), false);
+});
+
+test('⚠️⚠️ BAĞLANTI VERİSİ YOKKEN metrikteki yetim/çıkmaz SAYILARI da yazılmıyor', async () => {
+  /* Panel `metrics.orphanCount` / `deadEndCount` alanlarını doğrudan basıyor
+     ("N yetim · M cikissiz"). Yalnız bulguyu susturmak, aynı uydurma teşhisi
+     başka bir satırda göstermeye devam etmek olurdu. */
+  await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/' });
+  await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/b' });
+
+  const { run, degraded } = await runSiteGraphAnalysis({ tenantId: TENANT, enginePath: SAHTE_MOTOR });
+  assert.equal(degraded, false, 'sahte motor sözleşmeyi karşılamıyor');
+  assert.equal(run.state, 'COMPLETED');
+
+  assert.equal(run.metrics.linkDataAvailable, false, 'bağlantı verisi bayrağı yazılmıyor');
+  assert.equal(run.metrics.orphanCount, null, 'motorun 1 yetim sayısı olduğu gibi panele gidiyor');
+  assert.equal(run.metrics.deadEndCount, null, 'motorun 2 çıkmaz sayısı olduğu gibi panele gidiyor');
+  assert.equal(run.metrics.orphanDocumentIds, null);
+  assert.equal(run.metrics.deadEndDocumentIds, null);
+  assert.equal(run.metrics.clickDepths, null, 'tıklama derinliği bağlantısız hesaplanamaz');
+  // Gerçekten ölçülen değerler duruyor.
+  assert.equal(run.metrics.pageCount, 2);
+  assert.equal(run.metrics.edgeCount, 0);
+
+  const kodlar = (run.findings || []).map((f) => f.code);
+  assert.ok(kodlar.includes('GRAPH_LINK_DATA_MISSING'));
+  assert.ok(!kodlar.includes('GRAPH_ORPHAN_PAGES'));
+});
+
+test('⚠️ bağlantı verisi VARKEN grafik metrikleri olduğu gibi yazılıyor', async () => {
+  const { document: b } = await upsertDocument({ tenantId: TENANT, canonicalUrl: 'https://a.example/b' });
+  await upsertDocument({
+    tenantId: TENANT,
+    canonicalUrl: 'https://a.example/',
+    connectorMetadata: { internalLinks: ['https://a.example/b'] },
+  });
+  assert.ok(b.id);
+
+  const { run } = await runSiteGraphAnalysis({ tenantId: TENANT, enginePath: SAHTE_MOTOR });
+  assert.equal(run.metrics.linkDataAvailable, true);
+  assert.equal(run.metrics.orphanCount, 1, 'veri varken motorun sayısı susturuluyor (aşırı düzeltme)');
+  assert.deepEqual(run.metrics.orphanDocumentIds, ['b']);
+  assert.ok(run.metrics.clickDepths);
+
+  const yetim = (run.findings || []).find((f) => f.code === 'GRAPH_ORPHAN_PAGES');
+  assert.ok(yetim, 'veri varken yetim bulgusu üretilmiyor');
+  /* ⚠️ İDDİA ÖLÇÜMLE SINIRLI: bağlantılar sayfa GÖVDESİNDEN çıkarılıyor,
+     WordPress'te menü/footer bağlantıları `post_content` içinde DEĞİL. Eski
+     cümle ("sitenizin hiçbir yerinden") ana menüde duran bir sayfaya da yetim
+     diyordu, yani ölçmediğimiz bir şeyi iddia ediyordu. */
+  assert.ok(!/hiçbir yerinden/i.test(yetim.message), 'bulgu ölçülmemiş bir kapsamı iddia ediyor');
+  assert.match(yetim.message, /menü/i, 'ölçümün kapsamı kullanıcıya söylenmiyor');
+  assert.equal(run.metrics.linkDataScope, 'page_body', 'kapsam metriğe yazılmıyor');
 });
 
 test('bulgular "sil" demez, karar kullanıcıya bırakılır', () => {

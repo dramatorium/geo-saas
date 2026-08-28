@@ -179,9 +179,18 @@ RunResult run(const std::string& inputJson) {
   adjacency.reserve(graph.size());
   for (const GraphNode& node : graph.nodes()) adjacency.push_back(node.outgoing);
 
+  /* ⚠️⚠️ İKİ ARAMA DA TAVANLI VE TAVAN GÖRÜNÜR (08-28). Fırsat listesi eskiden
+     de kırpılıyordu ama kırpıldığı HİÇBİR YERE yazılmıyordu; cannibalization
+     ise tavansızdı. İkisi de çift bazlı, yani n^2 büyüyor. Aşağıdaki iki sayaç
+     "kaç aday vardı" bilgisini taşıyor ve metrikte `*Truncated` olarak
+     raporlanıyor. */
+  std::size_t cannibalizationTotal = 0;
+  std::size_t opportunityTotal = 0;
   const auto clusters = findDuplicateClusters(fingerprints);
-  const auto cannibalization = findCannibalization(fingerprints, graphResult.pageRank);
-  const auto opportunities = findLinkOpportunities(fingerprints, adjacency, graphResult.pageRank, kMaxLinkOpportunities);
+  const auto cannibalization = findCannibalization(
+      fingerprints, graphResult.pageRank, kMaxCannibalizationCandidates, &cannibalizationTotal);
+  const auto opportunities = findLinkOpportunities(
+      fingerprints, adjacency, graphResult.pageRank, kMaxLinkOpportunities, &opportunityTotal);
 
   // ── Çıktı ────────────────────────────────────────────────────────────
   auto out = Value::makeObject();
@@ -289,6 +298,12 @@ RunResult run(const std::string& inputJson) {
   metrics->set("duplicateClusterCount", Value::makeNumber(static_cast<double>(clusters.size())));
   metrics->set("cannibalizationCount", Value::makeNumber(static_cast<double>(cannibalization.size())));
   metrics->set("linkOpportunityCount", Value::makeNumber(static_cast<double>(opportunities.size())));
+  // ⚠️ Kesme SESSİZ KALMIYOR: liste tavana takıldıysa tüketici bunu bilmeli,
+  //    yoksa "6 fırsat var" cümlesi gerçekte 60.000 iken de yazılırdı.
+  metrics->set("cannibalizationTruncated",
+               Value::makeBool(cannibalizationTotal > cannibalization.size()));
+  metrics->set("linkOpportunityTruncated",
+               Value::makeBool(opportunityTotal > opportunities.size()));
   metrics->set("pageRankIterations", Value::makeNumber(graphResult.iterations));
   metrics->set("pageRankConverged", Value::makeBool(graphResult.converged));
   out->set("metrics", std::move(metrics));
