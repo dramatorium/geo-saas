@@ -235,7 +235,21 @@ test('site graph koşusu motor varken COMPLETED yazar', async (t) => {
   assert.equal(run.state, 'COMPLETED');
   assert.equal(run.score, null, 'site graph tek sayılık skor ÜRETMEZ');
   assert.ok(result.documentFingerprints);
-  assert.ok(run.metrics.pageRanks);
+  /* ⚠️⚠️ `pageRanks` METRİKTE ARTIK KOŞULLU (2026-08-28). Bu fixture'daki iki
+     belge `connectorMetadata.internalLinks` TAŞIMIYOR, yani bu koşuda bağlantı
+     verisi YOK ve motor kenarsız bir grafik görüyor. Kenarsız grafikte PageRank
+     tekdüze çıkıyor; onu yazmak, aynı koşuda yetim/çıkmaz için "ölçemedim"
+     derken kardeş alanı uydurma doldurmak olurdu.
+     ⚠️ İddia SİLİNMEDİ, DOĞRU YERE taşındı: motorun onu ÜRETTİĞİ hâlâ
+        kollanıyor (`result`), yalnız METRİĞE yazılması bağlantı verisine bağlı.
+        Bağlantı verisi VARKEN yazıldığını aşağıdaki nöbetçi ölçüyor. */
+  assert.ok(result.pageRanks, 'motor PageRank üretmiyor (sözleşme kırıldı)');
+  assert.equal(
+    run.metrics.pageRanks,
+    null,
+    'bağlantı verisi olmayan koşuda PageRank metriğe yazılmış; kenarsız grafikte o sayı bir şey ölçmüyor',
+  );
+  assert.equal(run.metrics.linkDataAvailable, false);
 });
 
 // ───────────── UYDURMA TEŞHİS NÖBETÇİSİ (08-28) ─────────────
@@ -371,4 +385,40 @@ test('NÖBETÇİ: C++ sözleşme sürümü Node ile AYNI', () => {
   const match = header.match(/kSchemaVersion\s*=\s*(\d+)/);
   assert.ok(match, 'C++ tarafında kSchemaVersion bulunamadı');
   assert.equal(Number(match[1]), SCHEMA_VERSION, 'Node ve C++ sözleşme sürümleri ayrışmış');
+});
+
+test('⚠️⚠️ PANEL: bağlantı verisi yokken "0 yetim" DEMİYOR', () => {
+  /* ⚠️⚠️ NEDEN VAR (2026-08-28 gerileme bulgusu). Servis tarafı doğru şeyi
+     yapıyordu (`orphanCount: null` = "ölçemedim") ama paneldeki tek satır onu
+     `|| 0` ile geri SIFIRA çeviriyordu:
+         ${m.orphanCount || 0} yetim · ${m.deadEndCount || 0} cikissiz
+     Sonuç eskisinden KÖTÜYDÜ: eski hâl "5 yetim" diyordu (uydurma teşhis), yeni
+     hâl "0 yetim" diyordu, yani "ölçtük, siteniz temiz". Kullanıcı gerçek bir
+     sorunu olmadığını sanır.
+     ⚠️ Servis tarafındaki `siteGraphService.js` yorumu bu tuzağı ADIYLA
+        yazmıştı ve panel yine de öyle kalmıştı; aynı turda kardeş modül
+        (`sectorBenchmark.js`) tam bu gerekçeyi not düşmüştü. İki uç, aynı gün,
+        zıt sonuç. Bu nöbetçi ikisini birbirine bağlıyor. */
+  /* ⚠️ Fonksiyon `async function` olarak tanımlı; ilk yazımda düz `function`
+     aradım ve test kendi hedefini bulamayıp SAHTE kırmızı verdi. */
+  const kaynak = fs.readFileSync(path.join(ROOT, 'panel', '08-studio.js'), 'utf8');
+  const govde = kaynak.match(/async function studioSiteGrafik[\s\S]*?\n\}/);
+  assert.ok(govde, 'panel/08-studio.js içinde studioSiteGrafik bulunamadı');
+  const kod = govde[0].replace(/\/\*[\s\S]*?\*\//g, '');
+
+  assert.doesNotMatch(
+    kod,
+    /m\.orphanCount\s*\|\|\s*0|m\.deadEndCount\s*\|\|\s*0/,
+    '`|| 0` geri gelmiş: "ölçemedim" (null) ile "ölçtüm, sıfır çıktı" aynı cümleye iniyor',
+  );
+  assert.match(
+    kod,
+    /linkDataAvailable/,
+    'panel `linkDataAvailable` bayrağını hiç okumuyor; servis onu bu yüzden yazıyor',
+  );
+  assert.match(
+    kod,
+    /toplanamadı|toplanamadi/i,
+    'bağlantı verisi yokken kullanıcıya bir şey söylenmiyor; sessiz eksiklik sessiz yalandır',
+  );
 });

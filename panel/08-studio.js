@@ -549,10 +549,31 @@ async function studioSiteGrafik(tid) {
     }
 
     const m = analysis.metrics || {};
+    /* ⚠️⚠️ "OLCEMEDIK" ILE "SIFIR" AYRI CUMLELER (2026-08-28 gerileme bulgusu).
+       Servis tarafi bagalanti verisi yokken `orphanCount`/`deadEndCount` alanlarini
+       bilerek `null` yaziyor; bu satir `|| 0` ile onlari geri SIFIRA ceviriyordu.
+       Sonuc eskisinden KOTUYDU: eski hal "5 yetim" diyordu (uydurma teshis), yeni
+       hal "0 yetim" diyor, yani "olctuk, siteniz temiz". Kullanici gercek bir
+       sorunu olmadigini sanir.
+       ⚠️ `|| 0` DEGIL `??` kullaniliyor: gercekten olculmus sifir ile olculmemis
+          arasindaki farki koruyan tek yazim bu.
+       ⚠️ Kapsam da yaziliyor: baglantilar sayfa GOVDESINDEN cikariliyor, menu ve
+          footer bu olcume girmiyor. */
+    const baglantiOlculdu = m.linkDataAvailable !== false;
+    const sayi = (v) => (v === null || v === undefined ? '—' : v);
+    const grafikSatiri = baglantiOlculdu
+      ? `${sayi(m.orphanCount)} yetim · ${sayi(m.deadEndCount)} cikissiz ·`
+      : '';
+    const uyari = baglantiOlculdu
+      ? ''
+      : '<div class="mt-1 text-amber-300">Ic baglanti verisi toplanamadi; bu kosuda yetim ve '
+        + 'cikmaz analizi YAPILMADI. Sayfa govdelerinden baglanti cikarilamayan bir kaynaktan '
+        + '(sitemap kesfi, elle eklenen sayfa) geliyorsa bu beklenen bir durum.</div>';
     kutu.innerHTML = `<div class="rounded-lg border border-white/10 bg-white/5 p-2.5 text-[11px] text-gray-300">
-      ${m.pageCount || 0} sayfa, ${m.edgeCount || 0} ic bağlantı ·
-      ${m.orphanCount || 0} yetim · ${m.deadEndCount || 0} cikissiz ·
+      ${m.pageCount || 0} sayfa, ${sayi(m.edgeCount)} ic bağlantı ·
+      ${grafikSatiri}
       ${m.duplicateClusterCount || 0} kopya grubu · ${m.cannibalizationCount || 0} cakisan sorgu
+      ${uyari}
       <div class="mt-1 text-gray-500">Site grafiği tek bir puan üretmez; bulgular sayilabilir.</div>
     </div>`;
   } catch (err) {

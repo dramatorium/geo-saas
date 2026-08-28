@@ -69,9 +69,15 @@ fi
 #    alarm gidiyor (alarm sistemine guveni olduren hata sinifi, bu betigin
 #    kardesinin kendi yorumunda yazili), ya da webhook boşsa sinyal sifir bilgi
 #    tasiyor ve gercekten bozuk bir yedek ayirt edilemiyor.
-# ⚠️ COZUM: pipeline durumuna GUVENME. Ust kismi once bir degiskene al (komut
-#    ikamesi `head`i beklemeden tuketiyor, SIGPIPE hic olusmuyor), sonra ayri
-#    bir `grep` calistir. `set +o pipefail` ile gecici kapatmak da ise yarardi
+# ⚠️ COZUM: pipeline durumuna GUVENME. Ust kismi once bir degiskene al, sonra
+#    ayri bir `grep` calistir.
+# ⚠️⚠️ DUZELTME: ILK YAZIMDA "SIGPIPE hic olusmuyor" DEDIM, YANLIS. SIGPIPE
+#    aynen olusuyor ve atamanin kendi cikis kodu 141 kaliyor; degisen tek sey o
+#    durumun OKUNMAMASI. Bugun zararsiz, cunku bu betikte yalniz `set -uo
+#    pipefail` var. AMA biri `-e` eklerse (ops sertlestirmesi tam bunu yapiyor)
+#    betik `notify_fail`e HIC ULASMADAN 141 ile olur: yedek dogrulamasi sessizce
+#    kapanir ve alarm gitmez. Bu yuzden atamanin yanina `|| true` konuldu, yani
+#    kural `-e` eklense de fail-closed kalir. `set +o pipefail` ile gecici kapatmak da ise yarardi
 #    ama o, ayni dosyadaki BASKA pipeline'lari da savunmasiz birakirdi.
 # ⚠️ `dump_ustu` gzip cikisinin ilk N satirini dondurur; gzip patlarsa BOS
 #    doner ve cagiran onu "baslik yok" diye ele alir, yani fail-closed.
@@ -87,7 +93,7 @@ case "$latest" in
       if ! openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -t 2>/dev/null; then
         notify_fail "sifreli yedek cozulemedi / gzip butunluk basarisiz (passphrase yanlis olabilir). Dosya: $latest"
       fi
-      ust="$(openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -dc 2>/dev/null | head -80)"
+      ust="$(openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GEO_BACKUP_ENC_PASSPHRASE -in "$latest" 2>/dev/null | gzip -dc 2>/dev/null | head -80)" || true
       if ! printf '%s' "$ust" | grep -q 'PostgreSQL database dump'; then
         notify_fail "sifreli yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
       fi
@@ -106,7 +112,7 @@ case "$latest" in
     ;;
   *)
     gzip -t "$latest" 2>/dev/null || notify_fail "gzip butunluk testi basarisiz. Dosya: $latest"
-    ust="$(dump_ustu 80 gzip -dc "$latest")"
+    ust="$(dump_ustu 80 gzip -dc "$latest")" || true
     if ! printf '%s' "$ust" | grep -q 'PostgreSQL database dump'; then
       notify_fail "yedek icerigi pg_dump basligi tasimiyor (gecerli dump degil). Dosya: $latest"
     fi

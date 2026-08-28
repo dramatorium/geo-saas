@@ -282,11 +282,13 @@ calisma="$(sorgu 'select count(*) from "Workspace"')"
 #       `bootstrap-new-host.sh` bu betigi felaket kurtarmanin GECILMESI ZORUNLU
 #       kapisi olarak kullaniyor, yani kapi hep geciyordu.
 #    OLCULDU: 500 satirlik dump -> exit 0, 20.000 satirlik -> exit 141.
-# ⚠️ COZUM `verify-backup.sh` ile AYNI: ust kismi once degiskene al (komut
-#    ikamesi `head`i beklemeden tuketiyor, SIGPIPE hic olusmuyor), sonra ayri
+# ⚠️ COZUM `verify-backup.sh` ile AYNI: ust kismi once degiskene al, sonra ayri
 #    bir `grep` calistir.
+# ⚠️⚠️ SIGPIPE YINE OLUSUYOR; degisen tek sey durumun okunmamasi. Atamanin
+#    kendi cikis kodu 141 kaliyor, o yuzden `|| true` var: ileride `set -e`
+#    eklenirse betik `notify_fail`e ulasmadan olmesin.
 temiz_dump=0
-dump_ustu="$(akis 2>/dev/null | head -200)"
+dump_ustu="$(akis 2>/dev/null | head -200)" || true
 if printf '%s' "$dump_ustu" | grep -qiE '^(DROP (TABLE|SCHEMA)|ALTER TABLE .* DROP CONSTRAINT)'; then
   temiz_dump=1
 fi

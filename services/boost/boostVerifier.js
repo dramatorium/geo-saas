@@ -22,6 +22,7 @@ import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { latestCompleteMetric, completeMetrics } from '../citation/measurement.js';
 import { wilsonInterval } from '../citation/confidence.js';
 import { compareCommonEngines } from '../citation/engineCoverage.js';
+import { algilayiciAyni } from '../citation/protokol.js';
 import { MAX_BASELINE_AGE_MS } from '../studio/impactService.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import logger from '../logger.js';
@@ -376,18 +377,42 @@ export async function measureBoostImpact(boostRunId, {
         hesaplanıyor, yani sessizce VERIFIED üretiliyordu.
      ⚠️ Simetri: belirsizlik VERIFIED'i nasıl engelliyorsa rollback önerisini de
         engelliyor; tek yönlü uygulamak hatanın kendisiydi. */
-  const coverageUnknown = !coverage || (!coverage.comparable && !engineSetChanged);
+  const kapsamBilinmiyor = !coverage || (!coverage.comparable && !engineSetChanged);
+
+  /* ⚠️⚠️ ALGILAYICI SÜRÜMÜ DE KIYASLANABİLİRLİĞİN PARÇASI (2026-08-28 gerileme
+     bulgusu). `ALGILAYICI_SURUMU` aynı gün v1'den v2'ye çıktı ve bu sınır TERS
+     YÖNDE ısırıyordu: düzeltme skor ŞİŞMESİNİ durdurmak içindi, sürüm sınırı
+     ise sahte DÜŞÜŞ üretiyordu.
+     Zincir: `run.baselineQueries` v1 ile yazıldı, takip taraması v2 ile koştu ->
+     çok kelimeli kısa adlı markada `mentioned` false'a döndü -> `perQueryVisibility`
+     tam o alanı okuyor -> oran düştü -> verdict 'worse' -> müşteriye "görünürlük
+     düştü, bu boost'u geri almayı değerlendir" yazıldı. SİTE HİÇ DEĞİŞMEMİŞKEN.
+     ⚠️ AYNI KAPIYA BAĞLANDI, yeni bir dal açılmadı: belirsizliğin KAYNAĞI farklı
+        (motor kırılımı yok / algılayıcı değişti) ama SONUCU aynı, yani iki sayı
+        aynı şeyi ölçmüyor. İki ayrı dal, aynı kuralın iki kez ve zamanla
+        ayrışarak yazılması olurdu.
+     ⚠️ Not metni SEBEBİ söylüyor: operatör "hangi kapsam" sorusunu sormadan
+        ne yapacağını bilmeli. */
+  const algilayici = algilayiciAyni(baselineMetric?.protokol, afterMetric?.protokol);
+  const algilayiciDegisti = !algilayici.ayni;
+  impact.detectorChanged = algilayiciDegisti;
+  impact.detectorNote = algilayici.sebep;
+
+  const coverageUnknown = kapsamBilinmiyor || algilayiciDegisti;
   impact.coverageUnknown = coverageUnknown;
 
   let data;
   if (coverageUnknown && (impact.verdict === 'improved' || impact.verdict === 'worse')) {
     const yon = impact.verdict === 'improved' ? 'artış' : 'düşüş';
+    const sebep = algilayiciDegisti
+      ? `${algilayici.sebep}; taban ile takip taraması aynı algılayıcıyla ölçülmemiş`
+      : 'deploy anındaki taramanın motor kırılımı elde yok, motor seti değişmiş olabilir';
     data = {
       status: 'DEPLOYED',
       impact,
-      verifyNote: `Ölçüm kapsamı doğrulanamadı: deploy anındaki taramanın motor kırılımı elde yok, `
-        + `motor seti değişmiş olabilir. Görünen ${yon} doğrulanmış sayılmaz; rollback de önerilmez. `
-        + `Aynı motor setiyle yeni bir tarama gerekiyor.`,
+      verifyNote: `Ölçüm kapsamı doğrulanamadı: ${sebep}. `
+        + `Görünen ${yon} doğrulanmış sayılmaz; rollback de önerilmez. `
+        + `Aynı kapsamla yeni bir tarama gerekiyor.`,
     };
   } else if (engineSetChanged && impact.verdict === 'improved') {
     /* ⚠️⚠️ İYİLEŞME DALI DA KORUNUYOR (08-17 hata düzeltmesi). Motor-seti

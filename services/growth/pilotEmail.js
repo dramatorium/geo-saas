@@ -239,7 +239,19 @@ export async function assemblePilotReport(tenantId) {
   const completeMetricsDesc = metricsDesc.filter(isCompleteMetric);
   const metricsAsc = [...completeMetricsDesc].reverse();
   const latestMetric = completeMetricsDesc[0] || null;
-  const clientScore = latestMetric?.score ?? 0;
+  /* ⚠️⚠️ SIMETRİ: KİRACININ KENDİ SKORU DA `?? 0` DEĞİL (2026-08-28 gerileme
+     bulgusu). Rakip ortalaması aynı turda `null`a çevrildi ama bu satır
+     atlanmıştı, yani kural YARIM uygulanmıştı. Hiç TAM ölçümü olmayan bir
+     kiracıda (`completeMetricsDesc` boş) skor 0 sayılıyor ve rakipleri ölçülmüş
+     olduğu için fark hesaplanıyordu. ÖLÇÜLDÜ:
+       visibility:    baseline null, current null, lift null
+       competitorGap: { current: -70, avgCompetitor: 70 }
+     Yani aynı rapor "AI görünürlük: — → —" derken hemen yanında
+     "Rakip farkı: %-70 (rakip ort. %70)" yazıyordu.
+     ⚠️ Bu, aynı turda `sectorBenchmark`ta kapatılan hatanın (`null` -> `|| 0` ->
+        "sektör ortalamasının 50 puan altındasın") üçüncü yolu; kardeş modül
+        `insightsController` bunu ZATEN null bırakıyor, iki modül ayrışmıştı. */
+  const clientScore = typeof latestMetric?.score === 'number' ? latestMetric.score : null;
   const scanned = competitors.filter((c) => c.status === 'SCANNED' && typeof c.baselineScore === 'number');
   /* ⚠️⚠️ RAKİP KIYASI PAKETE BAĞLI (08-15, `/insights` ile AYNI KURAL). SEO
      Danışmanlığı'nda rakiplerin ATIF taraması hiç koşmuyor (`rakipAiOlcumu:false`,
@@ -276,7 +288,9 @@ export async function assemblePilotReport(tenantId) {
   const avgCompetitorScore = (!rakipAiOlculdu || !scanned.length)
     ? null
     : Math.round((scanned.reduce((a, c) => a + c.baselineScore, 0) / scanned.length) * 100) / 100;
-  const clientGap = avgCompetitorScore === null
+  /* ⚠️ İKİ TARAF DA ÖLÇÜLMÜŞ OLMALI: birini bilmeden fark yazmak, bilmediğimiz
+     sayıyı sıfır saymakla aynı şey. */
+  const clientGap = (avgCompetitorScore === null || clientScore === null)
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 

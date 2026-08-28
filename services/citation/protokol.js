@@ -148,6 +148,54 @@ export function olcumProtokolu({
  *
  * @returns {{kiyaslanabilir:boolean, sebepler:string[]}}
  */
+/**
+ * İki ölçüm künyesinin ALGILAYICI sürümü aynı mı.
+ *
+ * ⚠️⚠️ NEDEN AYRI BİR FONKSİYON (2026-08-28). `kiyaslanabilirMi` bu farkı zaten
+ *    görüyordu ama ÜRETİMDE TEK ÇAĞIRANI vardı: operatör teşhis ekranı. Müşteriye
+ *    giden hiçbir önce/sonra kıyası algılayıcı sürümünü ayırmıyordu.
+ *    Somut zarar: 08-28'de `ALGILAYICI_SURUMU` v1'den v2'ye çıktı (marka
+ *    algılamadaki sahte pozitif düzeltildi). Bir Boost'un tabanı v1 ile yazılmış,
+ *    takip taraması v2 ile koşuyor. Çok kelimeli, kısa adıyla anılan bir markada
+ *    `mentioned` v1'de true v2'de false olabiliyor; `perQueryVisibility` tam o
+ *    alanı okuyor, oran düşüyor, verdict 'worse' oluyor ve ürün müşteriye
+ *    "görünürlük düştü, bu boost'u geri almayı değerlendir" diyor. SİTE HİÇ
+ *    DEĞİŞMEMİŞKEN. Aynı sınır e-postadaki lift'i ve giriş gerektirmeyen public
+ *    raporu da negatife çeviriyor.
+ *    ⚠️ Bu, CONTEXT'te kayıtlı 2026-06-17 olayının (sahte %38 -> %20) birebir
+ *       tekrarı, motor ekseninde değil ALGILAYICI ekseninde.
+ *
+ * ⚠️ NEDEN `kiyaslanabilirMi`nin tamamı KULLANILMIYOR: o fonksiyon künye
+ *    taşımayan (08-21 öncesi) her kaydı da kıyaslanamaz sayıyor ve motor/sorgu
+ *    setini de kolluyor. Çağıranlar o iki ekseni ZATEN ayrı ayrı ele alıyor;
+ *    tamamını uygulamak aynı uyarıyı iki kez kurar ve gerekçesini bulanıklaştırır.
+ *    Bu fonksiyon tek bir soruyu soruyor.
+ *
+ * ⚠️⚠️ KÜNYESİZ KAYIT "BİLİNMİYOR" DEĞİL, `detect-v1` SAYILIYOR. İlk yazımda
+ *    fail-closed yaptım (künye yoksa kıyaslanamaz) ve süit sekiz testte kırmızı
+ *    verdi; sebebi doğruydu: künyesi OLMAYAN İKİ ölçüm birbirine göre AYNI
+ *    algılayıcıyla ölçülmüştür, çünkü ikisi de protokol damgasının başladığı
+ *    08-21'den öncedir ve o gün yürürlükteki sürüm `detect-v1`di. Onları
+ *    kıyaslanamaz saymak, gerçek bir kıyası sebepsiz kapatmak olurdu.
+ *    Varsayım BİLİNÇLİ ve dar: eksik künye "v1" demek, "bilinmiyor" demek değil.
+ *    Zararlı olan durum tam olarak KARIŞIK çift (künyesiz taban + v2 takip) ve
+ *    bu kural onu doğru biçimde YAKALIYOR.
+ *    ⚠️ Yeni bir sürüme geçilirse (v3) bu varsayım aynen çalışır; değiştirmen
+ *       gereken tek şey yok, çünkü karşılaştırma ada göre.
+ *
+ * @returns {{ayni: boolean, sebep: string|null}}
+ */
+export function algilayiciAyni(a, b) {
+  /* Künyesiz kayıt = protokol damgası öncesi = `detect-v1` (gerekçe yukarıda). */
+  const KUNYESIZ = 'detect-v1';
+  const aAd = a?.algilayici || KUNYESIZ;
+  const bAd = b?.algilayici || KUNYESIZ;
+  if (aAd !== bAd) {
+    return { ayni: false, sebep: `algılayıcı değişti (${aAd} -> ${bAd})` };
+  }
+  return { ayni: true, sebep: null };
+}
+
 export function kiyaslanabilirMi(a, b) {
   const sebepler = [];
   if (!a || !b) return { kiyaslanabilir: false, sebepler: ['künyelerden biri yok'] };

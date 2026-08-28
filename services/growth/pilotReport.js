@@ -13,6 +13,7 @@
 
 import { compareCommonEngines } from '../citation/engineCoverage.js';
 import { detectQuerySetDrift, metricQuerySet } from '../citation/measurement.js';
+import { algilayiciAyni } from '../citation/protokol.js';
 
 const WIN_RATE = 0.5; // bir sorguda "kazanım": cevapların yarısında anılmak
 const PILOT_WINDOW_DAYS = 7;
@@ -308,8 +309,29 @@ export function buildPilotReport({
     ? detectQuerySetDrift([...metrics].reverse(), [...metricQuerySet(current)])
     : null;
   const querySetChanged = Boolean(querySetDrift?.seriesChanged);
-  const scoreComparable = hasComparison ? !querySetChanged : null;
-  const lift = (baselineScore !== null && currentScore !== null && !querySetChanged)
+
+  /* ⚠️⚠️ ALGILAYICI SÜRÜMÜ DE AYNI KAPIDA (2026-08-28 gerileme bulgusu).
+     `ALGILAYICI_SURUMU` aynı gün v1'den v2'ye çıktı; v1 ile ölçülmüş bir tabanı
+     v2 ölçümüyle kıyaslamak sahte DÜŞÜŞ üretiyor (marka algılaması değişti, site
+     değişmedi). Bu rapor giriş gerektirmeyen public linke ve haftalık e-postaya
+     gidiyor, yani yanlış sayı doğrudan müşterinin müşterisine ulaşıyor.
+     ⚠️ Sorgu setiyle AYNI kapı, çünkü sonuç aynı: iki sayı aynı şeyi ölçmüyor.
+     ⚠️ `kiyaslanabilirNeden` raporda taşınıyor: "kıyaslanamaz" demek yetmiyor,
+        okuyanın NEDEN olduğunu görmesi lazım (motor seti mi, sorgu seti mi,
+        algılayıcı mı). */
+  const algilayici = hasComparison
+    ? algilayiciAyni(baseline?.protokol, current?.protokol)
+    : { ayni: true, sebep: null };
+  const detectorChanged = hasComparison && !algilayici.ayni;
+
+  const kiyaslanamaz = querySetChanged || detectorChanged;
+  const scoreComparable = hasComparison ? !kiyaslanamaz : null;
+  const kiyaslanabilirNeden = !hasComparison
+    ? null
+    : (querySetChanged
+      ? 'sorgu seti taban taramasından bu yana değişti'
+      : (detectorChanged ? algilayici.sebep : null));
+  const lift = (baselineScore !== null && currentScore !== null && !kiyaslanamaz)
     ? round(currentScore - baselineScore)
     : null;
 
@@ -407,7 +429,13 @@ export function buildPilotReport({
         /* `null` = kıyas yok (tek tarama); `false` = kıyas VAR ama kıyaslanamaz.
            Metin katmanı (e-posta + public rapor) bu ikisini ayrı yazıyor. */
         comparable: scoreComparable,
-        incomparableReason: querySetChanged ? 'query_set_changed' : null,
+        /* ⚠️ Sebep kodu MAKİNE OKUNUR, metin AYRI: panel ve e-posta koda göre
+           dallanabilsin, kullanıcı cümleyi okusun. Üç sebep de aynı kapıdan
+           geçiyor (motor seti kardeş alanda, `beforeAfter.commonEngines`). */
+        incomparableReason: querySetChanged
+          ? 'query_set_changed'
+          : (detectorChanged ? 'detector_changed' : null),
+        incomparableNote: kiyaslanabilirNeden,
       },
       // ⚠️ null KORUNUYOR (gerekçe `nullableRound` başında): ölçülmemiş kıyas 0 değil.
       competitorGap: { current: nullableRound(clientGap), avgCompetitor: nullableRound(avgCompetitorScore) },
@@ -430,8 +458,18 @@ export function buildPilotReport({
           comparable: !querySetChanged,
           changed: querySetChanged,
           baselineCount: baseline ? metricQuerySet(baseline).size : 0,
-          currentCount: querySetDrift.lastMeasuredCount,
+          /* ⚠️ İKİ SAYI AYNI ÇİFTTEN (08-28 denetim bulgusu). `currentCount`
+             eskiden `querySetDrift.lastMeasuredCount`tan geliyordu; o değer
+             `completeMetrics` süzgecinden geçmiş BAŞKA bir metriğe ait olabiliyor
+             ve rapor iki farklı çiftin sayılarını yan yana yazıyordu. Artık
+             ikisi de bu raporun KENDİ seçtiği çiftten okunuyor. */
+          currentCount: current ? metricQuerySet(current).size : 0,
         }
+        : null,
+      /* ⚠️ Algılayıcı sürümü kıyasın ÜÇÜNCÜ ekseni; motor ve sorgu setinin
+         yanında, aynı yerden okunabilsin. */
+      algilayici: hasComparison
+        ? { comparable: !detectorChanged, changed: detectorChanged, note: algilayici.sebep }
         : null,
     },
     firstWeekGoals,

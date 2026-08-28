@@ -577,14 +577,23 @@ const SCHEMA = {
      ⚠️ `docker-compose.yml` -> `worker.stop_grace_period` BU DEĞERDEN BÜYÜK
         olmalı (bugün 30 sn), yoksa süreç kendi tavanına varmadan SIGKILL yer
         ve tavan hiç işe yaramaz. İkisi birlikte anlam taşıyor.
-     ⚠️ Üst sınır 120 sn: daha uzunu "uzun işi bölmek gerekiyor" demektir ve o
-        ayrı bir iş; deploy'u dakikalarca bekletmek çözüm değil. */
+     ⚠️⚠️ ÜST SINIR 120 SN İDİ VE AYNI COMMIT'İN YAZDIĞI DEĞİŞMEZİ ÇİĞNİYORDU
+        (2026-08-28 gerileme bulgusu). Şema 120 sn'ye izin veriyordu ama pencere
+        30 sn; operatör `.env`e 60000 yazsa doğrulamadan geçiyor, uygulama
+        açılıyor ve Docker 30 sn'de SIGKILL veriyor. Süreç kendi tavanına HİÇ
+        VARMIYOR, yani tavan hiç işe yaramıyor ve düzeltmenin engellemek için
+        yazıldığı şey (uçuştaki işin baştan koşması, 120'ye varan ücretli çağrı)
+        aynen oluyordu. `.env.production.example` "pencereden KÜÇÜK olmalı"
+        diyordu, bu şema "120 sn'ye kadar serbest" diyordu; ikisi aynı commit'te
+        ve çelişiyorlardı.
+        Üst sınır penceren(30 sn) altına, 25 sn'ye indirildi. Pencereyi
+        büyütmeden bu sayıyı büyütme; ikisi birlikte anlam taşıyor. */
   WORKER_SHUTDOWN_TIMEOUT_MS: {
     type: 'number',
     required: false,
     default: 25000,
     min: 1000,
-    max: 120000,
+    max: 25000,
   },
   // İzole headless render servisi (geo-render-service). BOŞSA render kapalı:
   // tüm site çekimleri bugünkü gibi yalnız statik kalır (Faz 2 fallback devre dışı).

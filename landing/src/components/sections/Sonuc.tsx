@@ -427,8 +427,23 @@ export function PanelSonuc() {
         çıkışın ilk üçte biri beşinci durağa ayrıldı, sönümün kendisi hâlâ
         çıkış bitmeden tamamlanıyor. Bu satırın üstündeki not geçerli: sahne
         gittiyse gitmiş olmalı, ekranda "dolu ama boş" bir kare kalmamalı.
-     ⚠️ Bu sayı kabın boyuna (`lg:h-[340vh]`) BAĞLI. Kabı değiştiren burayı da
-        ÖLÇMELİ; nöbetçi ikisini birlikte kolluyor. */
+     ⚠️⚠️ BU SAYI KABIN BOYUNA BAĞLI DEĞİL, İLK YAZIMDA ÖYLE SANDIM.
+        `cikisHam` `offset: ["end end", "end start"]` kullanıyor ve o pencere
+        tanım gereği TAM BİR GÖRÜNTÜ ALANI kadar kaydırma; kabın 300vh mi 340vh
+        mi 440vh mi olduğu pencereyi değiştirmiyor. Yani mobil ile masaüstü
+        arasında sönüm davranışı zaten aynı ve kabı değiştiren burayı ölçmek
+        zorunda değil. Yanlış bir bağımlılık yazmak, sonraki kişiyi olmayan bir
+        kısıta uydurur.
+     ⚠️⚠️ NÖBETÇİSİ YOK ve olduğunu YAZMIYORUZ. İlk yazımda "nöbetçi ikisini
+        birlikte kolluyor" dedim; öyle bir nöbetçi yoktu ve denetim `[0.3, 0.7]`
+        değerini `[0, 0.4]`e geri alıp 18 landing testinin hepsinin yeşil
+        kaldığını ölçtü. Bu depoda "olmayan nöbetçiye atıf" sınıfı ÜÇÜNCÜ kez
+        çıktı; olmayan bir güvence, hiç güvence olmamasından kötü çünkü sonraki
+        kişi ona güvenip ölçmeden değiştirir.
+        Değeri değiştirirsen TARAYICIDA ÖLÇ: 1440x900'de `#nasil` boyunca
+        kaydırıp beşinci durağın kaç piksel tam opaklıkta durduğuna bak.
+        Ölçüm (08-28, canlı): düzeltmeden önce 120px, sonra 420px; diğer dört
+        durak her biri ~480px. */
   const sahneOpak = useTransform(cikisHam, [0.3, 0.7], [1, 0]);
 
   /* ⚠️⚠️ DİP MASKESİ VE KAMERA SIKIŞTIRMASI KALDIRILDI (2026-08-28).

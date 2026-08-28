@@ -152,6 +152,36 @@ export function baglantiVerisiVar(snapshot) {
 }
 
 /**
+ * Bağlantı verisi TOPLANABİLMİŞ belgelerin kimlikleri.
+ *
+ * ⚠️⚠️ NEDEN KOŞU BAŞINA DEĞİL BELGE BAŞINA (2026-08-28 gerileme bulgusu).
+ *    `baglantiVerisiVar` "tek sayfada bile kenar varsa veri var" diyor, ama
+ *    bağlantı toplama YAZI TİPİ BAŞINA en-iyi-çaba: `discoverDocuments`
+ *    `posts` ve `pages` için AYRI turlar atıyor, biri zaman aşımına ya da
+ *    boyut tavanına takılırsa öteki geçiyor. O durumda koşu-başına kapı AÇIK
+ *    kalıyor ve uydurma teşhis aynen geri geliyor: bütün YAZILAR "metninde
+ *    başka sayfaya bağlantı yok" (çıkmaz), sayfalardan link almayanlar "yetim".
+ *    ⚠️ İkinci yol: aynı kiracıda WordPress keşfi ile sitemap keşfi birlikte
+ *       kullanılıyor; sitemap'ten gelen belgelerde `connectorMetadata` hiç yok.
+ *    ⚠️ Üçüncüsü: `documentService.upsertDocument` `connectorMetadata`yı BÜTÜN
+ *       olarak değiştiriyor, yani düşen turdaki belgelerin ÖNCEKİ bağlantıları
+ *       siliniyor ve karışık duruma tam böyle geçiliyor.
+ *
+ * ⚠️ `outgoingInternalLinks` DİZİ ama BOŞ olması meşru: gerçekten hiçbir yere
+ *    bağlanmayan bir sayfa var olabilir. Ayrım "alan var mı" (ölçüldü) ile
+ *    "alan yok" (ölçülemedi) arasında; boş dizi ÖLÇÜLDÜ sayılıyor.
+ */
+export function baglantiVerisiOlanBelgeler(snapshot) {
+  const pages = Array.isArray(snapshot?.pages) ? snapshot.pages : [];
+  return new Set(
+    pages
+      .filter((page) => Array.isArray(page?.outgoingInternalLinks))
+      .map((page) => page?.documentId ?? page?.id)
+      .filter(Boolean),
+  );
+}
+
+/**
  * Türkçe-duyarlı normalizasyon.
  *
  * ⚠️⚠️ DİLE ÖZGÜ KÜÇÜLTME BURADA, C++'TA DEĞİL. C++ tarafı yerelden bağımsız
@@ -275,6 +305,8 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
       clickDepths: result.clickDepths,
       orphanDocumentIds: result.orphanDocumentIds,
       deadEndDocumentIds: result.deadEndDocumentIds,
+      internalLinkOpportunities: result.internalLinkOpportunities,
+      pageRanks: result.pageRanks,
     }
     : {
       clickDepths: null,
@@ -282,6 +314,19 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
       deadEndDocumentIds: null,
       orphanCount: null,
       deadEndCount: null,
+      /* ⚠️⚠️ AYNI KOŞUDAN TÜREYEN ÖTEKİ İKİ ALAN DA NULL (08-28 denetim
+         bulgusu). Yetim/çıkmaz `null`lanırken bunlar olduğu gibi yazılıyordu.
+         Kenarsız bir grafikte `findLinkOpportunities` "zaten bağlı: fırsat
+         değil" süzgecini HİÇ uygulayamıyor, yani konu benzerliği eşiği geçen
+         HER çift "henüz bağlanmamış fırsat" oluyor ve birbirine zaten bağlı
+         sayfalar için "bağlantı ekleyin" önerisi üretiliyor. `pageRanks` de
+         kenarsız grafikte tekdüze çıkıyor.
+         ⚠️ Bugün panelde tüketicisi yok, ama kayıt KALICI ve bu liste ürünün
+            doğal bir sonraki ekranı. Aynı koşuda bir alan "ölçemedim" derken
+            kardeşinin uydurma dolu olması, sonraki geliştiriciyi doğrudan
+            yanıltır. */
+      internalLinkOpportunities: null,
+      pageRanks: null,
     };
 
   await prisma.analysisRun.updateMany({
@@ -304,10 +349,8 @@ export async function runSiteGraphAnalysis({ tenantId, textProvider = null, time
            genişletilmeye açık kalırdı. */
         linkDataScope: 'page_body',
         documentFingerprints: result.documentFingerprints,
-        pageRanks: result.pageRanks,
         similarityClusters: result.similarityClusters,
         cannibalizationCandidates: result.cannibalizationCandidates,
-        internalLinkOpportunities: result.internalLinkOpportunities,
         snapshotDiff: result.snapshotDiff,
         durationMs: outcome.durationMs,
         /* ⚠️ Kesme SESSİZ KALMIYOR: panel "bu koşu ilk N sayfayla sınırlı"

@@ -27,6 +27,7 @@ import {
   detectQuerySetDrift,
   metricQuerySet,
 } from '../services/citation/measurement.js';
+import { algilayiciAyni } from '../services/citation/protokol.js';
 import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
 import { buildCrawlerAdvisory } from '../services/attribution/crawlerAdvisory.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
@@ -877,15 +878,39 @@ function buildVisibilityTimeline(metrics, benchmarks, comparisons, fallbackCompe
   const haftalikKapsam = sonIki.length === 2 ? compareCommonEngines(sonIki[0], sonIki[1]) : null;
   const motorSetiDegisti = Boolean(haftalikKapsam?.engineSetChanged);
   const sorguSetiDegisti = Boolean(querySetDrift?.seriesChanged);
+  /* ⚠️⚠️ ÜÇÜNCÜ EKSEN: ALGILAYICI SÜRÜMÜ (2026-08-28 gerileme bulgusu).
+     `ALGILAYICI_SURUMU` aynı gün v1'den v2'ye çıktı (marka algılamadaki sahte
+     pozitif düzeltildi) ve bu sınır TERS YÖNDE ısırıyordu: v1 ile ölçülmüş bir
+     haftayı v2 ile ölçülmüş haftayla kıyaslamak sahte DÜŞÜŞ üretiyor, çünkü
+     `mentioned` alanı değişti, sitede hiçbir şey değişmedi.
+     Sürümü okuyan tek yer operatör teşhis ekranıydı; müşteriye giden hiçbir
+     kıyas onu görmüyordu. Motor seti ve sorgu setiyle AYNI kapıya bağlandı,
+     çünkü sonuç aynı: iki sayı aynı şeyi ölçmüyor. */
+  const algilayiciKiyas = sonIki.length === 2
+    ? algilayiciAyni(sonIki[0]?.protokol, sonIki[1]?.protokol)
+    : { ayni: true, sebep: null };
+  const algilayiciDegisti = sonIki.length === 2 && !algilayiciKiyas.ayni;
+
+  /* ⚠️ SEBEP SIRASI ÖNEMLİ: bir kıyas birden çok eksende bozulabiliyor ama
+     kullanıcıya TEK bir sebep gösteriliyor. Sıra "en somut olan önce": motor
+     seti (hangi motorun düştüğünü adıyla söyleyebiliyoruz), sonra sorgu seti,
+     sonra algılayıcı (en soyutu, çünkü kullanıcının yaptığı bir şey değil). */
   const kiyas = sonIki.length === 2
     ? {
-      comparable: !(motorSetiDegisti || sorguSetiDegisti),
-      reason: motorSetiDegisti ? 'engine_set_changed' : sorguSetiDegisti ? 'query_set_changed' : null,
-      label: motorSetiDegisti ? 'ölçüm yapılan motor seti değişti' : 'sorulan sorgu seti değişti',
+      comparable: !(motorSetiDegisti || sorguSetiDegisti || algilayiciDegisti),
+      reason: motorSetiDegisti
+        ? 'engine_set_changed'
+        : sorguSetiDegisti ? 'query_set_changed' : (algilayiciDegisti ? 'detector_changed' : null),
+      label: motorSetiDegisti
+        ? 'ölçüm yapılan motor seti değişti'
+        : sorguSetiDegisti ? 'sorulan sorgu seti değişti' : 'ölçüm yöntemi güncellendi',
       detail: motorSetiDegisti
         ? `Ölçüm kapsamı değişti${haftalikKapsam.dropped.length ? ` (düşen motor: ${haftalikKapsam.dropped.map((d) => d.label).join(', ')})` : ''}${haftalikKapsam.added?.length ? ` (eklenen motor: ${haftalikKapsam.added.map((d) => d.label).join(', ')})` : ''}; `
           + `iki haftanın havuz yüzdesi aynı şeyi ölçmüyor.${haftalikKapsam.comparable ? ` Ortak motorlarda ${haftalikKapsam.baselineScore} -> ${haftalikKapsam.currentScore}.` : ''}`
-        : 'Sorulan sorgu seti iki tarama arasında değişti; haftalık skor farkı aynı sorulara verilen cevapları özetlemiyor.',
+        : sorguSetiDegisti
+          ? 'Sorulan sorgu seti iki tarama arasında değişti; haftalık skor farkı aynı sorulara verilen cevapları özetlemiyor.'
+          : `Marka algılama yöntemi iki tarama arasında güncellendi (${algilayiciKiyas.sebep}); `
+            + 'iki haftanın skoru aynı yöntemle hesaplanmadı, aradaki fark sitenizdeki bir değişimi göstermiyor.',
     }
     : null;
 

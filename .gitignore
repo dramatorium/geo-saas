@@ -163,8 +163,22 @@ landing/public/img/panel-demo.webm
 #    yani sızıntı işbirlikçilerle sınırlı; ama depo public olursa ya da bir
 #    işbirlikçi eklenirse bu, müşterinin RIZASIZ yayınlanmış zayıf performans
 #    verisi olur.
-#    ⚠️ Kod tarafında bu dizini okuyan/çalıştıran hiçbir şey YOK, yani üretimde
-#       ölü. Dosyalar diskte duruyor, yalnız takipten çıkarıldı.
+#    ⚠️⚠️ "KİMSE OKUMUYOR" DEDİM, YANLIŞ (08-28 denetim bulgusu).
+#       `scripts/experiment.js` bu dizini hem OKUYOR hem YAZIYOR: `queries.json`
+#       pilotun DONDURULMUŞ sorgu setini, `baseline.json` da tabanı taşıyor.
+#       Temiz bir klonda (yeni host, CI, ikinci makine) `node scripts/experiment.js
+#       followup <slug>` çalıştırılırsa dosyalar bulunamıyor, betik varsayılan
+#       sorgu setine düşüp BAŞKA sorularla ölçüyor ve "önce vs sonra" bloğunu hiç
+#       basmıyor. Yani pilotun tabanı sessizce kayboluyor.
+#       Üretimde çalışmıyor (uygulama bu dizini okumuyor), ama bu betik bir
+#       ölçüm aracı ve deponun kendi metodolojisi "aynı sorgu setiyle ölç".
+#    ⚠️⚠️ SORGU SETİNİ TAKİPTE TUTMAYI DENEDİM, OLMADI: `queries.json` da MARKA
+#       ADINI taşıyor ("Lagant Yapı yorumları nasıl"), yani kimlik taşımayan bir
+#       parça yok. Dizin komple takip dışı kaldı.
+#    ⚠️ KABUL EDİLEN BEDEL: temiz bir klonda `scripts/experiment.js` dondurulmuş
+#       sorgu setini bulamaz ve varsayılana düşer. Müşteri adını git'e koymamak
+#       bundan daha önemli; pilot ölçümü sürdürecek kişi dosyaları elle taşımalı
+#       (ya da anonimleştirilmiş bir fixture üretilmeli, o ayrı iş).
 #    ⚠️ GEÇMİŞ TEMİZLENMEDİ: eski commit'lerde veri duruyor ve onu silmek
 #       tarih yeniden yazımı gerektirir (ayrı karar).
 experiments/
