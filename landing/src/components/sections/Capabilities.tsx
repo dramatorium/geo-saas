@@ -354,22 +354,72 @@ function Sahne() {
             className="mx-auto mt-8 h-44 w-full object-contain"
           />
 
-          {/* ⚠️ ÜÇ İSİM DE AYNI ANDA GÖRÜNÜR. Masaüstünde sırayla beliriyorlar
-              (`Isim` bileşeni, kaydırmaya bağlı); mobilde kaydırma sürücüsü
-              olmadığı için hepsi statik. Şerit de tam genişlikte sabit. */}
-          <ul className="mt-10 grid gap-y-8 text-center">
+          {/* ⚠️⚠️ YAPIŞKAN KART YIĞINI (2026-08-29, kullanıcı isteği: "sadece
+              mobilde burası sticky card olsun, biri öbürünün üstüne binsin").
+              Üçü de düz bir listede alt alta duruyordu; artık her kart kendi
+              yapışma noktasında duruyor ve bir sonraki üstüne kayıyor.
+
+              ⚠️⚠️ ZEMİN TAM OPAK OLMAK ZORUNDA (`bg-panel`, saydamlık YOK).
+                 Bu depoda yarı saydam yapışkan yüzey İKİ KEZ aynı hatayı
+                 üretti: altından kayan metin kartın İÇİNDEN okunuyor ve iki
+                 satır üst üste biniyor. Yapışkan bir yüzey ya tamamen örter ya
+                 hiç örtmez.
+
+              ⚠️ YAPIŞMA NOKTASI NAV'I HESABA KATIYOR (`--nav-h`): sabit nav
+                 hapı sayfanın tepesinde duruyor, ona göre hizalanmayan kart
+                 başlığı hapın altında kalıyor (aynı hata `MobilKabuk`ta
+                 ölçülmüştü, oradaki ilerleme çubuğu da nav'ın ALTINA yapışıyor).
+
+              ⚠️ HER KART BİR ÖNCEKİNDEN 10px AŞAĞI yapışıyor (`i * 10`):
+                 hepsi aynı noktaya yapışsaydı yığın tek bir karta benzerdi ve
+                 kaç kart olduğu görünmezdi. 10px, alttaki kartın kenarını
+                 gösteren en küçük değer.
+
+              ⚠️⚠️ KARTLAR ARASI PAY KÜÇÜK (`mb-4`), KAYDIRMA PAYI LİSTENİN
+                 ALTINDA. Bir ara `mb-[38vh]` denendi ve EKRANDA GÖRÜLDÜ ki
+                 kartlar arasında ~280px'lik boş delik açılıyor: yığın çalışıyor
+                 ama iki kart arası bomboş kalıyor ve bölüm seyrekleşiyor.
+                 Kartlar bitişik olunca bir sonraki kart bir öncekinin üstüne
+                 DOĞRUDAN kayıyor, yani istenen etki zaten bu.
+                 ⚠️ Bu kararı ÖLÇÜM DEĞİL EKRAN GÖRÜNTÜSÜ verdi: kutu ölçümleri
+                    "binen=1" diyip doğru görünüyordu, deliği yalnız kare
+                    gösterdi. (Aynı ders bu depoda bugün ikinci kez çıktı.)
+              ⚠️⚠️ LİSTENİN ALTINDA PAY YOK, BİLEREK. Bir ara `pb-[30vh]`
+                 eklendi: yapışkan öğe kabının kutusuyla sınırlı olduğu için
+                 SON kartın altında yaslanacak yer yok ve o yapışma noktasına
+                 varır varmaz serbest kalıyor. Pay eklemek onu da yapıştırıyordu
+                 AMA ekran görüntüsü gösterdi ki kartların altında koca bir boş
+                 alan açılıyor.
+                 ⚠️ SON KARTIN YAPIŞMASINA GEREK YOK: yığının anlamı bir kartın
+                    ÜSTÜNE binilmesi, sonuncusunun üstüne binen bir şey zaten
+                    yok. Birinci ve ikinci kart yapışıyor, üçüncüsü onların
+                    üstüne kayıyor; istenen etki bu ve bölüm sıkı kalıyor.
+                 ⚠️ Boş alan bu depoda ölçülmüş bir kusur sınıfı ("yapışkan sahne
+                    + uzun kap"); pay eklemek onu geri getirirdi.
+
+              ⚠️ MASAÜSTÜ ETKİLENMİYOR: bu blok `if (!masaustu)` dalının içinde,
+                 yani masaüstünde HİÇ render edilmiyor. `lg:` sınıfı gerekmiyor;
+                 (CSS `lg:` kuralları JS'in ne render ettiğinden bağımsız
+                 uygulanır, o tuzak bu dosyada ayrıca yazılı). */}
+          <ul className="mt-10 text-center">
             {UCLU.map((u, i) => (
-              <li key={u.ad}>
-                <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="mt-2 block font-display text-[1.125rem] leading-[1.2] font-semibold tracking-[-0.02em] text-t1 uppercase">
-                  {u.ad}
-                </span>
-                <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
-                  {u.not}
-                </span>
-                <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-[#bf4d24]" />
+              <li
+                key={u.ad}
+                className="sticky mb-4 last:mb-0"
+                style={{ top: `calc(var(--nav-h, 58px) + 0.75rem + ${i * 10}px)` }}
+              >
+                <div className="rounded-2xl border border-line-2 bg-panel px-5 py-7 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)]">
+                  <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="mt-2 block font-display text-[1.125rem] leading-[1.2] font-semibold tracking-[-0.02em] text-t1 uppercase">
+                    {u.ad}
+                  </span>
+                  <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
+                    {u.not}
+                  </span>
+                  <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-[#bf4d24]" />
+                </div>
               </li>
             ))}
           </ul>
