@@ -119,36 +119,49 @@ function renderOverview(){
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
-  <!-- ALT GEZINME CUBUGU (yalniz telefon + dokunmatik; CSS'te kosul).
+  <!-- ALT GEZINME CUBUGU (yalniz telefon + dokunmatik; kosul CSS'te).
        NEDEN VAR (08-29 olcumu): panelde gezinme TEK yoldan yapiliyordu, sol
        ustteki hamburger. Her ekran degisimi iki dokunus (menuyu ac, ogeyi sec)
        ve hedef ekranin sol UST kosesi, yani basparmagin en uzak noktasi.
-       Bes ogenin secimi urunun kendi dongusu: olc (Gorunurluk) -> uret
-       (Icerik) -> yayinla (Studio). SEO, Rakipler ve Kurulum daha seyrek
-       kullaniliyor, onlar Menu ogesinin actigi cekmecede kaliyor.
-       UYARI 1: bu bir DORDUNCU gezinme yuzeyi. navKilidiniUygula() plan
+       UYARI 1: TUM BOLUMLER BURADA, "Menu" ogesi YOK (kullanici karari,
+         08-29: "menu kismi olmasin, tum kisimlar alttaki seylerde olsun").
+         Sigmayinca iPhone kamera modu secici gibi YATAY KAYIYOR. Yani telefonda
+         cekmece de sol ustteki hamburger de gereksiz; ikisi de gizleniyor.
+         Cekmece 672-1176px araliginda YERINDE DURUYOR: orada alt cubuk yok ve
+         ust navbar da gizli, yani cekmece o araligin tek gezinme yolu.
+       UYARI 2: SIRA CEKMECEYLE AYNI ve oyle kalmali. Iki yuzey ayni bolumleri
+         farkli sirada gosterirse kullanici her gecisde yeniden ariyor.
+       UYARI 3: bu bir DORDUNCU gezinme yuzeyi. navKilidiniUygula() plan
          kilitli ekranlari uc yuzeyden siliyordu (nav, drawer, footer); bu
-         cubuk da o listeye eklendi, yoksa kilitli ekrana dorduncu bir kapi
-         acik kalirdi.
-       UYARI 2: aktif durum ovSwitch icinde ayrica senkronlaniyor; yalnizca
-         markup'a active yazmak yetmez, ekran degisince cubuk bayatlar.
-       UYARI 3: bu yoruma TERS TIRNAK koyma. -->
-  <nav class="tabbar" id="tabbar" aria-label="Ana bölümler">
+         cubuk da o listeye eklendi. Cubuk artik telefonun TEK gezinme yolu
+         oldugu icin bu kapinin onemi de artti.
+       UYARI 4: aktif durum ovSwitch icinde ayrica senkronlaniyor; yalnizca
+         markup'a active yazmak yetmez. Ustelik aktif oge KAYDIRILARAK ortaya
+         getiriliyor, yoksa derin baglantiyla acilan bir ekranin sekmesi
+         goruntunun disinda kalir ve cubuk "yanlis yerdesin" der.
+       UYARI 5: bu yoruma TERS TIRNAK koyma. -->
+  <nav class="tabbar" id="tabbar" aria-label="Bolumler">
     <a href="#" class="active" data-screen="overview">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
       <span>Genel</span></a>
     <a href="#" data-screen="visibility">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg>
       <span>Görünürlük</span></a>
+    <a href="#" data-screen="seo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg>
+      <span>SEO</span></a>
     <a href="#" data-screen="content">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg>
       <span>İçerik</span></a>
     <a href="#" data-screen="studio">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg>
       <span>Studio</span></a>
-    <button type="button" id="tabbarMenu" aria-label="Diğer bölümler" aria-controls="drawer" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
-      <span>Menü</span></button>
+    <a href="#" data-screen="competitors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg>
+      <span>Rakipler</span></a>
+    <a href="#" data-screen="setup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
+      <span>Kurulum</span></a>
   </nav>
 
   <div id="screens">
@@ -1875,6 +1888,39 @@ function wireOverview(){
   bindThemeControls(view());
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
+  /**
+   * Alt çubuktaki AKTİF sekmeyi görünür alanın ortasına kaydırır.
+   *
+   * ⚠️⚠️ NEDEN GEREKLİ. Çubuk yedi bölümü taşıyor ve telefona dördü sığıyor
+   *    (ölçüldü, 390px); geri kalanı yatay kaydırarak geliyor. Kaydırma
+   *    yapılmazsa derin bağlantıyla ya da başka bir düğmeyle açılan ekranın
+   *    sekmesi GÖRÜNTÜNÜN DIŞINDA kalır: kullanıcı "Kurulum" ekranındadır ama
+   *    çubukta hiçbir şey vurgulu değildir, yani çubuk nerede olduğunu
+   *    söylemek yerine YANLIŞ söyler. Bu, sekmeyi vurgulamanın kendisinden
+   *    daha önemli: vurgu görünmüyorsa yok demektir.
+   *
+   * ⚠️ `scrollIntoView` KULLANILMIYOR: en yakın kaydırılabilir ataya kadar
+   *    çıkıyor ve SAYFAYI da kaydırabiliyor. Burada tek istenen şey çubuğun
+   *    kendi `scrollLeft`i; hesap elle yapılıyor ve sayfaya hiç dokunulmuyor.
+   *
+   * ⚠️ HAREKET AZALTMA: kullanıcı hareketi azaltmışsa anında konumlanıyor.
+   *    Panelin CSS tarafı yalnız `animation`ı kapatıyor, `behavior:'smooth'`
+   *    ondan etkilenmiyor; karar burada veriliyor.
+   *
+   * ⚠️ ÇUBUK GÖRÜNMEZKEN (masaüstü, tablet) HİÇ ÇALIŞMIYOR: `clientWidth` 0
+   *    olur, hesap anlamsız bir değer üretirdi.
+   */
+  function tabbarAktifiGoster(aktif){
+    if (!aktif) return;
+    const cubuk = aktif.closest('.tabbar');
+    if (!cubuk || !cubuk.clientWidth) return;
+    if (cubuk.scrollWidth <= cubuk.clientWidth + 1) return;
+    const hedef = aktif.offsetLeft - (cubuk.clientWidth - aktif.offsetWidth) / 2;
+    const azalt = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try { cubuk.scrollTo({ left: hedef, behavior: azalt ? 'auto' : 'smooth' }); }
+    catch (e) { cubuk.scrollLeft = hedef; }
+  }
+
   /* Mobil çekmece aç/kapa.
      ⚠️⚠️ TEK YAZICI, İKİ TETİKLEYİCİ (08-29). Çekmeceyi artık iki düğme
         açıyor: üstteki hamburger ve alt çubuğun "Menü" öğesi. Durum üç yerde
@@ -1884,7 +1930,11 @@ function wireOverview(){
         sessiz bir ayrışma üretirdi: alttan açılan çekmece, üstteki hamburger'in
         `aria-expanded`ını 'false' bırakır, ekran okuyucu "kapalı" der.
         Durumu artık tek fonksiyon yazıyor, tetikleyici listesi tek yerde. */
-  const CEKMECE_TETIKLERI = ['hambBtn', 'tabbarMenu'];
+  /* ⚠️ 08-29 (ikinci tur): "Menü" öğesi alt çubuktan KALDIRILDI (kullanıcı
+     kararı), çubuk artık bütün bölümleri kendisi taşıyor. Geriye tek
+     tetikleyici kaldı ama liste DURUYOR: aynı gün ikinci bir tetikleyici
+     eklendiğinde durumu üç yerde elle yazma kalıbı geri gelmesin. */
+  const CEKMECE_TETIKLERI = ['hambBtn'];
   function cekmeceAcKapa(ac){
     const d = document.getElementById('drawer');
     if (!d) return;
@@ -1971,11 +2021,14 @@ function wireOverview(){
        "Genel"i vurgulu gösterir ve nerede olduğunu YANLIŞ söyler.
        ⚠️ `aria-current` da veriliyor: renk tek başına ekran okuyucuya bir şey
           anlatmıyor. */
+    let tabbarAktif = null;
     r.querySelectorAll('.tabbar a[data-screen]').forEach(function(a){
       const secili = a.getAttribute('data-screen')===key;
       a.classList.toggle('active', secili);
-      if (secili) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+      if (secili){ a.setAttribute('aria-current','page'); tabbarAktif = a; }
+      else a.removeAttribute('aria-current');
     });
+    tabbarAktifiGoster(tabbarAktif);
     /* ⚠️ STUDIO VERISI EKRAN ACILINCA YUKLENIYOR, PANEL ACILISINDA DEGIL.
        Genel Bakis her acilista beklerken Studio'nun dokuman listesini ve
        analiz ozetini de cekmek, o ekrani hic kullanmayan musteride her

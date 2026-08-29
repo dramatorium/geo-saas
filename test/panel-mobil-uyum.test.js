@@ -251,17 +251,21 @@ test('⚠️ ekran değişince alt çubuk da senkronlanıyor (nerede olduğunu d
   );
 });
 
-test('⚠️⚠️ çekmeceyi iki tetikleyici açıyor ama durumu TEK yazıcı yazıyor', () => {
+test('⚠️ çekmecenin durumunu TEK yazıcı yazıyor (üç yerde elle yazılmıyor)', () => {
   /* ⚠️⚠️ Durum üç yerde birden duruyor (çekmecenin `open` sınıfı, perdenin
-     `display`i, tetikleyicilerin `aria-expanded`ı). Her çağrı yeri bunu elle
-     yazarsa alttan açılan çekmece üstteki hamburger'in `aria-expanded`ını
-     'false' bırakır ve ekran okuyucu "kapalı" der. */
+     `display`i, tetikleyicilerin `aria-expanded`ı) ve her çağrı yeri bunu elle
+     yazıyordu. İkinci bir tetikleyici eklendiği an sessiz ayrışma üretiyordu:
+     alttan açılan çekmece üstteki hamburger'in `aria-expanded`ını 'false'
+     bırakır ve ekran okuyucu "kapalı" der.
+     ⚠️ 08-29 ikinci turunda "Menü" öğesi alt çubuktan kaldırıldı ve geriye tek
+        tetikleyici kaldı; yazıcı yine de KORUNUYOR, çünkü kolladığı şey
+        tetikleyici sayısı değil kalıp. Liste tek elemanlıyken de doğru. */
   const kod = kaynak(GENEL);
   assert.match(kod, /function cekmeceAcKapa\(/, 'çekmece için tek yazıcı yok');
   assert.match(
     kod,
-    /const CEKMECE_TETIKLERI\s*=\s*\[[^\]]*'hambBtn'[^\]]*'tabbarMenu'[^\]]*\]/,
-    'tetikleyici listesi iki düğmeyi birden saymıyor',
+    /const CEKMECE_TETIKLERI\s*=\s*\[[^\]]*'hambBtn'[^\]]*\]/,
+    'tetikleyici listesi yok; durum yine üç yerde elle yazılıyor olabilir',
   );
   /* Kapatma yolları da aynı yazıcıdan geçmeli. */
   const kapatmaSayisi = (kod.match(/cekmeceAcKapa\(false\)/g) || []).length;
@@ -270,6 +274,96 @@ test('⚠️⚠️ çekmeceyi iki tetikleyici açıyor ama durumu TEK yazıcı y
     `çekmeceyi kapatan yollardan bazıları yazıcıyı atlıyor (yalnız ${kapatmaSayisi} çağrı bulundu); `
     + 'atlayan yol tetikleyicilerin `aria-expanded`ını bayat bırakır',
   );
+});
+
+test('⚠️⚠️ alt çubuk telefonun TEK gezinme yolu: tüm bölümler burada, "Menü" yok', () => {
+  /* ⚠️⚠️ KULLANICI KARARI (08-29): "sol üst köşede ayrı bir menü sekmesi
+     olmasın · menü kısmı olmasın · tüm kısımlar alttaki şeylerde olsun ·
+     iphone kameradaki menüsündeki gibi kaydırılsın sığmazsa".
+     Yani çubuk artık bir kısayol değil, telefondaki gezinmenin KENDİSİ. Bu
+     iddia üç şeyi birden kolluyor: bölümlerin tamamı orada, çekmeceye açılan
+     bir kaçış öğesi YOK, ve iki yüzey AYNI SIRADA. */
+  const kod = kaynak(GENEL);
+
+  const cubuk = kod.match(/<nav class="tabbar"[\s\S]*?<\/nav>/);
+  assert.ok(cubuk, 'alt çubuk markup bulunamadı');
+  const cubukEkranlari = [...cubuk[0].matchAll(/data-screen="([a-z]+)"/g)].map((m) => m[1]);
+
+  const cekmece = kod.match(/<aside class="drawer"[\s\S]*?<\/aside>/);
+  assert.ok(cekmece, 'çekmece markup bulunamadı');
+  const cekmeceEkranlari = [...cekmece[0].matchAll(/data-screen="([a-z]+)"/g)].map((m) => m[1]);
+
+  assert.ok(cekmeceEkranlari.length >= 6, `çekmeceden yalnız ${cekmeceEkranlari.length} bölüm okundu; ayrıştırma bozulmuş olabilir`);
+  assert.deepEqual(
+    cubukEkranlari,
+    cekmeceEkranlari,
+    'Alt çubuk ile çekmece AYNI bölümleri AYNI sırada göstermiyor.\n'
+    + 'Çubuk telefondaki tek gezinme yolu: eksik bir bölüm telefonda ULAŞILAMAZ olur.\n'
+    + 'Sıra da anlamlı: iki yüzey farklı sıralarsa kullanıcı her geçişte yeniden arar.',
+  );
+
+  /* ⚠️ Çekmeceye açılan bir "Menü" öğesi geri konmasın: telefonda çekmece
+     zaten gizli, yani o düğme ölü bir kapı olurdu. */
+  assert.doesNotMatch(cubuk[0], /<button/, 'alt çubuğa düğme (muhtemelen "Menü") geri eklenmiş; telefonda çekmece gizli, o düğme ölü kapı olur');
+});
+
+test('⚠️⚠️ çubuk YATAY KAYIYOR ve öğeler ESNEMİYOR (sığmayan kayarak gelir)', () => {
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+
+  assert.match(blok, /\.okp \.tabbar\{[^}]*overflow-x:auto/, 'çubuk yatay kaymıyor; yedi bölüm ekrana sığmıyor');
+  /* ⚠️⚠️ `flex:1` ESNEMESİ BU İŞİ BOZAR: yedi öğe ekrana sıkışır (~46px),
+     etiketler üç noktaya düşer ve kaydırılacak bir şey kalmaz — yani istenen
+     davranışın tam tersi olur, üstelik "kayıyor" testi yine yeşil kalırdı. */
+  assert.match(
+    blok,
+    /\.okp \.tabbar a\{[^}]*flex:0 0 \d+px/,
+    'öğeler sabit genişlikte değil; esnerlerse yedisi de ekrana sıkışır ve kaydıracak bir şey kalmaz',
+  );
+  assert.doesNotMatch(blok, /\.okp \.tabbar a\{[^}]*flex:1/, 'öğeler hâlâ esniyor');
+});
+
+test('⚠️⚠️ telefonda hamburger ve çekmece GİZLİ, perde satır içi stili de eziliyor', () => {
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+
+  assert.match(blok, /\.okp \.hamb\{ display:none/, 'sol üstteki hamburger telefonda hâlâ görünüyor (kullanıcı kaldırılmasını istedi)');
+  assert.match(blok, /\.okp \.drawer\{ display:none/, 'çekmece telefonda gizlenmiyor; alt çubukla ikinci bir kopya olur');
+
+  /* ⚠️⚠️ `!important` ŞART VE SEBEBİ ÖLÇÜLDÜ: telefon YATAYDA 874px, yani bu
+     blok düşüyor ve çekmece açılabiliyor. Açıkken dikeye dönülürse çekmece
+     gizleniyor ama perdenin `display`i JS tarafından SATIR İÇİ yazılmış
+     oluyor; satır içi stili yalnız `!important` geçer. Aksi hâlde ekranda
+     gri, tıklanamaz, sebepsiz bir katman kalır. */
+  assert.match(
+    blok,
+    /\.okp \.drawer-bd\{ display:none !important/,
+    'perde `!important` olmadan gizlenmiş; JS satır içi `display:block` yazıyor ve onu ezemez '
+    + '(telefonu yatayda çekmece açıkken dikeye çevirince gri ölü katman kalır)',
+  );
+});
+
+test('⚠️⚠️ aktif sekme görüntüye KAYDIRILIYOR (çubuk yanlış yer söylemesin)', () => {
+  /* ⚠️⚠️ Çubuk yedi bölüm taşıyor, telefona dördü sığıyor. Kaydırma olmazsa
+     derin bağlantıyla açılan ekranın sekmesi görüntünün dışında kalır:
+     kullanıcı "Kurulum"dadır ama çubukta hiçbir şey vurgulu değildir. Vurgu
+     görünmüyorsa yok demektir. */
+  const kod = kaynak(GENEL);
+  assert.match(kod, /function tabbarAktifiGoster\(/, 'aktif sekmeyi görüntüye getiren fonksiyon yok');
+
+  const fn = kod.slice(kod.indexOf('function tabbarAktifiGoster'));
+  const govde = fn.slice(0, fn.indexOf('\n  }'));
+  /* ⚠️ `scrollIntoView` en yakın kaydırılabilir ataya kadar çıkıp SAYFAYI da
+     kaydırıyor; burada istenen tek şey çubuğun kendi `scrollLeft`i. */
+  assert.doesNotMatch(govde, /scrollIntoView/, '`scrollIntoView` sayfayı da kaydırır; hesap çubuğun kendi `scrollLeft`i üzerinden yapılmalı');
+  assert.match(govde, /scrollTo|scrollLeft/, 'çubuk hiç kaydırılmıyor');
+  assert.match(govde, /prefers-reduced-motion/, 'hareket azaltma tercihi okunmuyor; CSS `animation` kuralı `behavior:smooth` üzerinde etkisiz');
+
+  /* Çağrılmıyorsa fonksiyon ölü kod. */
+  const ov = kod.slice(kod.indexOf('function ovSwitch'));
+  assert.match(ov.slice(0, ov.indexOf('\n  }')), /tabbarAktifiGoster\(/, 'ekran değişiminde çağrılmıyor; fonksiyon ölü kod');
 });
 
 /* ═══════════ 3) TABLOLAR TELEFONDA KART ═══════════ */

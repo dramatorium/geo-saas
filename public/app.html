@@ -2974,9 +2974,39 @@
       background:var(--card); border-top:1px solid var(--hair);
       padding-bottom:env(safe-area-inset-bottom);
       box-shadow:0 -6px 20px -14px rgba(0,0,0,.5);
+      /* ⚠️⚠️ ŞERİT YATAY KAYIYOR (kullanıcı kararı 08-29: "tüm kısımlar
+         alttaki şeylerde olsun, sığmazsa iPhone kameradaki menüsü gibi
+         kaydırılsın"). Yedi bölümün hepsi burada; ekrana dördü sığıyor,
+         kalanı kaydırarak geliyor.
+         ⚠️ `mandatory` DEĞİL `proximity`: zorunlu yapışma, kullanıcı iki öğe
+            arasında durmak istediğinde şeridi geri çekip savuruyor gibi
+            hissettiriyor. Yakınlık yapışması dokunuşu bozmuyor.
+         ⚠️ Kaydırma çubuğu gizli ama kaydırma AÇIK: alt çubukta 15px'lik gri
+            bir çubuk tasarımı bozardı, işaret ise kenardaki YARIM öğe. */
+      overflow-x:auto; overflow-y:hidden;
+      scroll-snap-type:x proximity;
+      scrollbar-width:none; -webkit-overflow-scrolling:touch;
+      overscroll-behavior-x:contain;
     }
-    .okp .tabbar a, .okp .tabbar button{
-      flex:1 1 0; min-width:0; display:flex; flex-direction:column;
+    .okp .tabbar::-webkit-scrollbar{ display:none; }
+    .okp .tabbar a{
+      /* ⚠️⚠️ SABİT GENİŞLİK, `flex:1` DEĞİL. Esneme, yedi öğeyi ekrana
+         SIKIŞTIRIR (her biri ~46px) ve "Görünürlük" üç noktaya düşer; oysa
+         istenen şey sığmayanın KAYMASI.
+         ⚠️⚠️ 72px ÜÇ ADAY EKRAN GÖRÜNTÜSÜYLE KIYASLANARAK SEÇİLDİ (390px,
+            kap 325px):
+              78px -> 4,17 öğe · beşincisinden 13px görünüyor, kaza gibi duruyor
+              72px -> 4,51 öğe · "Stu[dio]" AÇIKÇA kesik, şerit devam ediyor
+              66px -> 4,92 öğe · tam beş öğe sığıyor, şerit BİTMİŞ gibi duruyor
+            En kötüsü sonuncusu ve tam da bu depoda bir kez ölçülmüş kusur
+            sınıfı: kesme bir sınıra denk gelince liste tamam görünür ve
+            kalan iki bölümün varlığı gizlenir. Yarım öğe burada tek işaret;
+            kenar gölgesi eklenmedi çünkü kesik etiket zaten daha güçlü
+            konuşuyor (iPhone kamera seçicisinde de aynı desen).
+         ⚠️ Bu sayıyı değiştirmeden önce EKRAN GÖRÜNTÜSÜ al: kutu ölçümü
+            "kaydırma var" der ve üç adayın üçünde de doğrudur. */
+      flex:0 0 72px; scroll-snap-align:center;
+      display:flex; flex-direction:column;
       align-items:center; justify-content:center; gap:3px;
       padding:8px 2px 7px; border:0; background:transparent; cursor:pointer;
       color:var(--sub); font:inherit; font-size:9.5px; font-weight:600;
@@ -2987,7 +3017,27 @@
        yüksekliğini oynatırdı (sabit çubukta zıplama). */
     .okp .tabbar span{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .okp .tabbar .active{ color:var(--accent); }
-    .okp .tabbar a:focus-visible, .okp .tabbar button:focus-visible{ outline:2px solid var(--accent); outline-offset:-3px; border-radius:8px; }
+    .okp .tabbar a:focus-visible{ outline:2px solid var(--accent); outline-offset:-3px; border-radius:8px; }
+    /* ⚠️⚠️ HAMBURGER VE ÇEKMECE TELEFONDA YOK (kullanıcı kararı 08-29: "sol üst
+       köşede ayrı bir menü sekmesi olmasın"). Alt çubuk artık BÜTÜN bölümleri
+       taşıyor, yani çekmece bu genişlikte ikinci bir kopya olurdu; üstelik sol
+       üst köşe tek elle tutulan telefonda başparmağın en uzak noktası.
+       ⚠️ Çekmece SİLİNMİYOR, yalnız burada gizleniyor: 672-1176px aralığında
+          üst navbar da gizli (`@media (max-width:1176px)`) ve alt çubuk da yok,
+          yani çekmece o aralığın TEK gezinme yolu. Hamburger'i koşulsuz
+          silmek tabletleri gezinmesiz bırakırdı.
+       ⚠️⚠️ PERDEDE `!important` ZORUNLU VE SEBEBİ ÖLÇÜLDÜ. Telefonu YATAY
+          çevirince genişlik 874px oluyor (iPhone 17: 402×874), yani bu blok
+          düşüyor: alt çubuk gidiyor, hamburger geri geliyor ve çekmece
+          açılabiliyor. Kullanıcı çekmece AÇIKKEN dikeye dönerse çekmece
+          gizleniyor ama perdenin `display`i JS tarafından SATIR İÇİ yazılmış
+          durumda (`perde.style.display='block'`) ve satır içi stil normal bir
+          kuralı ezer. Sonuç: gri, tıklanamaz, sebepsiz bir ekran. Sıradan bir
+          telefon dönüşü, kenar durum değil.
+          Sıralamada yalnız `!important` satır içini geçiyor. */
+    .okp .hamb{ display:none; }
+    .okp .drawer{ display:none; }
+    .okp .drawer-bd{ display:none !important; }
     /* Sayfanın sonu çubuğun altında kalmasın. */
     .okp{ padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
     /* ⚠️⚠️ GERİ-AL BİLDİRİMİ İKİ AYRI SEBEPLE DÜZELİYOR.
