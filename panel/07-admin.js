@@ -185,7 +185,7 @@ async function loadSetupKeys(root, tid, rawKey){
          sıkışıyordu (`alanHatasiGoster` kap bulamayınca `parentElement`e
          düşüyor). Şimdi hata kendi kabında, inputun altında. */
       + '<div class="fld" style="flex:1;min-width:180px"><label for="edgeKeyLabel" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px">Anahtar etiketi</label>'
-      + '<input id="edgeKeyLabel" name="label" maxlength="120" required placeholder="örn. WP canlı" style="width:100%;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--ink)"></div>'
+      + '<input class="input" id="edgeKeyLabel" name="label" maxlength="120" required placeholder="örn. WP canlı"></div>'
       + '<button class="btn btn-ink" type="submit" style="margin-top:25px">Oluştur</button></form>';
   host.innerHTML = rawBlock + rows + formHtml;
   const form = host.querySelector('#setupKeyForm');
@@ -277,7 +277,7 @@ function adminScreenHtml(){
       <!-- Arama alaninin etiketi YOKTU (ekran okuyucu "duzenleme alani" diyordu).
            Gorsel etiket bu hero satirina sigmiyor; aria-label dogru karsilik.
            UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
-      <div class="greet-actions"><form id="admSearch" style="display:flex;gap:8px" role="search"><input id="admSearchInput" name="q" aria-label="Workspace, kullanıcı veya tenant ara" placeholder="Workspace / kullanıcı / tenant ara" style="background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--ink);min-width:200px"><button class="btn btn-ink" type="submit">Ara</button></form></div>
+      <div class="greet-actions"><form id="admSearch" style="display:flex;gap:8px" role="search"><input class="input" id="admSearchInput" name="q" aria-label="Workspace, kullanıcı veya tenant ara" placeholder="Workspace / kullanıcı / tenant ara" style="min-width:200px"><button class="btn btn-ink" type="submit">Ara</button></form></div>
     </div></section>
     <div class="screen-body"><div class="vis-layout">
       <aside class="subnav">
@@ -590,7 +590,11 @@ function admFaturaHtml(list){
       +     '<option value="E_ARSIV"'+secili('E_ARSIV')+'>e-Arşiv</option>'
       +     '<option value="E_FATURA"'+secili('E_FATURA')+'>e-Fatura</option>'
       +   '</select>'
-      +   '<input data-fatura-no="'+esc(f.faturaId)+'" placeholder="Fatura numarası" aria-label="Fatura numarası" style="background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:7px 9px;font-size:12px;color:var(--ink);min-width:190px">'
+      /* ⚠️ `class="input"` — elle yazılmış stil değil (08-29). Satır içi
+         `font-size:12px` ekranda 14,4px çiziyordu (`.okp` zoom:1,2) ve iOS
+         sınırı 16; satır içi stil `@media (pointer:coarse)` kuralıyla
+         ezilemediği için alan korumanın DIŞINDA kalıyordu. */
+      +   '<input class="input" data-fatura-no="'+esc(f.faturaId)+'" placeholder="Fatura numarası" aria-label="Fatura numarası" style="min-width:190px">'
       +   '<button class="btn btn-ink" data-fatura-kesildi="'+esc(f.faturaId)+'" style="padding:7px 12px;font-size:12px">Kesildi</button>'
       +   '<button class="btn btn-ghost-d" data-fatura-basarisiz="'+esc(f.faturaId)+'" style="padding:7px 12px;font-size:12px">Kesilemedi</button>'
       + '</div></div>';
@@ -1562,8 +1566,11 @@ async function raporPaylas(tid, btn){
         + (bitis ? ' Bağlantı '+esc(bitis)+' tarihine kadar geçerli.' : '')
         + ' Sayfada "Yazdır → PDF" ile PDF alınır.</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:11px">'
-        + '<input readonly id="ovShareUrl" value="'+esc(adres)+'" aria-label="Rapor bağlantısı" '
-        + 'style="flex:1;min-width:220px;background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:12.5px;color:var(--ink)">'
+        /* ⚠️ `class="input"`: satır içi `font-size:12.5px` ekranda 15px
+           çiziyordu ve iOS sınırı 16. Alan `readonly` ama yine de odaklanabilir,
+           yani dokununca sayfa yakınlaşıyordu. */
+        + '<input class="input" readonly id="ovShareUrl" value="'+esc(adres)+'" aria-label="Rapor bağlantısı" '
+        + 'style="min-width:220px">'
         + '<button class="btn" id="ovShareCopy" style="border:1px solid var(--rule);background:var(--card);color:var(--ink)">Kopyala</button>'
         + '<a class="btn btn-ink" href="'+esc(adres)+'" target="_blank" rel="noopener">Aç</a>'
         + '</div>'+kapsamNotu+'</div></div>';

@@ -1,0 +1,335 @@
+/**
+ * PANELİN TELEFON UYUMU (08-29).
+ *
+ * ⚠️⚠️ NEDEN VAR. Paneli telefonda ölçtüğümüzde dört ayrı kusur çıktı ve
+ *    hiçbirinin nöbetçisi yoktu; dördü de masaüstünde HİÇBİR belirti vermiyor,
+ *    yani bir sonraki tasarım turunda sessizce geri gelebilirler:
+ *      1. 22 yazılabilir alan ekranda 15,6px çiziliyordu → iOS her dokunuşta
+ *         sayfayı yakınlaştırıyor ve GERİ SIKIŞTIRMIYOR.
+ *      2. Gezinme tek yoldan (sol üst hamburger) yapılıyordu.
+ *      3. Tablolar yatay kaydırma kutusundaydı: Portföy 390px'lik ekranda
+ *         804px / 7 sütun.
+ *      4. Geri-al bildirimi 432px çizilip ekrandan taşıyordu.
+ *
+ * ⚠️⚠️ BU DOSYA KAYNAK OKUR, TARAYICI AÇMAZ. Gerçek hüküm iPhone
+ *    simülatöründe verildi (ölçümler yorumların içinde); burada kollanan şey
+ *    o hükmün KODDA durup durmadığı. İkisi farklı iş: tarayıcı ölçümü "bugün
+ *    doğru mu" der, bu dosya "yarın da doğru kalacak mı" der.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const oku = (yol) => readFileSync(new URL(`../${yol}`, import.meta.url), 'utf8');
+
+const APP = oku('public/app.html');
+const GENEL = oku('panel/05-genel-bakis.js');
+const VERI = oku('panel/06-veri.js');
+const HESAP = oku('panel/02-hesap.js');
+const ADMIN = oku('panel/07-admin.js');
+
+/** Yorumları atar: iddialar yalnız GERÇEK kural/kod üzerinde kurulsun. */
+function kaynak(metin) {
+  return metin.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+/**
+ * Aynı imzayı taşıyan TÜM `@media` bloklarının gövdelerini birleştirip döndürür.
+ *
+ * ⚠️⚠️ "TÜM" ŞART, İLK DEĞİL. İlk yazımda `indexOf` ile yalnız ilk blok
+ *    alınıyordu ve üç iddia haksız yere kırmızı verdi: telefon kuralları
+ *    `@media (max-width:672px) and (pointer:coarse)` imzasını taşıyan İKİ ayrı
+ *    blokta duruyor (biri tablo→kart, biri çubuk + bildirim) ve stil sayfasında
+ *    ikisinin arasında başka kurallar var. Tek blok varsayan bir ayrıştırıcı,
+ *    kuralın nerede durduğuna göre sessizce yeşil ya da haksızca kırmızı verir.
+ */
+function medyaBlogu(css, imza) {
+  const govdeler = [];
+  let ara = 0;
+  for (;;) {
+    const bas = css.indexOf(imza, ara);
+    if (bas === -1) break;
+    const i = css.indexOf('{', bas);
+    if (i === -1) break;
+    let derinlik = 0;
+    let son = -1;
+    for (let j = i; j < css.length; j += 1) {
+      if (css[j] === '{') derinlik += 1;
+      else if (css[j] === '}') {
+        derinlik -= 1;
+        if (derinlik === 0) { son = j; break; }
+      }
+    }
+    if (son === -1) break;
+    govdeler.push(css.slice(i + 1, son));
+    ara = son + 1;
+  }
+  return govdeler.length ? govdeler.join('\n') : null;
+}
+
+/* ═══════════ 1) iOS ZORLA YAKINLAŞTIRMA ═══════════ */
+
+test('⚠️⚠️ panelin yazılabilir alanları dokunmatikte 16px sınırının ÜSTÜNDE', () => {
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (pointer:coarse)');
+  assert.ok(blok, '`.okp` kapsamındaki `@media (pointer:coarse)` bloğu bulunamadı');
+
+  /* ⚠️ `.okami-auth` bloğu (giriş/kurulum ekranları) AYRI ve daha eski; onu
+     bulup "tamam" demek 08-29'da tam olarak yapılan hataydı. Aranan blok
+     panelin kendi bloğu, ölçüt de `.okp` seçicilerinin varlığı. */
+  assert.match(
+    blok,
+    /\.okp \.input\b/,
+    'panelin ana girdi bileşeni (`.okp .input`) dokunmatik kuralında yok; '
+    + 'ÖLÇÜLDÜ (iPhone 17, 390px): bu tek seçici 22 alanı birden besliyor '
+    + '(fatura profili, WordPress bağlantısı, profil, ayarlardaki üç parola alanı)',
+  );
+  assert.match(blok, /\.okp textarea\b/, '`.okp textarea` kapsam dışı; metin alanı da odaklanınca yakınlaştırıyor');
+  assert.match(blok, /\.okp select\b/, '`.okp select` kapsam dışı; açılır liste de odaklanabilir bir alan');
+
+  /* Kuralın kendisi: bu seçicilere gerçekten bir font boyutu veriliyor mu. */
+  assert.match(
+    blok,
+    /\.okp \.input[^{}]*\{[^}]*font-size:var\(--tap-yazi\)/,
+    'seçiciler duruyor ama `font-size` verilmiyor; kural etkisiz',
+  );
+});
+
+test('⚠️⚠️ dokunma yazı jetonu `zoom` BÖLENİYLE yazılmış (düz 16px değil)', () => {
+  const css = kaynak(APP);
+  const jeton = css.match(/--tap-yazi:([^;]+);/);
+  assert.ok(jeton, '`--tap-yazi` jetonu tanımlı değil');
+
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ SEBEP: `.okp` kökü `zoom:1.2` uyguluyor ve iOS sınırı
+     EKRANDAKİ boyuta göre işletiyor (iPhone 17'de beş varyantla doğrulandı:
+     zoom1.2+13px → ölçek 1.026 yakınlaştırdı, zoom1.2+13,34px → 1.000).
+     Düz `16px` yazmak sınırı aşar ama ekranda 19,2px çizer, yani panelin
+     13px'lik tasarım ölçeğini %23 şişirir. */
+  assert.match(
+    jeton[1],
+    /calc\(\s*16px\s*\/\s*1\.2\s*\)/,
+    'jeton `zoom:1.2` bölenini kaybetmiş. Düz `16px` yazmak ekranda 19,2px demek; '
+    + 'sınır EKRANDAKİ boyuta göre işliyor, yazılan CSS değerine göre değil',
+  );
+
+  /* Kardeş jeton aynı böleni kullanıyor; ikisi ayrışırsa biri yanlış olur. */
+  const tap = css.match(/--tap:([^;]+);/);
+  assert.ok(tap, '`--tap` jetonu kaybolmuş');
+  assert.match(tap[1], /\/\s*1\.2/, '`--tap` böleni değişmiş; `--tap-yazi` ile ayrışır');
+});
+
+test('⚠️⚠️ panel girdileri SATIR İÇİ `font-size` taşımıyor (kural onlara ulaşamaz)', () => {
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ SINIF (08-29): dokunmatik kuralı yazıldıktan SONRA bile beş
+     alan 15,6px kaldı. Sebep, üç ayrı yerde elle yazılmış bir girdi stili
+     dizesiydi (`background:...;font-size:13px;...`); satır içi stil hiçbir CSS
+     kuralıyla ezilemez, yani kusur sessizdi. Üçü de `.input` sınıfına geçirildi.
+     Bu iddia o kalıbın geri gelmesini engelliyor. */
+  /* ⚠️⚠️ ÖLÇÜT "SATIR İÇİ FONT VAR MI" DEĞİL, "EKRANDA 16'YA ULAŞIYOR MU".
+     İlk yazımda satır içi `font-size` KÖRÜ KÖRÜNE yasaklanmıştı ve 2FA kod
+     alanı (`totpCode`, bilerek 18px, ortalanmış, harf aralıklı) haksız yere
+     kırmızı verdi. O alan 18 × 1,2 = 21,6px çiziyor, yani sınırın çok üstünde
+     ve satır içi stili tasarımın bir parçası. Yasak, kusuru değil kalıbı
+     kolluyordu.
+     ⚠️ ÇARPAN KAYNAKTAN OKUNUYOR: `zoom` değeri değişirse eşik kendiliğinden
+        kayar, testte ikinci bir sabit durmaz. */
+  const zoomEsl = kaynak(APP).match(/\.okp\{[^}]*zoom:([\d.]+)/);
+  assert.ok(zoomEsl, '`.okp` kökündeki `zoom` okunamadı; eşik hesaplanamaz');
+  const zoom = Number(zoomEsl[1]);
+  assert.ok(zoom > 0, `zoom değeri anlamsız: ${zoomEsl[1]}`);
+
+  const KAYNAKLAR = [['panel/06-veri.js', VERI], ['panel/07-admin.js', ADMIN],
+    ['panel/02-hesap.js', HESAP], ['panel/05-genel-bakis.js', GENEL]];
+  const kacaklar = [];
+  let taranan = 0;
+  for (const [ad, metin] of KAYNAKLAR) {
+    const kod = kaynak(metin);
+    /* `<input` ya da `<textarea` etiketinin İÇİNDE font-size arıyoruz. */
+    for (const m of kod.matchAll(/<(input|textarea)\b[^>]*>/g)) {
+      taranan += 1;
+      const stil = m[0].match(/style\s*=\s*["']([^"']*)["']/);
+      if (!stil) continue;
+      const fs = stil[1].match(/font-size:\s*([\d.]+)px/);
+      if (!fs) continue;
+      const ekranda = Number(fs[1]) * zoom;
+      if (ekranda < 16) {
+        kacaklar.push(`${ad}: ${fs[1]}px -> ekranda ${ekranda.toFixed(1)}px · ${m[0].slice(0, 90)}`);
+      }
+    }
+  }
+  /* ⚠️ Tarayıcının gerçekten bir şey gördüğünü doğrula: desen bozulursa hiç
+     eşleşme olmaz, hiç kaçak bulunmaz ve test SESSİZCE yeşil kalır. */
+  assert.ok(taranan >= 20, `beklenenden az girdi etiketi tarandı (${taranan}); desen bozulmuş olabilir`);
+  assert.deepEqual(
+    kacaklar,
+    [],
+    'Panel girdisi SATIR İÇİ `font-size` ile 16px sınırının ALTINA düşüyor:\n  '
+    + kacaklar.join('\n  ') + '\n\n'
+    + 'Satır içi stil `@media (pointer:coarse)` kuralıyla ezilemez, yani iOS bu alanda '
+    + 'sayfayı yakınlaştırmaya devam eder ve kusurun masaüstünde HİÇBİR belirtisi olmaz.\n'
+    + 'Doğrusu panelin girdi bileşenini kullanmak: class="input".',
+  );
+});
+
+/* ═══════════ 2) ALT GEZİNME ÇUBUĞU ═══════════ */
+
+test('⚠️ alt gezinme çubuğu var ve YALNIZ telefon + dokunmatikte görünüyor', () => {
+  const css = kaynak(APP);
+  assert.match(css, /\.okp \.tabbar\{\s*display:none;/, 'çubuk varsayılan olarak gizli değil; masaüstünde de çıkar');
+
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'çubuğun görünme koşulu (`max-width:672px` VE `pointer:coarse`) bulunamadı');
+  assert.match(blok, /\.okp \.tabbar\{[^}]*display:flex/, 'çubuk telefon dalında görünür kılınmıyor');
+
+  /* ⚠️ İKİ ŞART BİRDEN: yalnız genişliğe bakmak dar pencereli masaüstüne
+     parmak çubuğu koyar, yalnız `coarse`a bakmak yatay tablette 5 sekmeyi
+     sekiz santime yayar.
+     ⚠️ KONTROL BLOK GÖVDESİNDEN OKUNUYOR: ilk yazımda tüm stil sayfasında
+        tembel bir desen aranıyordu ve o desen blok sınırlarını AŞIP haksız
+        kırmızı verdi (genişlik bloğu ile çubuk kuralı arasında başka kurallar
+        var). Doğru soru "çubuk şu bloğun İÇİNDE mi". */
+  const genislikBlogu = medyaBlogu(css, '@media (max-width:672px){');
+  if (genislikBlogu) {
+    assert.doesNotMatch(
+      genislikBlogu,
+      /\.okp \.tabbar\b/,
+      'çubuk yalnız genişliğe bakan bir blokta açılmış; fareyle kullanılan dar pencerede de çıkar',
+    );
+  }
+});
+
+test('⚠️⚠️ çubuğun yüksekliği ile içeriğin alt payı AYNI jetondan okunuyor', () => {
+  /* ⚠️⚠️ İlk yazımda çubuk içeriğine göre büyüyordu (ölçüldü: 65px) ama pay
+     elle 56px yazılmıştı; yalnız `zoom:1.2` çarpanı sayesinde kazara
+     yetiyordu. İkon boyu değişse sayfanın son satırı çubuğun altında
+     kaybolurdu ve kimse fark etmezdi. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+  assert.match(blok, /--tabbar-h:\s*\d+px/, '`--tabbar-h` jetonu tanımlı değil');
+  assert.match(blok, /\.okp \.tabbar\{[^}]*height:calc\(var\(--tabbar-h\)/, 'çubuğun yüksekliği jetondan okunmuyor');
+  assert.match(
+    blok,
+    /\.okp\{ padding-bottom:calc\(var\(--tabbar-h\)/,
+    'içeriğin alt payı jetondan okunmuyor; sayfanın son satırı sabit çubuğun altında kalır',
+  );
+  /* Güvenli alan İKİSİNDE de var: iPhone ana ekran çizgisi çubuğu aşağıdan yiyor. */
+  assert.match(blok, /height:calc\(var\(--tabbar-h\) \+ env\(safe-area-inset-bottom\)\)/, 'çubuk güvenli alanı hesaba katmıyor');
+});
+
+test('⚠️⚠️ alt çubuk plan kilidinin DÖRDÜNCÜ yüzeyi olarak listede', () => {
+  /* ⚠️⚠️ `navKilidiniUygula` plan yüzünden kapalı ekranların bağlantısını üç
+     yüzeyden siliyordu (üst navbar, çekmece, footer). Alt çubuk dördüncü
+     yüzey; listeye eklenmezse kilitli ekrana en görünür kapı açık kalır. */
+  const kod = kaynak(GENEL);
+  const fn = kod.slice(kod.indexOf('function navKilidiniUygula'));
+  const govde = fn.slice(0, fn.indexOf('\n}'));
+  assert.match(govde, /\.nav a\[data-screen/, 'üst navbar kilit listesinden düşmüş');
+  assert.match(govde, /\.drawer a\[data-screen/, 'çekmece kilit listesinden düşmüş');
+  assert.match(govde, /\.foot-col a\[data-screen/, 'footer kilit listesinden düşmüş');
+  assert.match(
+    govde,
+    /\.tabbar a\[data-screen/,
+    'ALT ÇUBUK kilit listesinde yok: plan yüzünden kapalı bir ekrana dördüncü bir kapı açık kalır',
+  );
+});
+
+test('⚠️ ekran değişince alt çubuk da senkronlanıyor (nerede olduğunu doğru söylüyor)', () => {
+  const kod = kaynak(GENEL);
+  const fn = kod.slice(kod.indexOf('function ovSwitch'));
+  const govde = fn.slice(0, fn.indexOf('\n  }'));
+  assert.match(
+    govde,
+    /\.tabbar a\[data-screen\]/,
+    '`ovSwitch` alt çubuğu güncellemiyor; çekmeceden başka ekrana geçen kullanıcıya '
+    + 'çubuk hâlâ önceki ekranı vurgulu gösterir',
+  );
+  assert.match(
+    govde,
+    /aria-current/,
+    'seçili sekme yalnız RENKLE işaretleniyor; ekran okuyucu kullanıcısı nerede olduğunu duyamaz',
+  );
+});
+
+test('⚠️⚠️ çekmeceyi iki tetikleyici açıyor ama durumu TEK yazıcı yazıyor', () => {
+  /* ⚠️⚠️ Durum üç yerde birden duruyor (çekmecenin `open` sınıfı, perdenin
+     `display`i, tetikleyicilerin `aria-expanded`ı). Her çağrı yeri bunu elle
+     yazarsa alttan açılan çekmece üstteki hamburger'in `aria-expanded`ını
+     'false' bırakır ve ekran okuyucu "kapalı" der. */
+  const kod = kaynak(GENEL);
+  assert.match(kod, /function cekmeceAcKapa\(/, 'çekmece için tek yazıcı yok');
+  assert.match(
+    kod,
+    /const CEKMECE_TETIKLERI\s*=\s*\[[^\]]*'hambBtn'[^\]]*'tabbarMenu'[^\]]*\]/,
+    'tetikleyici listesi iki düğmeyi birden saymıyor',
+  );
+  /* Kapatma yolları da aynı yazıcıdan geçmeli. */
+  const kapatmaSayisi = (kod.match(/cekmeceAcKapa\(false\)/g) || []).length;
+  assert.ok(
+    kapatmaSayisi >= 3,
+    `çekmeceyi kapatan yollardan bazıları yazıcıyı atlıyor (yalnız ${kapatmaSayisi} çağrı bulundu); `
+    + 'atlayan yol tetikleyicilerin `aria-expanded`ını bayat bırakır',
+  );
+});
+
+/* ═══════════ 3) TABLOLAR TELEFONDA KART ═══════════ */
+
+test('⚠️⚠️ tablo→kart kuralı ve sütun adı damgalayıcısı BİRLİKTE duruyor', () => {
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+
+  const kartKurali = /\.okp \.tblwrap tbody td::before\{[^}]*content:attr\(data-label\)/.test(blok);
+  const damgalayici = /function tabloEtiketleriniYaz\(/.test(kaynak(VERI));
+
+  /* ⚠️⚠️ İKİSİ AYRI DÜŞERSE KUSUR SESSİZ. Kural damgalayıcısız kalırsa kart
+     etiketsiz sayılar listesine döner ("%62 / 7 / — / 28 Ağu") ve hangi sayının
+     ne olduğu kaybolur; masaüstünde hiçbir belirti yoktur. */
+  assert.equal(
+    kartKurali && damgalayici,
+    true,
+    `tablo→kart ikilisi ayrışmış (CSS kuralı: ${kartKurali}, damgalayıcı: ${damgalayici}). `
+    + 'CSS `attr()` yalnız `content` içinde çalışıyor; sütun adı DOM\'a yazılmazsa '
+    + 'kart etiketsiz sayılara döner.',
+  );
+
+  /* Yatay kaydırma kabı telefonda kapanmalı, yoksa kartlar kabın içinde kırpılır. */
+  assert.match(blok, /\.okp \.tblwrap\{ overflow-x:visible/, 'telefonda yatay kaydırma kabı hâlâ açık');
+});
+
+test('⚠️ damgalayıcı idempotent ve gözlemciyle kurulu (sonradan basılan satırlar da)', () => {
+  const kod = kaynak(VERI);
+  const fn = kod.slice(kod.indexOf('function tabloEtiketleriniYaz'));
+  const govde = fn.slice(0, fn.indexOf('\n}'));
+  /* ⚠️ Damgalanmış hücreye tekrar yazmak gözlemciyi kendi kendini besleyen bir
+     döngüye sokar (her tur yeni mutasyon). */
+  assert.match(govde, /hasAttribute\('data-label'\)/, 'damgalayıcı idempotent değil; gözlemci sonsuz döngüye girer');
+  /* ⚠️ Boş sütun adı DAMGALANMIYOR: son sütunun başlığı bilerek boş ve içinde
+     düğmeler var; `data-label=""` yazmak onları "etiketli hücre" dalına düşürür. */
+  assert.match(govde, /if \(ad\)/, 'boş sütun adı da damgalanıyor; eylem sütununun soluna boş etiket düşer');
+
+  assert.match(kod, /new MutationObserver\(/, 'gözlemci yok; satırları sonradan basan bağlayıcılar damgasız kalır');
+  assert.match(
+    kaynak(GENEL),
+    /tabloEtiketGozlemcisiKur\(/,
+    'gözlemci hiç kurulmuyor; damgalayıcı tanımlı ama çağrılmıyor',
+  );
+});
+
+/* ═══════════ 4) GERİ-AL BİLDİRİMİ ═══════════ */
+
+test('⚠️⚠️ geri-al bildirimi telefonda ekrana SIĞIYOR', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (390px, iPhone 17): `min-width:360px` × zoom 1,2 = 432px.
+     Bildirim iki yandan 21'er piksel taşıyor ve "Geri al" düğmesinin 4 pikseli
+     ekranın DIŞINDA kalıyordu (düğme 310..394, ekran 0..390). Geri alınamayan
+     bir silmenin geri-al düğmesi kırpıktı. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+  const kural = blok.match(/\.okp \.undo-toast\{([^}]*)\}/);
+  assert.ok(kural, 'geri-al bildiriminin telefon kuralı yok');
+  assert.match(kural[1], /min-width:0/, 'sabit `min-width` kaldırılmamış; bildirim ekrandan taşar');
+  assert.match(kural[1], /transform:none/, 'ortalama dönüşümü duruyor; yanlardan pay verilemez');
+  /* Alt çubuk onu tam örtüyordu (ikisi de z-index:120, ikisi de alt kenarda). */
+  assert.match(kural[1], /bottom:calc\(var\(--tabbar-h\)/, 'bildirim alt çubuğun üstüne çıkmıyor; çubuk onu örter');
+});

@@ -119,6 +119,38 @@ function renderOverview(){
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
+  <!-- ALT GEZINME CUBUGU (yalniz telefon + dokunmatik; CSS'te kosul).
+       NEDEN VAR (08-29 olcumu): panelde gezinme TEK yoldan yapiliyordu, sol
+       ustteki hamburger. Her ekran degisimi iki dokunus (menuyu ac, ogeyi sec)
+       ve hedef ekranin sol UST kosesi, yani basparmagin en uzak noktasi.
+       Bes ogenin secimi urunun kendi dongusu: olc (Gorunurluk) -> uret
+       (Icerik) -> yayinla (Studio). SEO, Rakipler ve Kurulum daha seyrek
+       kullaniliyor, onlar Menu ogesinin actigi cekmecede kaliyor.
+       UYARI 1: bu bir DORDUNCU gezinme yuzeyi. navKilidiniUygula() plan
+         kilitli ekranlari uc yuzeyden siliyordu (nav, drawer, footer); bu
+         cubuk da o listeye eklendi, yoksa kilitli ekrana dorduncu bir kapi
+         acik kalirdi.
+       UYARI 2: aktif durum ovSwitch icinde ayrica senkronlaniyor; yalnizca
+         markup'a active yazmak yetmez, ekran degisince cubuk bayatlar.
+       UYARI 3: bu yoruma TERS TIRNAK koyma. -->
+  <nav class="tabbar" id="tabbar" aria-label="Ana bölümler">
+    <a href="#" class="active" data-screen="overview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+      <span>Genel</span></a>
+    <a href="#" data-screen="visibility">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg>
+      <span>Görünürlük</span></a>
+    <a href="#" data-screen="content">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg>
+      <span>İçerik</span></a>
+    <a href="#" data-screen="studio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg>
+      <span>Studio</span></a>
+    <button type="button" id="tabbarMenu" aria-label="Diğer bölümler" aria-controls="drawer" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>
+      <span>Menü</span></button>
+  </nav>
+
   <div id="screens">
 
   <!-- ═══════════ EKRAN: GENEL BAKIŞ ═══════════ -->
@@ -1573,7 +1605,11 @@ function navKilidiniUygula(){
      `data-screen` bağlantısını taşıyor; yalnız birini temizlemek kullanıcıya
      ikinci bir kapı bırakırdı. */
   gizli.forEach(function(ekran){
-    const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .foot-col a[data-screen="' + ekran + '"]';
+    /* ⚠️⚠️ DÖRT YÜZEY (08-29'da üçten dörde çıktı). Alt gezinme çubuğu da aynı
+       `data-screen` bağlantısını taşıyor; listeye eklenmezse plan yüzünden
+       kilitlenmiş bir ekrana DÖRDÜNCÜ bir kapı açık kalırdı ve üstelik en
+       görünür olanı. */
+    const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .foot-col a[data-screen="' + ekran + '"], .tabbar a[data-screen="' + ekran + '"]';
     r.querySelectorAll(secici).forEach(function(a){ a.remove(); });
   });
 }
@@ -1839,10 +1875,38 @@ function wireOverview(){
   bindThemeControls(view());
   const lo=document.getElementById('logoutLink');
   if(lo) lo.addEventListener('click',e=>{ e.preventDefault(); document.getElementById('logoutBtn')?.click(); });
-  // Mobil hamburger → drawer aç/kapa (delegation drawer'ı kapatır; açan tek yol burası)
-  const hb=document.getElementById('hambBtn'), drw=document.getElementById('drawer'), drwBd=document.getElementById('drawerBd');
-  if(hb&&drw&&!hb.dataset.wired){ hb.dataset.wired='1'; hb.setAttribute('aria-expanded','false'); hb.setAttribute('aria-controls','drawer'); hb.addEventListener('click',function(e){ e.stopPropagation(); const open=!drw.classList.contains('open'); drw.classList.toggle('open',open); hb.setAttribute('aria-expanded', open?'true':'false'); if(drwBd) drwBd.style.display=open?'block':'none'; }); }
-  if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ drw.classList.remove('open'); if(hb) hb.setAttribute('aria-expanded','false'); drwBd.style.display='none'; }); }
+  /* Mobil çekmece aç/kapa.
+     ⚠️⚠️ TEK YAZICI, İKİ TETİKLEYİCİ (08-29). Çekmeceyi artık iki düğme
+        açıyor: üstteki hamburger ve alt çubuğun "Menü" öğesi. Durum üç yerde
+        birden duruyor (çekmecenin `open` sınıfı, arka perdenin `display`i,
+        tetikleyicilerin `aria-expanded`ı) ve daha önce her çağrı yeri bunu
+        elle yazıyordu. İkinci tetikleyici gelince bu kopyala-yapıştır kalıbı
+        sessiz bir ayrışma üretirdi: alttan açılan çekmece, üstteki hamburger'in
+        `aria-expanded`ını 'false' bırakır, ekran okuyucu "kapalı" der.
+        Durumu artık tek fonksiyon yazıyor, tetikleyici listesi tek yerde. */
+  const CEKMECE_TETIKLERI = ['hambBtn', 'tabbarMenu'];
+  function cekmeceAcKapa(ac){
+    const d = document.getElementById('drawer');
+    if (!d) return;
+    const acik = (typeof ac === 'boolean') ? ac : !d.classList.contains('open');
+    d.classList.toggle('open', acik);
+    const perde = document.getElementById('drawerBd');
+    if (perde) perde.style.display = acik ? 'block' : 'none';
+    CEKMECE_TETIKLERI.forEach(function(id){
+      const t = document.getElementById(id);
+      if (t) t.setAttribute('aria-expanded', acik ? 'true' : 'false');
+    });
+  }
+  const drw=document.getElementById('drawer'), drwBd=document.getElementById('drawerBd');
+  CEKMECE_TETIKLERI.forEach(function(id){
+    const t = document.getElementById(id);
+    if (!t || !drw || t.dataset.wired) return;
+    t.dataset.wired = '1';
+    t.setAttribute('aria-expanded', 'false');
+    t.setAttribute('aria-controls', 'drawer');
+    t.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); cekmeceAcKapa(); });
+  });
+  if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ cekmeceAcKapa(false); }); }
   /* ─── ESCAPE: AÇIK ÇEKMECE/AÇILIR MENÜLERİ KAPAT ───
      ⚠️⚠️ ODAĞI GERİ VER (08-14 denetim bulgusu). Kapatma ve odak tuzağının
         olmaması zaten doğruydu, ama menü klavyeyle açıldığında odak MENÜNÜN
@@ -1864,9 +1928,7 @@ function wireOverview(){
     if (icindeMi('pmenu')) geriVer.push('profileBtn');
     if (icindeMi('notifDD')) geriVer.push('bellBtn');
     if (icindeMi('tenantDD')) geriVer.push('tenantBtn');
-    const d=document.getElementById('drawer'); if(d) d.classList.remove('open');
-    const db=document.getElementById('drawerBd'); if(db) db.style.display='none';
-    const h=document.getElementById('hambBtn'); if(h) h.setAttribute('aria-expanded','false');
+    cekmeceAcKapa(false);
     ['pmenu','notifDD','tenantDD'].forEach(function(id){ const el=document.getElementById(id); if(el) el.classList.remove('open'); });
     const pb2=document.getElementById('profileBtn'); if(pb2) pb2.setAttribute('aria-expanded','false');
     const bl2=document.getElementById('bellBtn'); if(bl2) bl2.setAttribute('aria-expanded','false');
@@ -1904,6 +1966,16 @@ function wireOverview(){
     if(!found){ r.querySelectorAll('.screen').forEach(function(s){ s.style.display=(s.getAttribute('data-screen')==='soon')?'':'none'; }); }
     r.querySelectorAll('.nav a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
     r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
+    /* ⚠️ ALT ÇUBUK DA SENKRONLANIYOR (08-29). Yalnız markup'a `active` yazmak
+       yetmez: kullanıcı çekmeceden "Rakipler"e geçtiğinde alt çubuk hâlâ
+       "Genel"i vurgulu gösterir ve nerede olduğunu YANLIŞ söyler.
+       ⚠️ `aria-current` da veriliyor: renk tek başına ekran okuyucuya bir şey
+          anlatmıyor. */
+    r.querySelectorAll('.tabbar a[data-screen]').forEach(function(a){
+      const secili = a.getAttribute('data-screen')===key;
+      a.classList.toggle('active', secili);
+      if (secili) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    });
     /* ⚠️ STUDIO VERISI EKRAN ACILINCA YUKLENIYOR, PANEL ACILISINDA DEGIL.
        Genel Bakis her acilista beklerken Studio'nun dokuman listesini ve
        analiz ozetini de cekmek, o ekrani hic kullanmayan musteride her
@@ -1978,13 +2050,15 @@ function wireOverview(){
       if (!el || el.classList.contains('screen') || !_v.contains(el)) return;
       e.preventDefault(); ovSwitch(el.getAttribute('data-screen'), el.getAttribute('data-sub'));
       var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open');
-      var drx=document.getElementById('drawer'); if(drx) drx.classList.remove('open');
-      var drxb=document.getElementById('drawerBd'); if(drxb) drxb.style.display='none';
+      cekmeceAcKapa(false);
     });
   }
   view().querySelectorAll('[data-seg]').forEach(function(seg){
     seg.querySelectorAll('button').forEach(function(b, idx){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if (seg.id==='visSeg'){ setVisPeriod([1,7,30][idx] || 7); } else if (seg.id==='ovSeg'){ loadKpis(_lastTid, [7,30][idx] || 7); } }); });
   });
+  /* Telefonda tablolar karta dönüşüyor; sütun adlarını hücrelere damgalayan
+     gözlemci burada kuruluyor (gerekçe tanımında, panel/06-veri.js). */
+  if (typeof tabloEtiketGozlemcisiKur === 'function') tabloEtiketGozlemcisiKur(view());
   // deep-link: doğrudan /profil /billing vb. URL ile gelindiyse ilgili ekrana geç (route() ayarlar)
   if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
 }

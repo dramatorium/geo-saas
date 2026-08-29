@@ -2639,7 +2639,6 @@ function bindContent(root, ins, tid){
       let baglanti = null, hata = null;
       try { const r = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/wordpress'); baglanti = r && r.connection; }
       catch(err){ hata = err; }
-      const inp = 'background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:8px 11px;font-size:13px;color:var(--ink);width:100%';
       if (hata){
         wpRozetYaz('no', 'Bilinmiyor');
         wpGovde.innerHTML = '<div class="note2" style="margin-top:0">Bağlantı durumu alınamadı: '+esc(hata.message||'')+'</div>';
@@ -2663,9 +2662,16 @@ function bindContent(root, ins, tid){
         return;
       }
       wpGovde.innerHTML = '<form id="wpBaglanForm" style="display:flex;flex-direction:column;gap:10px">'
-        + '<div class="set-field" style="margin:0"><label for="wpSite">Site adresi</label><input id="wpSite" name="siteUrl" placeholder="https://siteniz.com (boş = tenant adresi)" style="'+inp+'"></div>'
-        + '<div class="set-row"><div class="set-field" style="margin:0"><label for="wpUser">WordPress kullanıcı adı</label><input id="wpUser" name="username" required style="'+inp+'"></div>'
-        + '<div class="set-field" style="margin:0"><label for="wpPass">Application password</label><input id="wpPass" name="applicationPassword" type="password" required autocomplete="off" style="'+inp+'"></div></div>'
+        /* ⚠️ `class="input"` — ELLE YAZILMIŞ STİL DEĞİL (08-29). Bu üç alan panelin
+           tek girdi bileşenini kopyalayan bir stil dizesi kullanıyordu ve o
+           kopyada `font-size:13px` SATIR İÇİ yazılıydı; satır içi stil hiçbir
+           CSS kuralıyla ezilemediği için iOS yakınlaştırma düzeltmesi
+           (`--tap-yazi`) bu üç alana ULAŞAMIYORDU. Paneldeki diğer bütün
+           `set-field` alanları zaten `.input` kullanıyor, yani bu bir tasarım
+           değişikliği değil, tekilleştirme. */
+        + '<div class="set-field" style="margin:0"><label for="wpSite">Site adresi</label><input class="input" id="wpSite" name="siteUrl" placeholder="https://siteniz.com (boş = tenant adresi)"></div>'
+        + '<div class="set-row"><div class="set-field" style="margin:0"><label for="wpUser">WordPress kullanıcı adı</label><input class="input" id="wpUser" name="username" required></div>'
+        + '<div class="set-field" style="margin:0"><label for="wpPass">Application password</label><input class="input" id="wpPass" name="applicationPassword" type="password" required autocomplete="off"></div></div>'
         + '<button class="btn btn-ink" type="submit" style="align-self:flex-start">Bağlan</button></form>'
         + '<div class="note2">Application password WordPress\'te Kullanıcılar → Profil → Uygulama Parolaları bölümünden üretilir. Sunucuda şifreli saklanır, panele hiç geri dönmez.</div>';
       const form = wpGovde.querySelector('#wpBaglanForm');
@@ -2754,3 +2760,54 @@ function renderSetupCode(card, channel, tenant){
   setupIndirmeleriniYaz(card, channel, tenant);
 }
 
+
+/* ═══════════ TABLO SÜTUN ADLARINI HÜCRELERE DAMGALA ═══════════
+   ⚠️⚠️ NEDEN VAR (08-29). Telefonda `.tblwrap` tabloları karta dönüşüyor
+      (kural `public/app.html`, `@media (max-width:672px) and (pointer:coarse)`)
+      ve her hücre sütun adını `::before{ content:attr(data-label) }` ile
+      yazıyor. CSS `attr()` yalnız `content` içinde çalıştığı için sütun adının
+      DOM'a yazılması şart; onu bu fonksiyon yapıyor.
+      Damgalanmazsa kusur SESSİZ olur: masaüstünde hiçbir şey değişmez,
+      telefonda ise kart etiketsiz sayılar listesine döner ("%62 / 7 / — /
+      28 Ağu") ve hangi sayının ne olduğu kaybolur. Ölçülen tablo genişlikleri
+      bunun neden geri adım olacağını gösteriyor: Portföy 804px / 7 sütun.
+
+   ⚠️ NEDEN GÖZLEMCİ (MutationObserver), NEDEN TEK SEFERLİK ÇAĞRI DEĞİL:
+      satırları yedi ayrı bağlayıcı (`bindPortfolio`, `bindCompetitors`,
+      `bindContent`, `bindSeo` …) kendi verisi gelince basıyor, üstelik site
+      değiştirilince yeniden. Tek bir çağrı yeri seçmek, o listeye eklenen
+      SEKİZİNCİ tabloyu kapsam dışında bırakırdı; gözlemci tablo eklenmesini de
+      satır değişmesini de kendiliğinden yakalıyor.
+
+   ⚠️ İDEMPOTENT: damgalanmış hücreye tekrar yazmıyor, yoksa her gözlem turu
+      yeni bir mutasyon üretir ve gözlemci kendi kendini besler (sonsuz döngü).
+
+   ⚠️ BOŞ SÜTUN ADI DAMGALANMIYOR: son sütunun başlığı bilerek boş (`<th></th>`)
+      ve içinde düğmeler var. `data-label=""` yazmak, CSS'te "etiketi olan
+      hücre" dalına düşürür ve düğmelerin soluna boş bir etiket koyardı;
+      özniteliğin HİÇ olmaması ile boş olması aynı şey değil. */
+function tabloEtiketleriniYaz(kok){
+  const alan = kok || document;
+  alan.querySelectorAll('.tblwrap table').forEach(function(tablo){
+    const basliklar = [].map.call(tablo.querySelectorAll('thead th'), function(th){
+      return (th.textContent || '').trim();
+    });
+    if (!basliklar.length) return;
+    tablo.querySelectorAll('tbody td').forEach(function(td){
+      if (td.hasAttribute('data-label') || td.hasAttribute('colspan')) return;
+      const i = [].indexOf.call(td.parentElement.children, td);
+      const ad = basliklar[i];
+      if (ad) td.setAttribute('data-label', ad);
+    });
+  });
+}
+
+/** Gözlemciyi bir kez kurar: sonradan basılan satırlar da damgalansın. */
+function tabloEtiketGozlemcisiKur(kok){
+  const alan = kok || document.querySelector('#screens');
+  if (!alan || alan.dataset.tabloEtiketGozlemcisi) return;
+  alan.dataset.tabloEtiketGozlemcisi = '1';
+  tabloEtiketleriniYaz(alan);
+  const gozlemci = new MutationObserver(function(){ tabloEtiketleriniYaz(alan); });
+  gozlemci.observe(alan, { childList: true, subtree: true });
+}

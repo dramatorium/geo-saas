@@ -2045,6 +2045,22 @@
        "neden 36,67" diye sormasın ve zoom değişirse hedef kendiliğinden
        düzelsin. */
     --tap:calc(44px / 1.2);
+    /* ⚠️⚠️ iOS ZORLA YAKINLAŞTIRMA SİNIRI, AYNI `zoom:1.2` HESABI.
+       Safari, odaklanan yazılabilir alanın yazısı 16px'in altında kalırsa sayfayı
+       yakınlaştırıyor ve KÜÇÜLTMÜYOR: kullanıcı her alan dokunuşunda elle geri
+       sıkıştırmak zorunda kalıyor.
+       ⚠️⚠️ SINIR EKRANDAKİ BOYUTA GÖRE, YAZILAN CSS DEĞERİNE GÖRE DEĞİL.
+          iPhone 17 simülatöründe beş varyant ölçüldü (odakta `visualViewport.scale`):
+            zoom1.2 + 13px    -> ekranda 15,6 -> 1.026  ✗ yakınlaştırdı (panelin bugünkü hâli)
+            zoom1.2 + 13,34px -> ekranda 16,0 -> 1.000  ✓
+            zoom1.2 + 16px    -> ekranda 19,2 -> 1.000  ✓ ama gereksiz büyük
+            zoom yok + 16px   -> 16   -> 1.000  (kontrol)
+            zoom yok + 13px   -> 13   -> 1.231  (kontrol, yaklaşım doğru çalışıyor)
+          Yani düz `16px` yazmak yanlış olurdu: ekranda 19,2px çıkar, panelin
+          13px'lik tasarım ölçeğini %23 şişirir. Doğru değer 16/1,2.
+       ⚠️ `--tap` ile AYNI gerekçe ve aynı bölen: zoom değişirse ikisi birlikte
+          düzelsin diye bölme calc'ta bırakıldı. */
+    --tap-yazi:calc(16px / 1.2);
   }
   html[data-theme="dark"] .okp{
     --page:#0b0e16; --card:#121622; --ink:#eef1f8; --sub:#9aa3b5; --sub-strong:#9aa3b5;
@@ -2512,6 +2528,43 @@
   @media(max-width:1056px){ .okp .vis-layout{ grid-template-columns:1fr; } .okp .subnav{ flex-direction:row !important; overflow-x:auto; position:static !important; } }
   .okp .subnav{ background:var(--card); border:1px solid var(--hair); border-radius:16px; box-shadow:var(--shadow); padding:8px; position:sticky; top:84px; display:flex; flex-direction:column; gap:2px; }
   .okp .subnav-item{ display:flex; align-items:center; gap:11px; width:100%; text-align:left; font:inherit; font-size:13.5px; font-weight:600; color:var(--sub); background:transparent; border:0; border-radius:11px; padding:9px 11px; cursor:pointer; position:relative; transition:.15s; white-space:nowrap; }
+  /* ── ALT SEKME ŞERİDİ DAR EKRANDA: KAYDIRMA GÖRÜNÜR OLSUN (08-29) ──
+     ⚠️⚠️ ÖLÇÜLEN SORUN. 1056px altında şerit dikeyden yataya dönüyor ve
+        `overflow-x:auto` alıyor, yani sekmeler ULAŞILABİLİR. Ama 390px'te
+        ölçülen taşma yedi ekranda birden vardı ve en uçta AI Görünürlük
+        sekiz sekme taşıyor (Motorlar · Kaybedilenler · Görevler · Kaynaklar ·
+        Kalite · Huni · Trafik · Sorgular). Ekrana ikisi sığıyor; kalan altısının
+        VAR OLDUĞUNU söyleyen hiçbir işaret yoktu.
+     ⚠️ SARMA (`flex-wrap`) DENENMEDİ ÇÜNKÜ YANLIŞ: sekiz sekme telefonda üç-dört
+        satır eder ve dikey alan bu panelde en kıt kaynak (Genel Bakış tek başına
+        3870px ölçüldü). Sekiz öğe için doğru desen kaydırmadır; eksik olan tek
+        şey kaydırılabilirliğin görünmesiydi.
+     ⚠️ İŞARET JS'SİZ VE DÜRÜST: iki katman var; "örtük" katman İÇERİĞE bağlı
+        (`local`), "gölge" katmanı KABA bağlı (`scroll`). Sona kaydırınca örtük
+        katman gölgenin üstüne gelip onu siliyor. Yani gölge yalnız gerçekten
+        daha fazla içerik varken görünüyor; sabit bir kenar solgunluğu koymak
+        (kaydıracak bir şey kalmasa bile duran) kullanıcıya yalan söylerdi.
+     ⚠️ ÖRTÜK KATMANIN RENGİ `--card` OLMAK ZORUNDA: şeridin kendi zemini o.
+        Sabit bir renk yazmak koyu temada gri bir leke bırakırdı. */
+  @media(max-width:1056px){
+    .okp .subnav{
+      background-color:var(--card);
+      background-image:
+        linear-gradient(to right, var(--card) 40%, transparent),
+        linear-gradient(to left,  var(--card) 40%, transparent),
+        linear-gradient(to right, rgba(0,0,0,.20), transparent),
+        linear-gradient(to left,  rgba(0,0,0,.20), transparent);
+      background-position:left center, right center, left center, right center;
+      background-size:28px 100%, 28px 100%, 15px 100%, 15px 100%;
+      background-repeat:no-repeat;
+      background-attachment:local, local, scroll, scroll;
+      /* Parmakla savurunca sekme kenarına otursun, yarım sekmede durmasın. */
+      scroll-snap-type:x proximity;
+      scrollbar-width:none;
+    }
+    .okp .subnav::-webkit-scrollbar{ display:none; }
+    .okp .subnav-item{ scroll-snap-align:start; }
+  }
   .okp .subnav-item:hover{ background:var(--inset); color:var(--ink); }
   .okp .subnav-item.active{ background:var(--inset); color:var(--ink); }
   .okp .subnav-item.active::before{ content:""; position:absolute; left:-8px; top:9px; bottom:9px; width:3px; border-radius:0 3px 3px 0; background:var(--ink); }
@@ -2824,6 +2877,134 @@
   .okp .pagefoot{ max-width:var(--maxw); margin:30px auto 0; padding:18px 26px 0; border-top:1px solid var(--hair); color:var(--sub-strong); font-size:12px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .okp .themebtn{ position:fixed; right:18px; bottom:18px; z-index:80; width:42px; height:42px; border-radius:50%; border:1px solid var(--rule); background:var(--card); color:var(--ink); box-shadow:var(--shadow); cursor:pointer; }
 
+  /* ═══════════ ALT GEZİNME ÇUBUĞU (08-29) ═══════════
+     ⚠️⚠️ NEDEN VAR. Panelde gezinme tek yoldan yapılıyordu: sol üstteki
+        hamburger. Yani her ekran değişimi İKİ dokunuş (menüyü aç, öğeyi seç)
+        ve hedef ekranın sol ÜST köşesi, telefonu tek elle tutan başparmağın
+        en uzak noktası. Alt çubuk dört ana ekranı tek dokunuşa ve baş
+        parmağın doğal yayına indiriyor.
+     ⚠️ GÖRÜNME KOŞULU İKİ ŞARTLI: `max-width:672px` VE `pointer:coarse`.
+        Yalnız genişliğe bakmak, dar pencereli MASAÜSTÜ tarayıcıya da fareyle
+        kullanılan bir telefon çubuğu koyardı; yalnız `coarse`a bakmak ise
+        yatay tablette (1024px, parmakla) sekiz santimlik bir şeride 5 sekme
+        yayardı. İki şart birlikte "telefon" demek. Çekmece her iki durumda da
+        yerinde duruyor, yani bu çubuk kimsenin tek yolu değil.
+     ⚠️⚠️ İÇERİĞE ALT PAY ŞART. Çubuk `position:fixed`; pay verilmezse
+        sayfanın son satırı (footer bağlantıları, son kartın düğmesi) çubuğun
+        ALTINDA kalır ve hiç ulaşılamaz. Pay `env(safe-area-inset-bottom)`
+        ekliyor: iPhone'un ana ekran çizgisi çubuğu aşağıdan yiyor.
+     ⚠️ `--tap` KULLANILMIYOR, çubuk zaten 56px: ikon + etiket alt alta
+        durduğu için hedef yüksekliği kendiliğinden kılavuzun üstünde.
+     ⚠️ Etiket 9,5px KÜÇÜK GÖRÜNÜYOR ama `.okp` zoom:1.2 uyguluyor, ekranda
+        11,4px. Bu metin okunacak bir cümle değil ikonun adı; ölçüldüğünde
+        "Görünürlük" 78px'lik sekmeye tek satır sığıyor. */
+  /* ═══════════ TABLOLAR TELEFONDA KART OLUYOR (08-29) ═══════════
+     ⚠️⚠️ ÖLÇÜLEN SORUN. `.tblwrap` yatay kaydırma veriyordu, yani tablolar
+        ULAŞILABİLİRDİ ama kullanılabilir değildi. 390px'te ölçülen genişlikler:
+        Portföy 804px / 7 sütun, Rakipler 484px / 5, İçerik 329px / 5. Yani
+        Portföy tablosunda ekrana aynı anda üç sütun sığıyor ve kullanıcı bir
+        satırı okumak için sağa sola sürüklemek zorunda; hangi sayının hangi
+        sütun olduğunu ise başlık satırı ekrandan çıktığı an unutuyor.
+     ⚠️ SÜTUN ADI `data-label`DAN GELİYOR ve onu JS damgalıyor
+        (`tabloEtiketleriniYaz`, panel/06-veri.js). CSS `attr()` yalnız
+        `content` içinde çalışıyor, yani etiketsiz bir hücre sessizce
+        ETİKETSİZ bir sayıya dönerdi; damgalayıcı bu yüzden nöbetçili.
+     ⚠️ İLK HÜCRE BAŞLIK: kimlik taşıyan sütun (site adı, sorgu, rakip) kartın
+        üstünde tam genişlikte duruyor, etiketi yok. Bir kartın neyin kartı
+        olduğu, kartın içindeki bir satır olamaz.
+     ⚠️ ETİKETSİZ HÜCRE = EYLEM HÜCRESİ. Tabloların son sütununun başlığı boş
+        (`<th></th>`) ve içinde düğmeler var; ona etiket uydurmak yerine tam
+        genişlik veriliyor.
+     ⚠️ `colspan` SATIRLARI DOKUNULMADAN GEÇİYOR: "Yükleniyor…", "Henüz site
+        yok." gibi tek hücreli durum satırları kart değil, cümledir. */
+  @media (max-width:672px) and (pointer:coarse){
+    /* Yatay kaydırma kabı artık gereksiz; bırakılırsa kartlar da o kabın
+       içinde kalır ve kenarları kırpılır. */
+    .okp .tblwrap{ overflow-x:visible; }
+    .okp .tblwrap table, .okp .tblwrap tbody, .okp .tblwrap tr, .okp .tblwrap td{ display:block; width:auto; }
+    .okp .tblwrap thead{ display:none; }
+    .okp .tblwrap tbody tr{
+      border:1px solid var(--hair); border-radius:12px;
+      padding:11px 13px; margin-bottom:9px; background:var(--card);
+    }
+    .okp .tblwrap tbody tr:last-child{ margin-bottom:0; }
+    .okp .tblwrap tbody tr:hover{ background:var(--card); }
+    .okp .tblwrap tbody td{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:5px 0; border-bottom:0; font-size:13px;
+    }
+    .okp .tblwrap tbody td::before{
+      content:attr(data-label); flex-shrink:0;
+      color:var(--sub); font-size:11px; font-weight:600;
+      letter-spacing:.05em; text-transform:uppercase;
+    }
+    /* ⚠️ Değer SAĞA yaslanıyor. Hücre bir esnek kap: etiket solda, değer sağda.
+       Değer iki satıra sardığında (ölçüldü: "28 Ağu 2026 12:14") ikinci satır
+       hizasız kalıyordu; `text-align` anonim esnek öğenin içindeki satırları da
+       hizalıyor. */
+    .okp .tblwrap tbody td{ text-align:right; }
+    .okp .tblwrap tbody td::before{ text-align:left; }
+    /* Etiketsiz hücre (eylem sütunu) tam genişlik alsın. */
+    .okp .tblwrap tbody td:not([data-label])::before{ content:none; }
+    .okp .tblwrap tbody td:not([data-label]){ justify-content:flex-start; flex-wrap:wrap; }
+    /* Kimlik hücresi kartın başlığı. */
+    .okp .tblwrap tbody td:first-child{
+      display:block; padding:0 0 9px; margin-bottom:5px;
+      border-bottom:1px solid var(--hair);
+    }
+    .okp .tblwrap tbody td:first-child::before{ content:none; }
+    /* Durum satırları (Yükleniyor / Henüz yok) kart değil. */
+    .okp .tblwrap tbody tr:has(> td[colspan]){ border:0; padding:0; background:transparent; }
+    .okp .tblwrap tbody td[colspan]{ display:block; }
+    .okp .tblwrap tbody td[colspan]::before{ content:none; }
+  }
+
+  .okp .tabbar{ display:none; }
+  @media (max-width:672px) and (pointer:coarse){
+    /* ⚠️⚠️ YÜKSEKLİK VE ALT PAY AYNI DEĞERDEN OKUNUYOR. İlk yazımda çubuk
+       kendi içeriğine göre büyüyordu (ölçüldü: 65px) ama içeriğe verilen pay
+       elle 56px yazılmıştı; ikisi tutmuyordu ve yalnız `zoom:1.2` çarpanı
+       (56 × 1,2 = 67) sayesinde kazara yetiyordu. Yani ikon boyu ya da etiket
+       puntosu değişse sayfanın son satırı sessizce çubuğun altında kalırdı.
+       Tek jeton ikisini birbirine kilitliyor. */
+    .okp{ --tabbar-h:54px; }
+    .okp .tabbar{
+      display:flex; position:fixed; left:0; right:0; bottom:0; z-index:120;
+      height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      background:var(--card); border-top:1px solid var(--hair);
+      padding-bottom:env(safe-area-inset-bottom);
+      box-shadow:0 -6px 20px -14px rgba(0,0,0,.5);
+    }
+    .okp .tabbar a, .okp .tabbar button{
+      flex:1 1 0; min-width:0; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:3px;
+      padding:8px 2px 7px; border:0; background:transparent; cursor:pointer;
+      color:var(--sub); font:inherit; font-size:9.5px; font-weight:600;
+      text-decoration:none; letter-spacing:-.01em;
+    }
+    .okp .tabbar svg{ width:21px; height:21px; flex-shrink:0; }
+    /* ⚠️ Etiket TAŞMASIN: "Görünürlük" en uzun öğe ve sarması çubuğun
+       yüksekliğini oynatırdı (sabit çubukta zıplama). */
+    .okp .tabbar span{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .okp .tabbar .active{ color:var(--accent); }
+    .okp .tabbar a:focus-visible, .okp .tabbar button:focus-visible{ outline:2px solid var(--accent); outline-offset:-3px; border-radius:8px; }
+    /* Sayfanın sonu çubuğun altında kalmasın. */
+    .okp{ padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+    /* ⚠️⚠️ GERİ-AL BİLDİRİMİ İKİ AYRI SEBEPLE DÜZELİYOR.
+       1) Alt çubuk onu tam örtüyordu (ikisi de `z-index:120`, ikisi de alt
+          kenara yapışık), o yüzden yukarı alınıyor.
+       2) ZATEN TAŞIYORDU, ÇUBUKTAN ÖNCE DE (08-29 ölçümü, mevcut kusur):
+          `min-width:360px` + `.okp` zoom:1,2 = ekranda 432px, ekran ise 390px.
+          Bildirim iki yandan 21'er piksel taşıyor ve "Geri al" düğmesinin 4
+          pikseli ekranın DIŞINDA kalıyor (ölçüldü: düğme 310..394, ekran
+          0..390). Yani geri alınamayan bir silmenin geri-al düğmesi kırpık.
+          Telefonda ortalama + sabit genişlik yerine iki yandan pay veriliyor. */
+    .okp .undo-toast{
+      bottom:calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+      left:12px; right:12px; transform:none; min-width:0;
+    }
+  }
+
   @media (max-width:1176px){
     .okp .cols{ grid-template-columns:1fr; }
     .okp .nav{ display:none; }
@@ -2909,6 +3090,28 @@
      ⚠️ Görsel dolgular BÜYÜTÜLMÜYOR, yalnız min-height veriliyor: metin
         hizası (`align-items:center`) korunuyor, tasarım oranları bozulmuyor. */
   @media (pointer:coarse){
+    /* ── iOS ZORLA YAKINLAŞTIRMAYI KAPATAN SATIR (08-29) ──
+       ⚠️⚠️ ÖLÇÜLEN AÇIK: `.okami-auth` ve `.okami-onb` (giriş/kurulum) 08-11'de
+          korunmuştu ama PANELİN KENDİSİ hiç korunmamıştı. iPhone 17
+          simülatöründe 390px'te sayılan yazılabilir alan: 22 tanesi 13px, yani
+          ekranda 15,6px. Hepsi tek kaynaktan (`.okp .input`) geliyor, o yüzden
+          düzeltme de tek satır. Kapsanan ekranlar: Faturalandırma (fatura
+          profili: ad, TCKN/VKN, telefon, adres, il, posta kodu), Kurulum
+          (WordPress bağlantısı, edge anahtarı), Profil, Ayarlar (e-posta ve
+          ÜÇ PAROLA ALANI), Yönetim (arama).
+       ⚠️ Yakınlaştırma ölçülen hâliyle 1,026 — küçük ama GERİ ALINMIYOR: iOS
+          yakınlaştırdıktan sonra kendiliğinden geri sıkışmıyor, kullanıcı her
+          alandan sonra elle düzeltmek zorunda. Uzun bir fatura formunda bu
+          sekiz kere üst üste biniyor.
+       ⚠️ SEÇİCİ `select` VE `textarea`YI DA KAPSIYOR: ikisi de odaklanabilir ve
+          aynı davranışı tetikliyor (giriş ekranındaki blokta da aynı gerekçe).
+       ⚠️ `.okp .kfield input` KAPSAM DIŞI, gereksiz: 15px × 1,2 = 18, zaten
+          sınırın üstünde. Ölçmeden eklemek, sebebi olmayan bir satır bırakırdı. */
+    .okp .input,
+    .okp .search input,
+    .okp select,
+    .okp textarea{ font-size:var(--tap-yazi); }
+
     .okp .btn{ min-height:var(--tap); }
     .okp .seg button, .okp .billtoggle button{ min-height:var(--tap); }
     .okp .subnav-item{ min-height:var(--tap); }
@@ -2923,7 +3126,10 @@
     .okp .foot-col a{ display:flex; align-items:center; min-height:var(--tap); margin-bottom:2px; }
     .okp .foot-legal a{ display:inline-flex; align-items:center; min-height:var(--tap); }
     .okp .pmenu a, .okp .trow, .okp .tadd, .okp .notif{ min-height:var(--tap); }
-    .okp .seeall{ display:inline-flex; align-items:center; min-height:var(--tap); }
+    /* ⚠️ GENİŞLİK DE KILAVUZDA: yalnız `min-height` verilmişti ve 08-29
+       ölçümünde portföydeki "Aç →" 36×44 çıktı, "Tümü" 40×44. WCAG 2.5.5 iki
+       boyutu birden istiyor; yükseklik tek başına yeterli değil. */
+    .okp .seeall{ display:inline-flex; align-items:center; justify-content:center; min-height:var(--tap); min-width:var(--tap); }
     /* ⚠️ YALNIZ `button.echip` (08-20): çip sınıfı hem OKUNUR etiketler için
        (`<span class="echip">` sameAs rozetleri) hem de TIKLANABİLİR sorgu
        önerileri için kullanılıyor. Sınıfın tamamına 44px vermek, tıklanmayan

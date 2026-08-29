@@ -789,6 +789,16 @@ function faturaAlanlariSihirbaz() {
       <div>${alan('Şehir', 'city', 'autocomplete="address-level2"')}</div>
       <div><div class="frow"><label class="fl">Ülke</label><input class="input" name="country" required value="Turkey" autocomplete="country-name"></div></div>
     </div>
+    <!-- UYARI: BURADAKI BAGLANTIYI 44px'E BUYUTME (08-29 karari). Dokunma
+         hedefi taramasi bu baglantiyi 137x17 olctu ve kilavuzun altinda
+         gorunuyor, ama WCAG 2.5.5'in ACIK bir istisnasi var: "hedef bir
+         cumlenin ya da metin blogunun icindeyse". Bu tam olarak o durum.
+         Buyutmek AKTIF ZARAR verirdi: baglanti bir etiketin (label) icinde ve
+         etikete yapilan her dokunus onay kutusunu degistiriyor. Gorunmez bir
+         before katmaniyla 44px'e tasimak, ustteki ve alttaki satirlara yapilan
+         dokunuslari da baglantiya kaptirir; kullanici kutuyu isaretlemek
+         isterken iade sayfasina gider.
+         UYARI: bu yoruma TERS TIRNAK koyma (sablon dizesi icinde). -->
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--sub);margin:10px 0 0;line-height:1.5">
       <input name="caymaOnayi" type="checkbox" required style="margin-top:3px;flex-shrink:0">
       <span>Hizmetin <b>hemen başlamasını</b> istiyorum ve bu nedenle cayma hakkımın
