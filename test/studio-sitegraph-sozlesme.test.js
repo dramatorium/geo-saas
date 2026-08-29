@@ -422,3 +422,43 @@ test('⚠️⚠️ PANEL: bağlantı verisi yokken "0 yetim" DEMİYOR', () => {
     'bağlantı verisi yokken kullanıcıya bir şey söylenmiyor; sessiz eksiklik sessiz yalandır',
   );
 });
+
+test('⚠️⚠️ C++ motoru CI\'da GERÇEKTEN koşuyor', () => {
+  /* ⚠️⚠️ NEDEN VAR (2026-08-29). Bu dosyadaki ve `test_similarity.cpp`teki
+     nöbetçilerin hiçbiri CI'ya bağlı DEĞİLDİ: motor yalnız yerelde, yani yalnız
+     birinin elle koşturduğu turlarda sınanıyordu.
+     ⚠️ Derleme hatası zaten deploy'da yakalanıyordu (Dockerfile motoru
+        derliyor), ama TEST BAŞARISIZLIĞI hiçbir yerde yakalanmıyordu: bozuk bir
+        algoritma değişikliği imaja girip üretime çıkardı.
+     ⚠️ 08-28'de bu motorda ölçülen iki kusur tam bu sınıftandı: birleşen kümenin
+        istatistiği kayboluyordu (kopya kümesi olduğundan SIKI gösteriliyordu) ve
+        tavansız O(n^2) bellek 5.000 sayfada ~6,1 GB istiyordu. İkisinin de
+        nöbetçisi yazıldı ve ikisi de CI'da koşmuyordu.
+     ⚠️ Bu depoda "yazıldı ama hiçbir yere bağlanmadı" sınıfı tekrar ediyor:
+        `migration-lint.mjs` 08-21'de yazılıp 08-22'de bağlanmıştı,
+        `comparableScoreSeries` ailesi üretimde hiç çağrılmıyordu. Bir denetim
+        ancak KOŞUYORSA denetimdir. */
+  const ci = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const yorumsuz = ci.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+
+  for (const komut of ['sitegraph:build', 'sitegraph:test']) {
+    assert.match(
+      yorumsuz,
+      new RegExp(komut.replace(':', ':')),
+      `CI \`npm run ${komut}\` çalıştırmıyor; C++ nöbetçileri yalnız yerelde koşar ve sessizce çürür`,
+    );
+  }
+  /* ⚠️ Sanitize AYRI bir iddia: normal derleme bellek güvenliği hatalarını
+     GÖRMÜYOR ve bu motor güvenilmez girdi (müşteri sayfaları) işliyor.
+     Ölçüldü: sanitize turu 11 saniye, yani her push'ta koşacak kadar ucuz. */
+  assert.match(
+    yorumsuz,
+    /sitegraph:sanitize/,
+    'CI sanitize turunu çalıştırmıyor; ASan/UBSan olmadan bellek hataları görünmez',
+  );
+
+  /* Adımlar `verify` işinde olmalı: `deploy` yalnız main'e push'ta koşuyor,
+     yani PR'da hiçbir şey sınanmazdı. */
+  const verifyBlok = yorumsuz.slice(yorumsuz.indexOf('verify:'), yorumsuz.indexOf('deploy:'));
+  assert.match(verifyBlok, /sitegraph:test/, 'C++ testleri `verify` işinde değil; PR\'da hiç koşmaz');
+});

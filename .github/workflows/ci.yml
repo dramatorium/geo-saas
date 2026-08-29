@@ -103,6 +103,33 @@ jobs:
       - name: Migration safety lint
         run: node scripts/migration-lint.mjs
 
+      # ⚠️⚠️ C++ MOTORU CI'DA HİÇ DERLENMİYOR VE HİÇ SINANMIYORDU (2026-08-29).
+      #    `site-graph-core` müşteri sayfalarını işleyen bir C++ motoru ve kendi
+      #    8 testi var (`npm run sitegraph:test`), ama hiçbiri CI'ya bağlı
+      #    değildi: nöbetçiler YALNIZ yerelde, yani yalnız birinin elle
+      #    koşturduğu turlarda çalışıyordu.
+      #    ⚠️ Derleme hatası zaten deploy'da yakalanıyordu (Dockerfile motoru
+      #       derliyor), ama TEST BAŞARISIZLIĞI hiçbir yerde yakalanmıyordu:
+      #       bozuk bir algoritma değişikliği imaja girip üretime çıkardı.
+      #    ⚠️ 2026-08-28'de bu motorda ölçülen kusurlar tam bu sınıftandı:
+      #       birleşen kümenin istatistiği kayboluyordu (kopya kümesi olduğundan
+      #       SIKI gösteriliyordu) ve tavansız O(n^2) bellek 5.000 sayfada ~6,1 GB
+      #       istiyordu. İkisinin de nöbetçisi yazıldı ve ikisi de CI'da
+      #       koşmuyordu.
+      # ⚠️ SANITIZE DE KOŞUYOR (ASan + UBSan). Ölçüldü: Release derleme + test
+      #    15 sn, sanitize turu 11 sn. Toplam yarım dakika, yani her push'ta
+      #    koşacak kadar ucuz. Bellek güvenliği hatalarını normal derleme
+      #    GÖRMÜYOR ve bu motor güvenilmez girdi (müşteri sayfaları) işliyor.
+      # ⚠️ `cmake` ve `g++` ubuntu-latest imajında hazır; ek kurulum yok.
+      - name: Site graph engine (C++ build + tests)
+        run: |
+          npm run sitegraph:configure
+          npm run sitegraph:build
+          npm run sitegraph:test
+
+      - name: Site graph engine (ASan + UBSan)
+        run: npm run sitegraph:sanitize
+
       - name: Run tests
         run: npm test
 
