@@ -2955,7 +2955,14 @@
     .okp .tblwrap tbody td:first-child::before{ content:none; }
     /* Durum satırları (Yükleniyor / Henüz yok) kart değil. */
     .okp .tblwrap tbody tr:has(> td[colspan]){ border:0; padding:0; background:transparent; }
-    .okp .tblwrap tbody td[colspan]{ display:block; }
+    /* ⚠️⚠️ HİZA GERİ ALINIYOR, ÖLÇÜLMÜŞ GERİLEME (08-30). Yukarıdaki
+       `text-align:right` bir VERİ hücresi kuralı: etiket solda, değer sağda.
+       `colspan` satırları ise veri değil CÜMLE ("Henüz SERP ölçümü yok.",
+       "Tam tarama sonrası içerik fırsatları burada listelenir.") ve sağa
+       yaslanınca ekranda YANLIŞ duruyorlardı; ölçüldü: dört ekranda beş satır
+       (SEO ×2, İçerik, Rakipler, Faturalandırma). Kural yazılırken `display`
+       ve `::before` sıfırlanmış ama hiza unutulmuştu. */
+    .okp .tblwrap tbody td[colspan]{ display:block; text-align:left; }
     .okp .tblwrap tbody td[colspan]::before{ content:none; }
   }
 
@@ -3053,6 +3060,64 @@
       bottom:calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
       left:12px; right:12px; transform:none; min-width:0;
     }
+
+    /* ═══════ FOOTER: TELEFONDA GEZİNME KOPYASI DEĞİL, YALNIZ TEKİL BAĞLANTILAR ═══════
+       ⚠️⚠️ ÖLÇÜLDÜ (08-30, 390px): footer HER ekranda 905px ve 22 bağlantı.
+          Dört ekranın (İçerik 581px, Studio 534px, Aksiyonlar 924px, Yakında
+          664px) KENDİ İÇERİĞİNDEN daha uzun; İçerik ekranında kullanıcı bir
+          kart görüp ardından bir buçuk ekran footer kaydırıyor.
+       ⚠️⚠️ İKİ SÜTUN BİREBİR KOPYA, o yüzden gizleniyorlar:
+            "Ürün"  = alt çubuğun kendisi (Genel Bakış · AI Görünürlük · SEO ·
+                      İçerik · Rakipler · Kurulum)
+            "Hesap" = profil menüsü + alt çubuk (Portföy · Faturalandırma ·
+                      Aksiyonlar · Profil · Ayarlar · Rehber)
+          Telefonda ikisi de tek dokunuşluk mesafede; footer'da tekrarlamak
+          sayfayı uzatmaktan başka bir şey yapmıyor.
+       ⚠️ "Kaynaklar" VE "Şirket" KALIYOR ve bu bilinçli: llms.txt, SSS,
+          İletişim ve e-posta adresi panelin BAŞKA hiçbir yerinde yok. Onları
+          da gizlemek bağlantıları ULAŞILAMAZ yapardı, yani kısaltma değil
+          kayıp olurdu. Yasal şerit (KVKK · Gizlilik · Şartlar · Çerezler ·
+          İptal ve iade) zaten ayrı ve hiç dokunulmuyor: yasal yüzey. */
+    .okp .foot-col[data-foot="urun"], .okp .foot-col[data-foot="hesap"]{ display:none; }
+    .okp .foot-grid{ padding:26px 14px 18px; gap:18px; }
+    .okp .foot-brand{ margin-bottom:2px; }
+    .okp .foot-col a{ margin-bottom:6px; }
+    /* ⚠️ Yasal şerit: 198px ölçüldü ve 114px'i yalnız SATIR ARASI boşluktu.
+       Beş bağlantı 08-14'te 44px dokunma hedefine çıkarılmıştı (WCAG 2.5.5,
+       yasal yüzey) ve o yükseklik DOKUNULMUYOR; kazanç `gap:22px`ten alınıyor.
+       Hedefler zaten 37px yüksekliğinde, aralarına ayrıca 22px koymak
+       gereksiz. Dikey diziliş de mobil için: `space-between` telif ile
+       bağlantıları iki uca itip aralarında ölü boşluk bırakıyordu. */
+    .okp .foot-legal{ padding:14px 14px 18px; flex-direction:column; align-items:flex-start; gap:2px; }
+    .okp .foot-legal-links{ gap:2px 16px; }
+
+    /* ═══════ BOŞ DURUM KARTLARI: AYNI BİLGİ, DAHA AZ YER ═══════
+       ⚠️⚠️ ÖLÇÜLDÜ: Genel Bakış'ta YEDİ kart boş durumda ve toplam 1525px,
+          yani 1,8 EKRAN. Kartların hepsi "henüz ölçüm yok" diyor ve hiçbiri
+          silinemez: başlıkları ürünün ne ölçeceğini anlatıyor (Doğrulanmış
+          Lift, Pazar Payı, Yapısal Sinyal). Yani sorun kartların VARLIĞI değil,
+          boşken masaüstü ölçüleriyle çizilmeleri.
+       ⚠️ SAYI PUNTOSU VE BAŞLIKLAR KÜÇÜLTÜLMÜYOR — kartın tek işi onları
+          okutmak. Kazanç yalnız dolgudan ve aralıktan alınıyor; aynı karar
+          08-11'de KPI kartlarında da böyle verilmişti. */
+    .okp .card{ padding:15px; }
+    .okp .cols, .okp .screen-body{ gap:14px; }
+    .okp .card-h{ margin-bottom:10px; }
+
+    /* ═══════ HERO EYLEMLERİ: BİRİNCİL EYLEM ÖNCE ═══════
+       ⚠️⚠️ ÖLÇÜLDÜ: Genel Bakış'ta altı kontrol üç satıra sarıyor ve 166px
+          yer yiyor; birincil eylem ("Yeni Tarama") DOM'da son sırada olduğu
+          için ÜÇÜNCÜ satırda kalıyor, yani ekranın en aşağısında.
+       ⚠️ DOM SIRASI DEĞİŞMİYOR, yalnız görsel sıra: masaüstü düzeni ve sekme
+          sırası (klavye) olduğu gibi kalsın. `order` tam bunun için var. */
+    .okp .greet-actions{ gap:7px; }
+    /* ⚠️⚠️ SEÇİCİ DOĞRUDAN ÇOCUK OLMAK ZORUNDA (`>`). İlk yazımda torunları da
+       kapsıyordu ve GERİLEME üretti: Yönetim ekranındaki arama formu
+       (`#admSearch`) da bu kabın içinde ve gönder düğmesi `btn-ink`; kural onu
+       kutunun SOLUNA aldı, yani "Ara [kutu]" gibi ters bir form çıktı
+       (ekran görüntüsüyle yakalandı, kutu ölçümü göstermezdi).
+       Kollanan şey hero'nun KENDİ eylem sırası; bir formun iç düzeni değil. */
+    .okp .greet-actions > .btn-ink{ order:-1; }
   }
 
   @media (max-width:1176px){

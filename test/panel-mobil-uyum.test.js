@@ -427,3 +427,88 @@ test('⚠️⚠️ geri-al bildirimi telefonda ekrana SIĞIYOR', () => {
   /* Alt çubuk onu tam örtüyordu (ikisi de z-index:120, ikisi de alt kenarda). */
   assert.match(kural[1], /bottom:calc\(var\(--tabbar-h\)/, 'bildirim alt çubuğun üstüne çıkmıyor; çubuk onu örter');
 });
+
+/* ═══════════ 5) DÜZEN SADELEŞTİRME (08-30) ═══════════ */
+
+test('⚠️⚠️ boş-durum satırları SOLA yaslı (veri hücresi kuralı onları yakalamasın)', () => {
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ GERİLEME (08-30). Kart düzeninde veri hücreleri sağa
+     yaslanıyor (etiket solda, değer sağda) ve o kural `colspan` satırlarını da
+     yakalamıştı. Ama o satırlar veri değil CÜMLE: "Henüz SERP ölçümü yok.",
+     "Tam tarama sonrası içerik fırsatları burada listelenir." Dört ekranda beş
+     satır sağa yaslı çıkmıştı (SEO ×2, İçerik, Rakipler, Faturalandırma).
+     Kural yazılırken `display` ve `::before` sıfırlanmış, hiza unutulmuştu. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+  const kural = blok.match(/\.okp \.tblwrap tbody td\[colspan\]\{([^}]*)\}/);
+  assert.ok(kural, '`colspan` satırlarının kuralı yok');
+  assert.match(
+    kural[1],
+    /text-align:left/,
+    'durum cümlesi sağa yaslı kalıyor; `text-align:right` bir VERİ hücresi kuralı, cümle hücresi değil',
+  );
+});
+
+test('⚠️⚠️ footer telefonda gezinme KOPYASINI gizliyor ama TEKİL bağlantıları TUTUYOR', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (08-30, 390px): footer her ekranda 905px ve 22 bağlantı;
+     dört ekranın kendi içeriğinden daha uzundu (İçerik 581px). "Ürün" ve
+     "Hesap" sütunları alt çubuğun ve profil menüsünün birebir kopyası. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+  assert.match(blok, /\.okp \.foot-col\[data-foot="urun"\][^{]*\{[^}]*display:none/, '"Ürün" sütunu telefonda hâlâ görünüyor; alt çubuğun birebir kopyası');
+  assert.match(blok, /data-foot="hesap"\][^{]*\{[^}]*display:none/, '"Hesap" sütunu telefonda hâlâ görünüyor; profil menüsünün kopyası');
+
+  /* ⚠️⚠️ KISALTMA KAYBA DÖNÜŞMESİN: "Kaynaklar" ve "Şirket" sütunlarındaki
+     llms.txt, SSS, İletişim ve e-posta panelin BAŞKA hiçbir yerinde yok.
+     Onları da gizlemek bağlantıları ULAŞILAMAZ yapardı. */
+  assert.doesNotMatch(blok, /data-foot="kaynaklar"\][^{]*\{[^}]*display:none/, '"Kaynaklar" gizlenmiş: llms.txt ve SSS telefonda ULAŞILAMAZ olur');
+  assert.doesNotMatch(blok, /data-foot="sirket"\][^{]*\{[^}]*display:none/, '"Şirket" gizlenmiş: İletişim ve e-posta telefonda ULAŞILAMAZ olur');
+
+  /* ⚠️ YASAL ŞERİT HİÇ GİZLENMİYOR: KVKK/Gizlilik/Şartlar/Çerezler/İade. */
+  assert.doesNotMatch(blok, /\.okp \.foot-legal[^{]*\{[^}]*display:none/, 'yasal şerit gizlenmiş; bu bir yasal yüzey, kısaltılamaz');
+
+  /* Sütun adları markup'ta duruyor mu (CSS boşa düşmesin). */
+  const kod = kaynak(GENEL);
+  for (const ad of ['urun', 'hesap', 'kaynaklar', 'sirket']) {
+    assert.match(kod, new RegExp(`data-foot="${ad}"`), `footer sütunu \`${ad}\` adını kaybetmiş; CSS kuralı sessizce boşa düşer`);
+  }
+});
+
+test('⚠️ hero birincil eylemi telefonda ÖNCE, ama yalnız DOĞRUDAN çocuk', () => {
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ GERİLEME (08-30, prototipin kendi hatası): kural önce
+     torunları da kapsıyordu ve Yönetim ekranındaki arama formunun gönder
+     düğmesi (`btn-ink`, `#admSearch` içinde) kutunun SOLUNA geçti — "Ara
+     [kutu]" gibi ters bir form. Ekran görüntüsüyle yakalandı; kutu ölçümü
+     göstermezdi. Kollanan şey hero'nun kendi eylem sırası, form içi düzen değil. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+  assert.match(blok, /\.okp \.greet-actions > \.btn-ink\{[^}]*order:-1/, 'birincil eylem telefonda öne alınmıyor');
+  assert.doesNotMatch(
+    blok,
+    /\.okp \.greet-actions \.btn-ink\{/,
+    'seçici torunları da kapsıyor; form içindeki gönder düğmeleri de yer değiştirir (ölçülmüş gerileme)',
+  );
+});
+
+test('⚠️⚠️ `auto-fit` ızgaraları telefonda tek sütuna DÜŞMÜYOR', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (08-30): Yönetim özetinin kabı telefonda 241 CSS px
+     (390 device px / `.okp` zoom 1,2). `minmax(118px,1fr)` iki sütun için
+     2×118+10 = 246px istiyor, yani BEŞ PİKSEL farkla tek sütuna düşüyordu:
+     altı kutu 637px, kardeş ızgara 341px. Toplam bir ekrandan fazla yer,
+     yalnız on sayı için.
+     ⚠️ Eşik telefon kabına göre seçilmeli: (241 - 10) / 2 = 115. */
+  const KAP_CSS_PX = 241;
+  const kod = kaynak(ADMIN);
+  const esikler = [...kod.matchAll(/minmax\((\d+)px,\s*1fr\)/g)].map((m) => Number(m[1]));
+  assert.ok(esikler.length >= 2, `beklenenden az \`auto-fit\` ızgarası bulundu (${esikler.length}); ayrıştırma bozulmuş olabilir`);
+  const dusen = esikler.filter((e) => (2 * e + 10) > KAP_CSS_PX);
+  assert.deepEqual(
+    dusen,
+    [],
+    `Eşik(ler) telefonda tek sütuna düşürüyor: ${dusen.join(', ')}px.\n`
+    + `Telefonda kap ${KAP_CSS_PX} CSS px; iki sütun için eşik en fazla ${Math.floor((KAP_CSS_PX - 10) / 2)}px olabilir.\n`
+    + 'Kusur SESSİZ: masaüstünde ızgara doğru görünür, telefonda kutular alt alta dizilip ekranı uzatır.',
+  );
+});

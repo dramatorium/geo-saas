@@ -1462,8 +1462,8 @@ function renderOverview(){
              tekrarlamanin isi yok. Geri eklemek istersen once neden gerektigini
              yaz. -->
       </div>
-      <div class="foot-col"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
-      <div class="foot-col"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
+      <div class="foot-col" data-foot="urun"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
+      <div class="foot-col" data-foot="hesap"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
       <!-- ⚠️⚠️ 08-14: 19 ÖLÜ BAĞLANTI KALDIRILDI/GERÇEK ADRESE BAĞLANDI.
            Hepsi href="#" idi ve panelin global tıklama yakalayıcısı onu
            /dashboard# diye çözüp preventDefault + navigate('/dashboard')
@@ -1483,8 +1483,8 @@ function renderOverview(){
               düzeltildi (gerekçe tanımının başında); artık gerçekten tam sayfa
               gezinme oluyor ve Next sürümü açılıyor.
            UYARI: bu yoruma TERS TIRNAK koyma. -->
-      <div class="foot-col"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="/llms.txt">llms.txt</a><a href="/sss">Sık sorulanlar</a></div>
-      <div class="foot-col"><h4>Şirket</h4><a href="/#iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
+      <div class="foot-col" data-foot="kaynaklar"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="/llms.txt">llms.txt</a><a href="/sss">Sık sorulanlar</a></div>
+      <div class="foot-col" data-foot="sirket"><h4>Şirket</h4><a href="/#iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
     </div>
     <div class="foot-legal">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">

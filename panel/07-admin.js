@@ -320,14 +320,22 @@ function adminScreenHtml(){
 function admStatsHtml(s){
   s = s || {};
   const items = [['Workspace', s.workspaces], ['Kullanıcı', s.users], ['Tenant', s.tenants], ['Hatalı job', s.failedJobs], ['Ödeme takibi', s.attentionPayments], ['Kullanım', s.listedUsageEvents]];
-  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px">'
+  /* ⚠️ EŞİK 118 DEĞİL 104 (08-30 ölçümü). Telefonda bu ızgaranın kabı 241 CSS
+     px (390 device px / `.okp` zoom 1,2); iki sütun için 2×118+10 = 246px
+     gerekiyor, yani BEŞ PİKSEL farkla `auto-fit` tek sütuna düşüyordu ve altı
+     kutu 637px yer yiyordu. 104'te iki sütun sığıyor. Masaüstünde davranış
+     değişmiyor: `auto-fit` altı öğeden fazla iz üretse de boş izler
+     toplanıyor, altı kutu yine tek satırda. */
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px">'
     + items.map(function(it){ return '<div style="border:1px solid var(--hair);border-radius:10px;padding:12px 14px"><div style="color:var(--sub);font-size:12px">'+esc(it[0])+'</div><div style="font-size:23px;font-weight:700;margin-top:2px">'+esc(it[1] ?? 0)+'</div></div>'; }).join('')
     + '</div>';
 }
 function admHealthHtml(h){
   h = h || {};
   const items = [['Stale rezervasyon (>6sa)', h.staleReservations], ['Süresi dolmuş davet', h.expiredInvites], ['Süresi dolmuş rapor', h.expiredReports], ['Cross-WS duplicate', h.duplicateGroups]];
-  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px">'
+  /* ⚠️ Kardeş ızgarayla aynı ölçüm ve aynı sebep (bkz. `admStatsHtml`): 128px
+     eşiği telefonda tek sütuna düşürüyordu, dört kutu 341px yer yiyordu. */
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px">'
     + items.map(function(it){ const n = it[1] || 0; const warn = n > 0; return '<div style="border-radius:10px;padding:10px 12px;background:'+(warn?'var(--warn-soft)':'var(--inset)')+';color:'+(warn?'var(--warn)':'var(--sub)')+'"><div style="font-size:18px;font-weight:700">'+esc(n)+'</div><div style="font-size:11px">'+esc(it[0])+'</div></div>'; }).join('')
     + '</div><div class="note2" style="margin-top:8px">Hepsi 0 = sağlıklı. Haftalık retention/sweep düşürür; sürekli yüksekse bakım gerekir.</div>';
 }

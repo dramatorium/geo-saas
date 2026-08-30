@@ -54,7 +54,13 @@ function parcaCikar(baslangicDeseni, bitis) {
 
 const NAV = parcaCikar(/<nav class="nav">/, '</nav>');
 const DRAWER = parcaCikar(/<aside class="drawer"/, '</aside>');
-const FOOTER = parcaCikar(/<div class="foot-col"><h4>Ürün<\/h4>/, '</div>');
+/* ⚠️ TUTAMAK `data-foot="urun"` (08-30). Footer sütunlarına ad verildi çünkü
+   telefonda "Ürün" ve "Hesap" sütunları GİZLENİYOR: ikisi alt gezinme
+   çubuğunun ve profil menüsünün birebir kopyası ve footer'ı 905px yapıyorlardı
+   (ölçüm ve gerekçe `public/app.html`, telefon bloğu). Bu iddia o adı da
+   sabitliyor: ad değişirse hem CSS kuralı sessizce boşa düşer hem de bu
+   nöbetçi footer'ı hiç göremez. */
+const FOOTER = parcaCikar(/<div class="foot-col" data-foot="urun"><h4>Ürün<\/h4>/, '</div>');
 
 /* ─────────────── minik DOM ─────────────── */
 

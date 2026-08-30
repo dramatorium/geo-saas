@@ -345,6 +345,25 @@ function route() {
     navigate('/dashboard', { replace: true });
     return;
   }
+  /* ⚠️⚠️ OTURUMU OLAN KULLANICI `/login`DE KALMASIN (08-30, kullanıcı bildirimi:
+     "paneldeki url'de login yazmamalı"). Yukarıdaki iki satır yalnız
+     TOKENSİZ ziyaretçiyi giriş ekranına alıyor; tokenli kullanıcı aynı adreste
+     panele düşüyor ama ADRES DEĞİŞMİYOR. Ölçüldü: `/login` -> panel çiziliyor,
+     `location.pathname` hâlâ `/login`; `/register` de aynı.
+     Buraya kadar gelinmesi zaten "oturum var" demek (tokensiz dal yukarıda
+     döndü), o yüzden burada koşula gerek yok.
+     ⚠️ `replace` ŞART: `push` olsaydı geri tuşu kullanıcıyı `/login`e
+        döndürürdü ve orası yine panele çözülüp adresi tekrar bozardı.
+     ⚠️⚠️ KONUM ANLAMLI, YUKARI TAŞIMA. `/register` sihirbazın da adresi:
+        yarım kalmış kurulum kaydı bu satırdan ÖNCE geri yükleniyor
+        (`yarimSihirbaz` dalı). Yönlendirme oraya taşınırsa kurulumun
+        ortasında F5 yapan kullanıcı kaydını kaybedip panele düşer, yani
+        08-14'te iki kez bildirilen hata geri gelir.
+     ⚠️ Kardeş dal `/kurulum` için 08-15'te yazılmıştı; bu ikisi atlanmıştı. */
+  if (path === '/login' || path === '/register') {
+    navigate('/dashboard', { replace: true });
+    return;
+  }
   // PANEL YENİDEN TASARIM: yeni prototip overview = VARSAYILAN panel ekranı (/, /dashboard, vb.).
   // deep-link: panel URL'leri yeni overview-içi ekranlara açılır.
   // /admin → yeni tasarım admin ekranı (wireOverview ADMIN ise #screens'e ekler).
