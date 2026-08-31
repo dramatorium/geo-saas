@@ -330,7 +330,20 @@ export function Buyume() {
      içerik zemin son %20'sini alırken girmeye başlıyor, boşluk kapanıyor.
      ⚠️ Daha da öne çekme: koyu zeminde koyu metin bir an okunmaz oluyor
         (zaten bu satırın en baştaki gerekçesi buydu). */
-  const icerikOpak = useTransform(ham, [0.19, 0.27, 1], [0, 1, 1]);
+  /* ⚠️⚠️ SIFIR NOKTASI ŞART, VE BU SATIR TAM O YÜZDEN İKİNCİ KEZ BOZULDU
+     (09-01, kullanıcı ekran görüntüsüyle bildirdi). Yukarıdaki uzun not
+     "native ViewTimeline eksik kareyi TABAN stilinden uyduruyor" diyor ve
+     bitiş için üç nokta yazılmış; ama BAŞLANGIÇ için nokta konmamıştı.
+     Sonuç aynı sınıftan: tarayıcı 0 ile 0,19 arasını da uydurdu.
+     ÖLÇÜLDÜ (1440px, gerçek sayfa): ham=0'da içerik 0,89 · %5'te 0,63 ·
+     %10'da 0,38 · %15'te 0,12 — yani opaklık AZALARAK geliyordu. Giriş
+     başlığı (o anda opaklık 1) ile içerik katmanı ÜST ÜSTE biniyordu:
+     "01 / 03" sayacı ve aşama metni başlığın arkasından okunuyordu.
+     ⚠️ Düzeltme bitiş noktasına DOKUNMUYOR; yalnız başlangıcı açıkça
+        tutuyor. Bu dosyada aynı hata artık üç kez çıktı (`zemin`, bu satır
+        ve Statement.tsx); kaydırmaya bağlı HER `useTransform`u iki ucundan
+        da tut. */
+  const icerikOpak = useTransform(ham, [0, 0.19, 0.27, 1], [0, 0, 1, 1]);
 
   /* ⚠️⚠️ AŞAMA İLERLEMESİ GİRİŞTEN SONRA BAŞLIYOR — bu satır olmadan İLK
      KİTLE GÖRÜNMÜYOR. ASAMALAR'ın aralıkları 0'dan başlıyor ama pistin ilk
@@ -547,7 +560,18 @@ export function Buyume() {
                 ile çalışıyoruz.'"
                 Cümle bu bölümün ÜÇ AŞAMASINI birden özetliyor: dizinin iki
                 ucunu adlandırıp arayı "farketmeksizin" ile kapatıyor. */}
-            <p className="mt-5 max-w-[42ch] text-lead leading-relaxed" style={{ color: "#4a423b" }}>
+            {/* ⚠️⚠️ RENK KOYU ZEMİNE GÖRE (09-01). Burada `#4a423b` yazılıydı:
+                krem zemin için doğru bir ton (8,73:1) ama bu paragraf
+                `girisOpak` katmanında, yani ham 0-0,10 arasında görünüyor ve
+                O ARALIKTA ZEMİN KOYU (`zemin` satırı: 0-0,1 KOYU).
+                ÖLÇÜLDÜ: #4a423b üzerinde #1b1b1e = 1,75:1, eşik 4,5.
+                Cümle ekranda vardı ama okunmuyordu.
+                ⚠️ `--color-t2` seçildi (11,19:1): başlık `text-t1` kullanıyor,
+                   paragraf onun bir kademe altında kalmalı ki hiyerarşi
+                   korunsun. Aynı cümlenin MOBİL dalındaki kopyası krem zeminde
+                   duruyor, orası `#4a423b` ile doğru; iki dal aynı metni
+                   söylüyor ama aynı zemin üstünde durmuyorlar. */}
+            <p className="mt-5 max-w-[42ch] text-lead leading-relaxed text-t2">
               Kuruluş aşamasındaki bir ekip de olsanız, dev bir şirket de
               olsanız fark etmez; hepsiyle çalışıyoruz.
             </p>
