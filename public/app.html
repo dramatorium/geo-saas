@@ -3064,6 +3064,47 @@
       left:12px; right:12px; transform:none; min-width:0;
     }
 
+    /* ═══════ ÜST ÇUBUK: YUVARLAK İKONLAR, ÇIPLAK AVATAR ═══════
+       ⚠️⚠️ KULLANICI KARARI (08-31, referans görsel verildi): üst çubuk
+          "Sphere" ekranındaki gibi olsun. Ölçülen fark üç yerde:
+            · `.iconbtn` 44×44 ama `border-radius:11px`, yani YUVARLAK KÖŞELİ
+              KARE; referansta tam daire.
+            · Kenarlık 1px sert çizgi; referansta kenarlık yok, yumuşak gölge var.
+            · Profil 84×50'lik beyaz bir HAP: içinde 36px avatar + kevron.
+              Referansta çıplak, dairesel bir avatar duruyor.
+       ⚠️ SADECE TELEFON: masaüstünde çubuk daha geniş ve hap içindeki ad
+          (`.who`) görünüyor; orada çıplak avatar bilgi kaybı olurdu.
+       ⚠️⚠️ DOKUNMA HEDEFİ KORUNUYOR: avatarın görüntüsü 36px kalıyor ama
+          `.profile` kabı 44px; 08-14'te `.iconbtn`/`.tenant` için verilen
+          ölçünün aynısı. Görünümü küçültmek hedefi küçültmemeli.
+       ⚠️ Kevron gizleniyor çünkü referansta yok ve açılır menü zaten avatara
+          dokununca çıkıyor; oku ayrıca çizmek 14px yer yiyordu. */
+    .okp .iconbtn{ border-radius:50%; border-color:transparent; box-shadow:0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.04); }
+    .okp .tenant{ border-color:transparent; box-shadow:0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.04); }
+    .okp .profile{
+      background:transparent; border-color:transparent; box-shadow:none;
+      padding:0; width:var(--tap); height:var(--tap); justify-content:center;
+    }
+    .okp .profile .cv{ display:none; }
+    .okp .profile .av{ width:36px; height:36px; }
+    /* ⚠️ Zil rozeti: referanstaki kırmızı nokta. Zaten var olan `.dot` düğümü
+       kullanılıyor, yeni bir düğüm eklenmiyor; yalnız daire kenarına oturuyor. */
+    .okp .iconbtn .dot{ top:7px; right:7px; }
+
+    /* ═══════ KPI IZGARASI: ÜÇÜ YAN YANA ═══════
+       ⚠️⚠️ KULLANICI KARARI (08-31, referans: "Factory Overview" ekranı):
+          üç ölçü tek satırda, etiket küçük, sayı büyük.
+       ⚠️⚠️ BU 08-11 KARARINI DEĞİŞTİRİYOR ve gerekçesi kayıtta duruyor:
+          o gün "2 sütuna geçirilmedi, 375px'te kart ~146px kalıyor ve
+          'TARANAN PROMPT' gibi etiketler sarıyor" denmişti. Karar
+          kullanıcının açık isteğiyle değişti; sarma sorunu ise ikon rozetini
+          ve sparkline'ı düşürerek çözülüyor, etiketi kısaltarak değil
+          (etiket ürünün dilini taşıyor).
+       ⚠️ SAYI PUNTOSU 30 -> 22: 108px'lik bir kartta 30px ile "%100" taşardı.
+          Kartın tek işi sayıyı okutmak, o yüzden düşüş buraya kadar; daha
+          fazlası okunurluğu bozardı.
+       ⚠️ İKON VE SPARKLINE GİZLİ, SİLİNMİYOR: masaüstünde ikisi de duruyor
+          ve orada yer var. */
     /* ═══════ "YASAL VE KAYNAKLAR" KARTI (footer'ın telefondaki karşılığı) ═══════
        ⚠️ Bağlantılar 44px dokunma hedefinde: footer'daki yasal şeride 08-14'te
           verilen ölçünün aynısı (WCAG 2.5.5) ve burada da yasal yüzey.
@@ -3133,7 +3174,15 @@
     .okp .search{ width:150px; }
   }
   @media (max-width:672px){
-    .okp .kpis{ grid-template-columns:1fr; }
+    /* ⚠️⚠️ ÜÇÜ YAN YANA (08-31 kullanıcı kararı, referans "Factory Overview").
+       BU SATIR 08-11'DE `1fr` İDİ ve gerekçesi kayıtta duruyordu: "2 sütuna
+       geçirilmedi, 375px'te kart ~146px kalıyor ve 'TARANAN PROMPT' gibi
+       etiketler sarıyor, okunurluk düşüyor". Karar kullanıcının açık isteğiyle
+       değişti; sarma sorunu etiketi KISALTARAK değil (etiket ürünün dilini
+       taşıyor), ikon rozetini ve sparkline'ı düşürerek çözüldü.
+       ⚠️ `minmax(0,1fr)` şart: düz `1fr` esnek öğenin en küçük içerik
+          genişliğine takılıyor ve uzun etiket sütunu taşırıyor. */
+    .okp .kpis{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
     .okp .greet h1{ font-size:22px; }
     .okp .profile .who{ display:none; }
     .okp .search{ display:none; }
@@ -3194,11 +3243,24 @@
        tanımlı, media query özgüllüğü ARTIRMIYOR, o yüzden iki sınıflı kural
        kaybediyor. Ölçümde sütunlar hâlâ 83px çıkınca yakalandı. */
     .okp .plan .feat{ grid-template-columns:1fr; }
-    .okp .kpis{ gap:12px; }
-    .okp .kpi{ padding:13px; }
-    .okp .kpi .num{ margin:7px 0 5px; }
-    .okp .kpi .ic{ width:30px; height:30px; }
-    .okp .kpi .spark{ height:24px; }
+    /* ⚠️ ÜÇLÜ DÜZENİN ÖLÇÜLERİ. Kart ~100px kalıyor; 30px'lik sayı "%100"de
+       taşardı, 22'ye iniyor. İkon rozeti (30px) ve sparkline (96px) o
+       genişliğe sığmıyor, ikisi de GİZLENİYOR (masaüstünde duruyorlar).
+       ⚠️ Etiket puntosu 11,5 -> 10: iki satıra sarmasına izin veriliyor ama
+          `line-height` sıkı, kart yüksekliği kontrolde. */
+    .okp .kpis{ gap:8px; }
+    .okp .kpi{ padding:12px 10px; }
+    .okp .kpi .num{ font-size:22px; margin:8px 0 4px; }
+    /* ⚠️⚠️ ETİKET İKİ SATIRLIK YER TUTUYOR (`min-height`), yoksa SAYILAR
+       HİZASIZ ÇIKIYOR: "AYLIK ATIF" tek satır, "TARANAN PROMPT" ve "RAKİP
+       AÇIĞI" iki satır; üç kartın rakamı üç ayrı yükseklikte duruyordu.
+       Ekran görüntüsüyle yakalandı, kutu ölçümü "üç kart da eşit" diyordu
+       çünkü kartlar zaten esnek yükseklikte eşitleniyor. Rakamların aynı
+       çizgide olması bu bloğun tek işi. */
+    .okp .kpi .lbl{ font-size:10px; letter-spacing:.04em; line-height:1.25; display:block; min-height:2.5em; }
+    .okp .kpi .ic{ display:none; }
+    .okp .kpi .spark{ display:none; }
+    .okp .kpi .foot{ justify-content:flex-start; }
   }
 
   /* ═══════════ DOKUNMA HEDEFLERİ (08-14) ═══════════

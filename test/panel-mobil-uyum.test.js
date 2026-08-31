@@ -635,3 +635,83 @@ test('⚠️⚠️ `auto-fit` ızgaraları telefonda tek sütuna DÜŞMÜYOR', (
     + 'Kusur SESSİZ: masaüstünde ızgara doğru görünür, telefonda kutular alt alta dizilip ekranı uzatır.',
   );
 });
+
+/* ═══════════ 6) REFERANS TASARIMA GEÇİŞ (08-31) ═══════════ */
+
+test('⚠️⚠️ üst çubuk telefonda: YUVARLAK ikonlar, ÇIPLAK avatar, hedef 44px', () => {
+  /* ⚠️⚠️ KULLANICI KARARI (referans görsel verildi). Ölçülen fark üç yerdeydi:
+       `.iconbtn` 44x44 ama `border-radius:11px` (yuvarlak köşeli KARE)
+       kenarlık 1px sert çizgi (referansta gölge var, kenarlık yok)
+       profil 84x50 beyaz HAP: içinde 36px avatar + kevron
+     ⚠️ Görünüm küçüldü ama DOKUNMA HEDEFİ küçülmedi: `.profile` kabı `--tap`
+        ölçüsünde. 08-14'te `.iconbtn`/`.tenant` için verilen kural burada da
+        geçerli; hedefi küçültmek WCAG 2.5.5'in altına düşürürdü. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+
+  assert.match(blok, /\.okp \.iconbtn\{[^}]*border-radius:50%/, 'ikon düğmeleri telefonda daire değil');
+  assert.match(blok, /\.okp \.profile\{[^}]*background:transparent/, 'profil hâlâ beyaz hap; referansta çıplak avatar var');
+  assert.match(blok, /\.okp \.profile \.cv\{ display:none/, 'profil kevronu duruyor; referansta yok ve 14px yer yiyor');
+  assert.match(
+    blok,
+    /\.okp \.profile\{[^}]*width:var\(--tap\); height:var\(--tap\)/,
+    'profil dokunma hedefi `--tap` değil: görünüm küçültülürken hedef de küçültülmüş (WCAG 2.5.5 altı)',
+  );
+
+  /* ⚠️ Masaüstünde hap DURUYOR: orada `.who` (kullanıcı adı + paket) görünüyor
+     ve çıplak avatar bilgi kaybı olurdu. Kural telefon dalının dışına taşmasın. */
+  const desen = /\.okp \.profile\{[^}]*background:transparent/g;
+  assert.equal(
+    (css.match(desen) || []).length,
+    (blok.match(desen) || []).length,
+    'profil kuralı telefon dalının DIŞINDA da yazılmış; masaüstünde hap durmalı',
+  );
+});
+
+test('⚠️⚠️ KPI ızgarası telefonda ÜÇÜ YAN YANA ve rakamlar HİZALI', () => {
+  /* ⚠️⚠️ BU 08-11 KARARINI DEĞİŞTİRDİ (kullanıcı isteği, referans görsel).
+     O gün `1fr` seçilmişti: "375px'te kart ~146px kalıyor ve 'TARANAN PROMPT'
+     gibi etiketler sarıyor". Karar değişti; sarma etiketi KISALTARAK değil,
+     ikon rozetini ve sparkline'ı düşürerek karşılandı.
+     Ölçüldü (390px): ızgara 474px -> 102px. */
+  const css = kaynak(APP);
+  /* ⚠️ İMZA `{` İLE BİTİYOR: `'@media (max-width:672px)'` ön-ek olarak
+     `... and (pointer:coarse){` bloğunu da yakalıyor ve iki blok birbirine
+     karışıyordu (ilk yazımda sahte kırmızı verdi). */
+  const blok = medyaBlogu(css, '@media (max-width:672px){');
+  assert.ok(blok, '672px bloğu bulunamadı');
+
+  assert.match(
+    blok,
+    /\.okp \.kpis\{ grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/,
+    'KPI ızgarası telefonda üç sütun değil',
+  );
+  /* ⚠️ `minmax(0,1fr)` ŞART: düz `1fr` en küçük içerik genişliğine takılır ve
+     uzun etiket sütunu taşırır. */
+  assert.doesNotMatch(blok, /\.okp \.kpis\{ grid-template-columns:repeat\(3, 1fr\)/, '`minmax(0,1fr)` yerine düz `1fr` yazılmış: uzun etiket sütunu taşırır');
+
+  /* ⚠️⚠️ RAKAMLARIN HİZASI. Etiketler farklı satır sayısında ("AYLIK ATIF" bir,
+     "TARANAN PROMPT" iki satır) ve sabit yer tutmazsa üç rakam üç ayrı
+     yükseklikte durur. Ekran görüntüsüyle yakalandı; kutu ölçümü "kartlar
+     eşit" diyordu çünkü kartlar zaten esnekle eşitleniyor. */
+  assert.match(
+    blok,
+    /\.okp \.kpi \.lbl\{[^}]*min-height:2\.5em/,
+    'etiket iki satırlık yer tutmuyor; KPI rakamları farklı yüksekliklerde durur',
+  );
+
+  /* Üçlü düzene sığmayan parçalar gizli, SİLİNMİŞ değil (masaüstünde duruyorlar). */
+  assert.match(blok, /\.okp \.kpi \.ic\{ display:none/, 'ikon rozeti gizlenmemiş; 100px kartta sığmıyor');
+  assert.match(blok, /\.okp \.kpi \.spark\{ display:none/, 'sparkline gizlenmemiş; 96px genişliğinde ve kart 100px');
+
+  /* ⚠️ ÖLÇÜT GEÇİŞ SAYISI, metin çıkarma DEĞİL: dev bir gövdeyi `replace` ile
+     kesmek kırılgan ve ilk yazımda sahte kırmızı verdi. Aynı ders bu dosyada
+     footer iddiasında da alınmıştı. */
+  const sparkDesen = /\.okp \.kpi \.spark\{ display:none/g;
+  assert.equal(
+    (css.match(sparkDesen) || []).length,
+    (blok.match(sparkDesen) || []).length,
+    'sparkline telefon dalının DIŞINDA da gizlenmiş; masaüstünde yer var ve bilgi taşıyor',
+  );
+});
