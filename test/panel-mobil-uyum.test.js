@@ -638,19 +638,20 @@ test('⚠️⚠️ `auto-fit` ızgaraları telefonda tek sütuna DÜŞMÜYOR', (
 
 /* ═══════════ 6) REFERANS TASARIMA GEÇİŞ (08-31) ═══════════ */
 
-test('⚠️⚠️ üst çubuk telefonda: YUVARLAK ikonlar, ÇIPLAK avatar, hedef 44px', () => {
-  /* ⚠️⚠️ KULLANICI KARARI (referans görsel verildi). Ölçülen fark üç yerdeydi:
+test('⚠️⚠️ üst çubuk: BEYAZ zemin, yuvarlak ikonlar, çıplak avatar, hedef 44px', () => {
+  /* ⚠️⚠️ ÜÇ ÖLÇÜLEN FARK (referans görselle kıyaslandı):
        `.iconbtn` 44x44 ama `border-radius:11px` (yuvarlak köşeli KARE)
-       kenarlık 1px sert çizgi (referansta gölge var, kenarlık yok)
        profil 84x50 beyaz HAP: içinde 36px avatar + kevron
+       çubuk zemini yarı saydam gri (`color-mix(--page 72%)` + blur)
      ⚠️ Görünüm küçüldü ama DOKUNMA HEDEFİ küçülmedi: `.profile` kabı `--tap`
-        ölçüsünde. 08-14'te `.iconbtn`/`.tenant` için verilen kural burada da
-        geçerli; hedefi küçültmek WCAG 2.5.5'in altına düşürürdü. */
+        ölçüsünde. Hedefi küçültmek WCAG 2.5.5'in altına düşürürdü. */
   const css = kaynak(APP);
   const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
   assert.ok(blok, 'telefon bloğu bulunamadı');
 
   assert.match(blok, /\.okp \.iconbtn\{[^}]*border-radius:50%/, 'ikon düğmeleri telefonda daire değil');
+  assert.match(blok, /\.okp \.topbar\{[^}]*background:var\(--card\)/, 'çubuk zemini beyaz değil; referansta beyaz, bizde yarı saydam griydi');
+  assert.match(blok, /\.okp \.topbar\{[^}]*backdrop-filter:none/, 'bulanıklık kapatılmamış; beyaz zeminle birlikte gereksiz ve pahalı');
   assert.match(blok, /\.okp \.profile\{[^}]*background:transparent/, 'profil hâlâ beyaz hap; referansta çıplak avatar var');
   assert.match(blok, /\.okp \.profile \.cv\{ display:none/, 'profil kevronu duruyor; referansta yok ve 14px yer yiyor');
   assert.match(
@@ -659,8 +660,7 @@ test('⚠️⚠️ üst çubuk telefonda: YUVARLAK ikonlar, ÇIPLAK avatar, hede
     'profil dokunma hedefi `--tap` değil: görünüm küçültülürken hedef de küçültülmüş (WCAG 2.5.5 altı)',
   );
 
-  /* ⚠️ Masaüstünde hap DURUYOR: orada `.who` (kullanıcı adı + paket) görünüyor
-     ve çıplak avatar bilgi kaybı olurdu. Kural telefon dalının dışına taşmasın. */
+  /* ⚠️ Masaüstünde hap DURUYOR: orada `.who` (ad + paket) görünüyor. */
   const desen = /\.okp \.profile\{[^}]*background:transparent/g;
   assert.equal(
     (css.match(desen) || []).length,
@@ -669,49 +669,140 @@ test('⚠️⚠️ üst çubuk telefonda: YUVARLAK ikonlar, ÇIPLAK avatar, hede
   );
 });
 
-test('⚠️⚠️ KPI ızgarası telefonda ÜÇÜ YAN YANA ve rakamlar HİZALI', () => {
-  /* ⚠️⚠️ BU 08-11 KARARINI DEĞİŞTİRDİ (kullanıcı isteği, referans görsel).
-     O gün `1fr` seçilmişti: "375px'te kart ~146px kalıyor ve 'TARANAN PROMPT'
-     gibi etiketler sarıyor". Karar değişti; sarma etiketi KISALTARAK değil,
-     ikon rozetini ve sparkline'ı düşürerek karşılandı.
-     Ölçüldü (390px): ızgara 474px -> 102px. */
+test('⚠️⚠️ site seçici KENDİ SATIRINDA ve site ADI görünüyor', () => {
+  /* ⚠️⚠️ ASIL BULGU. Referansta marka ile ikonların arasında hiçbir şey yok;
+     bizde 60px'lik site seçici pili oradaydı. Ama sorun yeri DEĞİLDİ:
+     telefonda site ADI zaten gizliydi
+     (`@media (max-width:672px){ #tnPill{ display:none } }`), yani seçici adsız
+     bir yeşil nokta + oktan ibaretti. Hangi sitede olduğunu söylemeyen bir
+     site seçici. Onu "sağa al" ya da "gizle" diye çözmek yanlış olurdu.
+     ⚠️ Çözüm: ikinci satır, tam genişlik, ad GERİ GELİYOR. Çubukta kaldığı
+        için "her ekranda görünsün" (08-14 kararı) bozulmuyor.
+     ⚠️ Bedeli ölçüldü: çubuk 78 → 100 ekran px. */
   const css = kaynak(APP);
-  /* ⚠️ İMZA `{` İLE BİTİYOR: `'@media (max-width:672px)'` ön-ek olarak
-     `... and (pointer:coarse){` bloğunu da yakalıyor ve iki blok birbirine
-     karışıyordu (ilk yazımda sahte kırmızı verdi). */
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.ok(blok, 'telefon bloğu bulunamadı');
+
+  assert.match(blok, /\.okp \.topbar-inner\{[^}]*flex-wrap:wrap/, 'çubuk ikinci satıra izin vermiyor');
+  assert.match(blok, /\.okp \.topbar \.tenant\{[^}]*flex:1 0 100%/, 'site seçici kendi satırını almıyor');
+  assert.match(
+    blok,
+    /\.okp \.topbar \.tenant #tnPill\{ display:block/,
+    'site ADI hâlâ gizli: seçici hangi sitede olduğunu söylemiyor (ölçülmüş kusur)',
+  );
+
+  /* ⚠️ Seçici birincil bir kontrol (site değiştirme); ikinci satırda da
+     dokunma hedefi ölçüsünde kalmalı. Bunu `.okp .tenant{ min-height }`
+     kuralı veriyor ve bu blok onu EZMEMELİ. */
+  const tenantKural = blok.match(/\.okp \.topbar \.tenant\{([^}]*)\}/);
+  assert.ok(tenantKural, 'seçici kuralı bulunamadı');
+  assert.doesNotMatch(tenantKural[1], /height:\s*\d+px/, 'seçiciye sabit yükseklik verilmiş; dokunma hedefi `--tap` altına düşer');
+});
+
+test('⚠️⚠️ KPI ızgarası telefonda 2+1 ve etiket BÜYÜK HARF değil', () => {
+  /* ⚠️⚠️ ÜÇLÜ DÜZEN DENENDİ VE ÖLÇÜMLE ELENDİ (08-31, ikinci tur). Referanstaki
+     üç sütun kısa etiket ve tek harfli birimle çalışıyor ("18.6k U", "89.3 %").
+     Bizim etiketlerimiz iki kelime ve birimlerimiz "sorgu / puan"; üçlü
+     düzende kart 103px kalıyor ve birim KIRPILIYORDU (ölçüldü: "puan" kesik).
+     Sorun sütun sayısı değil, üç sütunun BU DİLİ taşıyamamasıydı.
+     ⚠️ 2+1: iki üstte, üçüncü tam genişlikte; yetim boşluk kalmıyor ve kart
+        158px oluyor, birim + değişim oku rahat sığıyor. */
+  const css = kaynak(APP);
   const blok = medyaBlogu(css, '@media (max-width:672px){');
   assert.ok(blok, '672px bloğu bulunamadı');
 
+  assert.match(blok, /\.okp \.kpis\{ grid-template-columns:1fr 1fr; \}/, 'KPI ızgarası telefonda iki sütun değil');
   assert.match(
     blok,
-    /\.okp \.kpis\{ grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/,
-    'KPI ızgarası telefonda üç sütun değil',
+    /\.okp \.kpis > \.kpi:nth-child\(3\)\{ grid-column:1 \/ -1; \}/,
+    'üçüncü kart tam genişlik almıyor; iki sütunlu ızgarada yanında yetim bir boşluk kalır',
   );
-  /* ⚠️ `minmax(0,1fr)` ŞART: düz `1fr` en küçük içerik genişliğine takılır ve
-     uzun etiket sütunu taşırır. */
-  assert.doesNotMatch(blok, /\.okp \.kpis\{ grid-template-columns:repeat\(3, 1fr\)/, '`minmax(0,1fr)` yerine düz `1fr` yazılmış: uzun etiket sütunu taşırır');
 
-  /* ⚠️⚠️ RAKAMLARIN HİZASI. Etiketler farklı satır sayısında ("AYLIK ATIF" bir,
-     "TARANAN PROMPT" iki satır) ve sabit yer tutmazsa üç rakam üç ayrı
-     yükseklikte durur. Ekran görüntüsüyle yakalandı; kutu ölçümü "kartlar
-     eşit" diyordu çünkü kartlar zaten esnekle eşitleniyor. */
+  /* ⚠️⚠️ ETİKET BÜYÜK HARF OLMAMALI. `text-transform:uppercase` + harf aralığı
+     iki kelimelik Türkçe etiketleri hem uzatıyor hem okunmasını zorlaştırıyordu
+     ("TARANAN PROMPT"). Referansta da etiketler normal yazımda. */
   assert.match(
     blok,
-    /\.okp \.kpi \.lbl\{[^}]*min-height:2\.5em/,
-    'etiket iki satırlık yer tutmuyor; KPI rakamları farklı yüksekliklerde durur',
+    /\.okp \.kpi \.lbl\{[^}]*text-transform:none/,
+    'KPI etiketi hâlâ BÜYÜK HARF; iki kelimelik Türkçe etiket okunmuyor',
   );
 
   /* Üçlü düzene sığmayan parçalar gizli, SİLİNMİŞ değil (masaüstünde duruyorlar). */
-  assert.match(blok, /\.okp \.kpi \.ic\{ display:none/, 'ikon rozeti gizlenmemiş; 100px kartta sığmıyor');
-  assert.match(blok, /\.okp \.kpi \.spark\{ display:none/, 'sparkline gizlenmemiş; 96px genişliğinde ve kart 100px');
+  assert.match(blok, /\.okp \.kpi \.ic\{ display:none/, 'ikon rozeti gizlenmemiş');
+  assert.match(blok, /\.okp \.kpi \.spark\{ display:none/, 'sparkline gizlenmemiş; yeri değişim okuna bırakıldı');
 
-  /* ⚠️ ÖLÇÜT GEÇİŞ SAYISI, metin çıkarma DEĞİL: dev bir gövdeyi `replace` ile
-     kesmek kırılgan ve ilk yazımda sahte kırmızı verdi. Aynı ders bu dosyada
-     footer iddiasında da alınmıştı. */
   const sparkDesen = /\.okp \.kpi \.spark\{ display:none/g;
   assert.equal(
     (css.match(sparkDesen) || []).length,
     (blok.match(sparkDesen) || []).length,
     'sparkline telefon dalının DIŞINDA da gizlenmiş; masaüstünde yer var ve bilgi taşıyor',
   );
+
+  /* ⚠️ Değişim oku yokken satır çökmesin: iki kart (biri değişimli, biri
+     değişimsiz) farklı yükseklikte çiziliyordu. */
+  assert.match(blok, /\.okp \.kpi \.foot\{[^}]*min-height:22px/, '`.foot` yer tutmuyor; değişim oku olmayan kart kısa kalır');
+});
+
+test('⚠️⚠️ BİRİM veriye bağlı: ölçüm yoksa "— sorgu" yazmıyor', () => {
+  /* ⚠️⚠️ BU DOSYADAKİ EN ÖNEMLİ İDDİA. Ölçü kartları artık "24 sorgu" diye
+     okunuyor. Ölçüm yoksa değer "—" oluyor; birim sabit kalsaydı ekranda
+     "— sorgu" yazardı, yani ölçüm varmış izlenimi veren bir satır. Bu depoda
+     "veri yokluğunu ölçüm gibi sunma" sınıfı ALTI KEZ çıktı ve her seferinde
+     müşteriye yanlış bilgi verdi; birim de o kuralın kapsamında. */
+  const kod = kaynak(GENEL);
+
+  /* Markup: üç birim de `hidden` başlıyor. */
+  for (const id of ['bmPrompt', 'bmAtif', 'bmGap']) {
+    assert.match(
+      kod,
+      new RegExp(`<span class="birim" id="${id}"[^>]*hidden`),
+      `\`${id}\` markup'ta gizli başlamıyor; veri gelmeden birim görünür`,
+    );
+  }
+
+  /* Yazıcı: görünürlük SAYININ varlığına bağlı. */
+  const fn = kod.slice(kod.indexOf('async function loadKpis'));
+  const govde = fn.slice(0, fn.indexOf('\n}'));
+  /* ⚠️ Tanım `const birimYaz = function(...)` biçiminde; `function birimYaz(`
+     diye aramak ilk yazımda sahte kırmızı verdi. */
+  assert.match(govde, /const birimYaz = function\(/, 'birim görünürlüğünü yazan tek fonksiyon yok');
+  assert.match(govde, /birimYaz\('bmPrompt', promptVar\)/, '"sorgu" birimi `queryCount` varlığına bağlanmamış');
+  assert.match(govde, /birimYaz\('bmAtif', atifVar\)/, '"sorgu" birimi `citedQueryCount` varlığına bağlanmamış');
+  assert.match(govde, /birimYaz\('bmGap', gapVar\)/, '"puan" birimi `gap` varlığına bağlanmamış');
+
+  /* ⚠️ Koşullar `typeof === 'number'` olmalı: `Number(x)||0` kalıbı bu depoda
+     "hiç ölçüm yok"u SIFIRA çeviren ve altı kez çıkan hatanın ta kendisi. */
+  assert.match(govde, /promptVar = Boolean\(k && typeof k\.queryCount==='number'\)/, '`queryCount` varlık kontrolü tip kontrolü değil');
+  assert.doesNotMatch(govde, /Number\(k\.queryCount\)\s*\|\|\s*0/, '`Number(x)||0` kalıbı: ölçüm yokluğunu sıfır ölçüme çevirir');
+});
+
+test('⚠️⚠️ DEĞİŞİM OKU iki ölçüm yoksa GİZLİ (tek noktadan trend uydurmuyor)', () => {
+  /* ⚠️ Bu mantık 08-14'ten beri doğru yazılmış; telefonda sparkline'ın yerini
+     aldığı için burada da kilitleniyor. Tek taramalık seride "değişim" diye
+     bir sayı basmak, ölçülmemiş bir trend iddia etmek olurdu. */
+  const kod = kaynak(GENEL);
+  const fn = kod.slice(kod.indexOf('async function loadKpis'));
+  const govde = fn.slice(0, fn.indexOf('\n}'));
+  const delta = govde.slice(govde.indexOf('const delta = function'));
+  assert.match(
+    delta.slice(0, delta.indexOf('};')),
+    /vals\.length < 2.*display='none'/s,
+    'değişim oku iki ölçüm yokken gizlenmiyor; tek noktadan trend uydurur',
+  );
+});
+
+test('⚠️ selamlama bloğu telefonda kompakt (veriye daha çabuk varılıyor)', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (390×844): ilk ölçü kartı 422 pikselde başlıyordu, yani
+     ekranın YARISI veri görünmeden gidiyordu. Başlık tek satıra indi
+     (79 → 28px) ve ilk veri 346 pikselde başlıyor.
+     ⚠️ Punto düşüşü YALNIZ selamlamada meşru: o bir nezaket cümlesi, ölçüm
+        değil. Panelin sayı puntolarına aynı gerekçeyle dokunulmadı. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px){');
+  assert.ok(blok, '672px bloğu bulunamadı');
+  assert.match(blok, /\.okp \.greet h1\{ font-size:19px/, 'selamlama başlığı telefonda küçültülmemiş; iki satıra sarıyor');
+  assert.match(blok, /\.okp \.hero\{ padding:16px 0 14px; \}/, 'hero dolgusu sıkılaştırılmamış');
+
+  /* ⚠️ SAYI PUNTOLARI KÜÇÜLTÜLMEDİ: kartın tek işi onları okutmak. */
+  assert.doesNotMatch(blok, /\.okp \.kpi \.num\{[^}]*font-size:1\d px/, 'KPI sayısı 20px altına düşürülmüş; kartın tek işi o sayıyı okutmak');
 });

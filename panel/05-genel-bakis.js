@@ -219,7 +219,7 @@ function renderOverview(){
                  sifir siteli kullanicida ve /kpis patladiginda ekranda
                  kaliyorlardi. Kural: sahteyi JS ile gizleme, markup'a yazma.
                  UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
-            <div class="num"><span class="count" id="kpiPrompt">—</span></div>
+            <div class="num"><span class="count" id="kpiPrompt">—</span><span class="birim" id="bmPrompt" hidden>sorgu</span></div>
             <div class="foot">
               <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkPrompt" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="delta up" id="dlPrompt" style="display:none"></span>
@@ -230,7 +230,7 @@ function renderOverview(){
               <span class="lbl">Aylık Atıf</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg></span>
             </div>
-            <div class="num"><span class="count" id="kpiAtif">—</span></div>
+            <div class="num"><span class="count" id="kpiAtif">—</span><span class="birim" id="bmAtif" hidden>sorgu</span></div>
             <div class="foot">
               <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkAtif" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="delta up" id="dlAtif" style="display:none"></span>
@@ -241,7 +241,7 @@ function renderOverview(){
               <span class="lbl">Rakip Açığı</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M21 3 9 15"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/></svg></span>
             </div>
-            <div class="num"><span class="count" id="kpiGap">—</span></div>
+            <div class="num"><span class="count" id="kpiGap">—</span><span class="birim" id="bmGap" hidden>puan</span></div>
             <div class="foot">
               <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkGap" points="0,15 96,15" stroke="var(--neg)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="delta down" id="dlGap" style="display:none"></span>
@@ -1748,13 +1748,24 @@ async function loadKpis(tid, days){
   let k = null;
   try { k = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/kpis?days='+days); } catch {}
   const r = view();
-  const kp = r.querySelector('#kpiPrompt'); if (kp) kp.textContent = (k && typeof k.queryCount==='number') ? String(k.queryCount) : '—';
-  const ka = r.querySelector('#kpiAtif'); if (ka) ka.textContent = (k && typeof k.citedQueryCount==='number') ? String(k.citedQueryCount) : '—';
+  /* ⚠️⚠️ BİRİM YALNIZ SAYI VARKEN GÖRÜNÜYOR (08-31). Ölçü kartları telefonda
+     "24 sorgu" biçiminde okunuyor; ölçüm yoksa değer "—" oluyor ve yanında
+     "sorgu" yazması "— sorgu" gibi anlamsız, üstelik ölçüm varmış izlenimi
+     veren bir satır üretirdi. Bu depoda "veri yokluğunu ölçüm gibi sunma"
+     sınıfı altı kez çıktı; birim de o kuralın kapsamında. */
+  const birimYaz = function(id, varMi){ const b = r.querySelector('#'+id); if (b) b.hidden = !varMi; };
+  const promptVar = Boolean(k && typeof k.queryCount==='number');
+  const atifVar = Boolean(k && typeof k.citedQueryCount==='number');
+  const kp = r.querySelector('#kpiPrompt'); if (kp) kp.textContent = promptVar ? String(k.queryCount) : '—';
+  const ka = r.querySelector('#kpiAtif'); if (ka) ka.textContent = atifVar ? String(k.citedQueryCount) : '—';
+  birimYaz('bmPrompt', promptVar); birimYaz('bmAtif', atifVar);
   const kg = r.querySelector('#kpiGap');
   /* ⚠️ #kpiGap KİMLİĞİ KORUNUYOR: eskiden `.num` kabının innerHTML'i kimliksiz
      bir span ile eziliyordu, yani ikinci çağrı (Haftalık/Aylık geçişi) öğeyi
      bulamıyor ve KPI ilk değerinde donuyordu. */
-  if (kg) kg.textContent = (k && typeof k.gap==='number') ? ((k.gap<0?'−':'+')+Math.abs(k.gap)) : '—';
+  const gapVar = Boolean(k && typeof k.gap==='number');
+  if (kg) kg.textContent = gapVar ? ((k.gap<0?'−':'+')+Math.abs(k.gap)) : '—';
+  birimYaz('bmGap', gapVar);
   // ── KPI sparkline + delta (per-tarama serisinden; tek nokta → düz çizgi, delta gizli)
   const series = (k && Array.isArray(k.series)) ? k.series : [];
   const spark = function(polyId, field){
