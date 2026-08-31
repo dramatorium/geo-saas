@@ -2530,52 +2530,72 @@
 
   /* AI Görünürlük alt-sidebar */
   .okp .vis-layout{ display:grid; grid-template-columns:208px 1fr; gap:20px; align-items:start; }
-  @media(max-width:1056px){ .okp .vis-layout{ grid-template-columns:1fr; } .okp .subnav{ flex-direction:row !important; overflow-x:auto; position:static !important; } }
+  /* ⚠️ `overflow-x:auto` 08-31'de KALDIRILDI: şerit artık kaymıyor, sarıyor
+     (gerekçe aşağıdaki sarma bloğunda). Kural etkisizdi çünkü sarma bloğu
+     `overflow:visible` ile eziyordu, ama çelişkili iki bildirim bırakmak
+     bir sonraki okuyucuya "burası kaydırılıyor" diye yalan söylerdi. */
+  @media(max-width:1056px){ .okp .vis-layout{ grid-template-columns:1fr; } .okp .subnav{ flex-direction:row !important; position:static !important; } }
   .okp .subnav{ background:var(--card); border:1px solid var(--hair); border-radius:16px; box-shadow:var(--shadow); padding:8px; position:sticky; top:84px; display:flex; flex-direction:column; gap:2px; }
   .okp .subnav-item{ display:flex; align-items:center; gap:11px; width:100%; text-align:left; font:inherit; font-size:13.5px; font-weight:600; color:var(--sub); background:transparent; border:0; border-radius:11px; padding:9px 11px; cursor:pointer; position:relative; transition:.15s; white-space:nowrap; }
-  /* ── ALT SEKME ŞERİDİ DAR EKRANDA: KAYDIRMA GÖRÜNÜR OLSUN (08-29) ──
-     ⚠️⚠️ ÖLÇÜLEN SORUN. 1056px altında şerit dikeyden yataya dönüyor ve
-        `overflow-x:auto` alıyor, yani sekmeler ULAŞILABİLİR. Ama 390px'te
-        ölçülen taşma yedi ekranda birden vardı ve en uçta AI Görünürlük
-        sekiz sekme taşıyor (Motorlar · Kaybedilenler · Görevler · Kaynaklar ·
-        Kalite · Huni · Trafik · Sorgular). Ekrana ikisi sığıyor; kalan altısının
-        VAR OLDUĞUNU söyleyen hiçbir işaret yoktu.
-     ⚠️ SARMA (`flex-wrap`) DENENMEDİ ÇÜNKÜ YANLIŞ: sekiz sekme telefonda üç-dört
-        satır eder ve dikey alan bu panelde en kıt kaynak (Genel Bakış tek başına
-        3870px ölçüldü). Sekiz öğe için doğru desen kaydırmadır; eksik olan tek
-        şey kaydırılabilirliğin görünmesiydi.
-     ⚠️ İŞARET JS'SİZ VE DÜRÜST: iki katman var; "örtük" katman İÇERİĞE bağlı
-        (`local`), "gölge" katmanı KABA bağlı (`scroll`). Sona kaydırınca örtük
-        katman gölgenin üstüne gelip onu siliyor. Yani gölge yalnız gerçekten
-        daha fazla içerik varken görünüyor; sabit bir kenar solgunluğu koymak
-        (kaydıracak bir şey kalmasa bile duran) kullanıcıya yalan söylerdi.
-     ⚠️ ÖRTÜK KATMANIN RENGİ `--card` OLMAK ZORUNDA: şeridin kendi zemini o.
-        Sabit bir renk yazmak koyu temada gri bir leke bırakırdı. */
-  @media(max-width:1056px){
-    .okp .subnav{
-      background-color:var(--card);
-      background-image:
-        linear-gradient(to right, var(--card) 40%, transparent),
-        linear-gradient(to left,  var(--card) 40%, transparent),
-        linear-gradient(to right, rgba(0,0,0,.20), transparent),
-        linear-gradient(to left,  rgba(0,0,0,.20), transparent);
-      background-position:left center, right center, left center, right center;
-      background-size:28px 100%, 28px 100%, 15px 100%, 15px 100%;
-      background-repeat:no-repeat;
-      background-attachment:local, local, scroll, scroll;
-      /* Parmakla savurunca sekme kenarına otursun, yarım sekmede durmasın. */
-      scroll-snap-type:x proximity;
-      scrollbar-width:none;
-    }
-    .okp .subnav::-webkit-scrollbar{ display:none; }
-    .okp .subnav-item{ scroll-snap-align:start; }
-  }
   .okp .subnav-item:hover{ background:var(--inset); color:var(--ink); }
   .okp .subnav-item.active{ background:var(--inset); color:var(--ink); }
   .okp .subnav-item.active::before{ content:""; position:absolute; left:-8px; top:9px; bottom:9px; width:3px; border-radius:0 3px 3px 0; background:var(--ink); }
   .okp .subnav-item .sni{ width:30px; height:30px; border-radius:9px; background:var(--inset); display:inline-flex; align-items:center; justify-content:center; color:var(--sub); flex-shrink:0; transition:.15s; }
   .okp .subnav-item.active .sni{ background:var(--card); color:var(--accent); box-shadow:0 0 0 1px var(--hair); }
   .okp .subnav-item .sni svg{ width:16px; height:16px; }
+
+  /* ⚠️⚠️ BU BLOK BİLEREK `.subnav-item` KURALLARININ ARKASINDA. Aynı özgüllükte
+     (`.okp .subnav-item.active`, `.okp .subnav-item .sni`) yazılmış kurallar
+     yukarıda duruyor; blok onlardan ÖNCE olsaydı sessizce EZİLİRDİ ve ölçümde
+     tam olarak bu oldu: aktif hap koyu yerine açık gri (`--inset`) kaldı,
+     ikonlar 30px kutularıyla durmaya devam etti ve şerit 44px yerine 123px
+     çizildi. Aynı tuzak 08-31'in birinci turunda KPI ızgarasında da çıkmıştı.
+     Buraya bir kural eklemeden önce yukarıda aynı seçicinin olup olmadığına bak. */
+  /* ═══════ ALT SEKME ŞERİDİ DAR EKRANDA: KAYDIRMA YOK, SARAN HAPLAR (08-31) ═══════
+     ⚠️⚠️ 08-29'DA BURAYA KAYDIRMA İŞARETİ YAZILMIŞTI (kenar gölgeleri +
+        `scroll-snap`) ve o notta şöyle deniyordu: "SARMA (`flex-wrap`)
+        DENENMEDİ ÇÜNKÜ YANLIŞ: sekiz sekme telefonda üç-dört satır eder".
+        ⚠️ O CÜMLE ÖLÇÜLMEDEN YAZILMIŞTI VE YANLIŞTI. Ölçüldü (390px):
+           sekiz sekme İKİ satır ediyor ve şerit 149px. Tahmin, ölçümün yerine
+           geçmiş; işaret de sorunu değil belirtisini çözüyordu.
+     ⚠️⚠️ ASIL SORUN KAYDIRMANIN GÖRÜNMEMESİ DEĞİL, KAYDIRMANIN KENDİSİYDİ.
+        Ölçüldü: bugünkü şeritte Studio'da 4 sekmeden 2'si, Görünürlük'te 8'den
+        2'si görünüyordu. En açık kanıt SEO ekranı: orada YALNIZ İKİ sekme var
+        ve onlar bile sığmıyordu (içerik 355px, kap 328px). Şeridi yeniden
+        boyayan üç varyant daha denendi (iOS segmented 56px, alt çizgi 49px,
+        hap şerit 45px); üçü de yüksekliği düşürdü ama ÜÇÜNDE DE hâlâ 2/4
+        görünüyordu. Boya sorunu çözmüyor.
+     ⚠️ SARAN HAPLAR (kullanıcı kararı 08-31): sığmayan sekme alt satıra iniyor,
+        yani "kaç seçenek var" sorusu ilk bakışta cevaplanıyor.
+        ÖLÇÜLDÜ: Studio 96px (4/4) · Görünürlük 149px (8/8) · SEO 44px (2/2).
+        SEO ve İçerik gibi az sekmeli ekranlarda BUGÜNKÜNDEN KISA (44 < 79).
+        Tek bedeli Görünürlük: 79 -> 149px; ama orada bugün altı sekme
+        körlemesine aranıyor.
+     ⚠️ SARMALAYICI KART KALKIYOR: şerit beyaz bir kartın içindeydi ve aktif öğe
+        de açık gri (`--inset`), yani beyaz üstüne beyaz. Ayrım ölçülemeyecek
+        kadar zayıftı; artık aktif hap KOYU dolgulu.
+     ⚠️ İKONLAR TELEFONDA GİZLİ: her ikon 30px kutu + 11px boşluk = sekme başına
+        41px ve dört sekmede 164px. Metin zaten adı söylüyor; ikonlar masaüstü
+        dikey listesinde duruyor, orada tarama yardımcısı.
+     ⚠️ SOL DİKEY ÇUBUK (`.active::before`) GİZLENİYOR: dikey liste için
+        tasarlanmış bir işaret ve `left:-8px` ile kabın dışına taşıyor; sarmalayıcı
+        dolgusu kalkınca ekranın soluna sarkardı. */
+  @media(max-width:1056px){
+    .okp .subnav{
+      flex-wrap:wrap; gap:7px;
+      background:transparent; border:0; box-shadow:none; border-radius:0; padding:0;
+      /* ⚠️ Kaydırma kabı kapanıyor: sarma varken `overflow-x:auto` bir şey
+         kaydırmıyor ama odaklanan öğede tarayıcıyı kutu içinde kaydırtıyor. */
+      overflow:visible;
+    }
+    .okp .subnav-item{
+      width:auto; gap:0; padding:8px 13px; font-size:12.5px;
+      border-radius:999px; background:var(--card); border:1px solid var(--hair);
+    }
+    .okp .subnav-item .sni{ display:none; }
+    .okp .subnav-item.active{ background:var(--ink); color:var(--card); border-color:var(--ink); }
+    .okp .subnav-item.active::before{ display:none; }
+  }
   .okp .vis-content{ min-width:0; display:flex; flex-direction:column; gap:20px; }
   .okp .vis-sub{ display:flex; flex-direction:column; gap:20px; }
   .okp .vis-sub[hidden]{ display:none; }

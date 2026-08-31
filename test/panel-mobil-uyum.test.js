@@ -806,3 +806,98 @@ test('⚠️ selamlama bloğu telefonda kompakt (veriye daha çabuk varılıyor)
   /* ⚠️ SAYI PUNTOLARI KÜÇÜLTÜLMEDİ: kartın tek işi onları okutmak. */
   assert.doesNotMatch(blok, /\.okp \.kpi \.num\{[^}]*font-size:1\d px/, 'KPI sayısı 20px altına düşürülmüş; kartın tek işi o sayıyı okutmak');
 });
+
+/* ═══════════ 7) ALT SEKME ŞERİDİ (08-31, üçüncü tur) ═══════════ */
+
+test('⚠️⚠️ sekme şeridi KAYDIRMIYOR, SARIYOR: bütün sekmeler görünür', () => {
+  /* ⚠️⚠️ ÖLÇÜLEN SORUN. Şerit yatay kayıyordu ve HİÇBİR ekranda tamamı
+     görünmüyordu: Studio'da 4 sekmeden 2'si, Görünürlük'te 8'den 2'si. En açık
+     kanıt SEO: orada YALNIZ İKİ sekme var ve onlar bile sığmıyordu (içerik
+     355px, kap 328px).
+     ⚠️ ÖNCE BOYA DENENDİ VE YETMEDİ: iOS segmented (56px), alt çizgi (49px),
+        hap şerit (45px) — üçü de yüksekliği düşürdü ama ÜÇÜNDE DE hâlâ 2/4
+        görünüyordu. Sorun görünüm değil, desenin kendisiydi.
+     ⚠️ 08-29'DAKİ NOT YANLIŞTI VE ÖLÇÜMLE ÇÜRÜTÜLDÜ: "sarma denenmedi çünkü
+        yanlış, sekiz sekme üç-dört satır eder" deniyordu. Ölçüldü: sekiz sekme
+        İKİ satır ediyor, şerit 149px.
+     SON ÖLÇÜM: Studio 96px (4/4) · Görünürlük 149px (8/8) · SEO 44px (2/2). */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media(max-width:1056px)');
+  assert.ok(blok, '1056px bloğu bulunamadı');
+
+  assert.match(blok, /\.okp \.subnav\{[^}]*flex-wrap:wrap/, 'şerit sarmıyor; sığmayan sekme gizli kalır');
+  assert.doesNotMatch(blok, /\.okp \.subnav\{[^}]*overflow-x:auto/, 'şerit hâlâ yatay kaydırma kabında');
+  assert.doesNotMatch(
+    blok,
+    /scroll-snap-type/,
+    'kaydırma yapışması duruyor; sarma varken kaydıracak bir şey yok ve odaklanan öğe kutuyu kaydırtır',
+  );
+  /* ⚠️ 08-29'un kenar gölgesi de kalkmalı: kaydırma yokken "devamı var"
+     diyen bir işaret bırakmak kullanıcıya yalan söylemek olurdu. */
+  assert.doesNotMatch(blok, /background-attachment:\s*local/, 'kaydırma işareti duruyor; artık kaydırılacak bir şey yok');
+});
+
+test('⚠️⚠️ aktif sekme KOYU dolgulu (beyaz üstüne beyaz değil)', () => {
+  /* ⚠️⚠️ Şerit beyaz bir kartın içindeydi ve aktif öğe de açık gri
+     (`--inset`), yani beyaz üstüne beyaz. Sarmalayıcı kart kalktı; aktif hap
+     artık koyu dolgulu ve ayrım ölçülebilir. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media(max-width:1056px)');
+  assert.ok(blok, '1056px bloğu bulunamadı');
+  assert.match(
+    blok,
+    /\.okp \.subnav-item\.active\{[^}]*background:var\(--ink\)/,
+    'aktif sekme koyu dolgulu değil; sarmalayıcı kart kalkınca ayrım kayboldu',
+  );
+  assert.match(blok, /\.okp \.subnav\{[^}]*background:transparent/, 'sarmalayıcı kart hâlâ duruyor (kart içinde kart)');
+  assert.match(blok, /\.okp \.subnav-item\{[^}]*border-radius:999px/, 'sekmeler hap biçiminde değil');
+});
+
+test('⚠️⚠️ şerit kuralları ÇAKIŞAN kuralların ARKASINDA (sessizce ezilmesin)', () => {
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ TUZAK, BU TURDA İKİNCİ KEZ. Blok ilk yazımda
+     `.subnav-item.active` ve `.subnav-item .sni` kurallarından ÖNCE kondu;
+     ikisi de aynı özgüllükte ve sonra geldikleri için bloğu SESSİZCE EZDİLER.
+     Ölçüm gösterdi: aktif hap koyu yerine açık gri kaldı, ikonlar 30px
+     kutularıyla durdu, şerit 44px yerine 123px çizildi. Aynı tuzak aynı gün
+     KPI ızgarasında da çıkmıştı.
+     ⚠️ Bu iddia sırayı kolluyor: kural metinde nerede duruyor. */
+  const css = kaynak(APP);
+  const aktifKural = css.indexOf('.okp .subnav-item.active{ background:var(--inset)');
+  const sniKural = css.indexOf('.okp .subnav-item .sni{ width:30px');
+  const blokBas = css.indexOf('@media(max-width:1056px){\n    .okp .subnav{');
+  assert.notEqual(aktifKural, -1, 'masaüstü aktif sekme kuralı bulunamadı');
+  assert.notEqual(sniKural, -1, 'ikon kuralı bulunamadı');
+  assert.notEqual(blokBas, -1, 'sarma bloğu bulunamadı');
+  assert.ok(
+    blokBas > aktifKural && blokBas > sniKural,
+    'Sarma bloğu, aynı özgüllükteki `.subnav-item.active` / `.sni` kurallarından ÖNCE duruyor.\n'
+    + 'Bu sırada CSS onları kaybeder: aktif hap açık gri kalır, ikonlar görünmeye devam eder.\n'
+    + 'Ölçülmüş sonuç: şerit 44px yerine 123px.',
+  );
+});
+
+test('⚠️ masaüstünde DİKEY liste, kart ve ikonlar duruyor', () => {
+  /* ⚠️ Sarma yalnız 1056px altında. Masaüstünde şerit bir yan menü: dikey,
+     kartlı, ikonlu ve yapışkan. Ölçüldü (1440px): sütun, beyaz kart, ikonlar
+     görünür, `position:sticky`. Kural o kırılımın dışına taşmamalı. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media(max-width:1056px)');
+  assert.ok(blok, '1056px bloğu bulunamadı');
+
+  for (const [desen, mesaj] of [
+    [/\.okp \.subnav\{[^}]*flex-wrap:wrap/, 'sarma'],
+    [/\.okp \.subnav-item \.sni\{ display:none/, 'ikon gizleme'],
+    [/\.okp \.subnav-item\.active\{[^}]*background:var\(--ink\)/, 'koyu aktif hap'],
+  ]) {
+    const g = new RegExp(desen.source, 'g');
+    assert.equal(
+      (css.match(g) || []).length,
+      (blok.match(g) || []).length,
+      `\`${mesaj}\` kuralı 1056px bloğunun DIŞINDA da yazılmış; masaüstü yan menüsü bozulur`,
+    );
+  }
+
+  /* Masaüstü kuralları yerinde mi (silinmemiş). */
+  assert.match(css, /\.okp \.subnav\{[^}]*flex-direction:column/, 'masaüstü dikey liste kuralı silinmiş');
+  assert.match(css, /\.okp \.subnav\{[^}]*position:sticky/, 'masaüstü yapışkanlığı silinmiş');
+});
