@@ -2966,6 +2966,9 @@
     .okp .tblwrap tbody td[colspan]::before{ content:none; }
   }
 
+  /* Ayarlar ekranındaki "Yasal ve kaynaklar" kartı: masaüstünde footer zaten
+     duruyor, görünür olsaydı aynı blok iki kez çıkardı. */
+  .okp .okp-mobil-yasal{ display:none; }
   .okp .tabbar{ display:none; }
   @media (max-width:672px) and (pointer:coarse){
     /* ⚠️⚠️ YÜKSEKLİK VE ALT PAY AYNI DEĞERDEN OKUNUYOR. İlk yazımda çubuk
@@ -3061,35 +3064,39 @@
       left:12px; right:12px; transform:none; min-width:0;
     }
 
-    /* ═══════ FOOTER: TELEFONDA GEZİNME KOPYASI DEĞİL, YALNIZ TEKİL BAĞLANTILAR ═══════
-       ⚠️⚠️ ÖLÇÜLDÜ (08-30, 390px): footer HER ekranda 905px ve 22 bağlantı.
-          Dört ekranın (İçerik 581px, Studio 534px, Aksiyonlar 924px, Yakında
-          664px) KENDİ İÇERİĞİNDEN daha uzun; İçerik ekranında kullanıcı bir
-          kart görüp ardından bir buçuk ekran footer kaydırıyor.
-       ⚠️⚠️ İKİ SÜTUN BİREBİR KOPYA, o yüzden gizleniyorlar:
-            "Ürün"  = alt çubuğun kendisi (Genel Bakış · AI Görünürlük · SEO ·
-                      İçerik · Rakipler · Kurulum)
-            "Hesap" = profil menüsü + alt çubuk (Portföy · Faturalandırma ·
-                      Aksiyonlar · Profil · Ayarlar · Rehber)
-          Telefonda ikisi de tek dokunuşluk mesafede; footer'da tekrarlamak
-          sayfayı uzatmaktan başka bir şey yapmıyor.
-       ⚠️ "Kaynaklar" VE "Şirket" KALIYOR ve bu bilinçli: llms.txt, SSS,
-          İletişim ve e-posta adresi panelin BAŞKA hiçbir yerinde yok. Onları
-          da gizlemek bağlantıları ULAŞILAMAZ yapardı, yani kısaltma değil
-          kayıp olurdu. Yasal şerit (KVKK · Gizlilik · Şartlar · Çerezler ·
-          İptal ve iade) zaten ayrı ve hiç dokunulmuyor: yasal yüzey. */
-    .okp .foot-col[data-foot="urun"], .okp .foot-col[data-foot="hesap"]{ display:none; }
-    .okp .foot-grid{ padding:26px 14px 18px; gap:18px; }
-    .okp .foot-brand{ margin-bottom:2px; }
-    .okp .foot-col a{ margin-bottom:6px; }
-    /* ⚠️ Yasal şerit: 198px ölçüldü ve 114px'i yalnız SATIR ARASI boşluktu.
-       Beş bağlantı 08-14'te 44px dokunma hedefine çıkarılmıştı (WCAG 2.5.5,
-       yasal yüzey) ve o yükseklik DOKUNULMUYOR; kazanç `gap:22px`ten alınıyor.
-       Hedefler zaten 37px yüksekliğinde, aralarına ayrıca 22px koymak
-       gereksiz. Dikey diziliş de mobil için: `space-between` telif ile
-       bağlantıları iki uca itip aralarında ölü boşluk bırakıyordu. */
-    .okp .foot-legal{ padding:14px 14px 18px; flex-direction:column; align-items:flex-start; gap:2px; }
-    .okp .foot-legal-links{ gap:2px 16px; }
+    /* ═══════ "YASAL VE KAYNAKLAR" KARTI (footer'ın telefondaki karşılığı) ═══════
+       ⚠️ Bağlantılar 44px dokunma hedefinde: footer'daki yasal şeride 08-14'te
+          verilen ölçünün aynısı (WCAG 2.5.5) ve burada da yasal yüzey.
+       ⚠️ Sarmalı liste, sütun değil: beş kısa bağlantı iki satıra sığıyor,
+          alt alta dizmek kartı gereksiz uzatırdı. */
+    .okp .okp-mobil-yasal{ display:block; }
+    .okp .mobil-yasal-baglar{ display:flex; flex-wrap:wrap; gap:2px 16px; }
+    .okp .mobil-yasal-baglar a{
+      display:inline-flex; align-items:center; min-height:var(--tap);
+      font-size:13px; color:var(--sub); text-decoration:none;
+    }
+    .okp .mobil-yasal-hukuk{ margin-top:6px; padding-top:8px; border-top:1px solid var(--hair); }
+    .okp .mobil-yasal-hukuk a{ color:var(--sub-strong); }
+    .okp .mobil-yasal-telif{ margin-top:8px; font-size:12px; color:var(--sub); }
+
+    /* ═══════ FOOTER TELEFONDA HİÇ YOK ═══════
+       ⚠️⚠️ KULLANICI KARARI (08-31): "mobilde footer kısmı olmasın · panelin
+          mobil kısmında footer olmasın". 08-30'da yalnız kopya sütunlar
+          gizlenmişti (905px → 408px); artık tamamı kalkıyor.
+       ⚠️⚠️ ÖLÇÜLEN SEBEP DE AYNI YÖNDE: footer HER ekranda 905px ve 22
+          bağlantı taşıyordu, dört ekranın kendi içeriğinden uzundu (İçerik
+          581px). "Ürün" alt gezinme çubuğunun, "Hesap" profil menüsünün
+          birebir kopyasıydı; telefonda ikisi de tek dokunuş uzakta.
+       ⚠️⚠️ TEKİL BAĞLANTILAR KAYBOLMUYOR, TAŞINIYOR. Ölçüldü: `/cerezler` ve
+          `/sss` YALNIZ footer'da; `/kvkk`, `/gizlilik`, `/iade` ise yalnız
+          kayıt ve sihirbaz ekranlarında, yani oturum açmış kullanıcı oralara
+          ULAŞAMIYOR. Hepsi Ayarlar ekranındaki "Yasal ve kaynaklar" kartına
+          taşındı (markup ve gerekçe `panel/05-genel-bakis.js`).
+          Çerez bağı özellikle önemli: çerez bandının kendi metni "Tercihinizi
+          sonradan değiştirebilirsiniz" diyor; bağlantıyı yok etmek yasal bir
+          bildirimde verilen sözü boş çıkarırdı.
+       ⚠️ MASAÜSTÜNDE FOOTER AYNEN DURUYOR; bu kural yalnız telefon dalında. */
+    .okp .sitefoot{ display:none; }
 
     /* ═══════ BOŞ DURUM KARTLARI: AYNI BİLGİ, DAHA AZ YER ═══════
        ⚠️⚠️ ÖLÇÜLDÜ: Genel Bakış'ta YEDİ kart boş durumda ve toplam 1525px,

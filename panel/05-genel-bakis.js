@@ -1307,6 +1307,47 @@ function renderOverview(){
 
       </div>
      </div>
+
+     <!-- YASAL VE KAYNAKLAR, YALNIZ TELEFONDA (08-31).
+          NEDEN VAR: kullanici footer'in mobilde HIC olmamasini istedi
+          ("panelin mobil kisminda footer olmasin"). Footer gidince bu
+          baglantilarin telefonda baska kapisi kalmiyordu; olculdu (panele
+          girmis kullanici acisindan):
+            /cerezler ve /sss  -> YALNIZ footer'da
+            /kvkk /gizlilik /iade -> yalniz kayit ve sihirbaz ekranlarinda,
+              yani oturum acmis kullanici oralara ULASAMIYOR
+          Cerez bagi ozellikle onemli: cerez bandinin kendi metni "Tercihinizi
+          sonradan degistirebilirsiniz" diyor. Baglantiyi kaldirmak, yasal bir
+          bildirimde verilen sozu bos cikarirdi.
+          NEDEN AYARLAR EKRANI: mobil uygulamalarda yasal/hakkinda bloklarinin
+          bilinen yeri burasi ve ekran profil menusunden iki dokunus uzakta.
+          UYARI 1: kart ALT SEKMELERIN DISINDA (vis-layout'tan sonra), yoksa
+            "Guvenlik / Bildirimler / Ekip" sekmelerinden birinin arkasina
+            saklanirdi ve yasal baglantinin gizli olmasi kabul edilemez.
+          UYARI 2: liste footer'la BIREBIR ayni; ikisi ayrisirsa telefonda
+            eksik yasal yuzey olusur ve kimse fark etmez. Nobetci ikisini
+            karsilastiriyor.
+          UYARI 3: masaustunde GIZLI (CSS), cunku orada footer duruyor;
+            gorunur olsaydi ayni bloktan iki tane olurdu.
+          UYARI 4: bu yoruma TERS TIRNAK koyma. -->
+     <div class="card okp-mobil-yasal">
+       <div class="card-h"><div><div class="t">Yasal ve kaynaklar</div><div class="s">Sözleşmeler, çerez tercihi ve iletişim</div></div></div>
+       <div class="mobil-yasal-baglar">
+         <a href="#" data-screen="rehber">Rehber</a>
+         <a href="/llms.txt">llms.txt</a>
+         <a href="/sss">Sık sorulanlar</a>
+         <a href="/#iletisim">İletişim</a>
+         <a href="mailto:info@okamihub.com">info@okamihub.com</a>
+       </div>
+       <div class="mobil-yasal-baglar mobil-yasal-hukuk">
+         <a href="/kvkk">KVKK</a>
+         <a href="/gizlilik">Gizlilik</a>
+         <a href="/sozlesme">Şartlar</a>
+         <a href="/cerezler">Çerezler</a>
+         <a href="/iade">İptal ve iade</a>
+       </div>
+       <div class="mobil-yasal-telif">© 2026 Okami</div>
+     </div>
     </div>
   </section><!-- /ekran: profil & ayarlar -->
 

@@ -116,7 +116,24 @@ export async function tekCekimSuresiniUzat(workspaceId, { plan, ayAdedi, package
   const baslangic = mevcut && mevcut.getTime() > an.getTime() ? mevcut : an;
 
   const yeni = new Date(baslangic.getTime());
+  /* ⚠️⚠️ AY TAŞMASI KIRPILIYOR, YOKSA MÜŞTERİ BEDAVA BİR AY ALIYOR (08-31).
+     `setMonth(+1)` hedef ayda OLMAYAN bir güne denk gelince İLERİ sarıyor,
+     geri değil. Ölçüldü:
+       31 Ağu + 1 ay -> 1 Eki  (takvim farkı 2 ay)
+       31 Oca + 1 ay -> 3 Mar  (takvim farkı 2 ay)
+       30 Oca + 1 ay -> 2 Mar
+       29 Oca + 1 ay -> 1 Mar
+       30 Ağu + 1 ay -> 30 Eyl (doğru, kontrol)
+     Yani ayın 29-31'inde ödeme yapan müşteri, ödemediği bir ayın erişimini
+     alıyordu. Yılda sekiz gün (29-31 Oca · 31 Mar · 31 May · 31 Ağu ·
+     31 Eki · 31 Ara) yaklaşık her kırk ödemeden birine denk geliyor ve
+     BELİRTİSİ YOK: kimse "fazladan erişim" diye şikâyet etmez.
+     ⚠️ `setDate(0)` bir önceki ayın SON gününe götürür; saat bilgisi korunur.
+     ⚠️ Gün değişmediyse hiç dokunulmuyor: 12 aylık paket 31 Ağu -> 31 Ağu
+        zaten doğru ve kırpma orayı bozmamalı. */
+  const hedefGun = yeni.getDate();
   yeni.setMonth(yeni.getMonth() + Number(ayAdedi || 0));
+  if (yeni.getDate() !== hedefGun) yeni.setDate(0);
 
   /* ⚠️⚠️ FARKLI PAKET, SÜRESİ DOLMAMIŞ PAKETİN ÜSTÜNE YAZAMAZ (08-18 denetimi).
      Süre BİRİKİYOR ama `planPackageId` tek bir skaler; koşulsuz üzerine

@@ -449,30 +449,153 @@ test('⚠️⚠️ boş-durum satırları SOLA yaslı (veri hücresi kuralı onl
   );
 });
 
-test('⚠️⚠️ footer telefonda gezinme KOPYASINI gizliyor ama TEKİL bağlantıları TUTUYOR', () => {
-  /* ⚠️⚠️ ÖLÇÜLDÜ (08-30, 390px): footer her ekranda 905px ve 22 bağlantı;
-     dört ekranın kendi içeriğinden daha uzundu (İçerik 581px). "Ürün" ve
-     "Hesap" sütunları alt çubuğun ve profil menüsünün birebir kopyası. */
+test('⚠️⚠️ footer telefonda HİÇ YOK, ama tekil bağlantıları KAYBOLMUYOR', () => {
+  /* ⚠️⚠️ KULLANICI KARARI (08-31): "mobilde footer kısmı olmasın · panelin
+     mobil kısmında footer olmasın". 08-30'da yalnız kopya sütunlar gizlenmişti
+     (905px -> 408px); artık tamamı kalkıyor.
+     Ölçülen kazanç: İçerik ve Studio ekranları tam 1,0 ekrana indi, yani
+     telefonda hiç kaydırma gerekmiyor. */
   const css = kaynak(APP);
   const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
   assert.ok(blok, 'telefon bloğu bulunamadı');
-  assert.match(blok, /\.okp \.foot-col\[data-foot="urun"\][^{]*\{[^}]*display:none/, '"Ürün" sütunu telefonda hâlâ görünüyor; alt çubuğun birebir kopyası');
-  assert.match(blok, /data-foot="hesap"\][^{]*\{[^}]*display:none/, '"Hesap" sütunu telefonda hâlâ görünüyor; profil menüsünün kopyası');
+  assert.match(blok, /\.okp \.sitefoot\{[^}]*display:none/, 'footer telefonda hâlâ çiziliyor');
 
-  /* ⚠️⚠️ KISALTMA KAYBA DÖNÜŞMESİN: "Kaynaklar" ve "Şirket" sütunlarındaki
-     llms.txt, SSS, İletişim ve e-posta panelin BAŞKA hiçbir yerinde yok.
-     Onları da gizlemek bağlantıları ULAŞILAMAZ yapardı. */
-  assert.doesNotMatch(blok, /data-foot="kaynaklar"\][^{]*\{[^}]*display:none/, '"Kaynaklar" gizlenmiş: llms.txt ve SSS telefonda ULAŞILAMAZ olur');
-  assert.doesNotMatch(blok, /data-foot="sirket"\][^{]*\{[^}]*display:none/, '"Şirket" gizlenmiş: İletişim ve e-posta telefonda ULAŞILAMAZ olur');
+  /* ⚠️ Masaüstünde footer AYNEN duruyor: kural yalnız telefon dalında olmalı.
+     ⚠️ Ölçüt GEÇİŞ SAYISI: `medyaBlogu` birden çok bloğu birleştirdiği için
+        gövdeyi metinden çıkarmaya çalışmak (`css.replace(blok,'')`) hiçbir şey
+        bulamıyor ve iddia sahte kırmızı veriyor (ilk yazımda tam bu oldu). */
+  const desen = /\.okp \.sitefoot\{[^}]*display:none/g;
+  const toplam = (css.match(desen) || []).length;
+  const telefonda = (blok.match(desen) || []).length;
+  assert.equal(
+    toplam,
+    telefonda,
+    'footer telefon dalının DIŞINDA da gizlenmiş; masaüstünde footer durmalı',
+  );
+});
 
-  /* ⚠️ YASAL ŞERİT HİÇ GİZLENMİYOR: KVKK/Gizlilik/Şartlar/Çerezler/İade. */
-  assert.doesNotMatch(blok, /\.okp \.foot-legal[^{]*\{[^}]*display:none/, 'yasal şerit gizlenmiş; bu bir yasal yüzey, kısaltılamaz');
-
-  /* Sütun adları markup'ta duruyor mu (CSS boşa düşmesin). */
+test('⚠️⚠️ footer bağlantıları KAYBOLMADI: hepsi Ayarlar kartında ve LİSTE AYNI', () => {
+  /* ⚠️⚠️ ÖLÇÜLEN SEBEP. Panele girmiş kullanıcı açısından:
+       `/cerezler` ve `/sss`      -> YALNIZ footer'da
+       `/kvkk` `/gizlilik` `/iade` -> yalnız kayıt ve sihirbaz ekranlarında,
+          yani oturum açmış kullanıcı oralara ULAŞAMIYOR
+     Footer'ı silmek bunları telefonda ULAŞILAMAZ yapardı. Çerez bağı ayrıca
+     yasal: çerez bandının kendi metni "Tercihinizi sonradan değiştirebilirsiniz"
+     diyor; bağlantıyı yok etmek o sözü boş çıkarırdı.
+     ⚠️⚠️ BU İDDİA "kart var mı" DEMİYOR, "LİSTE AYNI MI" DİYOR. Footer'a
+        yarın bir bağlantı eklenip karta eklenmezse telefonda eksik bir yasal
+        yüzey oluşur ve hiçbir belirtisi olmaz. */
   const kod = kaynak(GENEL);
-  for (const ad of ['urun', 'hesap', 'kaynaklar', 'sirket']) {
-    assert.match(kod, new RegExp(`data-foot="${ad}"`), `footer sütunu \`${ad}\` adını kaybetmiş; CSS kuralı sessizce boşa düşer`);
+
+  const foot = kod.match(/<footer class="sitefoot">[\s\S]*?<\/footer>/);
+  assert.ok(foot, 'footer markup bulunamadı');
+  /* ⚠️ ETİKET DENGELİ ayrıştırma: tembel bir `[\s\S]*?</div></div>` deseni
+     kartın İLK iç bloğunda duruyor ve kartın çoğunu kaçırıyor (ilk yazımda
+     tam bu oldu: dokuz adres "eksik" göründü, oysa hepsi kartın içindeydi). */
+  const kartBas = kod.indexOf('<div class="card okp-mobil-yasal">');
+  assert.notEqual(kartBas, -1, 'Ayarlar ekranındaki "Yasal ve kaynaklar" kartı bulunamadı');
+  const kart = [(() => {
+    let derinlik = 0;
+    for (let i = kartBas; i < kod.length; i += 1) {
+      if (kod.startsWith('<div', i)) derinlik += 1;
+      else if (kod.startsWith('</div>', i)) {
+        derinlik -= 1;
+        if (derinlik === 0) return kod.slice(kartBas, i + 6);
+      }
+    }
+    return '';
+  })()];
+  assert.ok(kart[0].length > 200, 'kart gövdesi ayrıştırılamadı');
+
+  /* Gezinme bağlantıları (`data-screen`) kapsam dışı: onlar alt çubukta ve
+     profil menüsünde zaten var, kartta tekrarlanmaları gerekmiyor. */
+  const disAdresler = (metin) => [...metin.matchAll(/href="((?:\/|mailto:)[^"]*)"/g)]
+    .map((m) => m[1])
+    .filter((h) => h !== '#');
+
+  const footAdresler = [...new Set(disAdresler(foot[0]))].sort();
+  const kartAdresler = [...new Set(disAdresler(kart[0]))].sort();
+  assert.ok(footAdresler.length >= 8, `footer'dan yalnız ${footAdresler.length} dış adres okundu; ayrıştırma bozulmuş olabilir`);
+
+  const eksik = footAdresler.filter((h) => !kartAdresler.includes(h));
+  assert.deepEqual(
+    eksik,
+    [],
+    `Footer'da olup Ayarlar kartında OLMAYAN adres(ler): ${eksik.join(', ')}\n`
+    + 'Footer telefonda gizli, yani bu adresler telefondan ULAŞILAMAZ.\n'
+    + 'Yasal sayfalar (KVKK, Gizlilik, Şartlar, Çerezler, İade) için bu kabul edilemez.',
+  );
+
+  /* Çerez tercihi ayrıca tek tek kolluyor: çerez bandı metni onu VAAT ediyor. */
+  assert.ok(
+    kartAdresler.includes('/cerezler'),
+    'çerez tercihi bağlantısı yok; çerez bandı "Tercihinizi sonradan değiştirebilirsiniz" diyor ve bu söz boşa düşer',
+  );
+});
+
+test('⚠️ yasal kart YALNIZ telefonda görünüyor (masaüstünde footer zaten var)', () => {
+  const css = kaynak(APP);
+  assert.match(css, /\.okp \.okp-mobil-yasal\{ display:none; \}/, 'kart varsayılan olarak gizli değil; masaüstünde footer ile birlikte iki kez çıkar');
+  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  assert.match(blok, /\.okp \.okp-mobil-yasal\{ display:block/, 'kart telefonda görünür kılınmıyor');
+
+  /* ⚠️ Bağlantılar 44px dokunma hedefinde: yasal yüzey, footer'daki şeride
+     08-14'te verilen ölçünün aynısı (WCAG 2.5.5). */
+  assert.match(blok, /\.okp \.mobil-yasal-baglar a\{[^}]*min-height:var\(--tap\)/, 'yasal bağlantılar dokunma hedefi ölçüsünde değil');
+
+  /* ⚠️ Kart ALT SEKMELERİN DIŞINDA olmalı: "Güvenlik / Bildirimler / Ekip"
+     sekmelerinden birinin arkasına saklanırsa yasal bağlantı gizlenmiş olur. */
+  const kod = kaynak(GENEL);
+  /* ⚠️ `<section class="screen" ...>` aranıyor, düz `data-screen="settings"`
+     DEĞİL: o dize ilk olarak profil menüsündeki BAĞLANTIDA geçiyor ve arama
+     yanlış yerden başlıyordu (ilk yazımda sahte kırmızı verdi). */
+  const ekranBas = kod.indexOf('<section class="screen" data-screen="settings"');
+  assert.notEqual(ekranBas, -1, 'Ayarlar ekranı bölümü bulunamadı');
+  /* ⚠️ İÇ İÇE `<section>` VAR: Ayarlar ekranı kendi içinde bir `.hero`
+     bölümü taşıyor ve düz `indexOf('</section>')` onun kapanışında duruyor,
+     yani gövde kartın çok öncesinde bitiyordu (ilk yazımda sahte kırmızı
+     verdi). Derinlik sayılıyor. */
+  const govde = (() => {
+    let derinlik = 0;
+    for (let i = ekranBas; i < kod.length; i += 1) {
+      if (kod.startsWith('<section', i)) derinlik += 1;
+      else if (kod.startsWith('</section>', i)) {
+        derinlik -= 1;
+        if (derinlik === 0) return kod.slice(ekranBas, i);
+      }
+    }
+    return '';
+  })();
+  assert.ok(govde.length > 500, 'Ayarlar ekranının gövdesi ayrıştırılamadı');
+  const kartYeri = govde.indexOf('okp-mobil-yasal');
+  assert.ok(kartYeri > 0, 'yasal kart Ayarlar ekranında değil');
+
+  /* ⚠️⚠️ KART ALT SEKME DÜZENİNİN DIŞINDA OLMALI. `vis-layout` bloğu subnav'ı
+     ve `vis-sub` panellerini taşıyor; kart onun içine düşerse "Güvenlik /
+     Bildirimler / Ekip" sekmelerinden birinin arkasında kalır ve yasal
+     bağlantı GİZLENİR.
+     ⚠️ İDDİA ÖNCE YANLIŞ YÖNE BAKIYORDU: "karttan SONRA `vis-sub` geçiyor mu"
+        diye soruyordu, oysa kart bir `vis-sub`un İÇİNE alınırsa o dize
+        karttan ÖNCE geçer. Mutasyon testi bu deliği yakaladı (kart alt sekme
+        içine taşındı, süit yeşil kaldı). Doğru soru: kart `vis-layout`
+        aralığının içinde mi. */
+  const duzenBas = govde.indexOf('<div class="vis-layout">');
+  assert.notEqual(duzenBas, -1, 'Ayarlar ekranında `vis-layout` bulunamadı');
+  let derinlik2 = 0;
+  let duzenSon = -1;
+  for (let i = duzenBas; i < govde.length; i += 1) {
+    if (govde.startsWith('<div', i)) derinlik2 += 1;
+    else if (govde.startsWith('</div>', i)) {
+      derinlik2 -= 1;
+      if (derinlik2 === 0) { duzenSon = i; break; }
+    }
   }
+  assert.notEqual(duzenSon, -1, '`vis-layout` kapanışı ayrıştırılamadı');
+  assert.equal(
+    kartYeri > duzenBas && kartYeri < duzenSon,
+    false,
+    'yasal kart alt sekme düzeninin (`vis-layout`) İÇİNDE: sekme değişince gizlenir ve yasal bağlantı görünmez olur',
+  );
 });
 
 test('⚠️ hero birincil eylemi telefonda ÖNCE, ama yalnız DOĞRUDAN çocuk', () => {
