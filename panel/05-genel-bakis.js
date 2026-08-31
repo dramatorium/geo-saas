@@ -1880,6 +1880,59 @@ function sectorLabelTR(bt){
   return m[k] || k || 'İşletme';
 }
 function wireOverview(){
+  /* ═══════ ÜST ÇUBUK AÇILIRLARI: BİRİ AÇILINCA DİĞERLERİ KAPANIR ═══════
+     ⚠️⚠️ ÖLÇÜLEN KUSUR (08-31, kullanıcı ekran görüntüsüyle bildirdi):
+        üç açılır (site seçici · bildirim · profil) birbirinden habersizdi ve
+        kapatma ASİMETRİKTİ: zil açılırken profili kapatıyordu ama profil
+        açılırken zili kapatmıyordu. Ölçüldü: zil sonra profil -> İKİSİ DE AÇIK,
+        panelleri üst üste biniyor ve alttaki okunamıyor.
+     ⚠️⚠️ İKİNCİ KUSUR AYNI YERDE: kapanan açılırın `aria-expanded`ı BAYAT
+        kalıyordu. Ölçüldü: profil menüsü kapandıktan sonra `ariaProfil` hâlâ
+        "true"; ekran okuyucu kullanıcısına kapalı bir menüyü "açık" diye
+        bildiriyordu.
+     ⚠️ ÇÖZÜM TEK YAZICI: durum üç yerde birden duruyor (kabın `open` sınıfı ve
+        tetikleyicinin `aria-expanded`ı), her çağrı yeri elle yazarsa dördüncü
+        bir açılır eklendiğinde aynı ayrışma geri gelir. Aynı desen çekmecede
+        de uygulanmıştı (`cekmeceAcKapa`).
+     ⚠️ LİSTE VERİ: yeni bir açılır eklenince buraya bir satır yazmak yetiyor;
+        kapatma mantığına dokunmak gerekmiyor. */
+  const UST_ACILIRLAR = [
+    { kap: 'tenantDD', dugme: 'tenantBtn' },
+    { kap: 'notifDD', dugme: 'bellBtn' },
+    { kap: 'pmenu', dugme: 'profileBtn' },
+  ];
+  /**
+   * Bir açılırı açar/kapatır ve DİĞERLERİNİ kapatır.
+   * @param {string|null} kapId açılacak kabın kimliği; `null` ise hepsi kapanır
+   * @param {boolean} [ac] verilmezse mevcut durumun tersi (aç/kapa)
+   * @returns {boolean} işlem sonrası hedef açık mı
+   */
+  window.acilirAcKapa = acilirAcKapa;
+  /* ⚠️⚠️ PENCEREYE ASILIYOR ÇÜNKÜ ÜÇÜNCÜ AÇICI BAŞKA PARÇADA: site seçici
+     `panel/06-veri.js` içinde bağlanıyor (`bindTenantPicker`) ve bu
+     fonksiyonun kapsamını göremiyor. Ölçüldü: yazıcı kurulduktan sonra bile
+     seçici zili kapatmıyordu, çünkü kendi kopyasını çalıştırıyordu.
+     ⚠️ Parçalar tek küresel kapsamı paylaşıyor ama `wireOverview` bir
+        fonksiyon; içindeki bildirim dışarıdan görünmez. */
+  function acilirAcKapa(kapId, ac){
+    let sonuc = false;
+    UST_ACILIRLAR.forEach(function(a){
+      const kap = document.getElementById(a.kap);
+      const dugme = document.getElementById(a.dugme);
+      if (!kap) return;
+      let acik = false;
+      if (a.kap === kapId){
+        acik = (typeof ac === 'boolean') ? ac : !kap.classList.contains('open');
+        sonuc = acik;
+      }
+      kap.classList.toggle('open', acik);
+      /* ⚠️ `aria-expanded` KAPANIRKEN DE yazılıyor: eski kod yalnız açarken
+         yazıyordu ve kapanan menü "açık" olarak duyuruluyordu. */
+      if (dugme) dugme.setAttribute('aria-expanded', acik ? 'true' : 'false');
+    });
+    return sonuc;
+  }
+
   const pb=document.getElementById('profileBtn'), pm=document.getElementById('pmenu');
   // ADMIN: #screens'e admin ekranı + profil menüsüne "Yönetim" linki (yalnız ADMIN, idempotent).
   if (store.role === 'ADMIN'){
@@ -1908,9 +1961,7 @@ function wireOverview(){
     pb.setAttribute('aria-expanded','false');
     pb.setAttribute('tabindex','0');
     const pmAcKapa = function(odakla){
-      const acik = !pm.classList.contains('open');
-      pm.classList.toggle('open', acik);
-      pb.setAttribute('aria-expanded', acik?'true':'false');
+      const acik = acilirAcKapa('pmenu');
       if (acik && odakla){ const ilk = pm.querySelector('a'); if (ilk) ilk.focus(); }
     };
     pb.addEventListener('click',e=>{ if(e.target.closest && e.target.closest('#pmenu')) return; e.stopPropagation(); pmAcKapa(false); });
@@ -1926,14 +1977,19 @@ function wireOverview(){
        bitiriyor. */
     if (!document.body.dataset.okpProfilKapat){
       document.body.dataset.okpProfilKapat = '1';
-      document.addEventListener('click',()=>{
-        const m = document.getElementById('pmenu'); if (m) m.classList.remove('open');
-        const b = document.getElementById('profileBtn'); if (b) b.setAttribute('aria-expanded','false');
-      });
+      /* Dışarı tıklama: hepsi kapanır (tek yazıcı `aria`yı da temizliyor). */
+      document.addEventListener('click', function(){ acilirAcKapa(null); });
     }
   }
   const bell=document.getElementById('bellBtn'), nDD=document.getElementById('notifDD');
-  if(bell&&nDD){ bell.setAttribute('aria-haspopup','true'); bell.setAttribute('aria-expanded','false'); bell.addEventListener('click',function(e){ e.stopPropagation(); nDD.classList.toggle('open'); bell.setAttribute('aria-expanded', nDD.classList.contains('open')?'true':'false'); var pmx=document.getElementById('pmenu'); if(pmx) pmx.classList.remove('open'); }); document.addEventListener('click',function(){ nDD.classList.remove('open'); bell.setAttribute('aria-expanded','false'); }); }
+  /* ⚠️ Zilin KENDİ belge dinleyicisi KALDIRILDI: `renderOverview` her
+     çalıştığında yenisi ekleniyordu (profil menüsünde aynı hata 08-14'te
+     düzeltilmişti, zil atlanmıştı). Dışarı tıklama artık tek yerde. */
+  if(bell&&nDD){
+    bell.setAttribute('aria-haspopup','true');
+    bell.setAttribute('aria-expanded','false');
+    bell.addEventListener('click', function(e){ e.stopPropagation(); acilirAcKapa('notifDD'); });
+  }
   // Tema anahtarı: panel markup'ı ÇALIŞMA ANINDA basıldığı için açılıştaki global
   // bindThemeControls() (dosya sonu) bu düğmeyi göremez — panel render edilince tekrar bağla.
   // İçeride dataset.themeBound koruması var, tekrar çağırmak zararsız.

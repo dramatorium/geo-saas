@@ -385,7 +385,27 @@ async function wireOverviewData(){
   }
   const tb = byId('tenantBtn');
   // bir kez bağla (tenant-switch wireOverviewData'yı yeniden çalıştırır → listener birikmesin)
-  if (tb && dd && !tb.dataset.wired){ tb.dataset.wired='1'; const tgl=function(){ dd.classList.toggle('open'); tb.setAttribute('aria-expanded', dd.classList.contains('open')?'true':'false'); }; tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); tgl(); }); tb.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); tgl(); } }); document.addEventListener('click', function(){ const d=byId('tenantDD'); if(d) d.classList.remove('open'); tb.setAttribute('aria-expanded','false'); }); }
+  /* ⚠️⚠️ ÜST ÇUBUK AÇILIRLARININ ORTAK YAZICISI KULLANILIYOR (08-31).
+     Burada kendi `toggle` kopyası vardı ve diğer iki açılırdan (bildirim,
+     profil) habersizdi: ölçüldü, site seçici açılınca bildirim paneli AÇIK
+     kalıyor ve ikisi üst üste biniyordu. Yazıcı `wireOverview` içinde
+     tanımlı ve `window`a asılı; gerekçesi orada.
+     ⚠️ Kendi belge dinleyicisi de KALDIRILDI: `bindTenantPicker` her veri
+        turunda koşuyor, yani her turda bir dinleyici daha ekleniyordu.
+        Dışarı tıklama artık tek yerde. */
+  if (tb && dd && !tb.dataset.wired){
+    tb.dataset.wired='1';
+    const tgl = function(){
+      if (typeof window.acilirAcKapa === 'function'){ window.acilirAcKapa('tenantDD'); return; }
+      /* Yedek: yazıcı henüz kurulmadıysa (bu bağlayıcı `wireOverview`den önce
+         koşarsa) eski davranış. Diğer açılırları kapatmaz ama seçiciyi
+         çalışır bırakır. */
+      dd.classList.toggle('open');
+      tb.setAttribute('aria-expanded', dd.classList.contains('open')?'true':'false');
+    };
+    tb.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tenantDD')) return; e.stopPropagation(); tgl(); });
+    tb.addEventListener('keydown', function(e){ if (e.key==='Enter' || e.key===' '){ e.preventDefault(); tgl(); } });
+  }
   const kp=byId('kpiPrompt'); if(kp) kp.textContent='—';
   const ka=byId('kpiAtif'); if(ka) ka.textContent='—';
   /* ⚠️ SPAN'İ SİLME: burada `num.textContent='—'` vardı ve #kpiGap düğümünü
