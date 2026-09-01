@@ -2479,6 +2479,12 @@
   .okp .eng-card{ border:1px solid var(--hair); border-radius:14px; padding:14px; background:var(--card); }
   .okp .eng-card .eh{ display:flex; align-items:center; gap:9px; }
   .okp .eng-card .eb{ width:26px; height:26px; border-radius:7px; color:#fff; font-size:10.5px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  /* ═══ MOTOR LOGOSU ROZETTE (09-01) ═══
+     `.eb` iki yerde kullanılıyor: motor kartı (26px) ve kompakt bar (18px,
+     satır içi stil). Genel kural ikisini de kapsıyor ki 18px rozetteki SVG de
+     ortalansın; boyut yüzdeyle, rozet kaç px olursa olsun oran korunur. */
+  .okp .eb{ display:inline-flex; align-items:center; justify-content:center; border-radius:7px; color:#fff; }
+  .okp .eb svg{ width:64%; height:64%; display:block; }
   .okp .eng-card .en{ font-size:13px; font-weight:600; }
   .okp .eng-card .ed{ margin-left:auto; }
   .okp .eng-card .es{ font-size:24px; font-weight:700; letter-spacing:-.02em; margin:11px 0 8px; }
