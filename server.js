@@ -173,7 +173,11 @@ const PANEL_PARCALARI = [
   '00-cekirdek.js',
   '01-sihirbaz.js',
   '02-hesap.js',
-  /* ⚠️ `03-tenant.js` YOK, NUMARA BİLEREK BOŞ (08-19 ölü kod temizliği).
+  /* `03` numarası 08-19'da boşalmıştı (silinen `03-tenant.js`); 09-01'de
+     yeni bir parça (`03-kilavuz.js`, ekran kılavuzları) o boşluğu bilerek
+     kullandı. Eski silme gerekçesi aşağıda tarih kaydı olarak duruyor. */
+  '03-kilavuz.js',
+  /* ⚠️ `03-tenant.js` 08-19'da SİLİNDİ (ölü kod temizliği).
      O parçanın tamamı (2.342 satır / 161 KB) `renderTenant` zinciriydi ve
      `route()` onu hiç çağırmıyordu; tek "çağrı"ları kendi içindeki geri
      dönüşlerdi. İçindeki iki CANLI yardımcı (`taskPriorityMeta`,

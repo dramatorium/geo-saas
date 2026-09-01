@@ -1894,6 +1894,10 @@ function sectorLabelTR(bt){
   return m[k] || k || 'İşletme';
 }
 function wireOverview(){
+  /* Ekran kilavuzu dugmeleri (bilgi isareti): kaydi olan her ekranin
+     basligina 03-kilavuz.js takar. Idempotent, o yuzden her wire'da
+     cagirmak guvenli. */
+  kilavuzDugmeleriniTak(document);
   /* ═══════ ÜST ÇUBUK AÇILIRLARI: BİRİ AÇILINCA DİĞERLERİ KAPANIR ═══════
      ⚠️⚠️ ÖLÇÜLEN KUSUR (08-31, kullanıcı ekran görüntüsüyle bildirdi):
         üç açılır (site seçici · bildirim · profil) birbirinden habersizdi ve
@@ -1962,7 +1966,12 @@ function wireOverview(){
   // ADMIN: #screens'e admin ekranı + profil menüsüne "Yönetim" linki (yalnız ADMIN, idempotent).
   if (store.role === 'ADMIN'){
     const _scr = view().querySelector('#screens');
-    if (_scr && !_scr.querySelector('[data-screen="admin"]')) _scr.insertAdjacentHTML('beforeend', adminScreenHtml());
+    if (_scr && !_scr.querySelector('[data-screen="admin"]')) {
+      _scr.insertAdjacentHTML('beforeend', adminScreenHtml());
+      /* Yonetim ekrani DOM'a simdi girdi; kilavuz dugmesi de simdi takilir
+         (wire sirasinda bu ekran daha yoktu). */
+      kilavuzDugmeleriniTak(document);
+    }
     if (pm && !pm.querySelector('[data-screen="admin"]')){
       const _a = document.createElement('a'); _a.href = '#'; _a.setAttribute('data-screen','admin');
       _a.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Yönetim';

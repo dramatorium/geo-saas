@@ -99,7 +99,9 @@ const HEDEFLER = [
   'panel/00-cekirdek.js',
   'panel/01-sihirbaz.js',
   'panel/02-hesap.js',
-  /* `03-tenant.js` 08-19'da SİLİNDİ (ölü `renderTenant` zinciri); numara
+  'panel/03-kilavuz.js',
+  /* `03` numarasını 08-19'da silinen `03-tenant.js` boşaltmıştı; 09-01'de
+     `03-kilavuz.js` (ekran kılavuzları) aldı. Eski not: numara
      bilerek boş bırakıldı, gerekçe `server.js` -> PANEL_PARCALARI. */
   'panel/04-injector.js',
   'panel/05-genel-bakis.js',

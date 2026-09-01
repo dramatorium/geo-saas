@@ -151,7 +151,15 @@ async function wireOverviewData(){
   //   · "Son 30 günde — için AI görünürlük özeti" gibi yarım cümleler.
   const fname = String((me && ((me.user && me.user.name) || me.name)) || '').trim().split(/\s+/)[0] || '';
   const h1 = root.querySelector('.greet h1');
-  if (h1) h1.textContent = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
+  /* ⚠️ textContent KULLANMA (09-01): başlığın içinde artık kılavuz düğmesi de
+     var (03-kilavuz.js) ve textContent onu siliyordu. Yalnız metin düğümü
+     güncelleniyor; düğme yerinde kalıyor. */
+  if (h1) {
+    const selam = fname ? ('Tekrar hoş geldin, ' + fname + ' 👋') : 'Tekrar hoş geldin 👋';
+    const tn = h1.firstChild;
+    if (tn && tn.nodeType === 3) tn.nodeValue = selam;
+    else h1.insertBefore(document.createTextNode(selam), h1.firstChild);
+  }
   // Topbar profil çipi (gerçek kullanıcı): ad + plan · rol + baş harfler
   const u = (me && me.user) || me || {};
   const who = byId('topWho');
