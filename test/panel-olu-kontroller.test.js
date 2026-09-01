@@ -1093,10 +1093,31 @@ test('plan değişimi tahsilatın sürdüğünü operatöre söylüyor', () => {
   assert.match(g, /admPlanUyari/, 'uyarı toast ile veriliyor: 4 saniyede kaybolan bir tahsilat uyarısı yetersiz.');
 });
 
-test('site seçici her ekranda erişilebilir (üst çubukta)', () => {
+test('site seçici Genel Bakış hero\'sunda (09-01 kullanıcı kararı, 08-14\'ün TERSİ)', () => {
+  /* ⚠️⚠️ BU İDDİA 09-01\'DE TERSİNE ÇEVRİLDİ VE SEBEBİ KAYDA GEÇİYOR.
+     08-14\'te seçici hero\'dan üst çubuğa TAŞINMIŞTI; gerekçe şuydu: "hero
+     içindeyken yalnız Genel Bakış\'ta görünüyordu, diğer beş ekranda site
+     değiştirilemiyordu".
+     ⚠️ Kullanıcı 09-01\'de bunun tersini istedi ve iki kez söyledi: "tenant
+        seçimi sadece genelde olsun, diğer kısımlarda gözükmemeli" ·
+        "bilgisayarda ve büyük ekranlarda tenant seçimi aynı şekilde sadece
+        genelde olmalı".
+     ⚠️⚠️ ÖDÜN AÇIK VE KABUL EDİLDİ: başka bir ekrandayken site değiştirmek
+        için önce Genel Bakış\'a dönmek gerekiyor. Diğer ekranlar hangi siteye
+        bakıldığını kendi alt başlıklarında zaten yazıyor, yani kullanıcı
+        yanlış siteye baktığını fark edebiliyor; değiştirmek bir dokunuş
+        uzakta (alt çubukta "Genel").
+     ⚠️ Bu not silinmesin: aynı kararın 08-14\'te ters yönde alındığını bilmek,
+        bir sonraki turda "neden burada değil" sorusunu ölçmeden yanıtlatır. */
+  const heroBas = KOD.indexOf('<section class="hero">');
+  const heroSon = KOD.indexOf('</section>', heroBas);
+  assert.ok(heroBas !== -1 && heroSon > heroBas, 'hero bloğu ayrıştırılamadı');
+  assert.match(KOD.slice(heroBas, heroSon), /id="tenantBtn"/,
+    'Tenant seçici Genel Bakış hero\'sunda değil (09-01 kullanıcı kararı).');
+
   const ustCubuk = KOD.slice(KOD.indexOf('<header class="topbar">'), KOD.indexOf('</header>'));
-  assert.match(ustCubuk, /id="tenantBtn"/,
-    'Tenant seçici üst çubukta değil: hero içindeyken yalnız Genel Bakış\'ta görünüyordu, diğer beş ekranda site değiştirilemiyordu.');
+  assert.doesNotMatch(ustCubuk, /id="tenantBtn"/,
+    'Tenant seçici üst çubuğa geri dönmüş: kullanıcı onu yalnız Genel Bakış\'ta istedi.');
 });
 
 /**

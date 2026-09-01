@@ -669,34 +669,52 @@ test('⚠️⚠️ üst çubuk: BEYAZ zemin, yuvarlak ikonlar, çıplak avatar, 
   );
 });
 
-test('⚠️⚠️ site seçici KENDİ SATIRINDA ve site ADI görünüyor', () => {
-  /* ⚠️⚠️ ASIL BULGU. Referansta marka ile ikonların arasında hiçbir şey yok;
-     bizde 60px'lik site seçici pili oradaydı. Ama sorun yeri DEĞİLDİ:
-     telefonda site ADI zaten gizliydi
-     (`@media (max-width:672px){ #tnPill{ display:none } }`), yani seçici adsız
-     bir yeşil nokta + oktan ibaretti. Hangi sitede olduğunu söylemeyen bir
-     site seçici. Onu "sağa al" ya da "gizle" diye çözmek yanlış olurdu.
-     ⚠️ Çözüm: ikinci satır, tam genişlik, ad GERİ GELİYOR. Çubukta kaldığı
-        için "her ekranda görünsün" (08-14 kararı) bozulmuyor.
-     ⚠️ Bedeli ölçüldü: çubuk 78 → 100 ekran px. */
-  const css = kaynak(APP);
-  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
-  assert.ok(blok, 'telefon bloğu bulunamadı');
+test('⚠️⚠️ site seçici Genel Bakış HERO\'sunda, üst çubukta DEĞİL', () => {
+  /* ⚠️⚠️ ÜÇ TURDA ÜÇ YERLEŞİM DENENDİ, SONUNCUSU KULLANICI SEÇİMİ (09-01):
+       1. üst çubukta marka ile ikonların arasında (adsız yeşil nokta)
+       2. üst çubuğun ikinci satırında, tam genişlikte
+       3. üst çubuğun ikinci satırında, hap biçiminde
+       4. Genel Bakış hero'sunda, başlığın üstünde   <- bu
+     ⚠️ YAPISAL AYRIM, KOŞULLU AYRIM DEĞİL: "yalnız Genel Bakış'ta görünsün"
+        isteği önce `ovSwitch` içinde `hidden` ile çözülmüştü. Seçici o ekranın
+        KENDİ markup'ına taşınınca koşula gerek kalmadı; unutulacak bir satır
+        yok.
+     ⚠️ "Aşağı kaydırınca kaybolsun" isteği de kendiliğinden karşılandı: hero
+        kaydırılınca seçici zaten gidiyor. Yön ölçen kod kaldırıldı. */
+  const kod = kaynak(GENEL);
 
-  assert.match(blok, /\.okp \.topbar-inner\{[^}]*flex-wrap:wrap/, 'çubuk ikinci satıra izin vermiyor');
-  assert.match(blok, /\.okp \.topbar \.tenant\{[^}]*flex:1 0 100%/, 'site seçici kendi satırını almıyor');
+  const ekranBas = kod.indexOf('<section class="screen" data-screen="overview"');
+  assert.notEqual(ekranBas, -1, 'Genel Bakış ekranı bulunamadı');
+  const heroBas = kod.indexOf('<div class="greet">', ekranBas);
+  const heroSon = kod.indexOf('</section>', heroBas);
+  assert.ok(heroBas !== -1 && heroSon > heroBas, 'hero bloğu ayrıştırılamadı');
   assert.match(
-    blok,
-    /\.okp \.topbar \.tenant #tnPill\{ display:block/,
-    'site ADI hâlâ gizli: seçici hangi sitede olduğunu söylemiyor (ölçülmüş kusur)',
+    kod.slice(heroBas, heroSon),
+    /id="tenantBtn"/,
+    'site seçici Genel Bakış hero\'sunda değil',
   );
 
-  /* ⚠️ Seçici birincil bir kontrol (site değiştirme); ikinci satırda da
-     dokunma hedefi ölçüsünde kalmalı. Bunu `.okp .tenant{ min-height }`
-     kuralı veriyor ve bu blok onu EZMEMELİ. */
-  const tenantKural = blok.match(/\.okp \.topbar \.tenant\{([^}]*)\}/);
-  assert.ok(tenantKural, 'seçici kuralı bulunamadı');
-  assert.doesNotMatch(tenantKural[1], /height:\s*\d+px/, 'seçiciye sabit yükseklik verilmiş; dokunma hedefi `--tap` altına düşer');
+  /* Üst çubukta OLMAMALI: orada olsaydı her ekranda görünürdü. */
+  const cubukBas = kod.indexOf('<header class="topbar">');
+  const cubukSon = kod.indexOf('</header>', cubukBas);
+  assert.doesNotMatch(
+    kod.slice(cubukBas, cubukSon),
+    /id="tenantBtn"/,
+    'site seçici hâlâ üst çubukta; her ekranda görünür',
+  );
+
+  /* ⚠️ KİMLİKLER KORUNUYOR: `bindTenantPicker` ve `acilirAcKapa` bunlara
+     bakıyor; değiştirmek ikisini de sessizce koparır. */
+  for (const kimlik of ['tenantBtn', 'tenantDD', 'tnPill']) {
+    assert.match(kod, new RegExp(`id="${kimlik}"`), `\`${kimlik}\` kimliği kaybolmuş; bağlayıcılar onu arıyor`);
+  }
+
+  /* ⚠️ SİTE ADI TEK YERDE: alt yazıda da geçiyordu, ölçüldü (ekranda 2 kez). */
+  assert.doesNotMatch(
+    kod,
+    /Son 30 günde <b id="tnGreet">/,
+    'alt yazı hâlâ site adını yazıyor; ad ekranda iki kez geçer',
+  );
 });
 
 test('⚠️⚠️ KPI ızgarası telefonda 2+1 ve etiket BÜYÜK HARF değil', () => {
@@ -900,4 +918,78 @@ test('⚠️ masaüstünde DİKEY liste, kart ve ikonlar duruyor', () => {
   /* Masaüstü kuralları yerinde mi (silinmemiş). */
   assert.match(css, /\.okp \.subnav\{[^}]*flex-direction:column/, 'masaüstü dikey liste kuralı silinmiş');
   assert.match(css, /\.okp \.subnav\{[^}]*position:sticky/, 'masaüstü yapışkanlığı silinmiş');
+});
+
+/* ═══════════ 8) SİTE SEÇİCİ (09-01) ═══════════ */
+
+test('⚠️⚠️ site seçici YALNIZ Genel Bakış markup\'ında (koşul değil, YAPI)', () => {
+  /* ⚠️⚠️ KULLANICI KARARI (09-01): "tenant seçimi sadece genelde olsun ·
+     bilgisayarda ve büyük ekranlarda da aynı şekilde".
+     ⚠️ Önce `ovSwitch` içinde `hidden` ile çözülmüştü; seçici Genel Bakış'ın
+        KENDİ markup'ına taşınınca koşula gerek kalmadı. Yapısal ayrım daha
+        güvenli: yeni bir ekran eklendiğinde unutulacak bir satır yok.
+     ⚠️ Bu iddia koşulun GERİ GELMEMESİNİ de kolluyor: iki mekanizma birden
+        olursa biri diğerini ezer ve hangisinin kazandığı okunmaz olur. */
+  const kod = kaynak(GENEL);
+  const kez = (kod.match(/id="tenantBtn"/g) || []).length;
+  assert.equal(kez, 1, `site seçici ${kez} kez çiziliyor; tek bir yerde olmalı`);
+
+  const fn = kod.slice(kod.indexOf('function ovSwitch'));
+  const govde = fn.slice(0, fn.indexOf('\n  }'));
+  assert.doesNotMatch(
+    govde,
+    /tenantKap|tenantBtn/,
+    '`ovSwitch` seçiciyi koşullu gizliyor; seçici zaten yalnız Genel Bakış markup\'ında, iki mekanizma çakışır',
+  );
+});
+
+test('⚠️ kaydırma yönü ölçen kod KALDIRILDI (gereksizleşti)', () => {
+  /* ⚠️⚠️ Bu kod bir tur yaşadı ve dersi kayda değer: şerit gizlenince üst çubuk
+     44px kısalıyor, sayfa kısalıyor, tarayıcı kaydırmayı geri çekiyor ve kod
+     bunu "yukarı kaydırma" sanıp şeridi geri açıyordu — kendi kendini geri
+     alan bir döngü. İzlendi (390px, `scrollTo(0,600)`): y=600 -> gizle,
+     y=592 -> geri aç. Çözümü bir oturma kilidiydi.
+     ⚠️ Seçici hero'ya taşınınca istek KENDİLİĞİNDEN karşılandı (hero
+        kaydırılınca zaten gidiyor) ve kod kaldırıldı. Bu iddia onun geri
+        gelmemesini kolluyor: yapısal çözüm dururken koşullu çözüm eklemek,
+        aynı döngüyü de geri getirir. */
+  const kod = kaynak(GENEL);
+  assert.doesNotMatch(kod, /okpSeciciYon/, 'kaydırma yönü ölçen kod geri gelmiş; seçici zaten hero ile birlikte kayboluyor');
+  assert.doesNotMatch(kaynak(APP), /\.okp \.topbar\[data-gizli/, 'üst çubuğun gizlenme kuralı geri gelmiş');
+});
+
+test('⚠️ yeşil kare kaldırıldı: markup ve kural BİRLİKTE silindi', () => {
+  /* ⚠️ Kullanıcı kararı (09-01). Bir durum işaretiydi ama neyin durumunu
+     gösterdiği yazılı değildi ve hep aynı renkti, yani bilgi taşımıyordu.
+     ⚠️ İKİSİ BİRLİKTE: yalnız birini silmek ölü stil ya da stilsiz düğüm
+        bırakırdı. */
+  assert.doesNotMatch(kaynak(GENEL), /<span class="g"><\/span>/, 'yeşil kare markup\'ta duruyor');
+  assert.doesNotMatch(kaynak(APP), /\.okp \.tenant \.g\{/, 'yeşil karenin CSS kuralı duruyor (ölü stil)');
+});
+
+test('⚠️ seçici hap biçiminde ve dokunma hedefi korunuyor', () => {
+  /* ⚠️ Çıplak bir satır olarak SAYFA BAŞLIĞI gibi duruyordu; hap zemini ve
+     kenarlığı "bu bir kontrol" diyor.
+     ⚠️ Dokunma hedefi `--tap`in altına düşmüyor: 36px CSS, `.okp` zoom:1,2 ile
+        ekranda 43px (ölçüldü: 37px kutu yüksekliği, hedef sınırın üstünde).
+        Görünüm daraldı, hedef daralmadı. */
+  const css = kaynak(APP);
+  assert.match(css, /\.okp \.greet \.tenant\{[^}]*border-radius:999px/, 'seçici hap biçiminde değil');
+
+  /* ⚠️⚠️ ZEMİN VE GÖLGE (mutasyon testi bu deliği açık buldu). Hap önce
+     `--inset` zeminliydi ve ÖLÇÜLDÜ: sayfa zeminiyle (#edeff4) karşıtlığı
+     1,06:1, `--hair` kenarlığınki 1,01:1 — yani hap zeminden ayrışmıyordu,
+     ekranda "yüzer" gibi duruyordu (kullanıcı: "tam oturmadı").
+     Beyaz 1,15:1; tek başına o da yetmiyor, ayrımı GÖLGE sağlıyor. Panelin
+     kartları da aynı dili kullanıyor. */
+  assert.match(css, /\.okp \.greet \.tenant\{[^}]*background:var\(--card\)/,
+    'hap zemini beyaz değil; `--inset` sayfa zeminiyle 1,06:1, hap görünmüyor');
+  assert.match(css, /\.okp \.greet \.tenant\{[^}]*box-shadow:0 1px 2px/,
+    'hap gölgesiz; zeminden ayrışmıyor');
+  assert.match(css, /\.okp \.greet \.tenant\{[^}]*min-height:calc\(36px \/ 1\.2\)/,
+    'dokunma hedefi zoom bölenine bağlı yazılmamış');
+  /* ⚠️ Uzun alan adları hap\'ı ekran dışına itiyordu. */
+  assert.match(css, /\.okp \.greet \.tenant #tnPill\{[^}]*text-overflow:ellipsis/, 'uzun alan adı kırpılmıyor');
+  /* ⚠️ Klavye odağı görünür olmalı: hap gerçek bir kontrol. */
+  assert.match(css, /\.okp \.greet \.tenant:focus-visible/, 'klavye odağı görünmüyor');
 });

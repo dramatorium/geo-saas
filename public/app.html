@@ -2149,11 +2149,40 @@
   .okp .greet h1{ margin:0; font-size:27px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
   /* ⚠️ Hero alt başlığı KART üstünde değil --page üstünde duruyor; --sub orada
      4,20 ölçtü (kartta 4,83). --sub-strong 5,31. */
+  /* ═══════ SİTE SEÇİCİ (Genel Bakış hero'sunda) ═══════
+     ⚠️ Hap: zemin + kenarlık "bu bir kontrol" diyor; ad sayfa başlığıyla
+        yarışmasın diye 12,5px/650.
+     ⚠️ Dokunma hedefi `--tap`in altına düşmüyor (ölçüldü: 36px CSS = 43px
+        ekran, `.okp` zoom:1,2 ile). Görünüm daraldı, hedef daralmadı.
+     ⚠️ `max-width` + kırpma: uzun alan adları hap'ı ekran dışına itiyordu. */
+  .okp .greet .tenant{
+    display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    max-width:100%; margin:0 0 9px; padding:5px 10px 5px 13px;
+    font-size:12.5px; font-weight:650; color:var(--ink);
+    /* ⚠️⚠️ BEYAZ + GÖLGE, `--inset` DEĞİL. Ölçüldü: `--inset` (#f5f6f9) ile
+       sayfa zemini (#edeff4) arasındaki karşıtlık 1,06:1 ve `--hair`
+       kenarlığınki 1,01:1 — yani hap zeminden AYRIŞMIYORDU, ekranda "yüzer"
+       gibi duruyordu (kullanıcı: "tam oturmadı").
+       Beyaz 1,15:1; tek başına o da yeterli değil, ayrışmayı GÖLGE sağlıyor.
+       Panelin kartları da aynı dili kullanıyor (beyaz + `--shadow`), yani
+       seçici artık ekranın geri kalanıyla aynı malzemeden. */
+    background:var(--card); border:1px solid var(--rule);
+    box-shadow:0 1px 2px rgba(16,19,26,.05), 0 4px 12px -6px rgba(16,19,26,.14);
+    border-radius:999px; min-height:calc(36px / 1.2);
+    position:relative;
+  }
+  .okp .greet .tenant #tnPill{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .greet .tenant .cv{ color:var(--sub); flex-shrink:0; }
+  .okp .greet .tenant:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
   .okp .greet .sub{ margin-top:5px; color:var(--sub-strong); font-size:13.5px; }
   .okp .greet .sub b{ color:var(--accent); font-weight:600; }
   .okp .tenant{ display:inline-flex; align-items:center; gap:8px; margin-top:10px; padding:7px 12px; border-radius:var(--r-pill);
     background:var(--card); border:1px solid var(--rule); color:var(--ink); font-size:13px; font-weight:600; cursor:pointer; box-shadow:var(--shadow); }
-  .okp .tenant .g{ width:8px; height:8px; border-radius:2px; background:var(--accent-bright); }
+  /* ⚠️ `.tenant .g` (yeşil kare) 09-01'de KALDIRILDI, kullanıcı kararı.
+     Bir durum işaretiydi ama neyin durumunu gösterdiği yazılı değildi ve
+     hep aynı renkti, yani bilgi taşımıyordu. Kural da markup da silindi;
+     birini bırakmak ölü stil olurdu. */
   .okp .tenant .cv{ color:var(--sub); }
   /* ⚠️⚠️ TENANT SEÇİCİ ARTIK ÜST ÇUBUKTA (08-14). Hero'nun içindeyken YALNIZ
      Genel Bakış'ta görünüyordu; Görünürlük/SEO/İçerik/Rakipler/Kurulum
@@ -3127,20 +3156,29 @@
     .okp .topbar{
       background:var(--card);
       -webkit-backdrop-filter:none; backdrop-filter:none;
+      /* ⚠️ SERT ÇİZGİ YERİNE YUMUŞAK GÖLGE (09-01, kullanıcı: "burayı da").
+         Beyaz çubuk ile gri sayfa arasındaki 1px `--rule` çizgisi ekranda
+         keskin bir dikiş bırakıyordu; gölge aynı ayrımı yapıyor ama kenarı
+         yumuşatıyor ve çubuk sayfanın ÜSTÜNDE duruyormuş gibi okunuyor
+         (yapışkan bir çubuk için doğru okuma).
+         ⚠️ Gölge yalnız aşağı doğru ve çok yayvan: kalın bir gölge çubuğu
+            kartlarla yarıştırırdı. */
+      border-bottom:0;
+      box-shadow:0 1px 0 rgba(16,19,26,.04), 0 6px 16px -12px rgba(16,19,26,.30);
     }
     .okp .topbar-inner{
       height:auto; flex-wrap:wrap; align-items:center;
-      padding:7px 12px 8px; gap:6px 9px;
+      padding:7px 18px 8px; gap:6px 9px;
     }
     .okp .brand{ flex:1 1 auto; }
     .okp .top-right{ flex:0 0 auto; }
-    .okp .topbar .tenant{
-      order:9; flex:1 0 100%; max-width:none; margin:0;
-      justify-content:flex-start; gap:8px;
-      padding:0 2px; background:transparent; border-color:transparent; box-shadow:none;
-    }
+    /* ⚠️ SİTE SEÇİCİ ARTIK ÜST ÇUBUKTA DEĞİL (09-01): Genel Bakış'ın hero'suna
+       taşındı, gerekçe markup'ta. Buradaki hap/şerit kuralları ve kaydırma
+       yönü geçişleri o taşımayla birlikte kaldırıldı; ölü kural bırakmak
+       sonraki okuyucuya olmayan bir yerleşim anlatırdı. */
     /* Site adı GERİ GELİYOR: ikinci satırda tam genişlik var. */
-    .okp .topbar .tenant #tnPill{ display:block; font-size:13.5px; font-weight:650; color:var(--ink); }
+    /* ⚠️ 13,5/650 -> 13/600: hap içinde ad, sayfa başlığıyla yarışmamalı. */
+    .okp .topbar .tenant #tnPill{ display:block; font-size:13px; font-weight:600; color:var(--ink); }
     .okp .topbar .tenant .cv{ margin-left:auto; }
     .okp .profile{
       background:transparent; border-color:transparent; box-shadow:none;
@@ -3288,8 +3326,18 @@
        boşluklardan alındı (26px → 20px ≈ 19 device px kazanç).
        ⚠️ `.okp` zoom:1.2 uyguluyor: buraya yazılan her px ekranda 1,2 katı.
        ⚠️ Bu blokta bir şey büyütmeden önce ÖLÇ; iki kez taşma buradan çıktı. */
-    .okp .topbar-inner{ padding:0 12px; gap:9px; }
-    .okp .brand .logo-swap{ height:20px; }
+    /* ⚠️⚠️ YAN DOLGU 12 -> 18, LOGO 20 -> 26px (09-01 kullanıcı: "logo,
+       karanlık mod falan biraz boşluk olsun çünkü sınıra yakınlar" +
+       "okami logosunu büyüt").
+       ⚠️⚠️ YUKARIDAKİ "BÜYÜTMEDEN ÖNCE ÖLÇ" UYARISINA UYULDU. İki kez taşma
+          buradan çıkmıştı (08-11, 08-14) ve değerler o yüzden kısılmıştı.
+          Bugünkü ölçüm (390px, değişiklikten ÖNCE): marka 14..218, sağ blok
+          229..376 — ortada 141px BOŞ yer. O yer 09-01'de serbest kaldı çünkü
+          site seçici üst çubuktan Genel Bakış hero'suna taşındı.
+       ⚠️ Değişiklikten SONRA ölçülecek: 320-430px'te yatay taşma 0 kalmalı.
+       ⚠️ Bu satırı yine büyütmek istersen ÖNCE ÖLÇ; kural üç kez sınandı. */
+    .okp .topbar-inner{ padding:0 18px; gap:9px; }
+    .okp .brand .logo-swap{ height:26px; }
     .okp .top-right{ gap:6px; }
     /* ⚠️⚠️ 08-11: TAŞMANIN İKİNCİ KAYNAĞI. `.greet-actions` üç öğeyi (dönem
        seçici + "Dışa Aktar" + "Yeni Tarama") TEK SATIRDA tutuyordu; ölçüldü

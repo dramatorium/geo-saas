@@ -60,12 +60,6 @@ function renderOverview(){
            ⚠️ Ikinci bir açılır liste KOPYALANMADI: iki liste iki ayrı durum
               demek ve biri bayatlar.
            UYARI: bu yoruma TERS TIRNAK koyma. -->
-      <div class="tenant" id="tenantBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Aktif siteyi değiştir"><span class="g"></span> <span id="tnPill">—</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-        <div class="dd tenant-dd" id="tenantDD">
-          <div class="dd-h"><b>Sitelerim</b><span data-screen="portfolio">Tümü →</span></div>
-          <div class="tadd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni site ekle</div>
-        </div>
-      </div>
       <div class="top-right">
         <!-- Tema anahtarı. Panelde HİÇ yoktu: tek data-theme-toggle düğmesi eski kabuktaydı
              (<header id="topbar">) ve panel chrome(false) ile onu gizliyor → kullanıcı işletim
@@ -172,9 +166,29 @@ function renderOverview(){
   <section class="hero">
     <div class="greet">
       <div>
+        <!-- SITE SECICI: ust cubuktan buraya tasindi (09-01, kullanici karari).
+             NEDEN: kullanici once "tenant secimi sadece genelde olsun" dedi,
+             sonra ust cubuktaki iki tasarimi da begenmedi. Secici ZATEN yalniz
+             bu ekranda gorunuyorsa ust cubukta durmasi icin bir sebep kalmiyor;
+             yeri bu ekranin kendi basligi.
+             UYARI 1: KIMLIKLER DEGISMEDI (#tenantBtn / #tenantDD / #tnPill).
+               bindTenantPicker (panel/06-veri.js) ve acilir yazicisi
+               (acilirAcKapa) bu kimliklere bakiyor; degistirmek ikisini de
+               sessizce koparirdi.
+             UYARI 2: "asagi kaydirinca kaybolsun" istegi artik KENDILIGINDEN
+               karsilaniyor: secici hero'nun icinde ve hero kaydirilinca zaten
+               gidiyor. Yon olcen kod bu yuzden KALDIRILDI, gizlenmedi.
+             UYARI 3: alt yazidaki site adi CIKARILDI, yoksa ad iki kez
+               yaziliyordu (olculdu: ekranda 2 kez). Adin yeri artik secici.
+             UYARI 4: bu yoruma TERS TIRNAK koyma. -->
+        <div class="tenant" id="tenantBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Aktif siteyi değiştir"><span id="tnPill">—</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        <div class="dd tenant-dd" id="tenantDD">
+          <div class="dd-h"><b>Sitelerim</b><span data-screen="portfolio">Tümü →</span></div>
+          <div class="tadd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni site ekle</div>
+        </div>
+      </div>
         <h1>Tekrar hoş geldin 👋</h1>
-        <div class="sub"><span id="ovSubFull">Son 30 günde <b id="tnGreet">—</b> için AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok. İlk taramayı başlat, skorun ~2 dakikada hazır</span></div>
-        <!-- Tenant seçici artık ÜST ÇUBUKTA (her ekranda görünsün diye); gerekçe orada. -->
+        <div class="sub"><span id="ovSubFull">Son 30 günde AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok. İlk taramayı başlat, skorun ~2 dakikada hazır</span></div>
       </div>
       <div class="greet-actions">
         <div class="seg" data-seg id="ovSeg">
@@ -1907,6 +1921,17 @@ function wireOverview(){
    * @param {boolean} [ac] verilmezse mevcut durumun tersi (aç/kapa)
    * @returns {boolean} işlem sonrası hedef açık mı
    */
+  /* ⚠️ KAYDIRMA YÖNÜ ÖLÇEN KOD 09-01'DE KALDIRILDI. "Aşağı kaydırınca
+     kaybolsun" isteği seçici üst çubuğun ikinci satırındayken bir kod
+     gerektiriyordu; seçici Genel Bakış'ın hero'suna taşınınca istek
+     KENDİLİĞİNDEN karşılandı (hero kaydırılınca zaten gidiyor).
+     ⚠️ Kaldırılan kodun bir dersi kayda geçti: şerit gizlenince üst çubuk
+        44px kısalıyor, sayfa kısalıyor, tarayıcı kaydırmayı geri çekiyor ve
+        kod bunu "yukarı kaydırma" sanıp şeridi geri açıyordu (kendi kendini
+        geri alan döngü; izlendi: y=600 -> gizle, y=592 -> geri aç). Yapışkan
+        bir çubuğu kaydırma yönüne göre daraltacaksan düzen oturana kadar
+        yeni karar verme. */
+
   window.acilirAcKapa = acilirAcKapa;
   /* ⚠️⚠️ PENCEREYE ASILIYOR ÇÜNKÜ ÜÇÜNCÜ AÇICI BAŞKA PARÇADA: site seçici
      `panel/06-veri.js` içinde bağlanıyor (`bindTenantPicker`) ve bu
@@ -2137,6 +2162,11 @@ function wireOverview(){
       else a.removeAttribute('aria-current');
     });
     tabbarAktifiGoster(tabbarAktif);
+    /* ⚠️ SİTE SEÇİCİ İÇİN BURADA İŞ YOK (09-01). "Yalnız Genel Bakış'ta
+       görünsün" isteği önce burada `hidden` ile çözülmüştü; seçici sonra
+       Genel Bakış'ın KENDİ markup'ına taşındı, yani başka ekranlarda zaten
+       çizilmiyor. Yapısal ayrım, koşullu ayrımdan güvenli: unutulacak bir
+       satır kalmıyor. */
     /* ⚠️ STUDIO VERISI EKRAN ACILINCA YUKLENIYOR, PANEL ACILISINDA DEGIL.
        Genel Bakis her acilista beklerken Studio'nun dokuman listesini ve
        analiz ozetini de cekmek, o ekrani hic kullanmayan musteride her
