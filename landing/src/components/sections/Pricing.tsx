@@ -167,7 +167,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      hakkını ya da elle girmesi gerektiğini öğrenemiyor. */
   { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true, true] },
   { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
-  { ad: "Yapısal sinyal deploy (schema · llms.txt)", d: [false, false, true, true, true] },
+  { ad: "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)", d: [false, false, true, true, true] },
   { ad: "Öncesi ve sonrası", d: [false, false, true, true, true] },
   /* ⚠️ `contentDrafts` kotası: FREE 0, SEO 0, PRO 30, AGENCY 300. Ayırt edici
      ve matriste hiç yoktu; başarısız sorgular için içerik taslağı üretimi

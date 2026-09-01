@@ -228,9 +228,12 @@ test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + deploy)', (
     `SEO kartı otomatik AI taramasının olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}). `
     + 'Müşteri haftalık AI takibi satın aldığını sanır; ₺5.000\'lik farkın nedeni de okunmaz.',
   );
+  /* 09-01 sade dil: "Yapısal sinyal deploy yok" musteri dilinde
+     "Tanıtım kodlarını siteye yayınlama yok" oldu. Iddianin ozu ayni:
+     SEO paketi kartı, siteye yayin ozelliginin OLMADIGINI soylemek zorunda. */
   assert.ok(
-    seo.yok.some((y) => /deploy/i.test(y)),
-    'SEO kartı yapısal sinyal deploy\'unun olmadığını söylemiyor',
+    seo.yok.some((y) => /yayınlama yok/i.test(y)),
+    'SEO kartı tanıtım kodu yayınlamanın olmadığını söylemiyor',
   );
   /* ⚠️ TERS YÖNDE DE YANLIŞ OLABİLİR: kart "AI ölçümü yok" derse bu kez
      VERİLEN (ayda 2 ölçüm) satılandan fazla olur ve müşteri paketini eksik

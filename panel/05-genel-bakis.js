@@ -223,7 +223,7 @@ function renderOverview(){
         <div class="kpis">
           <div class="kpi">
             <div class="top">
-              <span class="lbl">Taranan Prompt</span>
+              <span class="lbl">Sorulan Soru</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
             </div>
             <!-- 08-14: SAHTE BAŞLANGIÇ DEĞERLERİ MARKUP'TAN ÇIKARILDI.
@@ -233,7 +233,7 @@ function renderOverview(){
                  sifir siteli kullanicida ve /kpis patladiginda ekranda
                  kaliyorlardi. Kural: sahteyi JS ile gizleme, markup'a yazma.
                  UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
-            <div class="num"><span class="count" id="kpiPrompt">—</span><span class="birim" id="bmPrompt" hidden>sorgu</span></div>
+            <div class="num"><span class="count" id="kpiPrompt">—</span><span class="birim" id="bmPrompt" hidden>soru</span></div>
             <div class="foot">
               <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkPrompt" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="delta up" id="dlPrompt" style="display:none"></span>
@@ -241,10 +241,10 @@ function renderOverview(){
           </div>
           <div class="kpi">
             <div class="top">
-              <span class="lbl">Aylık Atıf</span>
+              <span class="lbl">Aylık Anılma</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg></span>
             </div>
-            <div class="num"><span class="count" id="kpiAtif">—</span><span class="birim" id="bmAtif" hidden>sorgu</span></div>
+            <div class="num"><span class="count" id="kpiAtif">—</span><span class="birim" id="bmAtif" hidden>soru</span></div>
             <div class="foot">
               <svg class="spark" viewBox="0 0 96 30" fill="none"><polyline id="spkAtif" points="0,15 96,15" stroke="var(--accent-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span class="delta up" id="dlAtif" style="display:none"></span>
@@ -252,7 +252,7 @@ function renderOverview(){
           </div>
           <div class="kpi">
             <div class="top">
-              <span class="lbl">Rakip Açığı</span>
+              <span class="lbl">Rakip Farkı</span>
               <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M21 3 9 15"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/></svg></span>
             </div>
             <div class="num"><span class="count" id="kpiGap">—</span><span class="birim" id="bmGap" hidden>puan</span></div>
@@ -286,7 +286,7 @@ function renderOverview(){
                    "2 / 8 motor olculdu"ye cevirir; olcum yoksa sabit metin
                    urunun kendisini anlatir ve dogru kalir.
                    UYARI: bu yoruma TERS TIRNAK koyma. -->
-              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik atıf oranı · ${motorSayisiMetni()}</div></div></div>
+              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik anılma oranı · ${motorSayisiMetni()}</div></div></div>
               <div class="chart-figures"><span class="big" id="actBig">—</span><span class="delta up" id="actDelta" hidden></span></div>
             </div>
           </div>
@@ -324,7 +324,7 @@ function renderOverview(){
 
         <!-- Önce/Sonra vaka kartı (doğrulanmış lift) -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Doğrulanmış Lift</div><div class="s">Son boost · 7 günlük önce/sonra ölçümü</div></div><span class="badge" id="liftBadge"><span class="pt"></span>—</span></div>
+          <div class="card-h"><div><div class="t">Doğrulanmış Artış</div><div class="s">Son iyileştirme · 7 günlük önce/sonra ölçümü</div></div><span class="badge" id="liftBadge"><span class="pt"></span>—</span></div>
           <!-- 08-14: onceki/sonraki yuzdeler BOS. Sabit %24 → %32 ve
                "5 motorda dogrulandi · +8 puan" yaziyordu; kart yalniz gercek
                olcum varken aciliyor (wireOverviewData before/after dalinda),
@@ -341,9 +341,9 @@ function renderOverview(){
           </div>
         </div>
 
-        <!-- Pazar Payı (SoV) -->
+        <!-- Pazar Payı -->
         <div class="card">
-          <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Hedef sorgularda sen vs rakipler</div></div><span class="badge" id="sovGap"><span class="pt"></span>—</span></div>
+          <div class="card-h"><div><div class="t">Pazar Payı</div><div class="s">Hedef sorgularda sen vs rakipler</div></div><span class="badge" id="sovGap"><span class="pt"></span>—</span></div>
           <!-- 08-14: uydurma rakip satirlari (bir marka adiyla, %44 "onde")
                kaldirildi. Kart yalniz ins.competitors doluysa aciliyor;
                bos kalirsa wireOverviewData onu gizliyor. -->
@@ -422,9 +422,9 @@ function renderOverview(){
         <div class="card" id="sigCard">
           <div class="card-h"><div class="t">Yapısal Sinyal</div><span class="badge ok" id="sigBadge"><span class="pt"></span>—</span></div>
           <div style="display:flex; flex-direction:column; gap:11px">
-            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Injector kanalı</span><b id="sigInjector">—</b></div>
-            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Son boost verdict'i</span><span id="sigVerdict" style="color:var(--sub)">—</span></div>
-            <button class="btn btn-ink" id="sigResult" data-screen="content" data-sub="boost" style="justify-content:center; margin-top:4px">Boost geçmişini aç</button>
+            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Siteye bağlantı</span><b id="sigInjector">—</b></div>
+            <div style="display:flex; justify-content:space-between; font-size:13px"><span style="color:var(--sub)">Son iyileştirmenin sonucu</span><span id="sigVerdict" style="color:var(--sub)">—</span></div>
+            <button class="btn btn-ink" id="sigResult" data-screen="content" data-sub="boost" style="justify-content:center; margin-top:4px">İyileştirme geçmişini aç</button>
           </div>
         </div>
 
@@ -522,7 +522,7 @@ function renderOverview(){
       <div class="greet">
         <div>
           <h1>Content Studio</h1>
-          <p class="sub">Sayfalarınızın başlık, açıklama, sosyal ve schema alanlarını düzenleyin;
+          <p class="sub">Sayfalarınızın başlık, açıklama, sosyal ve tanıtım kodu (JSON-LD) alanlarını düzenleyin;
              onaylayın ve hedefe teslim edin · <b class="tn-name">siteniz</b></p>
         </div>
       </div>
@@ -624,7 +624,7 @@ function renderOverview(){
            istersen once ucu yaz. CSS (.heatgrid/.heatleg) app.html'de duruyor.
            UYARI: bu yoruma TERS TIRNAK koyma. -->
       <div class="card">
-        <div class="card-h"><div class="t">Sinyaller</div><span class="tiny" style="color:var(--sub)">tenant profili</span></div>
+        <div class="card-h"><div class="t">Sinyaller</div><span class="tiny" style="color:var(--sub)">site profili</span></div>
         <div id="visSignals"></div>
       </div>
       <div class="card">
@@ -859,13 +859,13 @@ function renderOverview(){
              tire kaliyor. -->
         <div class="kpi"><div class="top"><span class="lbl">Toplam Site</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--sub)">aktif izleniyor</span></div></div>
         <div class="kpi"><div class="top"><span class="lbl">Ort. Görünürlük</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--sub)">skorlanan siteler</span></div></div>
-        <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Lift</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--sub)">doğrulanmış boost</span></div></div>
+        <div class="kpi"><div class="top"><span class="lbl">Doğrulanmış Artış</span><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--sub)">doğrulanmış iyileştirme</span></div></div>
         <div class="kpi"><div class="top"><span class="lbl">Açık Uyarı</span><span class="ic" style="background:var(--warn-soft); color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span></div><div class="num">—</div><div class="foot"><span class="tiny" style="color:var(--sub)">anomali kaydı</span></div></div>
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Tüm Siteler</div><div class="s">Skora göre sıralı · uyarısı olanlar öncelikli</div></div></div>
         <div class="tblwrap"><table>
-          <thead><tr><th>Site</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Deploy</th><th></th></tr></thead>
+          <thead><tr><th>Site</th><th>Görünürlük</th><th>30g</th><th>Uyarı</th><th>Son tarama</th><th>Yayın</th><th></th></tr></thead>
           <tbody id="pfRows">
             <!-- 08-14: bes uydurma site satiri (alan adlari, skorlar, "Canli"
                  deploy rozetleri) markup'tan cikarildi; bindPortfolio gercek
@@ -895,11 +895,11 @@ function renderOverview(){
         <div class="comp" id="compCards"></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Pazar Payı (SoV)</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no" id="compGap"><span class="pt"></span>—</span></div>
+        <div class="card-h"><div><div class="t">Pazar Payı</div><div class="s">Tüm hedef sorgular ortalaması</div></div><span class="badge no" id="compGap"><span class="pt"></span>—</span></div>
         <div class="sov" id="compSov"></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">Seni Geçtiği Promptlar</div><div class="s">Önceliklendir: en çok kayıp burada</div></div></div>
+        <div class="card-h"><div><div class="t">Seni Geçtiği Sorular</div><div class="s">Önceliklendir: en çok kayıp burada</div></div></div>
         <!-- ⚠️⚠️ 08-14: BASLIKLAR VERIYLE UYUSMUYORDU. Sutunlar
              "Prompt | Rakip | Motor | Senin poz. | Onun poz." diyordu ama
              bindCompetitors su hucreleri basiyor: sorgu, rakip adi,
@@ -909,7 +909,7 @@ function renderOverview(){
              hucreler zaten dogru olcumu tasiyordu.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
         <div class="tblwrap"><table>
-          <thead><tr><th>Prompt</th><th>Rakip</th><th>Rakibin alıntısı</th><th>Senin görünürlüğün</th><th>Durum</th></tr></thead>
+          <thead><tr><th>Soru</th><th>Rakip</th><th>Rakibin alıntısı</th><th>Senin görünürlüğün</th><th>Durum</th></tr></thead>
           <tbody id="compBeat">
             <!-- 08-14: uc uydurma satir kaldirildi; bindCompetitors
                  coaching.failingQueries + topCompetitors ile dolduruyor. -->
@@ -944,7 +944,7 @@ function renderOverview(){
            Kart govdesi artik bindSeo tarafindan yaziliyor.
            UYARI: bu yoruma TERS TIRNAK koyma. -->
       <div class="card" id="seoGscCard">
-        <div class="card-h"><div><div class="t">Google Search Console</div><div class="s">index + sorgu/sayfa performansı</div></div><span class="badge no" id="gscBadge"><span class="pt"></span>—</span></div>
+        <div class="card-h"><div><div class="t">Google Search Console</div><div class="s">Google'da görünme + soru/sayfa performansı</div></div><span class="badge no" id="gscBadge"><span class="pt"></span>—</span></div>
         <div id="seoGsc"><div class="s" style="color:var(--sub)">Yükleniyor…</div></div>
       </div>
       <div class="card span2">
@@ -972,7 +972,7 @@ function renderOverview(){
         </table></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><div class="t">SERP Sıralaması · Google</div><div class="s">Takip edilen anahtar kelimeler</div></div></div>
+        <div class="card-h"><div><div class="t">Google Sıralaması</div><div class="s">Takip edilen anahtar kelimeler</div></div></div>
         <div class="tblwrap"><table>
           <thead><tr><th>Sorgu</th><th>Pozisyon</th><th class="right-num">30 günlük</th></tr></thead>
           <tbody id="seoSerp">
@@ -1025,7 +1025,7 @@ function renderOverview(){
       <aside class="subnav">
         <button class="subnav-item active" data-sub="firsatlar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></span>Fırsatlar</button>
         <button class="subnav-item" data-sub="taslaklar"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>Taslaklar</button>
-        <button class="subnav-item" data-sub="boost"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span>Boost</button>
+        <button class="subnav-item" data-sub="boost"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span>İyileştirmeler</button>
       </aside>
       <div class="vis-content">
        <div class="vis-sub" data-sub="firsatlar">
@@ -1101,7 +1101,7 @@ function renderOverview(){
     <section class="hero">
       <div class="greet">
         <div><h1>Kurulum</h1><div class="sub">Yapısal sinyalleri sitende yayınla · <b class="tn-name">siteniz</b></div></div>
-        <!-- 08-14: rozet notr basliyor. Burada sabit "Injector aktif" yaziyordu;
+        <!-- 08-14: rozet notr basliyor. Burada sabit "Site bağlantısı aktif" yaziyordu;
              hicbir sey kurmamis kullaniciya kurulum canlı gibi gorunuyordu.
              bindSetup gercek deployStatus'u yaziyor (Varlik yok / Kurulum
              bekliyor / Beklemede / Canli). -->
@@ -1113,8 +1113,8 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Yayın Kanalı</div><div class="s">Varlıkları sunucu tarafında basan kanal: rakiplerin yapmadığı</div></div></div>
         <div class="chan">
           <div class="chan-card sel"><span class="badge" style="background:var(--inset); color:var(--sub)">Önerilen</span><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20z"/></svg></span><div class="cn">WordPress eklentisi</div><div class="cd">Tek tık kurulum · otomatik güncelleme</div></div>
-          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19a4.5 4.5 0 1 0 0-9h-1.3A7 7 0 1 0 4 16.9"/></svg></span><div class="cn">Cloudflare Worker</div><div class="cd">Edge'de enjeksiyon · CMS bağımsız</div></div>
-          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg></span><div class="cn">Edge API</div><div class="cd">Kendi sunucundan çek · tam kontrol</div></div>
+          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19a4.5 4.5 0 1 0 0-9h-1.3A7 7 0 1 0 4 16.9"/></svg></span><div class="cn">Cloudflare Worker</div><div class="cd">Sitene otomatik eklenir · altyapı fark etmez</div></div>
+          <div class="chan-card"><span class="ci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"/></svg></span><div class="cn">Kendi sistemin (API)</div><div class="cd">Kendi sunucundan çek · tam kontrol</div></div>
         </div>
       </div>
       <!-- ⚠️ 08-14: WORDPRESS EKLENTİSİNİ İNDİRMENİN PANELDE HİÇBİR YOLU YOKTU.
@@ -1134,7 +1134,7 @@ function renderOverview(){
              bakiyor: uc self-servis paketin de kademesi PRO ama SEO
              Danismanligi injector'i kapatiyor. Cumle pakete tasindi; kapali
              pakette bindSetup ayrica uyari basiyor. -->
-        <div class="note2" id="setupWpNot">Kurduktan sonra eklentiye aşağıdaki Tenant ID ile bir Edge anahtarını gir. İndirme, yapısal sinyal dağıtımı (injector) içeren paketlerde açık.</div>
+        <div class="note2" id="setupWpNot">Kurduktan sonra eklentiye aşağıdaki Tenant ID ile bir Edge anahtarını gir. İndirme, site iyileştirmesi içeren paketlerde açık.</div>
       </div>
       <div class="card">
         <div class="card-h"><div><div class="t">Kurulum Kodu</div><div class="s">Kanalı seçince kod burada oluşur</div></div></div>
@@ -1151,7 +1151,7 @@ function renderOverview(){
              markup'tan cikarildi. bindSetup bunlari zaten JS ile siliyordu,
              yani yalniz oturum acmis kullanicida gizleniyorlardi.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
-        <div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>
+        <div class="note2 setup-vnote" style="margin-top:0">Site bağlantısı kurulunca JSON-LD/llms.txt canlı doğrulaması ve yapay zekâ ziyaret kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>
       </div>
     </div>
   </section><!-- /ekran: kurulum -->
@@ -1299,7 +1299,7 @@ function renderOverview(){
           <div class="card-h"><div><div class="t">Bildirim Tercihleri</div><div class="s">Hangi olaylarda haber verelim</div></div></div>
           <div class="switch-row"><div><div class="sw-t">Haftalık rapor e-postası</div><div class="sw-d">Her pazartesi görünürlük özeti</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
           <div class="switch-row"><div><div class="sw-t">Anomali uyarıları</div><div class="sw-d">Skor düşüşü / rakip geçişi</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
-          <div class="switch-row"><div><div class="sw-t">Boost doğrulandı</div><div class="sw-d">Önce/sonra sonucu hazır olunca</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
+          <div class="switch-row"><div><div class="sw-t">İyileştirme doğrulandı</div><div class="sw-d">Önce/sonra sonucu hazır olunca</div></div><button class="switch on" data-switch aria-label="Aç/kapa"></button></div>
           <div class="switch-row"><div><div class="sw-t">Ürün güncellemeleri</div><div class="sw-d">Yeni özellikler ve duyurular</div></div><button class="switch" data-switch aria-label="Aç/kapa"></button></div>
         </div>
        </div>
@@ -1390,9 +1390,9 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Hızlı Başlangıç</div><div class="s">Doğrulama döngüsü: 5 adımda AI'da görünür ol</div></div></div>
         <div class="gsteps">
           <div class="gstep"><span class="gn">1</span><div><div class="gt">Teşhis</div><div class="gd">${motorlardaMetni()} hedef sorgularda görünürlüğünü ölç, rakip açığını gör.</div></div></div>
-          <div class="gstep"><span class="gn">2</span><div><div class="gt">Düzelt</div><div class="gd">Eksik yapısal sinyalleri (schema, llms.txt, sameAs) ve içerik boşluklarını belirle.</div></div></div>
-          <div class="gstep"><span class="gn">3</span><div><div class="gt">Deploy</div><div class="gd">Düzeltmeleri sitende sunucu-tarafı yayınla: WordPress eklentisi ya da kod snippet'i.</div></div></div>
-          <div class="gstep"><span class="gn">4</span><div><div class="gt">Doğrula</div><div class="gd">Before/after taramayla gerçek lift'i doğrula: şişirilmiş değil, VERIFIED skor.</div></div></div>
+          <div class="gstep"><span class="gn">2</span><div><div class="gt">Düzelt</div><div class="gd">Eksik yapısal sinyalleri (JSON-LD, llms.txt, sameAs) ve içerik boşluklarını belirle.</div></div></div>
+          <div class="gstep"><span class="gn">3</span><div><div class="gt">Yayınla</div><div class="gd">Düzeltmeleri sitene ekle: WordPress eklentisi ya da hazır kod.</div></div></div>
+          <div class="gstep"><span class="gn">4</span><div><div class="gt">Doğrula</div><div class="gd">Önce/sonra taramayla gerçek artış doğrulanır: şişirilmiş değil, doğrulanmış skor.</div></div></div>
           <div class="gstep"><span class="gn">5</span><div><div class="gt">Kazan</div><div class="gd">Daha fazla AI alıntısı → daha fazla nitelikli trafik ve müşteri.</div></div></div>
         </div>
       </div>
@@ -1401,15 +1401,15 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Temel Kavramlar</div><div class="s">GEO sözlüğü: panelde geçen terimler</div></div></div>
         <dl style="margin:0">
           <div class="gdef"><dt>GEO</dt><dd>Generative Engine Optimization: AI motorlarının cevaplarında alıntılanmak için optimizasyon. SEO sıralama içindir; GEO alıntı içindir.</dd></div>
-          <div class="gdef"><dt>Atıf (citation)</dt><dd>Bir AI motorunun cevabında markanı/sayfanı kaynak göstermesi. Asıl ölçtüğümüz şey budur.</dd></div>
-          <div class="gdef"><dt>Görünürlük Skoru</dt><dd>${motorlardaMetni()} hedef sorgularında alıntılanma oranından türetilen 0–100 puan.</dd></div>
-          <div class="gdef"><dt>SoV</dt><dd>Share of Voice: rakiplerle kıyasla toplam alıntı içindeki payın.</dd></div>
-          <div class="gdef"><dt>Rakip Açığı</dt><dd>Rakibin alıntılandığı ama senin görünmediğin sorgu sayısı (negatif = geridesin).</dd></div>
-          <div class="gdef"><dt>Yapısal Sinyal</dt><dd>AI'ın seni anlamasını sağlayan makine-okunur veri: JSON-LD schema, llms.txt, sameAs.</dd></div>
+          <div class="gdef"><dt>Anılma (markanın cevapta geçmesi)</dt><dd>Bir AI motorunun cevabında markanı/sayfanı kaynak göstermesi. Asıl ölçtüğümüz şey budur.</dd></div>
+          <div class="gdef"><dt>Görünürlük Skoru</dt><dd>${motorlardaMetni()} hedef sorularında anılma oranından türetilen 0–100 puan.</dd></div>
+          <div class="gdef"><dt>Pazar Payı (SoV)</dt><dd>Rakiplerle kıyasla, yapay zekâ cevaplarındaki toplam anılma içindeki payın.</dd></div>
+          <div class="gdef"><dt>Rakip Farkı</dt><dd>Rakibin anıldığı ama senin görünmediğin soru sayısı (eksi = geridesin).</dd></div>
+          <div class="gdef"><dt>Yapısal Sinyal</dt><dd>Yapay zekânın seni doğru anlaması için siteye eklenen tanıtım kodları: JSON-LD, llms.txt, sameAs.</dd></div>
           <div class="gdef"><dt>llms.txt</dt><dd>Sitenin kökünde, AI motorlarına işini özetleyen standart metin dosyası.</dd></div>
           <div class="gdef"><dt>sameAs / Entity</dt><dd>Markanı dış kaynaklara (LinkedIn, Wikidata…) bağlayan kimlik-doğrulama bağlantıları.</dd></div>
-          <div class="gdef"><dt>Boost</dt><dd>Bir düzeltme paketinin üretilip yayınlanması; öncesi/sonrası kaydedilir, geri alınabilir.</dd></div>
-          <div class="gdef"><dt>Before/After</dt><dd>Aynı sorgu setiyle önce/sonra ölçüp gerçek lift'i izole etme; sonuç VERIFIED rozeti alır.</dd></div>
+          <div class="gdef"><dt>İyileştirme</dt><dd>Site için üretilen düzeltmelerin yayınlanması; öncesi/sonrası kaydedilir, geri alınabilir.</dd></div>
+          <div class="gdef"><dt>Before/After</dt><dd>Aynı soru setiyle önce/sonra ölçülür; artış gerçekse Doğrulandı rozeti alır.</dd></div>
         </dl>
       </div>
 
@@ -1418,13 +1418,13 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div class="t">Konular</div></div>
         <div class="guide-grid">
-          <button type="button" class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></span><div class="gtt">Başlarken</div><div class="gtd">Hesap kurulumu, ilk tarama ve tenant ekleme.</div></button>
-          <button type="button" class="gtopic" data-screen="visibility"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="gtt">AI Görünürlük</div><div class="gtd">Skor, motor performansı, atıf ve kaybedilen sorgular.</div></button>
+          <button type="button" class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-14 9V3z"/></svg></span><div class="gtt">Başlarken</div><div class="gtd">Hesap kurulumu, ilk tarama ve site ekleme.</div></button>
+          <button type="button" class="gtopic" data-screen="visibility"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><div class="gtt">AI Görünürlük</div><div class="gtd">Skor, motor performansı, anılma ve kaybedilen sorular.</div></button>
           <button type="button" class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg></span><div class="gtt">Yapısal Sinyaller</div><div class="gtd">JSON-LD schema, llms.txt ve meta etiketleri.</div></button>
-          <button type="button" class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg></span><div class="gtt">Deploy &amp; Eklenti</div><div class="gtd">WordPress eklentisi, kod snippet'i ve doğrulama.</div></button>
-          <button type="button" class="gtopic" data-screen="content" data-sub="boost"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><div class="gtt">Before/After Sonucu</div><div class="gtd">Boost, holdout ve VERIFIED lift ölçümü.</div></button>
+          <button type="button" class="gtopic" data-screen="setup"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16l-4-4-4 4M12 12v9"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></svg></span><div class="gtt">Yayınlama ve Eklenti</div><div class="gtd">WordPress eklentisi, kod snippet'i ve doğrulama.</div></button>
+          <button type="button" class="gtopic" data-screen="content" data-sub="boost"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><div class="gtt">Before/After Sonucu</div><div class="gtd">İyileştirme ve doğrulanmış artış ölçümü.</div></button>
           <button type="button" class="gtopic" data-screen="seo" data-sub="otorite"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><div class="gtt">SEO &amp; Entity</div><div class="gtd">Teknik sağlık, sameAs, otorite dizinleri.</div></button>
-          <button type="button" class="gtopic" data-screen="competitors"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span><div class="gtt">Rakip Analizi</div><div class="gtd">Rakip açığı, SoV ve kıyaslama.</div></button>
+          <button type="button" class="gtopic" data-screen="competitors"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span><div class="gtt">Rakip Analizi</div><div class="gtd">Rakip farkı, pazar payı ve kıyaslama.</div></button>
           <button type="button" class="gtopic" data-screen="billing"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><div class="gtt">Faturalandırma</div><div class="gtd">Plan, kota ve fatura yönetimi.</div></button>
         </div>
       </div>
@@ -1432,18 +1432,18 @@ function renderOverview(){
        </div>
        <div class="vis-sub" data-sub="adimlar" hidden>
       <div class="card">
-        <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Sonuca</div><div class="s">~1 hafta içinde ilk VERIFIED lift</div></div></div>
+        <div class="card-h"><div><div class="t">Adım Adım: İlk Skordan İlk Sonuca</div><div class="s">~1 hafta içinde ilk doğrulanmış artış</div></div></div>
         <div class="ghd">1 · Hesabını ve siteni bağla</div>
         <p class="gp">Onboarding'de web siteni gir: sektör/konum otomatik algılanır, doğru schema tipi (LocalBusiness vb.) seçilir. 1–2 rakibini ekle. <b>Hedef sorgular kurulumda senin için üretilir</b>; AI Görünürlük → Sorgular sekmesinden görebilir, düzenleyebilir ve yeniden ürettirebilirsin.</p>
         <div class="ghd">2 · İlk taramayı çalıştır</div>
         <p class="gp">${motorlardaMetni()} hedef sorgularında alıntılanıp alıntılanmadığın taranır; ~2 dakikada ilk görünürlük skorun ve rakip açığın hazır olur.</p>
-        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>İlk skorun düşükse panik yok, bu <b>başlangıç çizgisi</b>. Asıl önemli olan deploy sonrası lift.</div>
+        <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>İlk skorun düşükse panik yok, bu <b>başlangıç çizgisi</b>. Asıl önemli olan yayın sonrası gerçek artış.</div>
         <div class="ghd">3 · Eksikleri gör (Diagnose)</div>
         <p class="gp">AI Görünürlük → <b>Kaybedilenler</b> ve <b>Kaynaklar</b>'da neden alıntılanmadığını; SEO → <b>Otorite &amp; Erişim</b>'de yapısal/entity eksiklerini incele.</p>
-        <div class="ghd">4 · Düzelt &amp; Deploy</div>
+        <div class="ghd">4 · Düzelt ve Yayınla</div>
         <p class="gp">Kurulum'dan schema/llms.txt/meta sinyallerini üret, WordPress eklentisi ya da snippet ile <b>sunucu-tarafı yayınla</b>. Onaylamadan hiçbir şey canlıya gitmez.</p>
         <div class="ghd">5 · Doğrula (Prove → Earn)</div>
-        <p class="gp">İçerik → <b>Boost Geçmişi</b>'nden öncesi/sonrası taramayı doğrula. Lift yalnızca gerçekse <b>VERIFIED</b> rozeti alır; sonra daha fazla alıntı = daha fazla trafik.</p>
+        <p class="gp">İçerik → <b>İyileştirme Geçmişi</b>'nden önce/sonra taramayı doğrula. Artış yalnızca gerçekse <b>Doğrulandı</b> rozeti alır; sonra daha fazla alıntı = daha fazla trafik.</p>
         <div class="gtip warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Skor "düştü" gibi görünürse önce <b>motor seti</b> aynı mı ve <b>kota</b> bitmiş mi bak; çoğu sahte düşüş kotadandır.</div>
       </div>
 
@@ -1454,9 +1454,9 @@ function renderOverview(){
         <details class="faq"><summary>GEO nedir, SEO'dan farkı ne? <span class="fqx">+</span></summary><div class="fqa">SEO Google'da sıralama için; GEO (Generative Engine Optimization) ChatGPT/Gemini/Perplexity gibi AI motorlarının cevaplarında <b>alıntılanmak</b> için. GEO yapısal sinyal + otorite + dürüst ölçüm gerektirir.</div></details>
         <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? `: <b>${esc(aktifMotorlar().join(', '))}</b>` : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Bir motorun kotası biterse o tur sayılmaz; motor kırılımı kartında hangilerinin gerçekten koştuğunu görürsün.</div></details>
         <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak; bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
-        <details class="faq"><summary>Deploy sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
-        <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir Boost öncesi ve sonrası aynı sorgu setiyle tarama yapılır; lift yalnızca <b>doğrulanan</b> fark olarak (VERIFIED) gösterilir; vanity metrik yok.</div></details>
-        <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir kod snippet'i ya da edge/DNS ile sunucu-tarafı enjeksiyon yapılır.</div></details>
+        <details class="faq"><summary>Yayınlama sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
+        <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir iyileştirme öncesi ve sonrası aynı soru setiyle tarama yapılır; artış yalnızca <b>doğrulanan</b> fark olarak (Doğrulandı) gösterilir; şişirme yok.</div></details>
+        <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir hazır kod ya da sunucu tarafında otomatik ekleme kullanılır.</div></details>
         <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her paketin bir tarama hakkı var; hakkın, DÖNEMİ ve kalanı Kullanım kartında yazılı (ücretsiz kademede dönem AYLIK DEĞİL, ömür boyu 1 ölçüm). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
         <!-- ⚠️ 08-14: "AGENCY planında çok-tenant" DENİYORDU ama panelden AGENCY
              SATIN ALINAMIYOR: self-servis üç paketin üçü de PRO kademesi veriyor
@@ -1464,7 +1464,7 @@ function renderOverview(){
              planı satmayan bir cümleyle değiştirildi; sayılar kademe
              limitlerinden (FREE 1 / PRO 3). -->
         <details class="faq"><summary>Birden fazla site ekleyebilir miyim? <span class="fqx">+</span></summary><div class="fqa">Ücretsiz kademede 1 site, ücretli paketlerde 3 site izleyebilirsin. Üstteki site seçicisinden geçiş yap; her sitenin skoru, rakipleri ve raporları ayrı tutulur. Daha fazlası için Ajans Ortaklığı var, o paket teklif usulü.</div></details>
-        <details class="faq"><summary>Verilerim güvende mi (KVKK)? <span class="fqx">+</span></summary><div class="fqa">Veriler şifreli saklanır; hesabını sildiğinde tüm tenant verisi, taramalar ve raporlar kalıcı olarak silinir. <b>Geri alınamaz</b>: silme anında uygulanır, bekleme ya da geri alma süresi yoktur.</div></details>
+        <details class="faq"><summary>Verilerim güvende mi (KVKK)? <span class="fqx">+</span></summary><div class="fqa">Veriler şifreli saklanır; hesabını sildiğinde tüm site verisi, taramalar ve raporlar kalıcı olarak silinir. <b>Geri alınamaz</b>: silme anında uygulanır, bekleme ya da geri alma süresi yoktur.</div></details>
       </div>
 
        </div>
@@ -1474,7 +1474,7 @@ function renderOverview(){
         <div class="gtip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Sorgularını AI Görünürlük → <b>Sorgular</b> sekmesinden düzenle ve <b>marka-nötr</b> tut ("en iyi yapı market İstanbul"), sadece marka adınla değil; gerçek müşteri böyle sorar.</div>
         <p class="gp">• <b>Önce yüksek-niyet sorgular:</b> "fiyat / öneri / en iyi" içerenler satışa yakın; onlara öncelik ver.</p>
         <p class="gp">• <b>Wikidata + LinkedIn:</b> entity otoritesinin en hızlı kazanımı; sameAs ile bağla.</p>
-        <p class="gp">• <b>llms.txt'i güncel tut:</b> her Boost sonrası cache temizle; eski sürüm eşleşmezse uyarı çıkar.</p>
+        <p class="gp">• <b>llms.txt'i güncel tut:</b> her iyileştirme sonrası önbelleği temizle; eski sürüm eşleşmezse uyarı çıkar.</p>
         <p class="gp">• <b>Haftalık tara:</b> AI cevapları sık değişir; haftalık rapor e-postasıyla düşüşleri erken yakala.</p>
         <p class="gp" style="margin-bottom:0">• <b>Rakip açığını kapat:</b> rakibin alıntılandığı sorgularda eksik içeriği grounded taslakla üret.</p>
       </div>
@@ -2123,7 +2123,7 @@ function wireOverview(){
    * ⚠️⚠️ `sub` PARAMETRESİ 08-14'TE EKLENDİ, ÖLÇÜLMÜŞ DÖRT KURBAN VARDI.
    *    `ovSwitch` yalnız `data-screen` biliyordu, `data-sub` bilmiyordu; alt
    *    sekme hedefleyen kısayollar hep ekranın İLK sekmesine düşüyordu:
-   *      · "Boost geçmişini aç"   → İçerik/Boost yerine İçerik/Fırsatlar
+   *      · "İyileştirme geçmişini aç"   → İçerik/Boost yerine İçerik/Fırsatlar
    *      · "Vaka raporu →"        → aynı yere
    *      · "Before/After Sonucu"  → aynı yere
    *      · Rehber "SEO & Entity"  → SEO/Otorite yerine SEO/Teknik
@@ -2274,7 +2274,7 @@ function yuzdeYazi(v){ return (typeof v === 'number' && Number.isFinite(v)) ? '%
 
 /* ——— RAKİBİN AI SKORU: ÖLÇÜLDÜ MÜ, ÖLÇÜLECEK Mİ, HİÇ ÖLÇÜLMEYECEK Mİ ———
    KRİTİK: AYNI SINIFIN ALTINCISI (08-15 denetimi, ölçüldü). SEO paketinde rakip
-      atıf taraması HİÇ koşmuyor: işlemci kapısı competitorId taşıyan işi
+      anılma taraması HİÇ koşmuyor: işlemci kapısı competitorId taşıyan işi
       ATLANDI ile döndürüyor, Competitor satırı PENDING kalıyor ve sunucu
       rakipleri score:null ile gönderiyor. Panel bunu Number(c.score)||0 ile
       sıfıra çeviriyordu; sonuç, hiç yapılmamış bir ölçüme dayanarak ekranda
@@ -2812,7 +2812,7 @@ function kurulumIzleyicisiniIsle(root, byId, secenekler){
    birbirinin üstüne biniyor). */
 let _wireNesil = 0;
 /* ——— VERİ YOKKEN KART GİZLENMİYOR, SEBEBİNİ SÖYLÜYOR (08-16) ———
-   ⚠️⚠️ ÖNCE ÜÇÜ DE `display:none` OLUYORDU (trend grafiği, Doğrulanmış Lift,
+   ⚠️⚠️ ÖNCE ÜÇÜ DE `display:none` OLUYORDU (trend grafiği, Doğrulanmış Artış,
       Pazar Payı) ve sol kolon komple boşalıyordu. Sağ kolon uzun olduğu için
       ekranda kocaman bir delik kalıyordu; kullanıcı bunu "buranın altı neden
       boş" diye bildirdi. Ölçüm (Lagant Yapı): 3 tarama vardı ama üçü de aynı

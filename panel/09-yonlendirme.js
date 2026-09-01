@@ -160,7 +160,7 @@ async function runCrawl(tid){
     if (!bekleme) teknikNotu('Son deneme başarısız: '+(sunucuMetni || 'Tarama başarısız.'));
   }
 }
-// AI atıf taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
+// AI anılma taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
 // Sonuç worker'da üretilir → /dashboard/portfolio'da lastScanAt değişene kadar yokla, sonra paneli yenile.
 /* ——— TARAMA YOKLAMA NESLİ ———
    ⚠️⚠️ ÖLÇÜLMÜŞ YARIŞ (08-14): `runScan` içindeki `tick` (8 sn × 24) hiçbir

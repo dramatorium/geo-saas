@@ -104,10 +104,12 @@ test('⚠️⚠️ boost geçmişi ucu patlayınca "Henüz boost üretimi yok." 
   const blok = boostBlogu();
   assert.ok(!/catch \{\s*\}/.test(blok),
     'catch bloğu yine boş: uç arızası "hiç boost yapılmamış" diye sunuluyor.');
-  assert.match(blok, /Boost geçmişi alınamadı/,
+  assert.match(blok, /İyileştirme geçmişi alınamadı/,
     'hata dalında sebep yazılmıyor.');
-  const hataAt = blok.indexOf('Boost geçmişi alınamadı');
-  const bosAt = blok.indexOf('Henüz boost üretimi yok');
+  const hataAt = blok.indexOf('İyileştirme geçmişi alınamadı');
+  /* 09-01 sade dil gecisi: musteri metni 'Henüz iyileştirme üretilmedi' oldu
+     (kullanici karari: gorunur jargon kaldirildi). Kollanan davranis AYNI. */
+  const bosAt = blok.indexOf('Henüz iyileştirme üretilmedi');
   assert.ok(hataAt !== -1 && bosAt !== -1 && hataAt < bosAt,
     'hata dalı boş-durumdan sonra geliyor; sıralama değişirse boş-durum yine kazanır.');
   assert.match(blok.slice(hataAt, bosAt), /return;/,
@@ -122,8 +124,8 @@ test('⚠️ aynı ucun `#sigVerdict` kardeşi de veri yokluğunu uydurmuyor', (
   const bas = KOD.indexOf("const vEl = byId('sigVerdict')");
   assert.notEqual(bas, -1, 'sigVerdict bloğu bulunamadı');
   const blok = KOD.slice(bas, bas + 700);
-  const bosAt = blok.indexOf('Henüz boost yok');
+  const bosAt = blok.indexOf('Henüz iyileştirme yok');
   const catchAt = blok.indexOf('catch');
   assert.ok(bosAt !== -1 && catchAt !== -1 && bosAt < catchAt,
-    '"Henüz boost yok" catch dalına taşınmış: uç arızası veri yokluğu gibi görünür.');
+    '"Henüz iyileştirme yok" catch dalına taşınmış: uç arızası veri yokluğu gibi görünür.');
 });

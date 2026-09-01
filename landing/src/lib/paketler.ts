@@ -89,7 +89,7 @@ export const PAKETLER = [
        (`config/plans.js` → `competitorDiscovery`, FREE'de false). Ücretsiz
        kullanıcı rakibinin adresini kurulumda elle yazıyor; panel de tam
        bunu söylüyor, yani iki yüzey aynı cümleyi kuruyor. */
-    yok: ["Yapısal sinyal deploy yok", "Rakipleri sizin yerinize bulma yok"],
+    yok: ["Tanıtım kodlarını siteye yayınlama yok", "Rakipleri sizin yerinize bulma yok"],
   },
   {
     id: "seo-danismanlik",
@@ -124,7 +124,7 @@ export const PAKETLER = [
           geçmenin başlıca sebebi tam olarak bu (haftalık nöbet + trend).
        ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺5.000'lik farkın nedeni anlaşılmıyor.
           Fark büyüdükçe bu kural daha da geçerli. */
-    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Yapısal sinyal deploy yok"],
+    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Tanıtım kodlarını siteye yayınlama yok"],
   },
   {
     id: "yapay-zeka-danismanlik",
@@ -155,7 +155,7 @@ export const PAKETLER = [
     ozet: [
       "Haftalık otomatik AI taraması",
       "Ayda 30 AI görünürlük ölçümü",
-      "Yapısal sinyal deploy (schema · llms.txt)",
+      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
       "Öncesi ve sonrası",
       "25 rakip takibi",
     ],

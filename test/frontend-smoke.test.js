@@ -395,8 +395,12 @@ test('SoV kartı mevcut kıyaslamadan besleniyor ve YENİ TARAMA tetiklemiyor', 
      silindi; başlık da "Ses Payı" değil "Pazar Payı (SoV)" olmuştu. KURAL AYNI:
      SoV mevcut rakip kıyaslamasından türetilir, kendi başına tarama başlatmaz
      (aksi hâlde her ekran açılışı kota yakardı). */
-  assert.match(app, /Pazar Payı \(SoV\)/, 'SoV kartı kaybolmuş');
-  assert.match(app, /Share of Voice/, 'SoV kısaltması panelde açıklanmalı');
+  /* 09-01 sade dil gecisi (kullanici karari): kart adi "Pazar Payı (SoV)"
+     -> "Pazar Payı"; SoV kisaltmasi YALNIZ rehber sozlugunde duruyor ve orada
+     Turkce aciklaniyor ("Pazar Payı (SoV)" girdisi). Ingilizce acilim
+     ("Share of Voice") musteri metninden bilerek cikti: 7'den 70'e dil. */
+  assert.match(app, /Pazar Payı/, 'Pazar Payı kartı kaybolmuş');
+  assert.match(app, /<dt>Pazar Payı \(SoV\)<\/dt>/, 'SoV kısaltması rehber sözlüğünde açıklanmalı');
   assert.match(app, /function bindCompetitors\(/, 'SoV rakip kıyaslamasından beslenmiyor');
   assert.doesNotMatch(app, /sovPanel/, 'ölü SoV paneli geri gelmiş');
 });

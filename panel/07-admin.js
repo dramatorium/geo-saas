@@ -53,12 +53,12 @@ function setupIndirmeleriniYaz(card, channel, tenant){
   const items = registerInstallDownloads(channel, tenant, null);
   if (!items.length){ kap.innerHTML = ''; return; }
   if (panelOzellikAcik('injector') === false){
-    kap.innerHTML = '<div class="note2" style="margin-top:0">Bu kanalın dosyaları yapısal sinyal dağıtımı (injector) içeren paketlerde indirilebiliyor; '
+    kap.innerHTML = '<div class="note2" style="margin-top:0">Bu kanalın dosyaları site iyileştirmesi içeren paketlerde indirilebiliyor; '
       + 'bu pakette edge anahtarı üretilemediği için dosyalar çalışmaz. '
       + '<span class="seeall" data-screen="billing">Paketleri gör →</span></div>';
     return;
   }
-  kap.innerHTML = '<div class="tiny" style="color:var(--sub);margin-bottom:8px">Deploy edilecek dosyalar</div>'
+  kap.innerHTML = '<div class="tiny" style="color:var(--sub);margin-bottom:8px">Yayınlanacak dosyalar</div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
     + items.map(function(item){
       return '<button type="button" class="btn" data-install-download="'+esc(item.key)+'" style="border:1px solid var(--rule);background:var(--card);font-size:12.5px">'
@@ -87,7 +87,7 @@ function bindSetup(root, tenant){
   const wpNot = screen.querySelector('#setupWpNot');
   if (wpNot && panelOzellikAcik('injector') === false){
     wpNot.style.color = 'var(--warn)';
-    wpNot.textContent = 'Yapısal sinyal dağıtımı (injector) bu pakette yok; indirme sunucu tarafında reddedilir. Dağıtımı içeren bir pakete geçince açılır.';
+    wpNot.textContent = 'Site iyileştirmesi bu pakette yok; indirme sunucu tarafında reddedilir. İyileştirme içeren bir pakete geçince açılır.';
   }
   const stBadge = screen.querySelector('.greet-actions .badge');
   if (!tenant || !tenant.id){
@@ -103,7 +103,7 @@ function bindSetup(root, tenant){
     stBadge.style.cssText = canli
       ? 'background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 22%, transparent)'
       : (d.ton === 'no' ? 'background:var(--neg-soft);color:var(--neg)' : (d.ton === 'warn' ? 'background:var(--warn-soft);color:var(--warn)' : 'background:var(--inset);color:var(--sub)'));
-    stBadge.innerHTML = '<span class="pt"'+(canli?' style="background:var(--accent-bright)"':'')+'></span>Injector: '+esc(d.etiket);
+    stBadge.innerHTML = '<span class="pt"'+(canli?' style="background:var(--accent-bright)"':'')+'></span>Bağlantı: '+esc(d.etiket);
   }
   // bağlantı + edge anahtarı kartı (idempotent → en üste)
   const body = screen.querySelector('.screen-body');
@@ -111,7 +111,7 @@ function bindSetup(root, tenant){
     const card = document.createElement('div');
     card.className = 'card';
     card.id = 'setupConnCard';
-    card.innerHTML = '<div class="card-h"><div><div class="t">Bağlantı Bilgileri &amp; Edge Anahtarı</div><div class="s">Injector\'ın API ile konuşması için gerekli değerler</div></div></div>'
+    card.innerHTML = '<div class="card-h"><div><div class="t">Bağlantı Bilgileri</div><div class="s">Eklentinin panelle konuşabilmesi için gerekli değerler</div></div></div>'
       + '<div style="display:flex;flex-direction:column;gap:9px;font-size:13px;margin-bottom:14px">'
       + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><span style="color:var(--sub)">API adresi</span><code style="font-size:12px;background:var(--inset);padding:3px 8px;border-radius:6px">'+esc(location.origin)+'</code></div>'
       + '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><span style="color:var(--sub)">Tenant ID</span><code style="font-size:12px;background:var(--inset);padding:3px 8px;border-radius:6px">'+esc(tid)+'</code></div>'
@@ -123,7 +123,7 @@ function bindSetup(root, tenant){
     const t = c.querySelector('.t');
     if (t && t.textContent.indexOf('Canlı Doğrulama')>=0){
       c.querySelectorAll('.verify-row').forEach(function(r){ r.remove(); });
-      if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Injector kurulduktan sonra JSON-LD/llms.txt canlı doğrulaması ve AI-crawl kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>');
+      if (!c.querySelector('.setup-vnote')) c.insertAdjacentHTML('beforeend','<div class="note2 setup-vnote" style="margin-top:0">Site bağlantısı kurulunca JSON-LD/llms.txt canlı doğrulaması ve yapay zekâ ziyaret kayıtları burada görünür. Güncel ölçüm: Genel Bakış.</div>');
     }
   });
   // Yayın kanalı (chan-card) → "Kurulum Kodu" kartı per-kanal snippet. Kartlar
@@ -177,7 +177,7 @@ async function loadSetupKeys(root, tid, rawKey){
         yokluğunu "paketin yetmiyor" diye sunmak bu dosyanın yasak listesinde. */
   const uretimKapali = panelOzellikAcik('injector') === false;
   const formHtml = uretimKapali
-    ? '<div class="note2" style="margin-top:12px">Edge anahtarı üretmek yapısal sinyal dağıtımı (injector) içeren paketlerde açık; bu pakette sunucu reddediyor. '
+    ? '<div class="note2" style="margin-top:12px">Edge anahtarı üretmek site iyileştirmesi içeren paketlerde açık; bu pakette sunucu reddediyor. '
       + '<span class="seeall" data-screen="billing">Paketleri gör →</span></div>'
     : '<form id="setupKeyForm" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:flex-start">'
       /* ⚠️ Alan bir `.fld` kabına sarıldı: doğrulama hatası (`<p class="fhata">`)
@@ -272,17 +272,17 @@ function adminScreenHtml(){
     <section class="hero"><div class="greet">
       <div style="display:flex;align-items:center;gap:14px">
         <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
-        <div><h1>Yönetim</h1><div class="sub">Workspace · kullanıcı · plan · operasyon (ADMIN)</div></div>
+        <div><h1>Yönetim</h1><div class="sub">Hesap · kullanıcı · paket · operasyon (ADMIN)</div></div>
       </div>
       <!-- Arama alaninin etiketi YOKTU (ekran okuyucu "duzenleme alani" diyordu).
            Gorsel etiket bu hero satirina sigmiyor; aria-label dogru karsilik.
            UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
-      <div class="greet-actions"><form id="admSearch" style="display:flex;gap:8px" role="search"><input class="input" id="admSearchInput" name="q" aria-label="Workspace, kullanıcı veya tenant ara" placeholder="Workspace / kullanıcı / tenant ara" style="min-width:200px"><button class="btn btn-ink" type="submit">Ara</button></form></div>
+      <div class="greet-actions"><form id="admSearch" style="display:flex;gap:8px" role="search"><input class="input" id="admSearchInput" name="q" aria-label="Hesap, kullanıcı veya site ara" placeholder="Hesap / kullanıcı / site ara" style="min-width:200px"><button class="btn btn-ink" type="submit">Ara</button></form></div>
     </div></section>
     <div class="screen-body"><div class="vis-layout">
       <aside class="subnav">
         <button class="subnav-item active" data-sub="genel"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></span>Genel</button>
-        <button class="subnav-item" data-sub="workspace"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>Workspace &amp; Kullanıcı</button>
+        <button class="subnav-item" data-sub="workspace"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>Hesap ve Kullanıcı</button>
         <button class="subnav-item" data-sub="operasyon"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.3-2.5h-4l-.3 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6a7 7 0 0 0 .1-1z"/></svg></span>Operasyon</button>
         <button class="subnav-item" data-sub="guvenlik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Güvenlik</button>
       </aside>
@@ -294,9 +294,9 @@ function adminScreenHtml(){
         </div>
         <div class="vis-sub" data-sub="workspace" hidden>
           <div id="admDupWrap"></div>
-          <div class="card"><div class="card-h"><div><div class="t">Workspace'ler</div><div class="s">Plan değişikliği + white-label rapor markası</div></div></div><div id="admWs">${spinner('Yükleniyor…')}</div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Hesaplar</div><div class="s">Plan değişikliği + white-label rapor markası</div></div></div><div id="admWs">${spinner('Yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN silebilir</div></div></div><div id="admUsers"></div></div>
-          <div class="card"><div class="card-h"><div><div class="t">Tenant listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Site listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
         </div>
         <div class="vis-sub" data-sub="operasyon" hidden>
           <div class="card"><div class="card-h"><div><div class="t">Dead-letter kuyruğu (DLQ)</div><div class="s">Circuit breaker'ın park ettiği işler: replay veya sil</div></div></div><div id="admDlq">${spinner('DLQ yükleniyor…')}</div></div>
@@ -319,7 +319,7 @@ function adminScreenHtml(){
 }
 function admStatsHtml(s){
   s = s || {};
-  const items = [['Workspace', s.workspaces], ['Kullanıcı', s.users], ['Tenant', s.tenants], ['Hatalı job', s.failedJobs], ['Ödeme takibi', s.attentionPayments], ['Kullanım', s.listedUsageEvents]];
+  const items = [['Hesap', s.workspaces], ['Kullanıcı', s.users], ['Site', s.tenants], ['Hatalı job', s.failedJobs], ['Ödeme takibi', s.attentionPayments], ['Kullanım', s.listedUsageEvents]];
   /* ⚠️ EŞİK 118 DEĞİL 104 (08-30 ölçümü). Telefonda bu ızgaranın kabı 241 CSS
      px (390 device px / `.okp` zoom 1,2); iki sütun için 2×118+10 = 246px
      gerekiyor, yani BEŞ PİKSEL farkla `auto-fit` tek sütuna düşüyordu ve altı
@@ -342,19 +342,19 @@ function admHealthHtml(h){
 function admTechHtml(ti){
   ti = ti || {};
   const techs = Array.isArray(ti.techniques) ? ti.techniques : [];
-  if (!ti.analyzedRuns) return '<div class="note2" style="margin-top:0">Henüz ölçülmüş boost yok (deploy + 7g sonra etki). Yeterli önce/sonra verisi birikince hangi tekniğin görünürlüğü artırdığı burada çıkar.</div>';
+  if (!ti.analyzedRuns) return '<div class="note2" style="margin-top:0">Henüz ölçülmüş iyileştirme yok (yayın + 7 gün sonra etki). Yeterli önce/sonra verisi birikince hangi tekniğin görünürlüğü artırdığı burada çıkar.</div>';
   const vb = { helps:['Artırıyor','var(--pos)'], hurts:['Düşürüyor','var(--neg)'], neutral:['Nötr','var(--sub)'], insufficient:['Yetersiz','var(--sub)'] };
   const sign = function(n){ return n > 0 ? '+'+n : ''+n; };
   const top = ti.topTechnique;
-  return '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-bottom:10px"><span style="color:var(--sub)">'+esc(ti.analyzedRuns)+' ölçülmüş boost</span><span style="color:var(--sub)">Güven: '+esc(ti.confidence || '—')+'</span>'+(top ? '<span style="color:var(--pos)">En etkili: '+esc(top.label)+' ('+esc(sign(top.marginalLift))+' p)</span>' : '')+'</div>'
-    + '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Teknik</th><th style="padding:6px 8px">Etki</th><th style="padding:6px 8px;text-align:right">Marjinal lift</th><th style="padding:6px 0;text-align:right">Var / Yok</th></tr></thead><tbody>'
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-bottom:10px"><span style="color:var(--sub)">'+esc(ti.analyzedRuns)+' ölçülmüş iyileştirme</span><span style="color:var(--sub)">Güven: '+esc(ti.confidence || '—')+'</span>'+(top ? '<span style="color:var(--pos)">En etkili: '+esc(top.label)+' ('+esc(sign(top.marginalLift))+' p)</span>' : '')+'</div>'
+    + '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Teknik</th><th style="padding:6px 8px">Etki</th><th style="padding:6px 8px;text-align:right">Ek artış</th><th style="padding:6px 0;text-align:right">Var / Yok</th></tr></thead><tbody>'
     + techs.map(function(t){ const v = vb[t.verdict] || vb.insufficient; const lc = t.marginalLift > 0 ? 'var(--pos)' : t.marginalLift < 0 ? 'var(--neg)' : 'var(--sub)'; return '<tr style="border-top:1px solid var(--hair)"><td style="padding:6px 8px 6px 0">'+esc(t.label)+'</td><td style="padding:6px 8px"><span style="font-size:11px;color:'+v[1]+'">'+v[0]+'</span></td><td style="padding:6px 8px;text-align:right;color:'+lc+'">'+(t.marginalLift == null ? '—' : esc(sign(t.marginalLift))+' p')+'</td><td style="padding:6px 0;text-align:right;color:var(--sub)">'+esc(t.withCount)+' / '+esc(t.withoutCount)+'</td></tr>'; }).join('')
     + '</tbody></table></div>'+(ti.note ? '<div class="note2" style="margin-top:8px">'+esc(ti.note)+'</div>' : '');
 }
 // TUR-2: Workspace & Kullanıcı sekmesi yardımcıları (yeni tasarım).
 function admWsHtml(workspaces){
   workspaces = Array.isArray(workspaces) ? workspaces : [];
-  if (!workspaces.length) return '<div class="note2" style="margin-top:0">Workspace yok.</div>';
+  if (!workspaces.length) return '<div class="note2" style="margin-top:0">Hesap yok.</div>';
   const inp = 'background:var(--inset);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;font-size:12px;color:var(--ink)';
   const btn = 'border:1px solid var(--rule);background:var(--card);color:var(--ink);font-size:12px';
   return '<div style="display:flex;flex-direction:column;gap:12px">'
@@ -371,12 +371,12 @@ function admWsHtml(workspaces){
         + '<div style="text-align:right;flex-shrink:0"><div style="font-size:17px;font-weight:700">'+esc(planAdi(ws.plan))+'</div><div class="tiny" style="color:var(--accent)">'+esc(c.usageEvents||0)+' kullanım</div></div></div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px">'
         + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.users||0)+' kullanıcı</div>'
-        + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.tenants||0)+' tenant</div>'
+        + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.tenants||0)+' site</div>'
         + '<div style="background:var(--inset);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--sub)">'+esc(c.payments||0)+' ödeme</div></div>'
         /* ⚠️ Üç alanın da etiketi yoktu; yalnız placeholder vardı ve placeholder
            ETİKET DEĞİLDİR (yazmaya başlayınca kayboluyor, ekran okuyucu her
            tarayıcıda okumuyor). Görsel düzen bozulmadan `aria-label` verildi. */
-        + '<form data-admin-plan-form data-workspace-id="'+esc(ws.id)+'" style="display:flex;gap:8px;margin-top:12px"><select name="plan" aria-label="Workspace planı" style="'+inp+'">'+opts+'</select><button class="btn" type="submit" style="'+btn+'">Planı güncelle</button></form>'
+        + '<form data-admin-plan-form data-workspace-id="'+esc(ws.id)+'" style="display:flex;gap:8px;margin-top:12px"><select name="plan" aria-label="Hesap paketi" style="'+inp+'">'+opts+'</select><button class="btn" type="submit" style="'+btn+'">Planı güncelle</button></form>'
         + '<form data-admin-brand-form data-workspace-id="'+esc(ws.id)+'" style="display:grid;gap:8px;margin-top:8px"><div class="tiny" style="color:var(--sub)">White-label rapor markası: paylaşılabilir raporda görünür</div>'
         + '<input name="brandName" aria-label="White-label marka adı" value="'+esc(ws.brandName||'')+'" maxlength="80" placeholder="Marka adı (boş = Okami)" style="'+inp+'">'
         + '<input name="brandLogoUrl" aria-label="White-label logo adresi" value="'+esc(ws.brandLogoUrl||'')+'" maxlength="500" placeholder="Logo URL (https://...)" style="'+inp+'">'
@@ -386,7 +386,7 @@ function admWsHtml(workspaces){
 function admUsersHtml(users, selfId){
   users = Array.isArray(users) ? users : [];
   if (!users.length) return '<div class="note2" style="margin-top:0">Kullanıcı yok.</div>';
-  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Kullanıcı</th><th style="padding:6px 8px">Rol</th><th style="padding:6px 8px">Workspace</th><th style="padding:6px 8px">Doğrulama</th><th style="padding:6px 0;text-align:right">İşlem</th></tr></thead><tbody>'
+  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Kullanıcı</th><th style="padding:6px 8px">Rol</th><th style="padding:6px 8px">Hesap</th><th style="padding:6px 8px">Doğrulama</th><th style="padding:6px 0;text-align:right">İşlem</th></tr></thead><tbody>'
     + users.map(function(u){
       const roleC = u.role==='ADMIN' ? 'var(--warn)' : 'var(--accent)';
       const action = u.id===selfId ? '<span class="tiny" style="color:var(--sub)">siz</span>' : '<button data-user-delete="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card)">Sil</button>';
@@ -399,8 +399,8 @@ function admUsersHtml(users, selfId){
 }
 function admTenantsHtml(tenants){
   tenants = Array.isArray(tenants) ? tenants : [];
-  if (!tenants.length) return '<div class="note2" style="margin-top:0">Tenant yok.</div>';
-  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Tenant</th><th style="padding:6px 8px">Workspace</th><th style="padding:6px 8px">Sektör</th><th style="padding:6px 8px">Skor</th><th style="padding:6px 0">Durum</th></tr></thead><tbody>'
+  if (!tenants.length) return '<div class="note2" style="margin-top:0">Site yok.</div>';
+  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Site</th><th style="padding:6px 8px">Hesap</th><th style="padding:6px 8px">Sektör</th><th style="padding:6px 8px">Skor</th><th style="padding:6px 0">Durum</th></tr></thead><tbody>'
     + tenants.map(function(t){
       const sektor = esc(t.sector || t.businessType || '—') + (t.city ? ' · '+esc(t.city) : '');
       const skor = t.latestMetric ? (pct(t.latestMetric.score)+' · '+dateShortTR(t.latestMetric.scannedAt)) : '—';
@@ -415,9 +415,9 @@ function admTenantsHtml(tenants){
 function admDupHtml(groups){
   groups = Array.isArray(groups) ? groups : [];
   if (!groups.length) return '';
-  return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Cross-workspace duplicate site</div><div class="s">Aynı site birden fazla workspace\'te onboard; metrik/sonuç parçalanır</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
+  return '<div class="card"><div class="card-h"><div><div class="t">⚠️ Aynı site birden fazla hesapta</div><div class="s">Aynı site birden fazla hesaba eklenmiş; ölçümler bölünür</div></div></div><div style="display:flex;flex-direction:column;gap:8px">'
     + groups.map(function(g){
-      return '<div style="border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-weight:600;color:var(--warn)">'+esc(g.host)+'</div><div class="tiny" style="color:var(--warn);flex-shrink:0">'+esc(g.count)+' tenant · '+esc(g.workspaceCount)+' workspace</div></div><div style="margin-top:6px;display:flex;flex-direction:column;gap:3px">'
+      return '<div style="border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-weight:600;color:var(--warn)">'+esc(g.host)+'</div><div class="tiny" style="color:var(--warn);flex-shrink:0">'+esc(g.count)+' site · '+esc(g.workspaceCount)+' hesap</div></div><div style="margin-top:6px;display:flex;flex-direction:column;gap:3px">'
         + (Array.isArray(g.tenants)?g.tenants:[]).map(function(t){ return '<div class="tiny" style="color:var(--sub);display:flex;align-items:center;gap:8px"><a href="/tenant/'+esc(t.id)+'" style="color:var(--accent)">'+esc(t.name||t.id)+'</a><span style="color:var(--sub);font-family:monospace">ws: '+esc(t.workspaceId||'∅')+'</span><button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(t.name||t.id)+'" style="font-size:10px;color:var(--neg);border:1px solid var(--rule);background:var(--card);padding:1px 6px;margin-left:auto">Sil</button></div>'; }).join('')
         + '</div></div>';
     }).join('') + '</div></div>';
@@ -1263,8 +1263,8 @@ async function bindBilling(root, status, statusHatasi){
           : '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">İçerik taslağı</span><b>bu pakette kapalı</b></div>')
         + (boost
           ? (Number(boost.limit) > 0
-            ? satir('Yapısal sinyal üretimi (ay)', boost, boostBirim)
-              + '<div class="note2" style="margin:-6px 0 14px">Bir koşu JSON-LD, llms.txt ve meta etiketlerini birlikte yeniler; Boost geçmişinde tek satır olarak görünür.</div>'
+            ? satir('Site iyileştirmesi üretimi (ay)', boost, boostBirim)
+              + '<div class="note2" style="margin:-6px 0 14px">Bir koşu JSON-LD, llms.txt ve meta etiketlerini birlikte yeniler; İyileştirme geçmişinde tek satır olarak görünür.</div>'
             : '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">Yapısal sinyal üretimi</span><b>bu pakette kapalı</b></div>')
           : '')
         + (sikligi ? '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">Otomatik tarama</span><b>' + esc(String(sikligi).toLocaleLowerCase('tr')) + '</b></div>' : '')
@@ -1311,7 +1311,7 @@ async function bindBilling(root, status, statusHatasi){
        "haftalık". Panelde başka yerlerde de bu kural var, bozma. */
     if (L.taramaSikligi) out.push(String(L.taramaSikligi).toLocaleLowerCase('tr') + ' otomatik tarama');
     if (L.competitorsPerSite) out.push(L.competitorsPerSite + ' rakip/site');
-    if (L.injector) out.push('Injector (JSON-LD + llms.txt)');
+    if (L.injector) out.push('Otomatik ekleme (JSON-LD + llms.txt)');
     return out;
   };
   const planKap = screen.querySelector('#planList');

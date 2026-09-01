@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
    ⚠️⚠️ İÇERİK ESKİ SAYFADAN BİREBİR TAŞINDI, YENİDEN YAZILMADI.
       Kaynak: `public/app.js` → `renderGuide()` (~satır 1792). Metinler ürünün
-      gerçek davranışını anlatıyor (Injector kurulumu, tarama akışı, plan
+      gerçek davranışını anlatıyor (site bağlantısı kurulumu, tarama akışı, plan
       sınırları); "tasarım tazeleme" turunda cümle uydurmak dokümanı yalancı
       yapardı. Değişen YALNIZ kabuk ve tipografi.
 
@@ -154,12 +154,12 @@ export default function Rehber() {
               Panelden &ldquo;Yeni site ekle&rdquo; ile işletmenizin web sitesini girin; ücretli
               planlarda rakipler de otomatik analiz edilir.
             </Adim>
-            <Adim n={2} baslik="Injector'ı kurun">
-              WordPress eklentisini (veya Cloudflare) kurup edge anahtarınızı girin; sitenize AI
-              motorlarının okuduğu yapılandırılmış sinyaller (JSON-LD + llms.txt) eklenir.
+            <Adim n={2} baslik="Site bağlantısını kurun">
+              WordPress eklentisini (veya Cloudflare) kurup panelin verdiği Edge anahtarını girin; sitenize yapay zekâ
+              motorlarının okuduğu tanıtım kodları (JSON-LD + llms.txt) eklenir.
             </Adim>
             <Adim n={3} baslik="İlk taramayı başlatın">
-              &ldquo;Atıf taraması başlat&rdquo; ile işletmenizin AI cevaplarındaki güncel
+              &ldquo;Anılma taraması başlat&rdquo; ile işletmenizin AI cevaplarındaki güncel
               görünürlüğünü ölçün; bu sizin <V>taban (baseline)</V> skorunuzdur.
             </Adim>
           </div>
@@ -168,7 +168,7 @@ export default function Rehber() {
         <Bolum baslik="Panodaki rakamlar ne demek?">
           <div className="mt-1 flex flex-col gap-4">
             <Terim ad="AI görünürlük %">
-              Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma/atıf oranı.
+              Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma oranı.
               Yüksek = iyi.
             </Terim>
             <Terim ad="Rakip farkı">
@@ -214,9 +214,9 @@ export default function Rehber() {
           </p>
         </Bolum>
 
-        <Bolum baslik="Injector kurulumu">
+        <Bolum baslik="Site bağlantısı kurulumu">
           <p>
-            Injector, AI botlarının (JavaScript çalıştırmadan bile) gördüğü sinyalleri sitenize{" "}
+            Site bağlantısı, yapay zekâ botlarının (JavaScript çalıştırmadan bile) gördüğü tanıtım kodlarını sitenize{" "}
             <V>sunucu tarafında</V> ekler:
           </p>
           <div className="mt-1 flex flex-col gap-4">
@@ -228,7 +228,7 @@ export default function Rehber() {
               ve JSON-LD&rsquo;nin canlı çalıştığını yeşil/sarı/kırmızı gösterir.
             </Terim>
             <Terim ad="Cloudflare">
-              Hazır Worker dosyası ve ayarlarla aynı sinyaller sunulur.
+              Hazır Cloudflare dosyası ve ayarlarla aynı kodlar sunulur.
             </Terim>
           </div>
           <p className="text-t3 mt-2 text-sm">
@@ -253,7 +253,7 @@ export default function Rehber() {
               özetler.
             </Terim>
             <Terim ad="Verilerim güvende mi?">
-              Injector sitenizi asla bozmaz (API erişilemezse zarifçe devre dışı kalır) ve yalnızca
+              Bağlantı sitenizi asla bozmaz (panele erişilemezse kendini devre dışı bırakır) ve yalnızca
               sizin yapılandırdığınız sinyalleri yayınlar.
             </Terim>
           </div>

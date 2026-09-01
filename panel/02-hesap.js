@@ -490,8 +490,8 @@ async function renderAcceptInvite() {
   forceLightSurface();
   const token = routeParams().get('token') || '';
   view().innerHTML = `<div class="max-w-md mx-auto mt-16 glass rounded-2xl p-6">
-    <h1 class="h1">Workspace davetini kabul et</h1>
-    <p class="text-sm text-gray-400 mt-2">${token ? 'Hesabınızı oluşturun; bu workspace ekibine katılacaksınız.' : 'Davet bağlantısı eksik veya hatalı.'}</p>
+    <h1 class="h1">Ekip davetini kabul et</h1>
+    <p class="text-sm text-gray-400 mt-2">${token ? 'Hesabınızı oluşturun; bu ekibe katılacaksınız.' : 'Davet bağlantısı eksik veya hatalı.'}</p>
     ${token ? `<form id="acceptInviteForm" class="space-y-3 mt-4">
       <input name="email" type="email" required placeholder="E-posta" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
       <input name="password" type="password" required minlength="8" placeholder="Parola (en az 8 karakter)" class="w-full bg-black/30 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 outline-none">
@@ -506,7 +506,7 @@ async function renderAcceptInvite() {
     try {
       const r = await api('/api/auth/accept-invite', { method: 'POST', auth: false, body: { token, email: fd.get('email'), password: fd.get('password') } });
       store.token = r.token; store.refreshToken = r.refreshToken; store.role = r.role;
-      toast('Workspace\'e katıldınız.', 'ok');
+      toast('Ekibe katıldınız.', 'ok');
       navigate('/dashboard', { replace: true });
     } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Katıl'; }
   };
@@ -1069,11 +1069,11 @@ function renderGuide() {
 
     card('🚀 3 adımda başlangıç',
       step(1, 'Site ekleyin', 'Panelden “Yeni site ekle” ile işletmenizin web sitesini girin; ücretli planlarda rakipler de otomatik analiz edilir.')
-      + step(2, "Injector'ı kurun", 'WordPress eklentisini (veya Cloudflare) kurup edge anahtarınızı girin; sitenize AI motorlarının okuduğu yapılandırılmış sinyaller (JSON-LD + llms.txt) eklenir.')
-      + step(3, 'İlk taramayı başlatın', '“Atıf taraması başlat” ile işletmenizin AI cevaplarındaki güncel görünürlüğünü ölçün; bu sizin <b>taban (baseline)</b> skorunuzdur.')),
+      + step(2, "Site bağlantısını kurun", 'WordPress eklentisini (veya Cloudflare) kurup edge anahtarınızı girin; sitenize AI motorlarının okuduğu yapılandırılmış sinyaller (JSON-LD + llms.txt) eklenir.')
+      + step(3, 'İlk taramayı başlatın', '“Anılma taraması başlat” ile işletmenizin AI cevaplarındaki güncel görünürlüğünü ölçün; bu sizin <b>taban (baseline)</b> skorunuzdur.')),
 
     card('📊 Panodaki rakamlar ne demek?',
-      `<p><b>AI görünürlük %</b>: Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma/atıf oranı. Yüksek = iyi.</p>
+      `<p><b>AI görünürlük %</b>: Markanızın, test edilen müşteri sorularına verilen AI cevaplarında anılma oranı. Yüksek = iyi.</p>
        <p><b>Rakip farkı</b>: Sizin görünürlüğünüz ile rakip ortalaması arasındaki fark. Pozitif (+) = öndesiniz.</p>
        <p><b>İçerik örtüşmesi</b>: Rakiplerle anlamsal benzerlik; düşük olması içerik <i>boşluğu</i> (fırsat) demektir.</p>
        <p><b>📈 Önce / Sonra paneli</b>: Kurulumdan önceki taban skorunuzla sonraki skorunuzu, kazanılan ve hâlâ kaybedilen sorgularla birlikte gösterir. <b>Ticari değerin ölçümü budur.</b></p>
@@ -1087,8 +1087,8 @@ function renderGuide() {
       + step(4, 'Tekrar tarayın', 'Aynı sorgu setiyle yeniden ölçün; artışı Önce/Sonra panelinde görün.')
       + `<p class="text-gray-400">Bu döngüyü tekrarladıkça görünürlüğünüz birikerek artar.</p>`),
 
-    card('🔌 Injector kurulumu',
-      `<p>Injector, AI botlarının (JavaScript çalıştırmadan bile) gördüğü sinyalleri sitenize <b>sunucu tarafında</b> ekler:</p>
+    card('🔌 Site bağlantısı kurulumu',
+      `<p>Bu bağlantı, yapay zekâ botlarının (JavaScript çalıştırmadan bile) gördüğü tanıtım kodlarını sitenize <b>sunucu tarafında</b> ekler:</p>
        <p>• <b>WordPress:</b> Site detayındaki <b>Kurulum</b> sekmesinden eklenti .zip'ini indirin, kurun, panelin verdiği API adresi / Tenant ID / Edge anahtarını girin. Ardından eklentideki <b>“Kurulum Doğrulama”</b> paneli API, anahtar, /llms.txt ve JSON-LD'nin canlı çalıştığını yeşil/sarı/kırmızı gösterir.</p>
        <p>• <b>Cloudflare:</b> Hazır Worker dosyası ve ayarlarla aynı sinyaller sunulur.</p>
        <p>Kurulum değerlerinizi her zaman site detayındaki <b>Kurulum</b> sekmesinde bulursunuz.</p>`),
@@ -1097,7 +1097,7 @@ function renderGuide() {
       `<p><b>Ne kadar sürede sonuç görürüm?</b> İçerik adımlarını uyguladıktan sonra genelde birkaç tarama içinde (1–2 hafta) görünürlükte hareket başlar; AI motorları içeriği zamanla işler.</p>
        <p><b>AI botları sitemi görüyor mu?</b> Bazı siteler farkında olmadan AI tarayıcılarını (GPTBot, ClaudeBot, Google-Extended) <code>robots.txt</code> ile engeller. <code>siteniz.com/robots.txt</code> dosyanızda bu botlar için engel olmadığından emin olun.</p>
        <p><b>llms.txt nedir?</b> Sitenizin AI'a yönelik sade bir “künye” dosyasıdır (<code>siteniz.com/llms.txt</code>); işletmenizi yapay zekânın kolay anlayacağı biçimde özetler.</p>
-       <p><b>Verilerim güvende mi?</b> Injector sitenizi asla bozmaz (API erişilemezse zarifçe devre dışı kalır) ve yalnızca sizin yapılandırdığınız sinyalleri yayınlar.</p>`),
+       <p><b>Verilerim güvende mi?</b> Bağlantı sitenizi asla bozmaz (panele erişilemezse kendini devre dışı bırakır) ve yalnızca sizin yapılandırdığınız sinyalleri yayınlar.</p>`),
   ].join('');
 
   view().innerHTML = `
@@ -1209,7 +1209,7 @@ function renderBillingResult(statusRaw) {
 
 const DLQ_ORIGIN_LABEL = {
   'onboarding-queue': 'Site ekleme',
-  'citation-scanner-queue': 'Atıf taraması',
+  'citation-scanner-queue': 'Anılma taraması',
   'asset-generation-queue': 'Varlık üretimi',
   'comparison-queue': 'Rakip karşılaştırma',
 };
@@ -1224,9 +1224,9 @@ function operationLabel(operation) {
         ikincisi zaten vardı ve bu listede unutulmuştu. */
   const labels = {
     ONBOARDING: 'Site ekleme',
-    MANUAL_SCAN: 'Manuel atıf taraması',
-    SCHEDULED_SCAN: 'Zamanlanmış atıf taraması',
-    CITATION_SCAN: 'Atıf taraması',
+    MANUAL_SCAN: 'Manuel anılma taraması',
+    SCHEDULED_SCAN: 'Zamanlanmış anılma taraması',
+    CITATION_SCAN: 'Anılma taraması',
     COMPARISON: 'Rakip karşılaştırma',
     ASSET_GEN: 'Varlık üretimi',
     SEO_CRAWL: 'Teknik SEO taraması',
@@ -1239,12 +1239,12 @@ function operationLabel(operation) {
    sabiti ekrana basıyor: bu dosyada aynı sınıf Boost durum rozetinde bir kez
    yaşandı (`GENERATED` çevrilmeden çıkıyordu).
    ⚠️ `SEO_CRAWL` 08-14'te eklendi: "SEO Paketi" paketinde haftalık nöbet
-      atıf taraması yerine teknik SEO taraması kuyruğa alıyor. Bu satır olmadan
+      anılma taraması yerine teknik SEO taraması kuyruğa alıyor. Bu satır olmadan
       o paketin müşterisi "Son işlemler" listesinde HER HAFTA `SEO_CRAWL`
       görürdü, yani panelin İngilizce sistem sabiti bastığı tek yer olurdu. */
 const JOB_TYPE_LABEL = {
   ONBOARDING: 'Site ekleme',
-  CITATION_SCAN: 'Atıf taraması',
+  CITATION_SCAN: 'Anılma taraması',
   ASSET_GEN: 'Varlık üretimi',
   COMPARISON: 'Rakip karşılaştırma',
   SEO_CRAWL: 'Teknik SEO taraması',

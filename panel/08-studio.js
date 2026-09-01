@@ -211,7 +211,7 @@ function studioSayacRozeti(uzunluk, min, max) {
 
 /** Revision durumu rozeti. Kaynak (AI mi insan mi) AYRI gosteriliyor. */
 function studioRevisionRozeti(revision) {
-  if (!revision) return '<span class="tiny">Revision yok</span>';
+  if (!revision) return '<span class="tiny">Sürüm yok</span>';
   const durum = {
     DRAFT: ['Taslak', 'badge no'],
     REVIEW_REQUIRED: ['İncelemede', 'badge wr'],
@@ -687,7 +687,7 @@ function studioDetayCiz(tid, detay) {
       <div id="st-diff" class="hidden"></div>
 
       <div class="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-        <button id="st-kaydet" class="btn btn-ink">Revision oluştur</button>
+        <button id="st-kaydet" class="btn btn-ink">Sürüm oluştur</button>
         <button id="st-analiz" class="btn btn-ghost-d">Yeniden analiz et</button>
         <span id="st-kirli" class="text-[10px] text-amber-300 hidden">Kaydedilmemiş değişiklik var</span>
       </div>
@@ -799,7 +799,7 @@ function studioSchemaFormu(live, öneri) {
         <textarea id="st-schema" rows="12" spellcheck="false" class="mt-1 field st-mono">${esc(mevcut)}</textarea>
       </label>
       <div id="st-schema-sonuc" class="text-xs"></div>
-      <div class="tiny">Geçersiz schema ile revision ONAYLANAMAZ. Boş bırakabilirsiniz.</div>
+      <div class="tiny">Geçersiz tanıtım kodu ile sürüm ONAYLANAMAZ. Boş bırakabilirsiniz.</div>
     </div>`;
 }
 
@@ -919,7 +919,7 @@ function studioOlaylariBagla(tid, documentId) {
     btn.addEventListener('click', async () => {
       const tip = btn.getAttribute('data-st-schema');
       const alan = document.getElementById('st-schema');
-      if (alan.value.trim() && !confirm('Mevcut schema degistirilsin mi?')) return;
+      if (alan.value.trim() && !confirm('Mevcut tanıtım kodu değiştirilsin mi?')) return;
       try {
         const { template } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/schema/template/${encodeURIComponent(tip)}`);
         alan.value = JSON.stringify(template, null, 2);
@@ -976,7 +976,7 @@ async function studioSchemaDogrula(tid) {
   let govde;
   try { govde = JSON.parse(ham); }
   catch {
-    kutu.innerHTML = '<span class="text-red-300">Geçerli JSON değil. Bu haliyle revision ONAYLANAMAZ.</span>';
+    kutu.innerHTML = '<span class="text-red-300">Geçerli JSON değil. Bu hâliyle sürüm ONAYLANAMAZ.</span>';
     return;
   }
 
@@ -994,7 +994,7 @@ async function studioSchemaDogrula(tid) {
       </div>
       ${engelleyen.map((i) => `<div class="text-red-300">${esc(i.message)}</div>`).join('')}
       ${uyarilar.map((i) => `<div class="text-amber-300">${esc(i.message)}</div>`).join('')}
-      ${!sonuc.valid ? '<div class="text-gray-500 mt-1">Geçersiz schema ile revision onaylanamaz.</div>' : ''}`;
+      ${!sonuc.valid ? '<div class="text-gray-500 mt-1">Geçersiz tanıtım kodu (JSON-LD) ile sürüm onaylanamaz.</div>' : ''}`;
   } catch (err) {
     kutu.innerHTML = `<span class="text-gray-400">Dogrulanamadi: ${esc(err.message || '')}</span>`;
   }
@@ -1026,13 +1026,13 @@ async function studioRevisionOlustur(tid, documentId) {
     studioKirliGoster();
     studioDogrulamaGoster(validation);
     if (validation?.passed) {
-      toast('Revision oluşturuldu ve doğrulamayı geçti.', 'ok');
+      toast('Sürüm oluşturuldu ve doğrulamayı geçti.', 'ok');
       studioIncelemeAkisi(tid, revision.id);
     } else {
-      toast('Revision oluşturuldu ama doğrulamayı GEÇEMEDİ.', 'info');
+      toast('Sürüm oluşturuldu ama doğrulamayı GEÇEMEDİ.', 'info');
     }
   } catch (err) {
-    toast(err.message || 'Revision oluşturulamadı.', 'error');
+    toast(err.message || 'Sürüm oluşturulamadı.', 'error');
   }
 }
 
@@ -1106,13 +1106,13 @@ async function studioIncelemeAkisi(tid, revisionId) {
     document.getElementById('st-incele')?.addEventListener('click', async () => {
       try {
         await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/submit`, { method: 'POST' });
-        toast('Revision incelemeye gonderildi.', 'ok');
+        toast('Sürüm incelemeye gönderildi.', 'ok');
       } catch (err) { toast(err.message || 'Gonderilemedi.', 'error'); }
     });
     document.getElementById('st-onayla')?.addEventListener('click', async () => {
       try {
         await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/approve`, { method: 'POST' });
-        toast('Revision onaylandı. Dağıtım için hedef seçin.', 'ok');
+        toast('Sürüm onaylandı. Yayın için hedef seçin.', 'ok');
         studioDokumanAc(tid, studioDurum.documentId);
       } catch (err) { toast(err.message || 'Onaylanamadı.', 'error'); }
     });
@@ -1269,8 +1269,8 @@ async function studioAiUret(tid, documentId, task) {
 
   if (kap) {
     kap.innerHTML = `<div class="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-gray-400">
-      Uretimin sonucunu bu sure icinde göremedik. Is hala kuyrukta olabilir; sayfayi
-      birazdan yenileyip revision listesine bakın.
+      Üretimin sonucunu bu süre içinde göremedik. İş hâlâ kuyrukta olabilir; sayfayı
+      birazdan yenileyip sürüm listesine bakın.
     </div>`;
   }
 }
@@ -1278,7 +1278,7 @@ async function studioAiUret(tid, documentId, task) {
 async function studioOnizle(tid) {
   const revisionId = studioDurum.sonRevision?.id;
   const targetId = document.getElementById('st-hedef')?.value;
-  if (!revisionId) { toast('Önce bir revision oluşturun.', 'info'); return; }
+  if (!revisionId) { toast('Önce bir sürüm oluşturun.', 'info'); return; }
   if (!targetId) { toast('Dağıtım hedefi seçin.', 'info'); return; }
   try {
     const { preview } = await api(`/api/v1/studio/${encodeURIComponent(tid)}/revisions/${encodeURIComponent(revisionId)}/preview`,
@@ -1293,7 +1293,7 @@ async function studioOnizle(tid) {
 async function studioTeslimEt(tid) {
   const revisionId = studioDurum.sonRevision?.id;
   const targetId = document.getElementById('st-hedef')?.value;
-  if (!revisionId) { toast('Önce bir revision oluşturun.', 'info'); return; }
+  if (!revisionId) { toast('Önce bir sürüm oluşturun.', 'info'); return; }
   if (!targetId) { toast('Dağıtım hedefi seçin.', 'info'); return; }
 
   try {

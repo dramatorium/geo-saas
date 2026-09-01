@@ -129,7 +129,7 @@ export function ScanChat() {
                     motorlar seni bu sorguya bağlayamıyor. 3 yapısal varlık hazır.
                   </p>
                   <Button href="#iletisim" className="mt-4" size="md">
-                    Sitene deploy et
+                    Sitene yayınla
                   </Button>
                 </div>
               </motion.div>

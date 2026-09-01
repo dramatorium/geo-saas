@@ -367,7 +367,7 @@ function wizardStepContent() {
   const stage = ilkTaramaStatus === 'COMPLETED' ? 3
     : (ilkTaramaStatus === 'ACTIVE' ? 2
       : (onbStatus === 'COMPLETED' ? 1 : 0));
-  const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında atıf aranıyor', 'Görünürlük skoru hesaplanıyor'];
+  const stages = ['Site içeriği taranıyor', 'Türkçe sorgular üretiliyor', 'AI motorlarında anılma aranıyor', 'Görünürlük skoru hesaplanıyor'];
   return `<div class="scan">
     <div class="halka"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--hair)" stroke-width="9"/><circle cx="48" cy="48" r="42" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="${(264 * (1 - (stage + 1) / 4)).toFixed(0)}" style="transition:stroke-dashoffset .4s linear"/></svg><div class="rv"><span class="spin"></span></div></div>
     <h1>Görünürlüğün ölçülüyor…</h1>
