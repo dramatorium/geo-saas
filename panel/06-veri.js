@@ -1650,7 +1650,7 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
       trf.innerHTML = '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">AI trafik ve tarayıcı verileri alınamadı.<br>'
         + '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;margin-top:10px;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button></div></div>';
     } else {
-      trf.innerHTML = emptyVis('Henüz AI tarayıcı/ziyaret verisi yok. Injector (WP/Cloudflare) kuruluysa AI motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
+      trf.innerHTML = emptyVis('Henüz yapay zekâ ziyaret verisi yok. Site bağlantısı (WordPress/Cloudflare) kuruluysa yapay zekâ motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
     }
     /* Kısmi arıza: bir uç geldi diğeri gelmedi. Ekranda gerçek veri var ama
        eksik; sessiz kalmak "hepsi bu kadar" demek olurdu. */
@@ -2555,7 +2555,7 @@ function icerikBlokNotunuYaz(kap, blok){
   const yukseltilebilir = planKarari && blok.limit === 'boostRuns';
   const alt = planKarari
     ? (yukseltilebilir
-      ? 'Boost üretimi olan bir pakete geçince ilk nöbette işlenecek. <span class="seeall" data-screen="billing">Paketleri gör →</span>'
+      ? 'İyileştirme üretimi olan bir pakete geçince ilk otomatik turda işlenecek. <span class="seeall" data-screen="billing">Paketleri gör →</span>'
       : 'Plan kapsamı genişleyince ilk nöbette işlenecek.')
     : '';
   /* ⚠️ RENK TOKENI SEÇİMİ ÖLÇÜLDÜ: gövde `--sub`, zemin `--card`. Açık temada

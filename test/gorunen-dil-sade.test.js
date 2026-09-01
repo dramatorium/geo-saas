@@ -55,7 +55,12 @@ function panelGorunur(kod) {
     parcalar.push(m[1]);
   }
   for (const m of kod.matchAll(/(?:placeholder|title|aria-label)="([^"]{3,200})"/g)) parcalar.push(m[1]);
-  for (const m of kod.matchAll(/(?:toast|confirm)\(\s*'((?:[^'\\]|\\.){3,300})'/g)) parcalar.push(m[1]);
+  /* ⚠️ `emptyVis(` LİSTEDE, VE SEBEBİ ÖLÇÜLDÜ: boş-durum metinleri bu
+     yardımcıyla basılıyor ve ilk yazımda taranmıyordu; iki jargon kaçağı
+     ("Injector (WP/Cloudflare)...", "Boost üretimi olan bir pakete...")
+     CANLI bundle'da yakalandı, testte değil. Mesaj taşıyan yeni bir yardımcı
+     eklenirse buraya da eklenmeli. */
+  for (const m of kod.matchAll(/(?:toast|confirm|emptyVis)\(\s*'((?:[^'\\]|\\.){3,300})'/g)) parcalar.push(m[1]);
   return parcalar;
 }
 
