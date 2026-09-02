@@ -340,6 +340,70 @@
      sonra `grant` ile geçersizleştiriyor, yani kayıp yok. */
   window.fbq('consent', 'revoke');
 
+  /* ——— REKLAM TIKLAMA KİMLİĞİ (`fbclid`) ———
+     ⚠️⚠️ NEDEN VAR: ÖLÇÜLEBİLİR VE SESSİZ BİR ATIF KAYBI.
+        Meta reklamına tıklayan ziyaretçi adrese `?fbclid=...` ile geliyor ve
+        piksel normalde o kimlikten `_fbc` çerezini yazıyor. Ama rıza gelene
+        kadar piksel HİÇBİR ŞEY yazmıyor (`consent revoke`, Meta'da çerezsiz
+        ara kip yok). Ziyaretçi bandı cevaplamadan başka bir sayfaya geçip
+        rızayı ORADA verirse adres artık `fbclid` taşımıyor: piksel `_fbc`yi
+        kuramıyor ve tıklama kimliği KALICI OLARAK kayboluyor.
+        Bedeli: `_fbc` reklam atfının en güçlü sinyali ve kaybı iki kanalı
+        birden vuruyor (sunucu tarafı da çerezi istekten okuyor). Üstelik
+        kayıp görünmüyor; dönüşüm yine sayılıyor, yalnız hangi reklamdan
+        geldiği bilinmiyor.
+        ⚠️ Sunucudaki `fbclidDenFbc` yedeği BURAYA YETMİYOR: o yedek isteğin
+           kendi adresindeki `fbclid`e bakıyor, oysa form ve kayıt çağrıları
+           `/api/*` adreslerine gidiyor ve reklam parametresini taşımıyor.
+
+     ⚠️⚠️ BELLEKTE TUTULUYOR, DEPOLAMADA DEĞİL, VE BU AYRIM RIZA MESELESİ.
+        Kimliği `sessionStorage`a yazmak sorunu tam çözerdi (tam sayfa
+        yenilemesinde de yaşardı) ama rıza ÖNCESİ cihaza yazmak olurdu ve bu
+        dosyanın tüm duruşu onun tersi. Değişken yalnız sayfanın ömrü boyunca
+        yaşıyor: hiçbir şey cihaza yazılmıyor, hiçbir ağ isteği açılmıyor.
+     ⚠️ KAPSAM SINIRI, AÇIKÇA: Next istemci-tarafı gezinmelerinde değişken
+        yaşıyor (dosya `beforeInteractive` ile bir kez koşuyor), TAM SAYFA
+        yenilemesinde ölüyor. Kısmi kapsam, hiç kapsamamaktan iyi. */
+  var _tiklamaKimligi = (function () {
+    try {
+      var m = String(location.search || '').match(/[?&]fbclid=([^&#]+)/);
+      if (!m) return null;
+      var ham = decodeURIComponent(m[1]);
+      /* ⚠️⚠️ BİÇİM DOĞRULAMASI GÜVENLİK MESELESİ, temizlik değil. Bu değer
+         `document.cookie`ye yazılıyor ve adresten geliyor, yani saldırganın
+         denetiminde. İçinde `;` geçen bir değer çerez ÖZNİTELİĞİ enjekte eder
+         (`; domain=`, `; path=`). Aynı desen `metaCapi.fbclidDenFbc` içinde de
+         var; ikisi ayrışmasın. */
+      return /^[\w.-]{1,255}$/.test(ham) ? ham : null;
+    } catch (e) { return null; }
+  })();
+  var _tiklamaAni = Date.now();
+
+  /**
+   * Rıza verildiğinde `_fbc` çerezini kurar.
+   *
+   * ⚠️ YALNIZ RIZADAN SONRA ÇAĞRILIYOR (`rizayiUygula`). Rıza öncesi çağrılırsa
+   *    tam olarak kaçındığımız şey olur: rızasız çerez.
+   * ⚠️ BİÇİM META'NIN TANIMI: `fb.<altAlanIndeksi>.<zamanMs>.<fbclid>`.
+   *    İndeks 1 = çerez ikinci seviye alan adında (`okamihub.com`); pikselin
+   *    kendisi de aynı indeksle yazıyor. Biçim yanlış olursa Meta alanı yok
+   *    sayıyor, yani en kötü durum BUGÜNKÜ durum (kayıp), daha kötüsü değil.
+   * ⚠️ AYNI TIKLAMA İKİ KEZ YAZILMIYOR ama YENİ tıklama eskisini EZİYOR:
+   *    pikselin kendi davranışı da bu ("en son tıklama kazanır"). Ziyaretçi
+   *    ikinci bir reklama tıklayıp geldiğinde atıf yeni kampanyaya gitmeli.
+   * ⚠️ Piksel kapalı olan yüzeylerde (panel) yazılmıyor: orada Meta'yı
+   *    bilerek çalıştırmıyoruz, çerezini de yazmayalım.
+   */
+  function tiklamaCereziniYaz() {
+    if (!_tiklamaKimligi || pikselKapaliMi()) return false;
+    var m = document.cookie.match(/(?:^|;\s*)_fbc=([^;]*)/);
+    if (m && m[1].indexOf(_tiklamaKimligi) > -1) return false;
+    var guvenli = location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = '_fbc=fb.1.' + _tiklamaAni + '.' + _tiklamaKimligi +
+      '; path=/; max-age=' + 90 * 86400 + '; samesite=lax' + guvenli;
+    return true;
+  }
+
   var etiketYuklendi = false;
   var yapilandirilan = {};
 
@@ -537,6 +601,10 @@
        ⚠️ Meta'da 'grant' dışında ara değer YOK (Google'ın çerezsiz kipinin
           karşılığı yok): ya hepsi ya hiçbiri. */
     window.fbq('consent', 'grant');
+    /* ⚠️ SIRA: `grant`tan SONRA, piksel yüklemesinden ÖNCE. Piksel inince
+       `_fbc`yi hazır buluyor ve kendi kuramadığı tıklamayı kullanabiliyor.
+       Gerekçenin tamamı `tiklamaCereziniYaz` başında. */
+    tiklamaCereziniYaz();
     /* ⚠️ ETİKET YÜKLEMESİ BURADAN ÇIKARILDI (08-21). Bu fonksiyon yalnız RIZA
        SİNYALİ gönderiyor; yüklemenin ne zaman olacağı `etiketiSirala`nın işi.
        Burada dururken kayıtlı rızası olan DÖNEN ziyaretçide `basla()` zinciri

@@ -34,7 +34,7 @@ const CEREZ = readFileSync(path.join(KOK, 'public', 'cerez.js'), 'utf8');
  * Dosyayı sahte bir DOM'da baştan sona koşturur.
  * @param {{cerez?:string, piksel?:string, pikselKapali?:boolean}} secenekler
  */
-function kos({ cerez = '', piksel = '1234567890123', pikselKipi = null, yol = '/' } = {}) {
+function kos({ cerez = '', piksel = '1234567890123', pikselKipi = null, yol = '/', sorgu = '' } = {}) {
   const betikler = [];
   const dinDoc = [];
   const dinWin = [];
@@ -108,6 +108,7 @@ function kos({ cerez = '', piksel = '1234567890123', pikselKipi = null, yol = '/
     protocol: 'https:',
     hostname: 'www.okamihub.com',
     pathname: yol,
+    search: sorgu,
     reload: () => { yenilendi += 1; },
   };
 
@@ -134,6 +135,8 @@ function kos({ cerez = '', piksel = '1234567890123', pikselKipi = null, yol = '/
     pencere,
     betikler,
     cerezYazimlari,
+    /** Sahte çerez kutusunun o anki hâli. */
+    cerezKutusu: () => cerezKutusu,
     /** dataLayer'a düşen çağrılar, dizi hâlinde. */
     dataLayer: () => (pencere.dataLayer || []).map((a) => Array.from(a)),
     /** fbq kuyruğuna girmiş ham çağrılar (piksel inmediği için kuyruk boşalmıyor). */
@@ -318,5 +321,99 @@ test('piksel kimliği BOŞKEN connect.facebook.net\'e hiç istek yok', () => {
   assert.equal(
     o.yuklenenBetikler().some((s) => s.includes('facebook')), false,
     'Kimlik yokken bile Meta\'ya istek gidiyor: reklam hesabı açılmadan dosya yayında duramaz.',
+  );
+});
+
+/* ═══ 6) REKLAM TIKLAMA KİMLİĞİ (_fbc) ═══ */
+
+const FBCLID = '?fbclid=IwAR0testTiklama123';
+
+test('⚠️⚠️ rıza YOKKEN fbclid varken bile _fbc YAZILMIYOR', () => {
+  const o = kos({ cerez: RIZA_YOK, sorgu: FBCLID });
+  o.tetikle();
+  assert.equal(
+    /_fbc=/.test(o.cerezKutusu()), false,
+    'Rıza reddedilmişken tıklama çerezi yazılmış: tam olarak kaçındığımız şey.',
+  );
+});
+
+test('karar verilmemişken (bant duruyor) _fbc YAZILMIYOR', () => {
+  const o = kos({ sorgu: FBCLID });
+  o.tetikle();
+  assert.equal(/_fbc=/.test(o.cerezKutusu()), false, 'Karar yokken çerez yazılmış.');
+});
+
+test('⚠️⚠️ rıza VARKEN fbclid Meta biçiminde _fbc olarak yazılıyor', () => {
+  const o = kos({ cerez: RIZA_VAR, sorgu: FBCLID });
+  o.tetikle();
+  const m = o.cerezKutusu().match(/_fbc=(fb\.1\.\d+\.[\w.-]+)/);
+  assert.ok(m, `_fbc yazılmamış. Çerez kutusu: ${o.cerezKutusu()}`);
+  assert.ok(m[1].endsWith('IwAR0testTiklama123'), `Tıklama kimliği taşınmamış: ${m[1]}`);
+});
+
+test('⚠️⚠️ _fbc, piksel İNMEDEN ÖNCE yazılıyor (piksel onu hazır bulmalı)', () => {
+  /* Sıra tersine dönerse piksel `_fbc`siz başlar ve kuramadığı tıklamayı
+     kullanamaz. `tetikle()` HİÇ çağrılmadan bakıyoruz: yükleme gecikmeli,
+     yani bu noktada piksel kesinlikle inmemiş. */
+  const o = kos({ cerez: RIZA_VAR, sorgu: FBCLID });
+  assert.deepEqual(o.yuklenenBetikler(), [], 'Piksel çoktan inmiş, test önermesi geçersiz.');
+  assert.match(
+    o.cerezKutusu(), /_fbc=fb\.1\./,
+    '_fbc gecikmeli yüklemeye bırakılmış: piksel indiğinde çerez henüz yok.',
+  );
+});
+
+test('fbclid YOKSA _fbc yazılmıyor (uydurma değer üretilmiyor)', () => {
+  const o = kos({ cerez: RIZA_VAR });
+  o.tetikle();
+  assert.equal(/_fbc=/.test(o.cerezKutusu()), false);
+});
+
+test('⚠️⚠️ bozuk fbclid REDDEDİLİYOR (çerez özniteliği enjeksiyonu)', () => {
+  /* Değer adresten geliyor, yani saldırganın denetiminde ve `document.cookie`ye
+     yazılıyor. İçinde `;` geçen bir değer `; domain=` gibi öznitelik enjekte
+     ederdi. */
+  for (const kotu of ['?fbclid=a;%20domain=.evil.com', '?fbclid=a b c', `?fbclid=${'x'.repeat(300)}`]) {
+    const o = kos({ cerez: RIZA_VAR, sorgu: kotu });
+    o.tetikle();
+    assert.equal(
+      /_fbc=/.test(o.cerezKutusu()), false,
+      `Bozuk fbclid çereze yazılmış: ${kotu}`,
+    );
+  }
+});
+
+test('aynı tıklama iki kez yazılmıyor, YENİ tıklama eskisini eziyor', () => {
+  const eski = `okami_cerez=${encodeURIComponent(JSON.stringify({ v: 3, reklam: true, t: 'x' }))}; _fbc=fb.1.111.IwAR0testTiklama123`;
+  const ayni = kos({ cerez: eski, sorgu: FBCLID });
+  ayni.tetikle();
+  assert.equal(
+    (ayni.cerezKutusu().match(/_fbc=/g) || []).length, 1,
+    'Aynı tıklama ikinci kez yazılmış.',
+  );
+  const yeni = kos({ cerez: eski, sorgu: '?fbclid=IwAR9yeniKampanya' });
+  yeni.tetikle();
+  assert.match(
+    yeni.cerezKutusu(), /_fbc=fb\.1\.\d+\.IwAR9yeniKampanya/,
+    'Yeni tıklama eskisini ezmemiş: atıf eski kampanyada kalır (pikselin kendi davranışı "en son tıklama kazanır").',
+  );
+});
+
+test('⚠️ piksel kapalı yüzeyde (panel) _fbc yazılmıyor', () => {
+  const o = kos({ cerez: RIZA_VAR, sorgu: FBCLID, pikselKipi: 'yalniz-giris', yol: '/dashboard' });
+  o.tetikle();
+  assert.equal(
+    /_fbc=/.test(o.cerezKutusu()), false,
+    'Meta\'yı bilerek çalıştırmadığımız yüzeyde çerezi yazılmış.',
+  );
+});
+
+test('⚠️ kayıt ekranında _fbc YAZILIYOR (reklamdan doğrudan inen ziyaretçi)', () => {
+  const o = kos({ cerez: RIZA_VAR, sorgu: FBCLID, pikselKipi: 'yalniz-giris', yol: '/register' });
+  o.tetikle();
+  assert.match(
+    o.cerezKutusu(), /_fbc=fb\.1\.\d+\./,
+    'Kayıt ekranında tıklama çerezi yazılmamış: sunucudan giden CompleteRegistration '
+    + 'en güçlü atıf sinyalini kaybeder.',
   );
 });
