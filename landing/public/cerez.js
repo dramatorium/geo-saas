@@ -495,8 +495,11 @@
      ⚠️⚠️ AYRI ZAMANLAYICI YOK, BİLEREK. Google etiketinin gecikmesi 08-21'de
         ölçülmüş bir mobil skor kaybının karşılığıydı (bkz. `etiketiSirala`
         başındaki tablo: etiket engellenince skor 69 -> 83, LCP 6,8 -> 4,0 sn).
-        Meta pikseli de ~100 KB'lık üçüncü taraf betiği; kendi zamanlayıcısını
-        kurup ilk boyamaya salmak o kazancın yarısını geri verirdi. Bu yüzden
+        Meta pikseli de üçüncü taraf betiği ve ÖLÇÜLDÜ (09-02, canlı uçtan):
+        `fbevents.js` 411.990 bayt ham, tarayıcının indirdiği sıkıştırılmış hâli
+        **107.908 bayt**. Kıyas için aynı ölçümde `gtag/js` 159.879 bayt, yani
+        piksel Google etiketinin üçte ikisi kadar. Kendi zamanlayıcısını kurup
+        ilk boyamaya salmak o kazancın önemli bölümünü geri verirdi. Bu yüzden
         `etiketiSimdiYukle` altında, AYNI üç emniyet supabını paylaşarak
         yükleniyor (boşta kalma / ilk etkileşim / sekmenin gizlenmesi).
      ⚠️ `init` ve `track` betik İNMEDEN çağrılıyor ve bu doğru: çağrılar
