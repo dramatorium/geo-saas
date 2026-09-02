@@ -116,7 +116,7 @@
         dosya bu hâliyle güvenle yayında durur.
      ⚠️ Piksel kimliği gizli değil (her ziyaretçinin tarayıcısında görünür);
         gizli olan yalnız sunucudaki erişim jetonu. */
-  var META_PIKSEL = '';
+  var META_PIKSEL = '2262969127440917';
 
   var METIN_YOLU = '/cerezler';
 
