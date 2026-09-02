@@ -93,20 +93,40 @@ test('⚠️ kimlik boşken piksel HİÇ yüklenmiyor (reklam hesabı açılmada
   assert.match(yukle, /!META_PIKSEL/, 'Kimlik boşken de connect.facebook.net\'e istek gider.');
 });
 
-test('⚠️⚠️ PANELDE piksel kapalı, /odeme sayfasında AÇIK', () => {
+test('⚠️⚠️ panel kabuğu "yalniz-giris" kipinde, /odeme bayraksız', () => {
   const yukle = kod(fonksiyonKaynagi('function pikseliYukle()', CEREZ));
-  assert.match(yukle, /PIKSEL_KAPALI/, 'Kapatma bayrağı yükleyiciden düşmüş.');
+  assert.match(yukle, /pikselKapaliMi\(\)/, 'Kapsam kapısı yükleyiciden düşmüş.');
+  /* ⚠️⚠️ "kapali" DEĞİL "yalniz-giris". `app.html` yalnız paneli sunmuyor; aynı
+     kabuk `/login` ve `/register`i de çiziyor (`server.js` rota listesi).
+     "kapali" yazılsaydı kayıt ekranı da susardı ve Meta reklamından doğrudan
+     `/register`e inen ziyaretçide `_fbp`/`_fbc` hiç yazılmazdı. */
   assert.match(
-    APP_HTML, /<script src="\/cerez\.js" data-piksel="kapali">/,
-    'Panelde bayrak yok: her panel ekranı Meta\'ya PageView yazar ve yeniden pazarlama listesi '
-    + 'ödeyen müşterilerle dolar.',
+    APP_HTML, /<script src="\/cerez\.js" data-piksel="yalniz-giris">/,
+    'Panel kabuğunun bayrağı yanlış. "kapali" ise kayıt ekranı da ölçüm dışında kalır; '
+    + 'bayrak hiç yoksa panelin her ekranı Meta\'ya PageView yazar.',
   );
   /* ⚠️ `/odeme` huninin İÇİ: orada bant kapalı ama piksel açık olmalı. İki
      bayrağın ayrı tutulma sebebi tam olarak bu. */
   assert.equal(
-    /data-piksel="kapali"/.test(ODEME_HTML), false,
+    /data-piksel=/.test(ODEME_HTML), false,
     '/odeme sayfası ölçüm dışına düşmüş: dönüşüm huninin içindeki sayfa.',
   );
+});
+
+test('⚠️⚠️ oturumsuz ekran listesi server.js kabuk rotalarıyla uyumlu', () => {
+  /* `GIRIS_YOLLARI`, `server.js`teki kabuk rotalarının OTURUMSUZ alt kümesi.
+     Orada yeni bir oturumsuz ekran açılıp buraya eklenmezse o ekran sessizce
+     ölçüm dışında kalır (kimse fark etmez, çünkü hata görünmez). */
+  const m = CEREZ_KOD.match(/var GIRIS_YOLLARI = \[([\s\S]*?)\]/);
+  assert.ok(m, 'GIRIS_YOLLARI listesi kaldırılmış.');
+  const liste = m[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
+  for (const zorunlu of ['/login', '/register', '/verify-email', '/reset-password']) {
+    assert.ok(liste.includes(zorunlu), `${zorunlu} listede yok: o ekran ölçüm dışında kalır.`);
+  }
+  /* Panel rotaları listeye SIZMAMALI. */
+  for (const yasak of ['/dashboard', '/kurulum', '/admin']) {
+    assert.equal(liste.includes(yasak), false, `${yasak} listeye sızmış: panel ekranı ölçülüyor.`);
+  }
 });
 
 /* ═══ 3) RIZA GERİ ÇEKME ═══ */

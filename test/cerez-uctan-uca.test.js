@@ -34,7 +34,7 @@ const CEREZ = readFileSync(path.join(KOK, 'public', 'cerez.js'), 'utf8');
  * Dosyayı sahte bir DOM'da baştan sona koşturur.
  * @param {{cerez?:string, piksel?:string, pikselKapali?:boolean}} secenekler
  */
-function kos({ cerez = '', piksel = '1234567890123', pikselKapali = false } = {}) {
+function kos({ cerez = '', piksel = '1234567890123', pikselKipi = null, yol = '/' } = {}) {
   const betikler = [];
   const dinDoc = [];
   const dinWin = [];
@@ -61,7 +61,7 @@ function kos({ cerez = '', piksel = '1234567890123', pikselKapali = false } = {}
     currentScript: {
       getAttribute: (ad) => {
         if (ad === 'data-bant') return 'kapali';
-        if (ad === 'data-piksel') return pikselKapali ? 'kapali' : null;
+        if (ad === 'data-piksel') return pikselKipi;
         return null;
       },
     },
@@ -107,6 +107,7 @@ function kos({ cerez = '', piksel = '1234567890123', pikselKapali = false } = {}
   const konum = {
     protocol: 'https:',
     hostname: 'www.okamihub.com',
+    pathname: yol,
     reload: () => { yenilendi += 1; },
   };
 
@@ -138,6 +139,8 @@ function kos({ cerez = '', piksel = '1234567890123', pikselKapali = false } = {}
     /** fbq kuyruğuna girmiş ham çağrılar (piksel inmediği için kuyruk boşalmıyor). */
     fbqKuyrugu: () => (pencere.fbq && pencere.fbq.queue ? pencere.fbq.queue.map((a) => Array.from(a)) : []),
     yuklenenBetikler: () => betikler.map((b) => b.src),
+    /** SPA'nın pushState ile adresi değiştirmesini taklit eder. */
+    yolaGec: (y) => { konum.pathname = y; },
     tetikle: () => {
       for (const d of dinWin.slice()) if (d.t === 'load') d.f();
       for (const z of zaman.splice(0)) z.f();
@@ -244,15 +247,69 @@ test('init, PageView\'den ÖNCE ve revoke\'tan SONRA', () => {
 
 /* ═══ 5) KAPSAM ═══ */
 
-test('⚠️⚠️ data-piksel="kapali" (panel): Google iniyor, Meta İNMİYOR', () => {
-  const o = kos({ cerez: RIZA_VAR, pikselKapali: true });
+test('⚠️⚠️ data-piksel="kapali": Google iniyor, Meta hiçbir yolda İNMİYOR', () => {
+  for (const yol of ['/dashboard', '/register', '/']) {
+    const o = kos({ cerez: RIZA_VAR, pikselKipi: 'kapali', yol });
+    o.tetikle();
+    const betikler = o.yuklenenBetikler();
+    assert.ok(betikler.some((s) => s.includes('googletagmanager.com')), 'Google etiketi de kapanmış: bayrak fazla geniş.');
+    assert.equal(
+      betikler.some((s) => s.includes('connect.facebook.net')), false, `${yol}: piksel inmiş.`,
+    );
+  }
+});
+
+test('⚠️⚠️ data-piksel="yalniz-giris": PANEL ekranlarında Meta İNMİYOR', () => {
+  for (const yol of ['/dashboard', '/kurulum', '/admin', '/dashboard/']) {
+    const o = kos({ cerez: RIZA_VAR, pikselKipi: 'yalniz-giris', yol });
+    o.tetikle();
+    assert.equal(
+      o.yuklenenBetikler().some((s) => s.includes('connect.facebook.net')), false,
+      `${yol}: panel ekranında piksel inmiş; her ekran Meta'ya PageView yazar ve yeniden `
+      + 'pazarlama listesi ödeyen müşterilerle dolar.',
+    );
+  }
+});
+
+test('⚠️⚠️ data-piksel="yalniz-giris": KAYIT ekranında Meta İNİYOR (ilk yazımın hatası)', () => {
+  /* `app.html` YALNIZ paneli sunmuyor; aynı kabuk `/register` ve `/login`i de
+     çiziyor. Bayrak "kapali" bırakılsaydı Meta reklamından doğrudan
+     `/register`e inen ziyaretçide `_fbp`/`_fbc` hiç yazılmaz ve sunucudan
+     giden CompleteRegistration en güçlü iki sinyalini kaybederdi. Landing
+     üzerinden gelenlerde görünmediği için hata SESSİZ kalırdı. */
+  for (const yol of ['/login', '/register', '/verify-email', '/reset-password', '/register/']) {
+    const o = kos({ cerez: RIZA_VAR, pikselKipi: 'yalniz-giris', yol });
+    o.tetikle();
+    assert.ok(
+      o.yuklenenBetikler().some((s) => s.includes('connect.facebook.net')),
+      `${yol}: oturumsuz ekranda piksel inmemiş; huninin içi ölçüm dışında kalır.`,
+    );
+  }
+});
+
+test('⚠️ yol ÇAĞRI ANINDA okunuyor: /login\'den panele geçen müşteri sayılmıyor', () => {
+  /* Dönen müşteri `/login` açıyor, oturum bulunuyor, panel pushState ile
+     `/dashboard`a geçiyor. Yükleme gecikmeli olduğu için o an adres çoktan
+     `/dashboard`. Betik çözümlenirken ölçseydik o müşteri her oturumda bir
+     PageView yazardı. */
+  const o = kos({ cerez: RIZA_VAR, pikselKipi: 'yalniz-giris', yol: '/login' });
+  o.yolaGec('/dashboard');
   o.tetikle();
-  const betikler = o.yuklenenBetikler();
-  assert.ok(betikler.some((s) => s.includes('googletagmanager.com')), 'Google etiketi de kapanmış: bayrak fazla geniş.');
   assert.equal(
-    betikler.some((s) => s.includes('connect.facebook.net')), false,
-    'Panelde piksel inmiş: her panel ekranı Meta\'ya PageView yazar.',
+    o.yuklenenBetikler().some((s) => s.includes('connect.facebook.net')), false,
+    'Yol betik çözümlenirken sabitlenmiş: giriş yapmış müşteri her oturumda bir PageView yazar.',
   );
+});
+
+test('bayrak YOKKEN piksel her yolda iniyor (landing ve /odeme davranışı)', () => {
+  for (const yol of ['/', '/odeme']) {
+    const o = kos({ cerez: RIZA_VAR, yol });
+    o.tetikle();
+    assert.ok(
+      o.yuklenenBetikler().some((s) => s.includes('connect.facebook.net')),
+      `${yol}: bayraksız sayfada piksel inmemiş.`,
+    );
+  }
 });
 
 test('piksel kimliği BOŞKEN connect.facebook.net\'e hiç istek yok', () => {

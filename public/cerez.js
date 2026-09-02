@@ -184,8 +184,56 @@
         panelden başlatılan ödemenin (`InitiateCheckout`) atfı kaybolmuyor.
      ⚠️ `data-bant`tan AYRI BİR BAYRAK, bilerek: `/odeme` sayfasında bant kapalı
         ama piksel AÇIK olmalı (orası dönüşüm huninin içi). İkisini tek
-        bayrakta birleştirmek o sayfayı sessizce ölçüm dışına düşürürdü. */
-  var PIKSEL_KAPALI = !!(_betik && _betik.getAttribute('data-piksel') === 'kapali');
+        bayrakta birleştirmek o sayfayı sessizce ölçüm dışına düşürürdü.
+     ⚠️⚠️ İKİ DEĞER VAR, KARIŞTIRMA:
+          `kapali`        -> hiçbir yerde yüklenmez
+          `yalniz-giris`  -> YALNIZ oturumsuz ekranlarda yüklenir
+        `app.html` ikincisini kullanıyor çünkü aynı kabuk hem paneli hem kayıt
+        ekranını çiziyor; gerekçe `pikselKapaliMi` başında. */
+  var PIKSEL_KIPI = (_betik && _betik.getAttribute('data-piksel')) || '';
+
+  /* ——— OTURUM AÇMA EKRANLARI ———
+     ⚠️⚠️ `app.html` YALNIZ PANELİ SUNMUYOR. Aynı kabuk `/login`, `/register`,
+        `/forgot-password`, `/verify-email`, `/reset-password` ekranlarını da
+        çiziyor (`server.js` rota listesi) ve ORASI HUNİNİN İÇİ, panel değil.
+        İlk yazımda bayrak "app.html ise kapat" diye kurulmuştu ve KAYIT
+        EKRANINI da ölçüm dışına düşürüyordu: Meta reklamından doğrudan
+        `/register`e inen ziyaretçide `_fbp` ve `_fbc` HİÇ yazılmıyor, yani
+        sunucudan giden `CompleteRegistration` olayı en güçlü iki eşleştirme
+        sinyalini kaybediyordu. Landing üzerinden gelenlerde sorun görünmüyordu
+        (çerezler orada yazılıyor), bu yüzden hata sessiz kalırdı.
+     ⚠️ Liste `server.js`teki kabuk rotalarının OTURUMSUZ alt kümesi; oradaki
+        `/dashboard`, `/kurulum`, `/admin` ve studio derin bağlantıları bilerek
+        DIŞARIDA (gerekçe: girenler zaten müşteri).
+     ⚠️ Yeni bir oturumsuz ekran eklenirse (`server.js` listesine) buraya da
+        eklenmeli, yoksa o ekran sessizce ölçüm dışında kalır. */
+  var GIRIS_YOLLARI = [
+    '/login', '/register', '/forgot-password',
+    '/resend-verification', '/verify-email', '/reset-password'
+  ];
+
+  /**
+   * Piksel bu sayfada yüklenmeli mi.
+   *
+   * ⚠️⚠️ ÇAĞRI ANINDA ÖLÇÜLÜYOR, betik çözümlenirken DEĞİL. Fark, giriş yapmış
+   *    dönen müşteride görünüyor: `/login` açılıyor, oturum bulunuyor ve panel
+   *    `pushState` ile `/dashboard`a geçiyor. Yükleme gecikmeli olduğu için
+   *    (load + 1200 ms + boşta kalma) o an adres ÇOKTAN `/dashboard` oluyor ve
+   *    piksel hiç yüklenmiyor. Betik çözümlenirken ölçseydik o müşteri her
+   *    oturumda bir `PageView` yazardı ve yeniden pazarlama listesi tam da
+   *    kaçınmak istediğimiz kitleyle dolardı.
+   * ⚠️ Ters yöndeki bedel kabul edildi: `/register`i 1,2 saniyeden önce terk
+   *    eden ziyaretçi sayılmıyor. O ziyaretçi zaten kayıt olmuyor.
+   */
+  function pikselKapaliMi() {
+    if (PIKSEL_KIPI === 'kapali') return true;
+    if (PIKSEL_KIPI !== 'yalniz-giris') return false;
+    var yol = String(location.pathname || '/').replace(/\/+$/, '') || '/';
+    for (var i = 0; i < GIRIS_YOLLARI.length; i++) {
+      if (GIRIS_YOLLARI[i] === yol) return false;
+    }
+    return true;
+  }
 
   /* ——— 1) RIZA KAYDI ——— */
 
@@ -399,7 +447,7 @@
   var pikselYuklendi = false;
 
   function pikseliYukle() {
-    if (pikselYuklendi || !META_PIKSEL || PIKSEL_KAPALI) return;
+    if (pikselYuklendi || !META_PIKSEL || pikselKapaliMi()) return;
     pikselYuklendi = true;
     var f = document.createElement('script');
     f.async = true;

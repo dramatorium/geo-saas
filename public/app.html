@@ -14,15 +14,21 @@
        ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
           olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.
        ⚠️ Gerekçeler public/cerez.js dosyasının başında. -->
-  <!-- ⚠️⚠️ data-piksel="kapali": META PİKSELİ PANELDE YÜKLENMEZ (09-02).
-       Google etiketi buradan gelmeye devam ediyor, Meta pikseli GELMİYOR.
-       İki sebep, ikisi de cerez.js -> PIKSEL_KAPALI notunda uzun uzun yazılı:
-       (1) panele giren kişi zaten müşteri, görüntülemeleri yeniden pazarlama
-       listesini ödeyen müşterilerle kirletir; (2) ürün içi gezinmeyi reklam
-       ağına raporlamak, ölçüm satan bir ürünün duruşuyla çelişir.
-       ⚠️ Bayrağı kaldırırsan panelin HER ekranı Meta'ya PageView yazar.
+  <!-- ⚠️⚠️ data-piksel="yalniz-giris": META PİKSELİ PANEL EKRANLARINDA
+       YÜKLENMEZ, OTURUMSUZ EKRANLARDA YÜKLENİR (09-02). Google etiketi her iki
+       durumda da geliyor, ayrım yalnız Meta için.
+       BU KABUK İKİ İŞ YAPIYOR ve bayrak o yüzden "kapali" DEĞİL: aynı dosya
+       hem paneli (/dashboard, /kurulum, /admin) hem oturum açma ekranlarını
+       (/login, /register, /verify-email...) çiziyor. Yol listesi ve gerekçesi
+       cerez.js -> pikselKapaliMi başında.
+       ⚠️⚠️ "kapali" YAZMA: kayıt ekranı da susar ve Meta reklamından doğrudan
+          /register'a inen ziyaretçide _fbp/_fbc hiç yazılmaz; sunucudan giden
+          CompleteRegistration olayı en güçlü iki eşleştirme sinyalini kaybeder.
+          Landing üzerinden gelenlerde görünmez, yani hata SESSİZ kalır.
+       ⚠️ Bayrağı tamamen kaldırırsan panelin her ekranı Meta'ya PageView yazar
+          ve yeniden pazarlama listesi ödeyen müşterilerle dolar.
        ⚠️ /odeme sayfasında bu bayrak YOK ve olmamalı: orası huninin içi. -->
-  <script src="/cerez.js" data-piksel="kapali"></script>
+  <script src="/cerez.js" data-piksel="yalniz-giris"></script>
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
