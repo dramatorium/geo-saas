@@ -14,7 +14,15 @@
        ⚠️⚠️ ASYNC DEĞİL ve <head>'in BAŞINDA: rıza kapısı sayfadaki ilk script
           olmalı, yoksa `consent default` sırası bozulur ve bant flash eder.
        ⚠️ Gerekçeler public/cerez.js dosyasının başında. -->
-  <script src="/cerez.js"></script>
+  <!-- ⚠️⚠️ data-piksel="kapali": META PİKSELİ PANELDE YÜKLENMEZ (09-02).
+       Google etiketi buradan gelmeye devam ediyor, Meta pikseli GELMİYOR.
+       İki sebep, ikisi de cerez.js -> PIKSEL_KAPALI notunda uzun uzun yazılı:
+       (1) panele giren kişi zaten müşteri, görüntülemeleri yeniden pazarlama
+       listesini ödeyen müşterilerle kirletir; (2) ürün içi gezinmeyi reklam
+       ağına raporlamak, ölçüm satan bir ürünün duruşuyla çelişir.
+       ⚠️ Bayrağı kaldırırsan panelin HER ekranı Meta'ya PageView yazar.
+       ⚠️ /odeme sayfasında bu bayrak YOK ve olmamalı: orası huninin içi. -->
+  <script src="/cerez.js" data-piksel="kapali"></script>
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

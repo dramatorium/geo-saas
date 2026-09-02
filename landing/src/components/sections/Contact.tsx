@@ -181,16 +181,33 @@ export function Contact() {
       return;
     }
     setState("sending");
+    /* ——— META TEKİLLEŞTİRME KİMLİĞİ ———
+       ⚠️⚠️ AYNI DİZGE İKİ YERE GİDİYOR ve gitmek ZORUNDA: aşağıdaki gövdeye
+          (`olayKimligi`) ve `fbq('track','Lead',…,{eventID})` çağrısına.
+          Sunucu da aynı olayı Meta'ya iletiyor (`contactController`); iki
+          kanal aynı kimliği taşımazsa Meta bunları AYRI dönüşüm sayar ve
+          tek lead iki kez raporlanır. Bu doğrudan teklif optimizasyonuna
+          girer, yani sessiz bir ölçüm hatası değil.
+       ⚠️ `okamiCerez` YOKSA (script engellenmiş, henüz yüklenmemiş) kimlik
+          boş kalıyor ve gövdeye `undefined` gitmiyor. Sunucu kanalı yine
+          çalışıyor, yalnız tekilleştirecek ikinci olay olmadığı için gerek
+          de kalmıyor. Ölçüm hiçbir koşulda formu bloklamıyor. */
+    const okc = typeof window !== "undefined" ? window.okamiCerez : undefined;
+    const olayKimligi = okc?.olayKimligi?.();
+
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(olayKimligi ? { ...data, olayKimligi } : data),
       });
       if (!res.ok) throw new Error();
       setState("done");
       setMsg("Aldık. En kısa sürede dönüş yapacağız.");
-      form.reset();
+      /* ⚠️ PİKSEL YALNIZ BAŞARIDAN SONRA. `fetch`ten önce atılsaydı 400 alan
+         (eksik alan, geçici e-posta) her denemede bir Lead yazardı.
+         ⚠️ Rıza kapısı `metaOlay` İÇİNDE; burada ikinci bir kontrol yapma. */
+      okc?.metaOlay?.("ilgi", { olayKimligi });
     } catch {
       setState("error");
       setMsg("Gönderilemedi. Doğrudan info@okamihub.com adresine yazabilirsiniz.");

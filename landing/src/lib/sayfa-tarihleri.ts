@@ -41,9 +41,14 @@ export const SAYFA_TARIHI = {
   "/basari-hikayeleri/lagant-yapi": "2026-08-07",
   "/blog": "2026-08-06",
   "/degisiklikler": "2026-08-06",
-  "/kvkk": "2026-08-07",
-  "/gizlilik": "2026-08-07",
-  "/cerezler": "2026-08-07",
+  /* ⚠️ ÜÇÜ BİRLİKTE 09-02'YE ÇEKİLDİ: Meta pikseli ve Dönüşüm API'si eklendi,
+     yani üç metinde de alıcı grubu, aktarım yolu ve çerez tablosu değişti.
+     Yasal metnin "son güncelleme" tarihi süs değil: metnin hangi tarihli
+     hâline rıza verildiğini belirliyor. Metni değiştirip tarihi bırakmak,
+     eski tarihli bir metne verilmiş rızayı yeni metne saymak olurdu. */
+  "/kvkk": "2026-09-02",
+  "/gizlilik": "2026-09-02",
+  "/cerezler": "2026-09-02",
   "/sozlesme": "2026-08-08",
   "/iade": "2026-08-08",
   /* ⚠️ Rehber ve blog yazılarının tarihi KENDİ veri dosyalarında

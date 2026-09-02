@@ -67,6 +67,7 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
   const pencere = { addEventListener: ekle(dinWin), removeEventListener: cikar(dinWin) };
   if (bostaVar) pencere.requestIdleCallback = (fn) => bosta.push(fn);
 
+  const piksel = [];
   const eleman = (ad) => ({ ad, contains: (d) => d && d.icinde === ad });
   const bant = eleman('bant');
   const dlg = eleman('dlg');
@@ -78,15 +79,24 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
     'return etiketiSirala;',
   ].join('\n');
 
+  /* ⚠️ META PİKSELİ AYNI ZAMANLAYICIYI PAYLAŞIYOR (09-02) ve casusu bu yüzden
+     var: `etiketiSimdiYukle` artık `pikseliYukle`yi de çağırıyor. Gerçek
+     fonksiyon yerine sayaç enjekte ediliyor çünkü bu süitin konusu ZAMANLAMA,
+     yükleyicinin içi değil (`etiketiYukle` de aynı sebeple stub).
+     ⚠️ Bu casus olmadan sandbox `ReferenceError` veriyordu; enjekte etmek
+        yerine çağrıyı `etiketiSimdiYukle`den çıkarmak, pikseli ilk boyamanın
+        ortasına salmak olurdu (gerekçe cerez.js -> pikseliYukle notunda). */
   // eslint-disable-next-line no-new-func
   const sirala = new Function(
-    'window', 'document', 'setTimeout', 'etiketiYukle', 'ADS_KIMLIK', 'GA_KIMLIK', 'bant', 'dlg',
+    'window', 'document', 'setTimeout', 'etiketiYukle', 'pikseliYukle',
+    'ADS_KIMLIK', 'GA_KIMLIK', 'bant', 'dlg',
     govde,
   )(
     pencere,
     belge,
     (fn, ms) => { saat.push({ fn, ms }); return saat.length; },
     (liste) => yuklenen.push(liste),
+    () => { piksel.push(1); },
     'AW-TEST',
     'G-TEST',
     bant,
@@ -101,6 +111,8 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
   return {
     sirala,
     yuklenen,
+    /** Meta pikselinin kaç kez yüklenmeye çalışıldığı. */
+    pikselSayisi: () => piksel.length,
     belge,
     /** `load` olayını ateşler. */
     load: () => dagit(dinWin, 'load'),

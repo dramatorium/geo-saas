@@ -79,6 +79,27 @@ export default function Gizlilik() {
           çalışır ve cihazınıza reklam çerezi yazılmaz. Kullanılan çerezlerin tam listesi ve tercih
           paneli <Bag href="/cerezler">Çerez Aydınlatma Metnindedir</Bag>.
         </p>
+        {/* ⚠️⚠️ META (09-02). Üstteki paragraf alıcı olarak yalnız Google'ı
+            sayıyordu; Meta'yı eklemek onu eksik bırakırdı. Ayrı paragraf
+            olmasının sebebi Google ile aynı davranmaması:
+              · piksel rıza yokken HİÇBİR olay göndermiyor (çerezsiz kip yok),
+              · ölçüm ayrıca SUNUCUDAN da yapılıyor (Dönüşüm API'si),
+              · ödeme onay sayfası istisnası Meta'yı KAPSAMIYOR.
+            Üçü de kodun birebir karşılığı (`public/cerez.js` ve
+            `services/attribution/metaCapi.js`). Kodu değiştirmeden metni
+            değiştirme; metni değiştirmeden kodu değiştirme. */}
+        <p>
+          Aynı amaçla <V>Meta (Facebook, Instagram)</V> pikseli ve Dönüşüm API&rsquo;si
+          kullanılmaktadır. Piksel dosyası sayfa açılırken indirilir ve bu sırada Meta&rsquo;ya
+          IP adresinizi, tarayıcı bilginizi ve sayfa adresini içeren bir istek gider; ancak{" "}
+          <V>rıza vermediğiniz sürece hiçbir olay gönderilmez</V> ve cihazınıza çerez yazılmaz.
+          Ölçüm ayrıca sunucumuz üzerinden de yapılır: form gönderimi, kayıt ve satın alma
+          olayları sunucumuzdan Meta&rsquo;ya iletilir ve e-posta ile telefon bilginiz
+          gönderilmeden önce geri döndürülemez biçimde (SHA-256) şifrelenir. Bu kanal da aynı
+          rızaya tabidir ve <V>ödeme onay sayfası istisnası Meta için geçerli değildir</V>:
+          reklam tercihiniz kapalıyken satın alma dahil hiçbir olay Meta&rsquo;ya gönderilmez.
+          Panele giriş yaptığınızda Meta pikseli hiç yüklenmez.
+        </p>
       </Madde>
 
       <Madde baslik="Nasıl koruyoruz?">
@@ -115,6 +136,15 @@ export default function Gizlilik() {
           sektör bazlıdır; bu sorgulara kimlik ve iletişim bilgileriniz eklenmez. Buna karşılık
           içerik analizinde sitenizin kamuya açık metni sağlayıcılara iletilir ve bu metin kişisel
           veri içerebilir.
+        </p>
+        {/* ⚠️ REKLAM ÖLÇÜM SAĞLAYICILARI DA BU LİSTEDE (09-02). Bölüm
+            "hangi kuruluşlar" sorusunu cevaplıyor ve barındırma / AI / arama
+            üçlüsünü sayıp reklam tarafını atlıyordu; okuyucu için eksik bir
+            resim. Tam liste KVKK 5. maddede, burası özet. */}
+        <p>
+          Reklam ve site kullanım ölçümü için <V>Google</V> (Ads, Analytics 4) ve{" "}
+          <V>Meta</V> (Facebook, Instagram) kullanılır. Bu iki alıcıya aktarım{" "}
+          <V>yalnızca açık rızanızla</V> yapılır; ayrıntısı yukarıdaki bölümdedir.
         </p>
         <p>
           Bu sağlayıcıların büyük kısmı yurt dışında yerleşiktir; dolayısıyla verileriniz{" "}

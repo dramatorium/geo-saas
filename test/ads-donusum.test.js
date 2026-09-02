@@ -597,8 +597,24 @@ for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
        dizgeyi bant da taşımaya başladı: dilim ayarlar panelinden değil BANTTAN
        başlıyor ve test yanlış sebeple kırılıyordu. Başlık etiketi tekil. */
     const panel = metinBirlestir(parcaKaynagi(kaynak, '<h3>Reklam, pazarlama ve ölçüm çerezleri</h3>', 'okc-btns'));
-    assert.match(panel, /Ödeme onay sayfası bu tercihin dışındadır/);
+    /* ⚠️⚠️ ÇIPA GEVŞETİLDİ, KURAL DEĞİL (09-02). Cümle "Ödeme onay sayfası bu
+       tercihin dışındadır" iken Meta eklenince "Ödeme onay sayfası GOOGLE
+       ETİKETİ BAKIMINDAN bu tercihin dışındadır" oldu; istisna artık hangi
+       etiketi kapsadığını söylüyor, çünkü Meta kanalı o sayfada da rızaya tabi
+       (gerekçe `services/attribution/metaCapi.js` -> `rizaVarMi`).
+       ⚠️ Araya giren ifade OPSİYONEL bırakıldı ki cümle bir daha inceltilirse
+          test yanlış sebeple kırılmasın; korunan şey İSTİSNANIN YAZILI OLMASI.
+       ⚠️ CÜMLEYİ GENELLEŞTİRİP eski hâline döndürme: "bu tercihin dışındadır"
+          tek başına Meta'yı da kapsıyormuş gibi okunur ve metin uygulamadan
+          GENİŞ olur (kod o sayfada Meta'ya hiçbir şey göndermiyor). */
+    assert.match(panel, /Ödeme onay sayfası .{0,40}bu tercihin dışındadır/);
     assert.match(panel, /çerezsiz/, 'Reddedene ne olduğu (çerezsiz ölçüm) yazılmalı.');
+    /* ⚠️ Yeni bağ (09-02): panel, istisnanın Meta'yı KAPSAMADIĞINI da söylemek
+       zorunda. Bu cümle düşerse metin, kodun yapmadığı bir şeyi vaat eder. */
+    assert.match(
+      panel, /Meta kanalı o sayfada da bu tercihe tabidir/,
+      'İstisnanın Meta\'yı kapsamadığı cümlesi düşmüş: metin uygulamadan geniş kalır.',
+    );
   });
 }
 

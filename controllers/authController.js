@@ -28,6 +28,7 @@ import { encryptSecret, decryptSecret, isEncryptionConfigured } from '../service
 import { generateTotpSecret, buildOtpAuthUrl, verifyTotp, generateBackupCodes, consumeBackupCode } from '../services/auth/totp.js';
 import QRCode from 'qrcode';
 import logger from '../services/logger.js';
+import { metaOlayiIlet, OLAYLAR, donusumKimligi } from '../services/attribution/metaCapi.js';
 
 function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -794,6 +795,29 @@ export async function register(req, res) {
     link: verificationLink,
     text: 'Okami hesabınızı doğrulamak için bağlantıyı kullanın.',
   });
+
+  /* ——— META DÖNÜŞÜMÜ (CompleteRegistration) ———
+     ⚠️⚠️ TARAYICI İKİZİ YOK, BİLEREK. Kayıt başarılı olunca akış doğrudan
+        panele geçiyor ve panele piksel KOYULMUYOR: ürünün içinde gezinen
+        müşteriyi reklam ağına raporlamak, ölçüm satan bir ürünün duruşuyla
+        çelişir ve panelin her ekranı bir "PageView" üretirdi. Sunucu kanalı
+        zaten `_fbp`/`_fbc` çerezlerini bu isteğin başlığından okuyor, yani
+        reklamdan gelen kaydın atfı kaybolmuyor.
+     ⚠️ `event_id` sunucudan üretiliyor (`kayit:<kullanıcı kimliği>`) ve tekil:
+        aynı kullanıcı ikinci kez kayıt olamıyor (`email` benzersiz), yani
+        aynı kimlik iki kez gitmiyor. İleride tarayıcı kanalı eklenirse AYNI
+        dizgeyi üretmek ZORUNDA.
+     ⚠️ `await` YOK, `.catch` VAR: kayıt yanıtı Meta'nın gecikmesine
+        bağlanamaz; `catch`siz reddedilen söz süreci düşürebiliyor.
+     ⚠️ E-POSTA GUARD'INDAN SONRA (bu satıra ulaşan kayıt geçerli): geçici
+        adresle açılan hesap reklam hesabına dönüşüm yazmıyor. */
+  metaOlayiIlet({
+    req,
+    olay: OLAYLAR.KAYIT,
+    olayKimligi: donusumKimligi('kayit', created.user.id),
+    eposta: created.user.email,
+    disKimlik: created.user.id,
+  }).catch(() => {});
 
   res.status(201).json({
     error: false,

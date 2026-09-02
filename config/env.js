@@ -398,6 +398,44 @@ const SCHEMA = {
     required: false,
     default: 'info@okamihub.com',
   },
+  // --- Meta (Facebook/Instagram) Pixel + Conversions API ---
+  // BİZİM pazarlama ölçümümüz. services/attribution/ga4Forward.js ile karıştırma:
+  // o bir ürün özelliği (müşterinin GA4'üne yazar), bu bizim reklam hesabımız.
+  //
+  // ⚠️ ÜÇÜ DE İSTEĞE BAĞLI VE requiredInProduction DEĞİL, bilerek. Anahtar
+  //    yoksa hem tarayıcı pikseli hem sunucu kanalı SESSİZCE uyuyor; ölçüm
+  //    kapalı kalır ama iletişim formu, kayıt ve ödeme akışları aynen çalışır.
+  //    Reklam ölçümü hiçbir zaman ödeme akışını düşürmemeli.
+  // ⚠️ META_PIXEL_ID tarayıcıya da gidiyor (public/cerez.js içinde sabit).
+  //    Piksel kimliği zaten herkese açık bir değer, gizli değil; buradaki kopya
+  //    yalnız SUNUCU kanalı için. İkisi AYNI değeri taşımak zorunda, yoksa iki
+  //    kanal iki ayrı piksele yazar ve tekilleştirme çalışmaz.
+  META_PIXEL_ID: {
+    type: 'string',
+    required: false,
+  },
+  // ⚠️ Business Manager > Events Manager > Settings > Generate access token.
+  //    KALICI jeton üret (kullanıcı jetonu 60 günde ölür ve ölçüm sessizce durur).
+  META_CAPI_ACCESS_TOKEN: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  // ⚠️ Meta sürümleri ~2 yıl destekliyor; sabit yazmak yerine env'den, çünkü
+  //    sürüm düşünce Graph 400 döner ve fire-and-forget olduğu için SESSİZ kalır.
+  META_CAPI_API_VERSION: {
+    type: 'string',
+    required: false,
+    default: 'v21.0',
+  },
+  // ⚠️⚠️ YALNIZ TEST İÇİN. Events Manager > Test Events sekmesindeki kod.
+  //    DOLUYKEN OLAYLAR GERÇEK RAPORLARA GİRMEZ, yalnız test panelinde görünür.
+  //    Üretimde açık kalırsa dönüşüm ölçümü tamamen susar ve hiçbir hata basmaz;
+  //    reportConfig() bu yüzden açıkken uyarı yazıyor.
+  META_CAPI_TEST_EVENT_CODE: {
+    type: 'string',
+    required: false,
+  },
   GEMINI_API_KEY: {
     type: 'string',
     required: false,
@@ -1048,6 +1086,13 @@ export function reportConfig() {
      sistem tamamen çalışır görünür ve kimse fark etmez. */
   if (String(env.BILLING_TEST_PAKETI) === 'true') {
     console.warn('   ⚠️  DİKKAT: BILLING_TEST_PAKETI AÇIK — ₺100 sembolik paket satın alınabilir. Test bitince kapat.');
+  }
+  /* ⚠️⚠️ AÇIK KALMIŞ TEST OLAY KODU = SIFIR DÖNÜŞÜM. Yukarıdaki iki uyarıyla
+     aynı sınıf: piksel de CAPI de çalışır görünür, Events Manager'ın Test
+     sekmesinde olaylar akar, ama GERÇEK raporlara ve teklif optimizasyonuna
+     hiçbir şey girmez. Hata basılmaz. */
+  if (env.META_CAPI_TEST_EVENT_CODE) {
+    console.warn('   ⚠️  DİKKAT: META_CAPI_TEST_EVENT_CODE dolu; Meta olayları YALNIZ test panelinde görünür, gerçek raporlara girmez.');
   }
   console.log('────────────────────────────────────────────');
   /* eslint-enable no-console */

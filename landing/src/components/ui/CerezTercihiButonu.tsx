@@ -16,11 +16,9 @@
    ⚠️ Gerçek `<button>`, tıklama dinleyicili `<div>` DEĞİL: klavye ve ekran
       okuyucu erişimi buna bağlı. */
 
-declare global {
-  interface Window {
-    okamiCerez?: { ac: () => void; durum: () => unknown };
-  }
-}
+/* ⚠️ `declare global` BURADAN ÇIKARILDI (09-02) -> `src/types/okami-cerez.d.ts`.
+   Sebep gerekçesiyle orada: ikinci bir tüketici (iletişim formunun Meta olayı)
+   çıkınca aynı özelliğin iki farklı tipi çakışma üretiyordu. */
 
 export function CerezTercihiButonu({ className = "" }: { className?: string }) {
   return (

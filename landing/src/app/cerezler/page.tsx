@@ -95,6 +95,30 @@ const CEREZLER: Satir[] = [
     tip: "Ölçüm ve analiz, birinci taraf",
     sure: "2 yıl",
   },
+  /* ⚠️⚠️ META (09-02). Bu iki satır eklenmeden Meta pikseli kurulamaz: tablo
+     alıcı olarak yalnız Google'ı sayıyordu ve Meta'yı eklemek metni yalan
+     yapardı. `public/cerez.js` -> `SURUM` de aynı gün 2'den 3'e çıktı, çünkü
+     2. sürümde rıza veren kullanıcı YALNIZ Google'a aktarımı onaylamıştı.
+     ⚠️ İki çerez de BİRİNCİ TARAF (bizim alan adımıza yazılıyor), üçüncü taraf
+        değil. Piksel `connect.facebook.net`ten iniyor ama çerezi kendi
+        alan adımızda oluşturuyor; tabloda "üçüncü taraf" yazmak yanlış olurdu.
+     ⚠️ "Ödeme onay sayfası istisnası" BU İKİ SATIRDA YOK ve olmayacak: istisna
+        yalnız Google etiketi için geçerli. Meta kanalı `/tesekkur`da da rızaya
+        tabi (gerekçe `services/attribution/metaCapi.js` -> `rizaVarMi`). */
+  {
+    ad: "_fbp",
+    amac:
+      "Meta (Facebook, Instagram) reklamlarımızın hangi ziyaretle sonuçlandığını ölçer; tarayıcınızı ayırt eden rastgele bir kimlik tutar. Yalnızca açık rızanızla yerleştirilir; rıza vermezseniz piksel hiçbir olay göndermez. Sağlayıcı Meta Platforms Ireland Limited olup veriler yurt dışına aktarılır.",
+    tip: "Reklam ve pazarlama, birinci taraf",
+    sure: "90 gün",
+  },
+  {
+    ad: "_fbc",
+    amac:
+      "Meta reklamına tıklayarak geldiyseniz o tıklamanın kimliğini tutar; hangi reklamın sonuç getirdiğini ölçmemizi sağlar. Yalnızca açık rızanızla ve yalnızca reklam bağlantısıyla geldiğinizde oluşur. Sağlayıcı Meta Platforms Ireland Limited olup veriler yurt dışına aktarılır.",
+    tip: "Reklam ve pazarlama, birinci taraf",
+    sure: "90 gün",
+  },
 ];
 
 export default function Cerezler() {
@@ -143,6 +167,26 @@ export default function Cerezler() {
           Rıza vermediğiniz sürece etiket <V>çerezsiz</V> çalışır. Ödeme onay sayfasında ise
           dönüşüm ölçümü tercihinizden bağımsız çalışır; reklam tercihiniz kapalıysa orada da
           etiket çerezsiz çalışır ve cihazınıza reklam çerezi yazılmaz.
+        </p>
+        {/* ⚠️⚠️ META'NIN DURUMU GOOGLE'INKİNDEN FARKLI VE FARK BURADA AÇIKÇA
+            SÖYLENİYOR (09-02). Google etiketi rıza yokken çerezsiz sinyal
+            göndermeye devam ediyor; Meta pikselinde öyle bir ara kip YOK,
+            `fbq('consent','revoke')` durumunda hiçbir olay gitmiyor. Sunucu
+            kanalı da (`services/attribution/metaCapi.js`) aynı rızaya bağlı,
+            ödeme onay sayfası dahil. Üç cümlenin üçü de kodun birebir
+            karşılığı; birini değiştirmeden önce kodu değiştir.
+            ⚠️ "Ödeme onay sayfası istisnası" cümlesini Meta'yı da kapsayacak
+               şekilde GENELLEŞTİRME: metin uygulamadan geniş olur. */}
+        <p>
+          <V>Meta (Facebook, Instagram) pikseli</V> için durum farklıdır: piksel dosyası sayfa
+          açılırken indirilir (bu sırada Meta&rsquo;ya IP ve tarayıcı bilginizi taşıyan bir istek
+          gider), ancak rıza vermediğiniz sürece <V>hiçbir olay göndermez</V> ve cihazınıza çerez
+          yazmaz. Meta tarafında ölçüm ayrıca <V>sunucumuz üzerinden</V> de yapılır (Dönüşüm
+          API&rsquo;si): form gönderimi, kayıt ve satın alma gibi olaylar sunucumuzdan Meta&rsquo;ya
+          iletilir ve e-posta adresiniz gönderilmeden önce geri döndürülemez biçimde şifrelenir.
+          Bu kanal da <V>aynı rızaya tabidir</V>; ödeme onay sayfası dahil, reklam tercihiniz
+          kapalıyken hiçbir olay gönderilmez. Panelde (giriş yaptıktan sonra) Meta pikseli hiç
+          yüklenmez.
         </p>
         <p>
           Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman

@@ -6,6 +6,17 @@
       diğerini de değiştir. Ayrı tutulma sebebi gtag-init.js ile aynı: iki uygulama
       ayrı public klasörlerine sahip ve dağıtım topolojisi henüz kararlaşmadı.
 
+   ⚠️⚠️ BU DOSYA ÜÇ ETİKET TAŞIYOR: Google Ads, Google Analytics 4 ve
+      (09-02'den beri) META PİKSELİ. Üçü de aynı rıza anahtarına ("reklam")
+      ve aynı gecikmeli yükleyiciye bağlı. Meta'nın SUNUCU kanalı ayrı bir
+      dosyada: `services/attribution/metaCapi.js`. İkisi aynı piksel kimliğini
+      taşımak zorunda; ayrışırlarsa her dönüşüm iki kez sayılır.
+      ⚠️ META'DA "ADVANCED" KİP KARŞILIĞI YOK. Aşağıdaki kip tartışması yalnız
+         GOOGLE için geçerli: `fbq('consent','revoke')` durumunda piksel hiçbir
+         olay göndermiyor (çerezsiz sinyal diye bir ara kip yok), yalnız betik
+         dosyası iniyor. Yani Meta tarafında rıza öncesi aktarım, betiğin kendi
+         isteğinden ibaret.
+
    ⚠️⚠️ "ADVANCED" KİP (08-15 kullanıcı kararı): ETİKET HER SAYFADA YÜKLENİR,
       RIZADAN BAĞIMSIZ; rıza yalnız `consent` sinyallerini çevirir.
       Varsayılan dört sinyalde de `denied`, yani rıza yokken çerez YAZILMAZ ve
@@ -59,8 +70,14 @@
   /* ⚠️ SÜRÜM 1 -> 2 (08-15): kategoriye Google Analytics 4 ölçümü eklendi.
      Damga yükseltilmezse 1. sürümde "reklam" için rıza vermiş kullanıcıya
      ANLATILMAMIŞ bir amaç (site içi ölçüm) için de rıza verilmiş sayılırdı.
-     Şimdi eski rızalar geçersiz ve bant yeniden soruyor. */
-  var SURUM = 2;
+     Şimdi eski rızalar geçersiz ve bant yeniden soruyor.
+     ⚠️ SÜRÜM 2 -> 3 (09-02): kategoriye Meta (Facebook/Instagram) pikseli ve
+     Conversions API eklendi. Aynı gerekçe, aynı zorunluluk: 2. sürümde rıza
+     veren kullanıcı YALNIZ Google'a aktarımı onaylamıştı ve yasal metinler
+     alıcı gruplarını tek tek sayıyor. Meta'yı sürüm yükseltmeden eklemek,
+     verilmiş rızayı anlatılmamış bir alıcıya genişletmek olurdu.
+     BEDELİ AÇIKÇA: mevcut ziyaretçilerin hepsine bant yeniden çıkar. */
+  var SURUM = 3;
   var OMUR_GUN = 365;
   var ADS_KIMLIK = 'AW-18344712328';
   /* ——— GOOGLE ANALYTICS 4 ———
@@ -86,6 +103,21 @@
      ⚠️ GA4 bir ANALİZ çerezi, reklam çerezi değil: `analytics_storage` sinyaline
         bağlı ve o sinyal varsayılanda `denied`. */
   var GA_KIMLIK = 'G-CE74RCJY83';
+
+  /* ——— META (FACEBOOK/INSTAGRAM) PİKSELİ ———
+     ⚠️⚠️ SUNUCU TARAFI AYNI KİMLİĞİ ENV'DEN OKUYOR (`META_PIXEL_ID`,
+        `services/attribution/metaCapi.js`). İKİSİ AYRIŞIRSA tarayıcı bir
+        piksele, sunucu başkasına yazar; `event_id` tekilleştirmesi çalışmaz ve
+        HER DÖNÜŞÜM İKİ KEZ sayılır. Bu doğrudan teklif optimizasyonuna girer,
+        yani sessiz bir ölçüm hatası değil, para kaybı. Birini değiştiren
+        diğerini de değiştirmek zorunda.
+     ⚠️ BOŞ BIRAKILABİLİR: kimlik yoksa piksel HİÇ yüklenmiyor ve
+        `connect.facebook.net`e istek gitmiyor. Reklam hesabı açılana kadar
+        dosya bu hâliyle güvenle yayında durur.
+     ⚠️ Piksel kimliği gizli değil (her ziyaretçinin tarayıcısında görünür);
+        gizli olan yalnız sunucudaki erişim jetonu. */
+  var META_PIKSEL = '';
+
   var METIN_YOLU = '/cerezler';
 
   /* ——— DÖNÜŞÜM ETİKETLERİ (Google Ads) ———
@@ -131,6 +163,29 @@
         async yapılırsa bu satır null döner ve bant ödeme sayfasında geri gelir. */
   var _betik = document.currentScript;
   var BANT_KAPALI = !!(_betik && _betik.getAttribute('data-bant') === 'kapali');
+
+  /* ——— PİKSEL KAPALI KİPİ ———
+     ⚠️⚠️ PANEL İÇİN (`public/app.html`, 09-02). Panel bu dosyayı yüklüyor
+        (Google etiketi oradan geliyor) ve hiçbir şey yapılmasa Meta pikseli de
+        onunla birlikte yüklenir, her panel ekranı bir `PageView` üretirdi.
+        İKİ AYRI SEBEPLE İSTENMEZ:
+          1. ÖLÇÜM KALİTESİ. Panele giren kişi ZATEN müşteri. Onun
+             görüntülemeleri yeniden pazarlama listesini kendi ödeyen
+             müşterilerimizle doldurur, yani reklam bütçesi hâlihazırda
+             satın almış kişilere harcanır. Benzer kitle (lookalike) tohumu da
+             bozulur.
+          2. DURUŞ. Ürünün içinde gezinen bir müşterinin hangi ekranda ne
+             yaptığını reklam ağına raporlamak, dürüst ölçüm satan bir ürünün
+             duruşuyla çelişir. Google etiketi bunu bugün yapıyor ve bu ayrı
+             bir konu; yeni bir etiketi aynı yere KOYMAMAK ise bugün alınacak
+             bir karar.
+     ⚠️ SUNUCU KANALI ETKİLENMİYOR: `_fbp` ve `_fbc` birinci taraf çerezleri,
+        landing'de yazılıyor ve panel isteklerinde de gönderiliyor. Yani
+        panelden başlatılan ödemenin (`InitiateCheckout`) atfı kaybolmuyor.
+     ⚠️ `data-bant`tan AYRI BİR BAYRAK, bilerek: `/odeme` sayfasında bant kapalı
+        ama piksel AÇIK olmalı (orası dönüşüm huninin içi). İkisini tek
+        bayrakta birleştirmek o sayfayı sessizce ölçüm dışına düşürürdü. */
+  var PIKSEL_KAPALI = !!(_betik && _betik.getAttribute('data-piksel') === 'kapali');
 
   /* ——— 1) RIZA KAYDI ——— */
 
@@ -196,6 +251,46 @@
        3. Rızayı REDDEDEN kullanıcının kimliğini başka bir kanaldan taşımak,
           dürüst ölçüm satan bir ürünün duruşuyla çelişiyor.
      Geri açmak isteyen: tek satır, ama önce yukarıdaki üçünü karşıla. */
+
+  /* ——— 2b) META PİKSEL İSKELETİ + VARSAYILAN RET ———
+     ⚠️⚠️ SIRA HAYATİ, GOOGLE'DAKİYLE AYNI SEBEP: `fbq('consent','revoke')`
+        `fbq('init')`ten ÖNCE çalışmak zorunda. Sonra çalışırsa piksel init
+        anında `_fbp` çerezini YAZAR ve ilk `PageView` gider; geri almak
+        mümkün olmaz.
+     ⚠️⚠️ META'NIN "REVOKE"U GOOGLE'IN "DENIED"INDEN DAHA SIKI VE BU FARK
+        BİLEREK KORUNUYOR. Google Consent Mode rıza yokken ÇEREZSİZ sinyal
+        göndermeye devam ediyor (advanced kip, kullanıcı kararı). Meta'nın
+        böyle bir ara kipi yok: `revoke` durumunda piksel HİÇBİR olay
+        göndermiyor, yalnız betik dosyası iniyor. Yani rıza vermeyen
+        ziyaretçide Meta'ya giden tek şey `connect.facebook.net` isteğinin
+        kendisi (IP + User-Agent + sayfa adresi taşır, dosyanın başındaki
+        aktarım itirazı burada da geçerli).
+     ⚠️ İSKELET RIZADAN BAĞIMSIZ KURULUYOR, betik yüklenmese bile: kuyruk
+        (`fbq.queue`) burada oluşuyor ve `revoke` kuyruğun İLK elemanı olmak
+        zorunda. Google tarafındaki `consent default` çağrısının hiç
+        yüklenmeyen etiket için de yapılmasıyla aynı gerekçe.
+     ⚠️ Bu blok Meta'nın verdiği kurulum betiğinin yükleyici satırı ÇIKARILMIŞ
+        hâli. Yükleyici `pikseliYukle` içinde ve gecikmeli; ham bloğu buraya
+        yapıştırma, ilk boyamanın ortasına 100+ KB düşürür. */
+  if (!window.fbq) {
+    var _fbq = function () {
+      /* Meta'nın kendi kalıbı: `callMethod` varsa gerçek piksel yüklenmiştir,
+         yoksa çağrı kuyruğa girer ve betik inince sırayla boşalır. */
+      _fbq.callMethod
+        ? _fbq.callMethod.apply(_fbq, arguments)
+        : _fbq.queue.push(arguments);
+    };
+    _fbq.push = _fbq;
+    _fbq.loaded = true;
+    _fbq.version = '2.0';
+    _fbq.queue = [];
+    window.fbq = _fbq;
+    window._fbq = _fbq;
+  }
+  /* ⚠️ KOŞULSUZ VE İLK: rıza kaydı okunmadan önce çalışıyor ki kuyruğun başında
+     dursun. Kayıtlı rızası olan ziyaretçide `rizayiUygula` bunu birkaç satır
+     sonra `grant` ile geçersizleştiriyor, yani kayıp yok. */
+  window.fbq('consent', 'revoke');
 
   var etiketYuklendi = false;
   var yapilandirilan = {};
@@ -284,8 +379,43 @@
   var ETIKET_BEKLEME = 1200; // ms — `load` sonrası ek bekleme
   var ETIKET_TAVAN = 2000; // ms — boşta kalma hiç gelmezse zorla yükle
 
+  /* ——— META PİKSEL YÜKLEYİCİSİ ———
+     ⚠️⚠️ AYRI ZAMANLAYICI YOK, BİLEREK. Google etiketinin gecikmesi 08-21'de
+        ölçülmüş bir mobil skor kaybının karşılığıydı (bkz. `etiketiSirala`
+        başındaki tablo: etiket engellenince skor 69 -> 83, LCP 6,8 -> 4,0 sn).
+        Meta pikseli de ~100 KB'lık üçüncü taraf betiği; kendi zamanlayıcısını
+        kurup ilk boyamaya salmak o kazancın yarısını geri verirdi. Bu yüzden
+        `etiketiSimdiYukle` altında, AYNI üç emniyet supabını paylaşarak
+        yükleniyor (boşta kalma / ilk etkileşim / sekmenin gizlenmesi).
+     ⚠️ `init` ve `track` betik İNMEDEN çağrılıyor ve bu doğru: çağrılar
+        `fbq.queue`ya giriyor, betik inince sırayla boşalıyor. Meta'nın kendi
+        kurulum bloğu da tam olarak böyle yapıyor.
+     ⚠️ `consent revoke` kuyrukta bunlardan ÖNCE duruyor (2b bloğu), yani rıza
+        yoksa `PageView` kuyruktan çıksa bile ağa gitmiyor.
+     ⚠️ `PageView`e `eventID` VERİLMİYOR, bilerek: sunucu ikizi yok, yani
+        tekilleştirilecek bir şey yok. Çift sayımı `pikselYuklendi` bayrağı
+        engelliyor. Sunucudan da PageView göndermeye başlarsan buraya kimlik
+        eklemek ZORUNLU olur. */
+  var pikselYuklendi = false;
+
+  function pikseliYukle() {
+    if (pikselYuklendi || !META_PIKSEL || PIKSEL_KAPALI) return;
+    pikselYuklendi = true;
+    var f = document.createElement('script');
+    f.async = true;
+    f.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    /* ⚠️ Ağ hatasında bayrak geri alınıyor (Google yükleyicisindeki `onerror`
+       ile aynı gerekçe): aksi hâlde tek bir başarısız istek pikseli oturum
+       boyunca kilitler ve ayarlardan tekrar açmak hiçbir şey yapmaz. */
+    f.onerror = function () { pikselYuklendi = false; };
+    document.head.appendChild(f);
+    window.fbq('init', META_PIKSEL);
+    window.fbq('track', 'PageView');
+  }
+
   function etiketiSimdiYukle() {
     etiketiYukle([ADS_KIMLIK, GA_KIMLIK]);
+    pikseliYukle();
   }
 
   function etiketiSirala() {
@@ -350,6 +480,15 @@
          bu yüzden birini değiştiren diğerini de değiştirmek zorunda. */
       analytics_storage: 'granted'
     });
+    /* ⚠️ META AYNI ANAHTARA BAĞLI (09-02). Ayrı bir dördüncü kategori açılmadı;
+       GA4'ün 08-15'te mevcut anahtara eklenmesiyle aynı gerekçe: kategori
+       başlığı "Reklam, pazarlama ve ölçüm" ve hem bant hem ayar paneli metni
+       Google ile Meta'yı ADIYLA sayıyor. Rıza toplulaştırılmış ama gizli değil,
+       reddetmek hâlâ tek tık. Buraya dokunan, o iki metni ve üç yasal sayfayı
+       da güncellemek zorunda; ayrışırlarsa yasal metin yalan olur.
+       ⚠️ Meta'da 'grant' dışında ara değer YOK (Google'ın çerezsiz kipinin
+          karşılığı yok): ya hepsi ya hiçbiri. */
+    window.fbq('consent', 'grant');
     /* ⚠️ ETİKET YÜKLEMESİ BURADAN ÇIKARILDI (08-21). Bu fonksiyon yalnız RIZA
        SİNYALİ gönderiyor; yüklemenin ne zaman olacağı `etiketiSirala`nın işi.
        Burada dururken kayıtlı rızası olan DÖNEN ziyaretçide `basla()` zinciri
@@ -367,8 +506,16 @@
        düşürmek zorunda; yoksa "rıza geri alınabilir" iddiası reklam tarafında
        doğru, analiz tarafında yalan olurdu. `_ga_` biçimi kimliğin `G-` önekini
        düşürüyor, o yüzden elle kuruluyor. */
+    /* ⚠️ META ÇEREZLERİ DE LİSTEDE (09-02). `_fbp` (tarayıcı kimliği) ve `_fbc`
+       (reklam tıklama kimliği) ikisi de 90 gün yaşıyor ve ikisi de BİRİNCİ
+       TARAF çerezi, yani bizim alan adımıza yazılıyor. `_gcl_au` dersinin
+       aynısı geçerli: piksel bir daha yüklenmese bile yazılmış çerez cihazda
+       kalır ve "rıza geri alınabilir" iddiası yalan olur.
+       ⚠️ `_fbc` reklamdan gelen ziyaretçide TIKLAMA KİMLİĞİNİ taşıyor; geri
+          çekmede en kritik silinecek olan o. */
     var adlar = ['_gcl_au', '_gcl_aw', '_gcl_dc', '_gcl_gb', '_gcl_gf', '_gcl_ha',
-      '_ga', '_ga_' + String(GA_KIMLIK).replace(/^G-/, ''), '_gid'];
+      '_ga', '_ga_' + String(GA_KIMLIK).replace(/^G-/, ''), '_gid',
+      '_fbp', '_fbc'];
     /* ⚠️⚠️ ÜST ALAN ADLARI DA DENENMELİ — SİLME BU YÜZDEN ÇALIŞMIYORDU.
        08-08'de uçtan uca test edildi: rıza geri çekilince kayıt `reklam:false`
        oluyor ve yeni istek gitmiyordu ama `_gcl_au` CİHAZDA KALIYORDU.
@@ -611,8 +758,13 @@
     } else {
       reklamIzleriniSil();
       /* Etiket bu oturumda yüklendiyse bellekten kaldırılamaz; temiz durum için
-         sayfa yenileniyor. Yüklenmediyse yenilemeye gerek yok. */
-      if (etiketYuklendi) location.reload();
+         sayfa yenileniyor. Yüklenmediyse yenilemeye gerek yok.
+         ⚠️ PİKSEL DE SAYILIYOR (09-02): `fbq('consent','revoke')` yeni olayları
+            durduruyor ama inmiş betik bellekte kalıyor ve `_fbp`yi yeniden
+            yazabiliyor. Yalnız `etiketYuklendi`ye bakılsaydı, Google etiketi
+            hiç yüklenmemişken piksel yüklenmiş olan durumda sayfa
+            yenilenmezdi. */
+      if (etiketYuklendi || pikselYuklendi) location.reload();
     }
   }
 
@@ -713,20 +865,44 @@
         '<h3>Reklam, pazarlama ve ölçüm çerezleri</h3>' +
         '<label class="okc-sw"><input type="checkbox" id="okc-reklam" ' +
         'aria-label="Reklam, pazarlama ve ölçüm çerezleri"><span></span></label></div>' +
+        /* ⚠️⚠️ ALICILAR ADIYLA SAYILIYOR, "iş ortaklarımız" gibi muğlak bir
+           ifadeyle değil: Çerez Rehberi md.5/ı alıcı grubunun belirtilmesini,
+           md.5/g de muğlaklık yasağını istiyor. 08-15'te gizlilik metninde tam
+           bu sınıftan bir eksik düzeltilmişti. Yeni bir alıcı eklenirse hem
+           burası hem `/cerezler`, `/gizlilik`, `/kvkk` birlikte değişir ve
+           `SURUM` yükselir. */
         '<p>Google Ads dönüşüm ölçümü ve yeniden pazarlama; Google Analytics 4 ile site ' +
-        'kullanım ölçümü (hangi sayfaların görüntülendiği, ziyaretin nereden geldiği). ' +
+        'kullanım ölçümü (hangi sayfaların görüntülendiği, ziyaretin nereden geldiği); ' +
+        'Meta pikseli ve Dönüşüm API\'si ile Facebook ve Instagram reklamlarının ölçümü. ' +
         'Hangi reklamın kayıtla sonuçlandığını ve sitenin nasıl kullanıldığını ölçmemizi ' +
-        'sağlar. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına ' +
-        'aktarılır.</p>' +
+        'sağlar. Sağlayıcılar Google Ireland Limited, Google LLC ve Meta Platforms Ireland ' +
+        'Limited olup veriler yurt dışına aktarılır.</p>' +
+        /* ⚠️ META İÇİN SUNUCU KANALI DA VAR VE BU CÜMLE ONU ANLATIYOR. Tarayıcı
+           pikseli engellense bile sunucumuz aynı olayı Meta'ya iletebiliyor;
+           söylenmezse kullanıcı "reklam engelleyicim var, ölçülmüyorum"
+           sanır ve metin eksik kalırdı. İkinci cümle uygulamanın birebir
+           karşılığı: sunucu kanalı `metaCapi.rizaVarMi` ile bu anahtara bağlı. */
+        '<p>Meta tarafında ölçüm iki kanaldan yapılır: tarayıcınızdaki piksel ve ' +
+        'sunucumuzdan gönderilen olaylar (e-posta adresiniz gönderilmeden önce geri ' +
+        'döndürülemez biçimde şifrelenir). Bu tercih kapalıysa iki kanal da çalışmaz.</p>' +
         /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
            bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
            sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
            reddedilmiş tercihi Consent Mode ile `denied` yazıyor, yani olay
            çerezsiz gidiyor ve cihaza reklam çerezi yazılmıyor. */
-        '<p>Ödeme onay sayfası bu tercihin dışındadır: satın alma tamamlandığında dönüşüm ' +
-        'etiketi orada rızadan bağımsız çalışır. Bu tercih kapalıysa etiket çerezsiz ' +
-        'çalışır, cihazınıza reklam çerezi yazılmaz.</p>' +
-        '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, test_cookie oturum süresince.</p></div>' +
+        /* ⚠️ İSTİSNA YALNIZ GOOGLE ETİKETİ İÇİN, cümle bunu AÇIKÇA söylüyor.
+           Meta kanalı `/tesekkur`da da rızaya tabi (gerekçesi
+           `services/attribution/metaCapi.js` -> `rizaVarMi`: Google etiketi rıza
+           yokken çerezsiz sinyal gönderiyor, CAPI'nin öyle bir kipi yok, gönderdiği
+           her olay hash'lenmiş e-posta ve IP taşıyor). "Ödeme onay sayfası bu
+           tercihin dışındadır" cümlesini Meta'yı da kapsayacak şekilde
+           genelleştirme; öyle yazarsan metin uygulamadan GENİŞ olur. */
+        '<p>Ödeme onay sayfası Google etiketi bakımından bu tercihin dışındadır: satın alma ' +
+        'tamamlandığında dönüşüm etiketi orada rızadan bağımsız çalışır. Bu tercih ' +
+        'kapalıysa etiket çerezsiz çalışır, cihazınıza reklam çerezi yazılmaz. Meta ' +
+        'kanalı o sayfada da bu tercihe tabidir.</p>' +
+        '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, _fbp ve _fbc 90 gün, ' +
+        'test_cookie oturum süresince.</p></div>' +
 
         '<div class="okc-btns">' +
         '<button type="button" class="okc-btn" data-okc="hepsi">Hepsine İzin Ver</button>' +
@@ -797,6 +973,92 @@
     return true;
   }
 
+  /* ——— 4b) META OLAYI ———
+     ⚠️⚠️ HANGİ OLAY HANGİ KANALDAN GİDİYOR (tam tablo, tek yer burası):
+
+       PageView              tarayıcı  · sunucu YOK  · tekilleştirme gereksiz
+       Lead                  tarayıcı  · sunucu VAR  · `event_id` ZORUNLU
+       CompleteRegistration  tarayıcı YOK · sunucu VAR
+       InitiateCheckout      tarayıcı YOK · sunucu VAR
+       Purchase              tarayıcı YOK · sunucu VAR
+
+     ⚠️⚠️ ÇOĞU OLAYIN TARAYICI KANALI BİLEREK YOK. Sezgi "iki kanal her zaman
+        daha iyi" der, burada değil: sunucu kanalı `_fbp` ve `_fbc` çerezlerini
+        ZATEN istekten okuyor (ikisi de birinci taraf, bizim alan adımızda), IP
+        ve User-Agent'ı da alıyor, üstüne tarayıcının BİLMEDİĞİ hash'lenmiş
+        e-postayı ekliyor. Yani eşleştirme kalitesi eşit ya da daha iyi.
+        Karşılığında iki kanalın asıl riski (kimlikler ayrışırsa HER DÖNÜŞÜM
+        İKİ KEZ sayılır ve teklif optimizasyonu bozulur) tamamen ortadan
+        kalkıyor.
+     ⚠️ `Purchase` İÇİN AYRICA ZORUNLU: ödeme onay sayfası (`/tesekkur`) bu
+        dosyayı BİLEREK hiç yüklemiyor (gerekçe `public/tesekkur.html` başında),
+        yani orada çağrılabilecek bir piksel zaten yok. Satın alma sinyali
+        `POST /api/v1/billing/tesekkur/dogrula` içinden gidiyor; o uç ödemeyi
+        zaten atomik olarak doğruluyor ve tutarı sunucudan biliyor.
+     ⚠️ `Lead` İSTİSNA ÇÜNKÜ ANA DÖNÜŞÜM: iletişim formu bu üründe huninin
+        tepesi ve iOS'ta piksel olayının kaybolma oranı en yüksek yer. İki
+        kanal orada gerçekten kazandırıyor, bedeli de `event_id` sözleşmesini
+        doğru kurmak.
+
+     ⚠️ RIZA KAPISI BURADA, ÇAĞIRANDA DEĞİL (`donusumGonder` ile aynı gerekçe).
+     ⚠️ `fbq` rıza olmasa da tanımlı (kuyruk), yani "fbq var" kontrolü rıza
+        kontrolünün YERİNE GEÇMEZ.
+
+     @param ad META_OLAYLARI anahtarı
+     @param secenekler { deger, paraBirimi, olayKimligi, icerikAdi }
+     @returns true = olay gönderildi */
+  var META_OLAYLARI = {
+    ilgi: 'Lead',
+    kayit: 'CompleteRegistration',
+    odemeBasladi: 'InitiateCheckout',
+    abonelik: 'Purchase'
+  };
+
+  function metaOlayGonder(ad, secenekler) {
+    var olay = META_OLAYLARI[ad];
+    if (!olay || !META_PIKSEL) return false;
+    var k = kararOku();
+    if (!k || !k.reklam) return false;
+    if (typeof window.fbq !== 'function') return false;
+
+    var o = secenekler || {};
+    var veri = {};
+    if (typeof o.deger === 'number' && isFinite(o.deger) && o.deger > 0) {
+      veri.value = o.deger;
+      /* ⚠️ `currency` DEĞERSİZ GÖNDERİLMİYOR: Meta `value` olmadan gelen
+         `currency`yi yok sayıyor ama Events Manager'da "eksik parametre"
+         uyarısı basıyor ve o uyarı gerçek sorunları gizliyor. */
+      veri.currency = o.paraBirimi || ADS_PARA_BIRIMI;
+    }
+    if (o.icerikAdi) veri.content_name = String(o.icerikAdi);
+
+    /* Piksel hâlâ sıradaysa onu bekletme (Google tarafındaki aynı gerekçe:
+       dönüşüm bu ürünün en pahalı sinyali, ziyaretçi sayfadan çıkabilir). */
+    pikseliYukle();
+
+    /* ⚠️⚠️ ÜÇÜNCÜ ARGÜMAN `{}` ATLANAMAZ. `fbq('track', ad, eventID)` yazarsan
+       Meta ikinci parametreyi ÖZEL VERİ sanır ve `eventID` sessizce kaybolur;
+       tekilleştirme çalışmaz, dönüşüm iki kez sayılır. İmza dört parçalı:
+       track, olay adı, özel veri, seçenekler. */
+    if (o.olayKimligi) window.fbq('track', olay, veri, { eventID: String(o.olayKimligi) });
+    else window.fbq('track', olay, veri);
+    return true;
+  }
+
+  /* Tekilleştirme kimliği üretir. Tarayıcı ile sunucunun AYNI dizgeyi
+     kullanması şart olduğu için çağıran bunu üretip sunucuya taşımak zorunda
+     (iletişim formunda gövdedeki `olayKimligi` alanı).
+     ⚠️ `randomUUID` yalnız güvenli bağlamda (https / localhost) tanımlı;
+        yedek yol zaman + rastgele, çakışma olasılığı pratikte sıfır. */
+  function olayKimligiUret() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+    } catch (e) {}
+    return 'ok-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
   /* ——— 5) DIŞ ARAYÜZ ———
      ⚠️ Footer'daki "Çerez tercihleri" bağlantısı bunu çağırıyor. Rehber rızanın
         her zaman ve kolayca geri alınabilmesini istiyor; kalıcı bir erişim noktası
@@ -806,7 +1068,13 @@
     durum: kararOku,
     /* Pazarlama rızası var mı (çağıranın okuması gereken TEK bayrak). */
     rizaVar: function () { var k = kararOku(); return !!(k && k.reklam); },
-    donusum: donusumGonder
+    donusum: donusumGonder,
+    /* Meta olayı (Google'ınkinden AYRI tutuldu: iki platformun olay adları,
+       tekilleştirme kuralları ve rıza semantiği farklı; tek çağrıda birleştirmek
+       birinin kuralını diğerine sessizce dayatırdı). */
+    metaOlay: metaOlayGonder,
+    /* Sunucuyla paylaşılacak tekilleştirme kimliği (bkz. metaOlayGonder notu). */
+    olayKimligi: olayKimligiUret
   };
 
   /* ——— 6) BAŞLANGIÇ ——— */

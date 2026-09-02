@@ -171,6 +171,24 @@ export default function Kvkk() {
             dönüşüm ölçümü) ve site kullanımının ölçülmesi (Google Analytics 4).{" "}
             <V>(Yurt dışı)</V>
           </Ogr>
+          {/* ⚠️⚠️ META AYRI SATIR, Google'ın yanına eklenmedi (09-02). İki
+              sebep: (1) alıcı FARKLI bir tüzel kişi (Meta Platforms Ireland
+              Limited) ve Tebliğ md.5/ı alıcı GRUBUNUN belirtilmesini istiyor;
+              (2) aktarım YOLU farklı, çünkü Meta'ya veri yalnız tarayıcıdan
+              değil SUNUCUMUZDAN da gidiyor (Dönüşüm API'si) ve o kanalda
+              hash'lenmiş e-posta ile telefon aktarılıyor. Google satırındaki
+              hiçbir kalem bunu anlatmıyor.
+              ⚠️ "Hash'lenmiş" ifadesi verinin KİŞİSEL VERİ OLMAKTAN
+                 ÇIKTIĞI anlamına gelmez ve metin de öyle demiyor; eşleştirmeye
+                 yarayan bir takma addır. Buraya "anonimleştirilmiş" yazma. */}
+          <Ogr>
+            <V>Meta reklam ölçümü</V>: Facebook ve Instagram reklamlarımızın performansının
+            ölçülmesi (Meta Platforms Ireland Limited). Aktarım iki kanaldan yapılır:
+            tarayıcınızdaki piksel ve sunucumuzdan gönderilen dönüşüm olayları. İkinci kanalda
+            e-posta ve telefon bilginiz <V>SHA-256 ile geri döndürülemez biçimde şifrelenerek</V>{" "}
+            aktarılır; IP adresiniz ve tarayıcı bilginiz ham olarak iletilir. Bu aktarımın tamamı{" "}
+            <V>açık rızanıza tabidir</V>. <V>(Yurt dışı)</V>
+          </Ogr>
           <Ogr>
             <V>E-posta doğrulama servisi</V>: kayıt sırasında tek kullanımlık/geçici e-posta
             kontrolü (validator.pizza). <V>(Yurt dışı)</V>
@@ -320,6 +338,37 @@ export default function Kvkk() {
           çalışır. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve cihazınıza reklam
           çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
           bu kapsamdaki veriler yurt dışına aktarılmaktadır.
+        </p>
+        {/* ⚠️⚠️ META AYRI PARAGRAF (09-02) ÇÜNKÜ ÜÇ NOKTADA GOOGLE'DAN AYRILIYOR
+            ve üçü de kodun birebir karşılığı:
+              1. Rıza yokken piksel HİÇBİR olay göndermiyor. Google'ın "çerezsiz
+                 sinyal" ara kipinin Meta'da karşılığı yok
+                 (`public/cerez.js` -> `fbq('consent','revoke')`).
+              2. Ölçüm ayrıca SUNUCUDAN yapılıyor ve orada hash'lenmiş e-posta
+                 ile telefon aktarılıyor (`services/attribution/metaCapi.js`).
+                 Bu, çerez meselesinden AYRI bir aktarım ve söylenmezse madde
+                 eksik kalır.
+              3. Ödeme onay sayfası istisnası Meta'yı KAPSAMIYOR
+                 (`metaCapi.rizaVarMi` orada da kapıyı kapatıyor).
+            ⚠️ Bu paragrafı üstteki Google paragrafıyla BİRLEŞTİRME: birleşince
+               üç fark da kaybolur ve metin uygulamadan geniş olur. */}
+        <p>
+          Ayrıca Facebook ve Instagram reklamlarımızın performansını ölçmek amacıyla{" "}
+          <V>Meta pikseli</V> ve <V>Meta Dönüşüm API&rsquo;si</V> kullanılmaktadır. Piksel
+          dosyası sayfa açılırken indirilir ve bu sırada Meta&rsquo;ya IP adresinizi, tarayıcı
+          bilginizi ve sayfa adresini içeren bir istek gider; bu, açık rızanız olmadan
+          gerçekleşen bir yurt dışı aktarımıdır. Buna karşılık{" "}
+          <V>rıza vermediğiniz sürece piksel hiçbir olay göndermez</V> ve cihazınıza{" "}
+          <V>_fbp</V> ile <V>_fbc</V> çerezleri yazılmaz. Ölçüm ayrıca sunucumuz üzerinden de
+          yapılır: iletişim formu gönderimi, kayıt, ödeme başlatma ve satın alma olayları
+          sunucumuzdan Meta&rsquo;ya iletilir; bu kanalda e-posta ve telefon bilginiz{" "}
+          <V>SHA-256 ile geri döndürülemez biçimde şifrelenerek</V>, IP adresiniz ve tarayıcı
+          bilginiz ise ham olarak aktarılır. Sunucu kanalı da{" "}
+          <V>açık rızanıza tabidir</V> ve <V>ödeme onay sayfası istisnası Meta bakımından
+          geçerli değildir</V>: reklam tercihiniz kapalıyken satın alma dahil hiçbir olay
+          gönderilmez. Panele giriş yaptığınızda Meta pikseli hiç yüklenmez. Sağlayıcı{" "}
+          Meta Platforms Ireland Limited olup, bu kapsamdaki veriler yurt dışına
+          aktarılmaktadır.
         </p>
         <p>
           Rıza vermemeniz siteyi kullanmanıza engel değildir. Tercihinizi dilediğiniz zaman

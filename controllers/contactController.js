@@ -29,6 +29,7 @@
  */
 
 import { AppError } from '../middleware/errorHandler.js';
+import { metaOlayiIlet, OLAYLAR } from '../services/attribution/metaCapi.js';
 import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import prisma from '../services/db/prisma.js';
@@ -85,6 +86,17 @@ function validateBody(body) {
   const message = str(data.message, LIMITS.message);
   const phone = str(data.phone, LIMITS.phone);
   const topicKey = str(data.topic, 40);
+  /* ⚠️ META TEKİLLEŞTİRME KİMLİĞİ: TARAYICI ÜRETİR, BURASI YALNIZ TAŞIR.
+     `public/cerez.js` -> `okamiCerez.olayKimligi()` üretiyor ve aynı dizgeyi
+     hem `fbq('track','Lead',…,{eventID})` çağrısına hem bu gövdeye koyuyor.
+     İki taraf aynı kimliği taşımazsa Meta olayları eşleştiremez ve TEK lead
+     İKİ dönüşüm sayılır; teklif optimizasyonu doğrudan bundan etkilenir.
+     ⚠️ DOĞRULAMASI YOK VE BOŞ GEÇEBİLİR, bilerek: rıza verilmemişse tarayıcı
+        kanalı hiç çalışmıyor, o zaman tekilleştirilecek ikinci olay da yok.
+        Zorunlu kılmak, pikseli engellenmiş ziyaretçinin formunu 400'e
+        düşürürdü. Ölçüm hiçbir koşulda formu bozmaz.
+     ⚠️ 64 karakter Meta'nın `event_id` sınırı. */
+  const olayKimligi = str(data.olayKimligi, 64);
   const consent = data.consent === true || data.consent === 'true' || data.consent === 'on';
 
   if (!name || name.length < 2) {
@@ -120,6 +132,7 @@ function validateBody(body) {
     phone,
     message,
     topic: TOPICS.get(topicKey) || TOPICS.get('diger'),
+    olayKimligi,
   };
 }
 
@@ -212,6 +225,31 @@ export async function contactHandler(req, res) {
     topic: data.topic,
     delivered: result.delivered,
   });
+
+  /* ——— META DÖNÜŞÜMÜ (Lead) ———
+     ⚠️⚠️ `await` YOK VE OLMAYACAK. Formun yanıtı Meta'nın gecikmesine
+        bağlanamaz; `graph.facebook.com` yavaşlarsa kullanıcı dönen çarkı
+        izler. `metaOlayiIlet` zaten fırlatmıyor ama `.catch` yine de duruyor:
+        `catch`siz bir reddedilen söz Node'da süreci düşürebiliyor.
+     ⚠️ HONEYPOT'TAN VE E-POSTA GUARD'INDAN SONRA: bot mesajları ve tek
+        kullanımlık adresler buraya hiç ulaşmıyor, yani reklam hesabına çöp
+        dönüşüm yazılmıyor. Sırayı öne alma.
+     ⚠️ RIZA KAPISI ÇAĞRILAN TARAFTA (`metaCapi.rizaVarMi`, `okami_cerez`
+        çerezini okuyor). Burada ikinci bir bayrak TUTMA; iki kaynak ayrışır. */
+  metaOlayiIlet({
+    req,
+    olay: OLAYLAR.ILGI,
+    olayKimligi: data.olayKimligi || null,
+    eposta: data.email,
+    telefon: data.phone,
+    /* ⚠️ Form tek "ad" alanı taşıyor (ad + soyad birlikte yazılıyor). İlk
+       kelime ad, kalanı soyad sayılıyor; tek kelimeyse soyad boş gidiyor.
+       Meta hash'i eşleşmezse alanı yok sayıyor, yani yanlış bölme ölçümü
+       bozmuyor, yalnız o alandan kazanç sağlamıyor. */
+    ad: String(data.name || '').trim().split(/\s+/)[0],
+    soyad: String(data.name || '').trim().split(/\s+/).slice(1).join(' '),
+    ozelVeri: { content_name: data.topic },
+  }).catch(() => {});
 
   return res.status(200).json({ error: false, delivered: Boolean(result.delivered) });
 }

@@ -34,6 +34,7 @@ import {
 import { tesekkurJetonuUret, tesekkurJetonuTuket } from '../services/payments/tesekkurJetonu.js';
 import { isIyzicoConfigured } from '../services/payments/iyzicoClient.js';
 import logger from '../services/logger.js';
+import { metaOlayiIlet, OLAYLAR, donusumKimligi } from '../services/attribution/metaCapi.js';
 
 /**
  * ⚠️⚠️ SEMBOLİK TEST PAKETİ, YALNIZ `BILLING_TEST_PAKETI` AÇIKKEN.
@@ -369,6 +370,40 @@ export async function checkout(req, res) {
     packageId,
     billingProfile: req.body?.billingProfile,
   });
+  /* ——— META DÖNÜŞÜMÜ (InitiateCheckout) ———
+     ⚠️⚠️ BU BİR SATIŞ DEĞİL, NİYET SİNYALİ. Meta'nın huni optimizasyonu için
+        değerli (Purchase'a göre çok daha sık, yani öğrenme aşaması hızlanır)
+        ama gelir raporuna karışmamalı: `value` GÖNDERİLMİYOR, yalnız paket adı
+        gidiyor. Tutar buraya konsaydı Events Manager'da toplam gelir çekilen
+        paranın katı görünürdü (form açılıp vazgeçilen her denemede bir kez).
+     ⚠️ Tarayıcı ikizi YOK: bu uç panelden çağrılıyor ve panele piksel
+        koyulmuyor (gerekçe `authController` -> kayıt kancasında).
+     ⚠️⚠️ `event_id` ÖDEME KAYDININ KENDİ KİMLİĞİNDEN (`result.payment.id`),
+        iyzico jetonundan (`providerRef`) DEĞİL. İki sebep:
+          1. AYNI KAYIT Purchase'ta da kullanılıyor: `makbuz.odemeKimligi`
+             tam olarak bu alan (`makbuzHazirla` -> `payment.id`). Böylece
+             ödeme başlatma ile satın alma Meta tarafında aynı ödeme kaydına
+             bağlanıyor; önekler (`odeme:` ve önek yok) ikisini ayrı olay
+             tutuyor.
+          2. `providerRef` sağlayıcıdan dönüyor ve iki akışta iki farklı
+             yerden geliyor; `payment.id` bizim ürettiğimiz sabit değer.
+        ⚠️ İlk yazımda `result?.providerRef` deneniyordu ve o alan `result`
+           kökünde HİÇ YOK (`createCheckout` `{payment, package, checkoutToken,
+           checkoutUrl, checkoutFormContent}` dönüyor), yani kimlik hep boş
+           gidiyordu. Sessiz kalırdı, çünkü kimlik boşken de olay gönderiliyor.
+     ⚠️ Ödeme BAŞLATILDIKTAN sonra: `createCheckout` fırlatırsa bu satıra
+        ulaşılmıyor, yani başarısız denemeler dönüşüm yazmıyor. */
+  metaOlayiIlet({
+    req,
+    olay: OLAYLAR.ODEME_BASLADI,
+    olayKimligi: donusumKimligi('odeme', result?.payment?.id),
+    ozelVeri: {
+      content_name: paket?.name || packageId || null,
+      content_ids: packageId ? [String(packageId)] : undefined,
+      currency: 'TRY',
+    },
+  }).catch(() => {});
+
   res.status(201).json({
     error: false,
     message: tekCekim ? 'Ödeme başlatıldı.' : 'Abonelik ödemesi başlatıldı.',
@@ -535,6 +570,62 @@ export async function iyzicoCallback(req, res) {
  * ⚠️ Kimlik doğrulama YOK, bilerek: kullanıcı iyzico'dan dönüyor, panel oturumu
  *    o sekmede olmayabilir. Kapı jetonun kendisi.
  */
+/**
+ * Meta `Purchase` olayı için alıcı bilgisini ödemeden çözer.
+ *
+ * ⚠️⚠️ MAKBUZ BU VERİYİ TAŞIMIYOR VE TAŞIMAYACAK. `makbuzNormalize` kişisel
+ *    veriyi BİLEREK düşürüyor (gerekçe `services/payments/tesekkurJetonu.js`
+ *    başında: jeton 15 dakika yaşıyor ve ele geçiren biri makbuzdan kişisel
+ *    veri okuyamamalı). Eşleştirme verisini oraya eklemek o kararı bozardı.
+ *    Bunun yerine e-posta ve fatura bilgisi BURADA, sunucuda, ödeme
+ *    kimliğinden okunuyor; tarayıcıya hiç uğramıyor.
+ *
+ * ⚠️ `billingSnapshot` SATIŞ ANINDAKİ hâli: ad, soyad, telefon (E.164), şehir,
+ *    posta kodu, ülke. Meta'nın eşleştirme alanlarının neredeyse tamamı; canlı
+ *    profilden okumaktan da doğru, çünkü müşteri sonradan adresini değiştirmiş
+ *    olabilir.
+ * ⚠️ E-POSTA ÇALIŞMA ALANININ İLK KULLANICISINDAN: `Workspace` üzerinde ayrı
+ *    bir "sahip" alanı yok (roller ADMIN/CLIENT ve çalışma alanı içinde
+ *    tanımlı). Kaydı açan ve ödemeyi yapan pratikte ilk kullanıcı.
+ * ⚠️ ASLA FIRLATMAZ: veritabanı okunamazsa dönüşüm eşleştirme verisi olmadan
+ *    gider (yine de `_fbp`/`_fbc`/IP taşır). Ölçüm, teşekkür sayfasını
+ *    düşüremez.
+ */
+async function metaAliciBilgisi(odemeKimligi) {
+  try {
+    if (!odemeKimligi) return {};
+    const odeme = await prisma.payment.findUnique({
+      where: { id: String(odemeKimligi) },
+      select: {
+        billingSnapshot: true,
+        workspace: {
+          select: {
+            users: { select: { email: true }, orderBy: { createdAt: 'asc' }, take: 1 },
+          },
+        },
+      },
+    });
+    if (!odeme) return {};
+    const fatura = odeme.billingSnapshot && typeof odeme.billingSnapshot === 'object'
+      ? odeme.billingSnapshot
+      : {};
+    return {
+      eposta: odeme.workspace?.users?.[0]?.email || null,
+      ad: fatura.name || null,
+      soyad: fatura.surname || null,
+      telefon: fatura.gsmNumber || null,
+      sehir: fatura.city || null,
+      postaKodu: fatura.zipCode || null,
+      ulke: fatura.country || null,
+    };
+  } catch (err) {
+    logger.warn('[meta-capi] alıcı bilgisi okunamadı, dönüşüm eşleştirmesiz gidiyor', {
+      odemeKimligi, error: err.message,
+    });
+    return {};
+  }
+}
+
 export async function tesekkurDogrula(req, res) {
   const jeton = String(req.body?.jeton || req.query?.jeton || '').trim();
   const sonuc = await tesekkurJetonuTuket(jeton);
@@ -546,6 +637,42 @@ export async function tesekkurDogrula(req, res) {
       kod: sonuc.durum === 'DOGRULANAMADI' ? 'DOGRULANAMADI' : 'JETON_GECERSIZ',
     });
   }
+
+  /* ——— META DÖNÜŞÜMÜ (Purchase) ———
+     ⚠️⚠️ SATIN ALMANIN TEK KANALI BURASI, tarayıcı ikizi YOK. `/tesekkur`
+        sayfası `cerez.js`i bilerek hiç yüklemiyor (gerekçe `tesekkur.html`
+        başında), yani orada çağrılabilecek bir piksel zaten yok. Sunucu
+        kanalı kayıpsız çalışıyor: `_fbp`/`_fbc` bu isteğin çerezlerinde,
+        IP ve User-Agent isteğin kendisinde, e-posta ve fatura bilgisi
+        veritabanında. İkinci kanal olmadığı için tekilleştirme de gerekmiyor.
+     ⚠️⚠️ TEK KULLANIM ZATEN GARANTİ: `tesekkurJetonuTuket` jetonu ATOMİK
+        olarak yakıyor (Redis GETDEL). Yenileme, geri tuşu ve ikinci sekme bu
+        satıra HİÇ ulaşmıyor. Buraya ayrıca damga koyma; ikinci bir tekillik
+        kaynağı ilkiyle ayrışır.
+     ⚠️ RIZAYA TABİ, Google etiketinden farklı olarak. Gerekçe
+        `services/attribution/metaCapi.js` -> `rizaVarMi`: Google rıza yokken
+        çerezsiz sinyal gönderiyor, CAPI'de öyle bir kip yok; buradan giden her
+        olay hash'lenmiş e-posta ve ham IP taşıyor.
+     ⚠️ `await` YOK: teşekkür sayfasının makbuzu Meta'nın gecikmesini
+        beklememeli. */
+  const makbuz = sonuc.makbuz;
+  metaAliciBilgisi(makbuz.odemeKimligi)
+    .then((alici) => metaOlayiIlet({
+      req,
+      olay: OLAYLAR.SATIN_ALMA,
+      /* Google Ads'in `transaction_id` değeriyle AYNI dizge: aynı işlem iki
+         reklam platformunda da aynı kimlikle tekilleşiyor. */
+      olayKimligi: makbuz.odemeKimligi,
+      ...alici,
+      ozelVeri: {
+        value: makbuz.tutar,
+        currency: makbuz.paraBirimi,
+        content_name: makbuz.paket,
+        content_ids: makbuz.paketKimligi ? [makbuz.paketKimligi] : undefined,
+      },
+    }))
+    .catch(() => {});
+
   return res.status(200).json({
     error: false,
     dogrulandi: true,

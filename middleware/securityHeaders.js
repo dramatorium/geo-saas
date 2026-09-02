@@ -140,6 +140,17 @@ export const securityHeaders = helmet({
         'https://www.googletagmanager.com',
         'https://googleads.g.doubleclick.net',
         'https://www.googleadservices.com',
+        /* ⚠️ META PİKSELİ (09-02): TEK ORIGIN YETİYOR, Google'ın üç origin'i
+           gibi değil: `fbevents.js` buradan iniyor, olayları ise
+           `www.facebook.com/tr/`ye GÖRSEL isteğiyle (img beacon) atıyor.
+           `img-src` yazılmadığı ve `default-src` bilerek tanımsız olduğu için
+           o istek zaten serbest. `default-src` bir gün eklenirse `img-src` ve
+           `connect-src` de açıkça listelenmek ZORUNDA, yoksa piksel betiği
+           iner ama hiçbir olay çıkmaz (sessiz kırılma, konsolda tek satır).
+           ⚠️ Landing tarafında karşılığı YOK ve gerekmiyor: `next.config.ts`
+              CSP'si bilerek "güvenli alt-küme" ve `script-src` hiç içermiyor
+              (gerekçe orada). */
+        'https://connect.facebook.net',
       ],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       /* ⚠️ `cdn.iyzipay.com`: checkout formu fontlarını (Inter) oradan çekiyor.
