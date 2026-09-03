@@ -1174,29 +1174,34 @@ function billingDurumunuGetir(taze) {
  *    kopyalanırsa biri güncellenip diğeri unutulur ve logo adımlara göre
  *    yanlış yere gider, üstelik sessizce.
  *
- * ÜÇ HÂL VE ÜÇÜNÜN DE GEREKÇESİ:
- *   `/`          hesap adımı (step 0): henüz token yok, `/dashboard` girişe düşerdi.
- *   `/`          ÖDEME EKRANI (`odemeBekliyor`), 09-03 kullanıcı kararı.
- *   `/dashboard` diğer adımlar (08-14 kararı): hesabı olan kullanıcı için doğru
- *                hedef panel, ve kök adres SPA'nın dışına (ön kapı Next) çıkıyor.
+ * İKİ HÂL, AYRIM AKIŞ TÜRÜNDE (adım numarasında DEĞİL):
+ *   `/`          KAYIT AKIŞI (`signup`): tüm adımlar, ödeme ekranı dahil.
+ *   `/dashboard` PANELDEN AÇILAN "Siteni ekle" akışı (`signup=false`).
  *
- * ⚠️⚠️ ÖDEME EKRANI NEDEN AYRIK (09-03, kullanıcı: "ödeme ekranından okamiye
- *    tıklayınca dashboarda atıyor bu olmasın"). Marka logosuna basan kişi ana
- *    sayfaya gitmeyi bekliyor; ödemenin ortasında panele fırlamak sürpriz.
- * ⚠️⚠️ LOGO YİNE DE BAĞLANTI KALMAK ZORUNDA, tıklanamaz yapılamaz: ödeme
- *    adımında geri düğmesi YOK ve "Ücretsiz kademeyle devam et" yalnız paket
- *    satın alınamazken çıkıyor. Yani paket alınabilirken logo o ekrandaki TEK
- *    çıkış; inert yapmak kullanıcıyı ödeme ekranına kilitler. Depoda bu "kafes"
- *    hatası bir kez yaşandı ve `test/sihirbaz-kendi-adresi.test.js` içindeki
- *    KAFES KORUMASI testleri onun karşılığı. Seçenek kullanıcıya soruldu ve
- *    "ana sayfaya gitsin" denildi.
- * ⚠️ Vazgeçen kullanıcı artık paneli bir hop uzakta buluyor (landing -> Giriş
- *    yap). Hesap her koşulda FREE açıldığı için erişimi kaybetmiyor.
+ * ⚠️⚠️ KAYIT AKIŞI NEDEN ANA SAYFA (09-03 kullanıcı kararı, iki turda oluştu:
+ *    önce "ödeme ekranından okamiye tıklayınca dashboarda atıyor bu olmasın",
+ *    sonra "diğer kısımlarda da olmamalı"). Marka logosuna basan kişi ana
+ *    sayfayı bekliyor; kurulumun ortasında panele fırlamak sürpriz. Bu, 08-14
+ *    kararının (koşulsuz `/dashboard`) BİLİNÇLİ olarak geri alınmasıdır.
+ *
+ * ⚠️⚠️ "SİTENİ EKLE" AKIŞI NEDEN AYRIK VE NEDEN DEĞİŞTİRİLMEMELİ. O akışı
+ *    panelden açan kullanıcı ZATEN uygulamanın içinde; logoyu `/`ye
+ *    yollamak onu pazarlama sitesine atıp geri getirtmek olurdu. Üstelik
+ *    08-15'te ölçüldü: o akışta adımlarda çıkış düğmesi yok (kullanıcı
+ *    kaldırttı) ve logo panele dönmenin TEK yolu; sihirbaz kendi adresine
+ *    taşındıktan sonra F5 de kaçış olmaktan çıktı. `test/sihirbaz-kendi-adresi.js`
+ *    KAFES KORUMASI testleri bunun karşılığı.
+ *
+ * ⚠️⚠️ LOGO HER İKİ AKIŞTA DA BAĞLANTI KALMAK ZORUNDA, tıklanamaz yapılamaz.
+ *    Ödeme ekranında 09-03'te "Sonra ödeyeceğim" çıkışı eklendi, yani orada
+ *    artık ikinci bir kapı var; ama "Siteni ekle" akışında hâlâ tek kapı bu.
+ *
+ * ⚠️ Hesap adımında (step 0) da `/`: henüz token yok, `/dashboard` zaten girişe
+ *    düşerdi. Kural akış türüne bağlandığı için bu kendiliğinden doğru çıkıyor;
+ *    ayrı bir `step` kontrolü GEREKMİYOR, eklemeyin.
  */
 function onbLogoAdresi() {
-  if (onboardingWizard.odemeBekliyor) return '/';
-  const hesapVar = Number(onboardingWizard.step) >= 1;
-  return hesapVar || !onboardingWizard.signup ? '/dashboard' : '/';
+  return onboardingWizard.signup ? '/' : '/dashboard';
 }
 
 function onboardingWizardShell() {

@@ -221,35 +221,48 @@ test('kayıt duruyor: /register\'e dönen kullanıcı kaldığı adımdan devam 
 });
 
 test('sihirbazda kalan kullanıcının panele ulaşma yolu: üst çubuktaki logo', () => {
-  // Hesap adımı (step 0): token yok → kök adres.
-  const logo0 = sahteOge({ href: '/' });
-  bagla({ ogeler: { onbLogo: logo0 }, onboardingWizard: { signup: true, step: 0 } });
-  assert.equal(logo0.getAttribute('href'), '/', 'hesap adımında logo panele gidiyor: orada token yok, giriş ekranına düşer.');
+  /* ⚠️⚠️ KURAL 09-03'TE AKIŞ TÜRÜNE BAĞLANDI, adım numarasına değil.
+     Kullanıcı iki turda söyledi: önce "ödeme ekranından okamiye tıklayınca
+     dashboarda atıyor bu olmasın", sonra "diğer kısımlarda da olmamalı".
+     Marka logosuna basan kişi ana sayfayı bekliyor; kurulumun ortasında panele
+     fırlamak sürpriz. Bu, 08-14'teki koşulsuz `/dashboard` kararının bilinçli
+     olarak geri alınmasıdır. */
 
-  // Hesap açıldıktan sonra: panel adresi. Geri yükleme /dashboard\'ı kapsamadığı
-  // için bu bağlantı GERÇEKTEN panele ulaştırıyor (yukarıdaki testle birlikte).
-  const logo1 = sahteOge({ href: '/' });
-  bagla({ ogeler: { onbLogo: logo1 }, onboardingWizard: { signup: true, step: 2 } });
-  assert.equal(logo1.getAttribute('href'), '/dashboard',
-    'logo köke gidiyor: o yol SPA dışına (ön kapı Next) çıkıyor, kullanıcı panele ulaşamıyor.');
-  assert.equal(logo1.hasAttribute('data-wizard-iptal'), false,
-    'logo hâlâ sihirbaz-çıkışı işareti taşıyor; o mekanizma kaldırıldı, ölü işaret bırakma.');
+  /* KAYIT AKIŞI: her adımda ana sayfa. Adım numaraları AYRI AYRI deneniyor ki
+     kural yanlışlıkla `step`e geri bağlanırsa kırmızı versin. */
+  for (const durum of [
+    { signup: true, step: 0 },
+    { signup: true, step: 1 },
+    { signup: true, step: 2 },
+    { signup: true, step: 4 },
+    { signup: true, step: 2, odemeBekliyor: true },
+  ]) {
+    const logo = sahteOge({ href: '/dashboard' });
+    bagla({ ogeler: { onbLogo: logo }, onboardingWizard: durum });
+    assert.equal(logo.getAttribute('href'), '/',
+      `kayıt akışı ${JSON.stringify(durum)}: logo panele gidiyor, oysa marka logosu ana sayfaya gitmeli.`);
+  }
 
-  /* ⚠️⚠️ ÖDEME EKRANI AYRIK (09-03 kullanıcı kararı): logo panele DEĞİL ana
-     sayfaya gidiyor. Marka logosuna basan kişi ana sayfayı bekliyor; ödemenin
-     ortasında panele fırlamak sürpriz. `odemeBekliyor` adım numarasından
-     BAĞIMSIZ, o yüzden step 2 ile birlikte deneniyor: koşul yanlışlıkla
-     `step`e bağlanırsa bu satır kırmızı verir. */
-  const logoOdeme = sahteOge({ href: '/dashboard' });
-  bagla({ ogeler: { onbLogo: logoOdeme }, onboardingWizard: { signup: true, step: 2, odemeBekliyor: true } });
-  assert.equal(logoOdeme.getAttribute('href'), '/',
-    'ödeme ekranında logo panele gidiyor: ödemenin ortasındaki kullanıcı dashboard\'a fırlıyor.');
+  /* ⚠️⚠️ "SİTENİ EKLE" AKIŞI AYRIK VE DEĞİŞMEMELİ. O akışı panelden açan
+     kullanıcı zaten uygulamanın içinde; `/`ye yollamak onu pazarlama sitesine
+     atıp geri getirtmek olurdu. Üstelik 08-15'te ölçüldü: o akışta adımlarda
+     çıkış düğmesi yok ve logo panele dönmenin TEK yolu. */
+  for (const step of [1, 2, 4]) {
+    const logo = sahteOge({ href: '/' });
+    bagla({ ogeler: { onbLogo: logo }, onboardingWizard: { signup: false, step } });
+    assert.equal(logo.getAttribute('href'), '/dashboard',
+      `"Siteni ekle" akışı (step ${step}): logo SPA dışına çıkıyor, kullanıcı panele dönemiyor (08-15 kafes bulgusu).`);
+  }
 
-  /* ⚠️ LOGO ÖDEME EKRANINDA DA BAĞLANTI KALMAK ZORUNDA. O adımda geri düğmesi
-     yok ve "Ücretsiz kademeyle devam et" yalnız paket satın alınamazken
-     çıkıyor; logoyu tıklanamaz yapmak kullanıcıyı ödeme ekranına kilitler
-     (KAFES). Adres boş/kaldırılmışsa bu satır kırmızı verir. */
-  assert.ok(logoOdeme.getAttribute('href'), 'ödeme ekranında logonun adresi düşmüş: o ekranda başka çıkış yok.');
+  /* ⚠️ LOGO HER KOŞULDA BAĞLANTI KALMAK ZORUNDA: tıklanamaz yapmak "Siteni
+     ekle" akışında tek kapıyı kapatır. */
+  for (const durum of [{ signup: true, step: 1 }, { signup: false, step: 1 }]) {
+    const logo = sahteOge({ href: '' });
+    bagla({ ogeler: { onbLogo: logo }, onboardingWizard: durum });
+    assert.ok(logo.getAttribute('href'), `${JSON.stringify(durum)}: logonun adresi boş kalmış.`);
+    assert.equal(logo.hasAttribute('data-wizard-iptal'), false,
+      'logo hâlâ sihirbaz-çıkışı işareti taşıyor; o mekanizma kaldırıldı, ölü işaret bırakma.');
+  }
 });
 
 test('kayıt yalnız iki yerde siliniyor: kurulum bitince ve oturum kapanınca', () => {
