@@ -1224,7 +1224,8 @@ export async function getInsights(req, res) {
     aiVisibilityLocked: aiKilitli,
     aiVisibilityLock: aiKilit.lock,
     /* ⚠️⚠️ PANEL SÖZLEŞMESİ, ÖLÇÜMÜN DERİNLİĞİ (08-14, "seo'da çağrıyı azaltsak"):
-         { runsPerQuery, planRunsPerQuery, narrowedByPlan, competitorAiMeasured }
+         { runsPerQuery, planRunsPerQuery, narrowedByPlan, competitorAiMeasured,
+           engineCap, enginesNarrowedByPlan, measuredEngines }
        `narrowedByPlan:true` → skor DAHA GÜRÜLTÜLÜ (ölçüldü: tekrar 3 → 2'de
        Wilson %95 bandı %50 civarında 18 → 21 puana genişliyor). Panel bunu
        SÖYLEMELİ; daraltılmış ölçümü tam ölçüm gibi göstermek bu depoda dört kez
@@ -1247,6 +1248,23 @@ export async function getInsights(req, res) {
         || (aiKilit.limits && Number(aiKilit.limits.taramaTekrari) > 0 && Number(aiKilit.limits.taramaTekrari) < 3),
       ),
       competitorAiMeasured: rakipAiOlculdu,
+      /* ⚠️⚠️ MOTOR SETİ DARALTMASI, `narrowedByPlan`DAN AYRI ALAN (09-03).
+         O bayrak TEKRAR sayısının, bu ise MOTOR SETİNİN daraltıldığını
+         söylüyor; ikisi farklı şeyler ve tek bayrakta birleştirilirse panel
+         hangisinin olduğunu söyleyemez.
+         ⚠️ Panel bunu SÖYLEMEK ZORUNDA: paket başına motor tavanı, müşterinin
+            skorunu paket değiştirdiğinde de değiştiriyor ve bu gerçek bir
+            görünürlük değişimi DEĞİL (depoda ölçülmüş tuzak, 2026-06-17).
+            Sessiz daraltma, bu depoda dört kez çıkan "eksik ölçümü tam ölçüm
+            gibi sunma" sınıfının bir örneği olurdu.
+         ⚠️ Kayıttan okunuyor, paket limitinden DEĞİL: eski taramalar bu alanı
+            taşımıyor ve o taramalar gerçekten 8 motorla alınmıştı; limitten
+            türetmek onları geriye dönük "daraltılmış" gösterirdi. */
+      engineCap: latestMetric?.selfMentions?.coverage?.motorTavani ?? null,
+      enginesNarrowedByPlan: Boolean(latestMetric?.selfMentions?.coverage?.enginesNarrowedByPlan),
+      measuredEngines: Array.isArray(latestMetric?.selfMentions?.coverage?.enabledEngines)
+        ? latestMetric.selfMentions.coverage.enabledEngines.length
+        : null,
     },
     headline,
     recommendation,

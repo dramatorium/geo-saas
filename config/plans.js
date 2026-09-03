@@ -177,6 +177,22 @@ export const RAKIP_HEPSI = 25;
       paketinde aynı satır AYLIK TEKRARLAYAN maliyet olurdu, o yüzden kapalı. */
 export const PLAN_LIMITS = Object.freeze({
   FREE: Object.freeze({
+    /* ⚠️⚠️ PAKET BAŞINA MOTOR TAVANI (09-03 kullanıcı kararı). Tarama, etkin
+       motor listesinden (öncelik sırası: gemini, openai, perplexity, claude,
+       ai_overview, ai_mode, copilot, grok) İLK `motorTavani` tanesini
+       kullanıyor.
+       ⚠️⚠️ BU KARAR DAHA ÖNCE REDDEDİLMİŞTİ VE GEREKÇESİ HÂLÂ GEÇERLİ, bilerek
+          alındı: motor seti pakete göre değişince müşterinin skoru PAKET
+          DEĞİŞTİRDİĞİNDE de değişiyor ve bu gerçek bir görünürlük değişimi
+          DEĞİL. Depoda ölçülmüş tuzak (2026-06-17): motor eksilince skor
+          %38'den %20'ye "düştü" sanılmıştı, gerçekte kota bitmişti.
+       ⚠️⚠️ BEDELİ KARŞILANIYOR, SESSİZ DEĞİL: tarama kaydı `motorTavani` ve
+          `enginesNarrowedByPlan` yazıyor, panel bunu söylüyor. Daraltmayı
+          söylemeden yapmak bu üründe kabul edilemez (dürüst ölçüm satıyoruz).
+       ⚠️ SIRA ANLAMLI: `ALL_ENGINES` öncelik sırasında ve tavan o sırayı
+          kesiyor. Sırayı değiştiren, hangi paketin hangi motoru gördüğünü de
+          değiştirir. */
+    motorTavani: 2,
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',
@@ -200,6 +216,9 @@ export const PLAN_LIMITS = Object.freeze({
     taramaSikligi: 'HAFTALIK',
   }),
   PRO: Object.freeze({
+    /* Kademe tavanı: tüm motorlar. Paketler bunu `motorTavani` övergüsüyle
+       KISABİLİR (övergü tek yönlü, `Math.min`); büyütemez. */
+    motorTavani: 8,
     sites: 3,
     manualScans: 30,
     manualScanPeriod: 'MONTHLY',
@@ -224,6 +243,9 @@ export const PLAN_LIMITS = Object.freeze({
     taramaSikligi: 'HAFTALIK',
   }),
   AGENCY: Object.freeze({
+    /* Kademe tavanı: tüm motorlar. Paketler bunu `motorTavani` övergüsüyle
+       KISABİLİR (övergü tek yönlü, `Math.min`); büyütemez. */
+    motorTavani: 8,
     sites: 25,
     manualScans: 300,
     manualScanPeriod: 'MONTHLY',
@@ -367,6 +389,10 @@ export const BILLING_PACKAGES = Object.freeze({
               içerik VAAT ETMİYOR, yani bugün satılmayan bir şey kapanıyor. Aynı
               "ölç ama düzeltme" ayrımı: taslak bir DÜZELTME aracı. */
     limitler: Object.freeze({
+      /* ⚠️ 3 MOTOR (09-03 kullanıcı kararı). Kademe 8 veriyor, bu satır kısıyor
+         (`Math.min`, tek yönlü). Daraltma tarama kaydına ve panele yazılıyor;
+         gerekçe ve bedeli PLAN_LIMITS.FREE üstündeki notta. */
+      motorTavani: 3,
       injector: false,
       taramaSikligi: 'HAFTALIK',
       competitorsPerSite: 3,
@@ -407,7 +433,10 @@ export const BILLING_PACKAGES = Object.freeze({
        ⚠️ RAKİP ÖVERGÜSÜ YOK, BİLEREK: karar "yapay zeka danışmanlığında hepsi".
           "Hepsi" kademeden (`RAKIP_HEPSI`) geliyor; buraya sayı yazmak yalnız
           KISITLAR. */
-    limitler: Object.freeze({ injector: true, taramaSikligi: 'HAFTALIK' }),
+    limitler: Object.freeze({
+      /* ⚠️ 4 MOTOR (09-03 kullanıcı kararı: "geo 1. paket 4"). Kurumsal pakette
+         övergü YOK, yani orası kademenin tamamını (8) alıyor. */
+      motorTavani: 4, injector: true, taramaSikligi: 'HAFTALIK' }),
   }),
   'kurumsal-danismanlik': Object.freeze({
     id: 'kurumsal-danismanlik',

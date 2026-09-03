@@ -39,6 +39,13 @@ test('listBillingPackages returns copies, not catalog references', () => {
 
 test('plan limits match the subscription-only product model', () => {
   assert.deepEqual(getPlanLimits('FREE'), {
+    /* ⚠️⚠️ MOTOR TAVANI (09-03 kullanıcı kararı): ücretsiz kademe 8 motorun
+       ilk 2'siyle ölçüyor. Daha önce REDDEDİLMİŞ bir daraltma ve gerekçesi
+       hâlâ geçerli (paket değiştiren müşterinin skoru ölçüm setine göre
+       değişiyor, gerçek görünürlük değişimi değil); bilerek alındı ve
+       `enginesNarrowedByPlan` ile panelde SÖYLENİYOR. Sessiz daraltma bu
+       üründe kabul edilemez. */
+    motorTavani: 2,
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',

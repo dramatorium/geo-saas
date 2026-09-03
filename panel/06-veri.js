@@ -1053,6 +1053,28 @@ function kapsamNotunuYaz(hedef, kimlik, kapsam){
  * ⚠️ Ölçüm bilgisi YOKKEN metin olduğu gibi kalıyor; yalnız ölçüm geldiğinde ve
  *    kapsam EKSİKSE daraltılıyor.
  */
+/**
+ * Motor sayısı PAKET TAVANIYLA kısıldıysa bunu söyleyen ek.
+ *
+ * ⚠️⚠️ SESSİZ DARALTMA YASAK, BU FONKSİYONUN VAR OLMA SEBEBİ BU. 09-03'te paket
+ *    başına motor tavanı geldi (ücretsiz 2, SEO 3, AI 4, Pro 8). Tavan
+ *    olmadan başlık "3 motor" diyor ve kullanıcı bunu "sistemde 3 motor var"
+ *    sanıyor; oysa 8 motor var ve paketi 3'ünü görüyor. Fark önemli çünkü
+ *    müşteri paket yükseltince skoru DEĞİŞECEK ve bu gerçek bir görünürlük
+ *    değişimi değil, ölçüm setinin genişlemesi. Depoda bu tuzak ölçülmüş
+ *    (2026-06-17: motor eksilince skor "düştü" sanıldı, kota bitmişti).
+ * ⚠️ KAYITTAN OKUNUYOR, paket limitinden DEĞİL (sunucu tarafındaki aynı
+ *    gerekçe): eski taramalar gerçekten 8 motorla alınmıştı, limitten türetmek
+ *    onları geriye dönük "daraltılmış" gösterirdi.
+ * ⚠️ Alan yoksa (eski sunucu) BOŞ dönüyor ve hiçbir hüküm kurulmuyor; bu
+ *    dosyanın genel kuralı.
+ */
+function paketKapsamiEki(ins){
+  var kapsam = ins && ins.measurementScope;
+  if (!kapsam || kapsam.enginesNarrowedByPlan !== true) return '';
+  return ' (paketinizin kapsamı)';
+}
+
 function motorKapsaminiYaz(root, measurement, ins){
   const kapsam = olcumKapsami(measurement);
   const ovBaslik = root.querySelector('#ovEngKapsam');
@@ -1085,8 +1107,8 @@ function motorKapsaminiYaz(root, measurement, ins){
     if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.olculen+' / '+kapsam.toplam+' motor ölçüldü';
     if (visBaslik) visBaslik.textContent = kapsam.olculen+' / '+kapsam.toplam+' motorda ölçülen hedef sorgu görünürlüğü';
   } else if (kapsam){
-    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.toplam+' motor';
-    if (visBaslik) visBaslik.textContent = kapsam.toplam+' motorda hedef sorgu görünürlüğü';
+    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.toplam+' motor'+paketKapsamiEki(ins);
+    if (visBaslik) visBaslik.textContent = kapsam.toplam+' motorda hedef sorgu görünürlüğü'+paketKapsamiEki(ins);
   }
   /* ——— OTOMATİK TARAMA YOKSA BUNU SÖYLE (08-14 ikinci tur) ———
      ⚠️⚠️ `seo-danismanlik` paketinde AI ölçümü VAR ama nöbet onu koşturmuyor

@@ -8,7 +8,7 @@
 
 import { safeGet } from '../../ssrfGuard.js';
 import prisma from '../../db/prisma.js';
-import { runBrandScan } from '../../citation/engines/index.js';
+import { runBrandScan, getEnabledEngines } from '../../citation/engines/index.js';
 import { confidenceFromRuns } from '../../citation/confidence.js';
 import { olcumProtokolu , sorguSetiParmakIzi } from '../../citation/protokol.js';
 import { incompleteMeasurementEngines, latestCompleteMetric } from '../../citation/measurement.js';
@@ -335,6 +335,32 @@ async function aiOlcumKapisi({ tenantId, competitorId, scheduled = false }, { db
  *    Aksi hâlde tek satırlık bir iş verisi paket sınırını delerdi.
  * @returns {{runsPerQuery:number, planTavani:number, daraltildi:boolean}}
  */
+/**
+ * Paketin motor tavanına göre kullanılacak motor listesini keser. SAF.
+ *
+ * ⚠️⚠️ 09-03 kullanıcı kararı. Daha önce REDDEDİLMİŞ bir daraltma ve gerekçesi
+ *    hâlâ geçerli, bilerek alındı: motor seti pakete göre değişince müşterinin
+ *    skoru PAKET DEĞİŞTİRDİĞİNDE de değişir ve bu gerçek bir görünürlük
+ *    değişimi DEĞİL. Depoda ölçülmüş tuzak (2026-06-17).
+ * ⚠️⚠️ BU YÜZDEN SESSİZ OLAMAZ: dönüşteki `daraltildi` metriğe ve panele
+ *    yazılıyor. Daraltmayı söylemeden yapmak, bu depoda dört kez çıkan
+ *    "eksik ölçümü tam ölçüm gibi sunma" sınıfının bir örneği olurdu.
+ * ⚠️ SIRA ANLAMLI: `ALL_ENGINES` öncelik sırasında (gemini birincil) ve tavan
+ *    o sırayı kesiyor. Sırayı değiştiren, hangi paketin hangi motoru gördüğünü
+ *    de değiştirmiş olur.
+ * ⚠️ TAVAN, ETKİN MOTOR SAYISINDAN BÜYÜKSE daraltma YOK: anahtarı olmayan
+ *    motor zaten listede değil ve onu "paket daralttı" diye raporlamak yalan
+ *    olurdu (2026-06-17 olayının tam tersi hata).
+ */
+export function motorlariTavanaKes(etkinMotorlar, limits) {
+  const liste = Array.isArray(etkinMotorlar) ? etkinMotorlar : [];
+  const tavan = Number(limits?.motorTavani);
+  if (!Number.isFinite(tavan) || tavan <= 0 || tavan >= liste.length) {
+    return { motorlar: liste, motorTavani: Number.isFinite(tavan) && tavan > 0 ? tavan : null, daraltildi: false };
+  }
+  return { motorlar: liste.slice(0, tavan), motorTavani: tavan, daraltildi: true };
+}
+
 export function tekrarSayisi(limits, istenen) {
   const taban = Number(istenen) > 0 ? Number(istenen) : VARSAYILAN_TEKRAR;
   const planTavani = Number(limits?.taramaTekrari) > 0 ? Number(limits.taramaTekrari) : VARSAYILAN_TEKRAR;
@@ -505,10 +531,21 @@ export async function processCitationScan(job, {
 
   // Çoklu motor taraması (Gemini + varsa OpenAI/Perplexity). Motor-kırılımlı.
   // D1 — olgusal doğruluk için tenant gerçekleri (kuruluş yılı/puan/sektör) geçilir.
+  /* ⚠️⚠️ PAKET MOTOR TAVANI (09-03). Etkin motor listesi paketin tavanına
+     kesiliyor; daraltma aşağıda `measurementScope`a yazılıyor ve panel
+     söylüyor. Sessiz daraltma bu üründe kabul edilemez (gerekçenin tamamı
+     `motorlariTavanaKes` başında ve `config/plans.js` -> `motorTavani`).
+     ⚠️ `scanFn` testlerde enjekte ediliyor ve o sahte fonksiyon `engines`
+        parametresini yok sayabilir; bu yüzden daraltma bilgisi ÇAĞRIDAN DEĞİL
+        buradaki hesaptan yazılıyor. */
+  const { motorlar: kullanilacakMotorlar, motorTavani, daraltildi: motorDaraltildi } =
+    motorlariTavanaKes(getEnabledEngines(), kapi.limits);
+
   const { runs: engineRuns, byEngine, enabledEngineIds, motorKunye } = await scanFn({
     brand,
     queries,
     runsPerQuery,
+    engines: kullanilacakMotorlar,
     factSet: buildFactSet(tenant),
   });
   const total = engineRuns.length;
@@ -686,6 +723,12 @@ export async function processCitationScan(job, {
         runsPerQuery,
         planRunsPerQuery: planTavani,
         narrowedByPlan: daraltildi,
+        /* ⚠️ AYRI ALAN, `narrowedByPlan`a KATILMIYOR: o alan tekrar sayısının
+           daraltıldığını söylüyor, bu ise motor SETİNİN. İkisini tek bayrakta
+           birleştirmek, panelde hangi daraltmanın olduğunu söyleyemez hâle
+           getirirdi ve kıyaslanabilirlik açısından ikisi farklı şeyler. */
+        motorTavani,
+        enginesNarrowedByPlan: motorDaraltildi,
       },
     },
     score,
@@ -782,6 +825,8 @@ export async function processCitationScan(job, {
     // Fatura kalemi: sorgu × tekrar × motor. Daraltma olduysa logdan da okunsun.
     runsPerQuery,
     narrowedByPlan: daraltildi,
+    motorTavani,
+    enginesNarrowedByPlan: motorDaraltildi,
     saglayiciCagrisi: queries.length * runsPerQuery * enabledEngineIds.length,
     byEngine: Object.fromEntries(Object.entries(byEngine).map(([k, v]) => [k, v.score])),
   });
