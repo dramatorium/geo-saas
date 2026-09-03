@@ -78,8 +78,14 @@ function wizardStepContent() {
         henüz doldurulmamış form alanları.
         ⚠️ `BILLING_RESULT_URL`i değiştirirsen bu varsayım çöker; dönüşün
            panele düştüğünden emin ol.
-     ⚠️ Ödeme atlanamaz: bu adımda "İleri" yok. Vazgeçen kullanıcı
-        `/dashboard`a gidip ücretsiz kademede devam edebilir. */
+     ⚠️ Ödeme atlanamaz: bu adımda "İleri" yok, geri düğmesi de yok.
+        ⚠️⚠️ VAZGEÇENİN TEK ÇIKIŞI ÜST ÇUBUKTAKİ LOGO ve o logo 09-03'ten beri
+           `/dashboard`a DEĞİL ana sayfaya gidiyor (kullanıcı kararı; gerekçe
+           `onbLogoAdresi` başında). Yani vazgeçen kullanıcı paneli bir hop
+           uzakta buluyor: landing -> Giriş yap. Hesap her koşulda FREE
+           açıldığı için erişimi kaybetmiyor.
+        ⚠️ Bu ekrana ikinci bir çıkış EKLERSEN logoyu tıklanamaz yapabilirsin;
+           bugün yapılamamasının tek sebebi başka çıkış olmaması. */
   if (onboardingWizard.odemeBekliyor) {
     /* ═══════════ KART TİPİ: KREDİ (abonelik) / BANKA (tek çekim) ═══════════
        ⚠️⚠️ BU BİR AYAR DEĞİL, İKİ AYRI İYZİCO ÜRÜNÜ. Kartın tipini bizim
@@ -755,16 +761,20 @@ function wireOnboardingWizard() {
       renderOnboardingWizard();
     };
   });
-  /* Üst çubuktaki logo (yalnız kayıt akışında var) hesap açıldıktan sonra panele
-     gider; gerekçe `onboardingWizardShell` içinde. Kabuk BİR KEZ basıldığı için
-     (adım geçişleri yalnız `#onboardingWizard` içeriğini çiziyor) adres burada,
-     her turda tazeleniyor.
+  /* Üst çubuktaki logonun adresi. Kabuk BİR KEZ basıldığı için (adım geçişleri
+     yalnız `#onboardingWizard` içeriğini çiziyor) adres burada, her turda
+     tazeleniyor.
+     ⚠️⚠️ HESAP `onbLogoAdresi()` İÇİNDE, BURADA DEĞİL. İfade 09-03'e kadar bu
+        satırda kopyalanmış hâlde duruyordu ve kabuktaki eşiyle ayrışma riski
+        taşıyordu; üç hâlin gerekçesi (özellikle ödeme ekranının neden ana
+        sayfaya gittiği ve logonun neden tıklanamaz YAPILAMADIĞI) o fonksiyonun
+        başında yazılı.
      ⚠️ Özel bir dinleyici YOK: belge düzeyindeki bağlantı yakalayıcısı
         `/dashboard`ı zaten SPA içinde çözüyor ve o adres sihirbazı geri
         AÇMIYOR (geri yükleme yalnız `/register`de). Bağlantının normal bir
         bağlantı olması yeterli. */
   const onbLogo = document.getElementById('onbLogo');
-  if (onbLogo) onbLogo.setAttribute('href', Number(onboardingWizard.step) >= 1 ? '/dashboard' : '/');
+  if (onbLogo) onbLogo.setAttribute('href', onbLogoAdresi());
 
   $('#wizardCompetitorNext')?.addEventListener('click', () => {
     onboardingWizard.step = 4;

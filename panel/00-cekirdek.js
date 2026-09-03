@@ -1164,6 +1164,41 @@ function billingDurumunuGetir(taze) {
   return _billingDurumSozu;
 }
 
+/**
+ * Sihirbaz üst çubuğundaki logonun adresi.
+ *
+ * ⚠️⚠️ TEK KAYNAK, BİLEREK. Bu değer İKİ YERDE kullanılıyor: `onboardingWizardShell`
+ *    (kabuğun ilk boyaması) ve `wireOnboardingWizard` (her adım geçişinde
+ *    tazeleme). Kabuk BİR KEZ basılıyor, adım geçişleri yalnız
+ *    `#onboardingWizard` içeriğini çiziyor; yani iki yer de gerekli. İfade
+ *    kopyalanırsa biri güncellenip diğeri unutulur ve logo adımlara göre
+ *    yanlış yere gider, üstelik sessizce.
+ *
+ * ÜÇ HÂL VE ÜÇÜNÜN DE GEREKÇESİ:
+ *   `/`          hesap adımı (step 0): henüz token yok, `/dashboard` girişe düşerdi.
+ *   `/`          ÖDEME EKRANI (`odemeBekliyor`), 09-03 kullanıcı kararı.
+ *   `/dashboard` diğer adımlar (08-14 kararı): hesabı olan kullanıcı için doğru
+ *                hedef panel, ve kök adres SPA'nın dışına (ön kapı Next) çıkıyor.
+ *
+ * ⚠️⚠️ ÖDEME EKRANI NEDEN AYRIK (09-03, kullanıcı: "ödeme ekranından okamiye
+ *    tıklayınca dashboarda atıyor bu olmasın"). Marka logosuna basan kişi ana
+ *    sayfaya gitmeyi bekliyor; ödemenin ortasında panele fırlamak sürpriz.
+ * ⚠️⚠️ LOGO YİNE DE BAĞLANTI KALMAK ZORUNDA, tıklanamaz yapılamaz: ödeme
+ *    adımında geri düğmesi YOK ve "Ücretsiz kademeyle devam et" yalnız paket
+ *    satın alınamazken çıkıyor. Yani paket alınabilirken logo o ekrandaki TEK
+ *    çıkış; inert yapmak kullanıcıyı ödeme ekranına kilitler. Depoda bu "kafes"
+ *    hatası bir kez yaşandı ve `test/sihirbaz-kendi-adresi.test.js` içindeki
+ *    KAFES KORUMASI testleri onun karşılığı. Seçenek kullanıcıya soruldu ve
+ *    "ana sayfaya gitsin" denildi.
+ * ⚠️ Vazgeçen kullanıcı artık paneli bir hop uzakta buluyor (landing -> Giriş
+ *    yap). Hesap her koşulda FREE açıldığı için erişimi kaybetmiyor.
+ */
+function onbLogoAdresi() {
+  if (onboardingWizard.odemeBekliyor) return '/';
+  const hesapVar = Number(onboardingWizard.step) >= 1;
+  return hesapVar || !onboardingWizard.signup ? '/dashboard' : '/';
+}
+
 function onboardingWizardShell() {
   /* Signup (tam sayfa) → üst bar (Okami + Giriş yap + tema). Tenant (dashboard içi) → bar yok.
      ⚠️⚠️ LOGO HESAP AÇILDIKTAN SONRA PANELE GİDİYOR (08-14). Adres koşulsuz kök
@@ -1190,7 +1225,7 @@ function onboardingWizardShell() {
      olan yalnız ikinci akışta basılmamasıydı.
      GİRİŞ BAĞLANTISI yalnız kayıt akışında: giriş yapmış kullanıcıya
      "Zaten hesabın var mı" sormak anlamsız. */
-  const logo = `<a id="onbLogo" href="${hesapVar || !onboardingWizard.signup ? '/dashboard' : '/'}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>`;
+  const logo = `<a id="onbLogo" href="${onbLogoAdresi()}" aria-label="Okami" style="display:flex;align-items:center;"><img src="/img/logo-okami-light.svg" alt="Okami" width="79" height="30" style="height:30px;width:auto;display:block;"></a>`;
   const top = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:26px;">
         ${logo}
         ${onboardingWizard.signup ? '<a href="/login" style="margin-left:auto;font-size:13px;color:var(--sub);">Zaten hesabın var mı? <b style="color:var(--ink);">Giriş yap</b></a>' : ''}

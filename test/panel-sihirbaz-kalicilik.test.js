@@ -151,9 +151,14 @@ function bagla({ ogeler, onboardingWizard }) {
     getElementById(id) { return ogeler[id] || null; },
     querySelectorAll() { return []; },
   };
+  /* ⚠️ `onbLogoAdresi` AYRI PARÇADA (`panel/00-cekirdek.js`) tanımlı ve buraya
+     GERÇEK kaynağıyla enjekte ediliyor, taklidiyle değil: bu testin konusu
+     tam olarak logonun hangi durumda nereye gittiği, sahte bir yardımcı
+     koysaydık test kendi taklidini doğrulardı. */
   new Function(
     '$', 'document', 'onboardingWizard',
-    `${fonksiyonKaynagi('function wireOnboardingWizard()')}\nreturn wireOnboardingWizard;`,
+    `${fonksiyonKaynagi('function onbLogoAdresi()')}\n`
+    + `${fonksiyonKaynagi('function wireOnboardingWizard()')}\nreturn wireOnboardingWizard;`,
   )(() => null, belge, onboardingWizard)();
 }
 
@@ -229,6 +234,22 @@ test('sihirbazda kalan kullanıcının panele ulaşma yolu: üst çubuktaki logo
     'logo köke gidiyor: o yol SPA dışına (ön kapı Next) çıkıyor, kullanıcı panele ulaşamıyor.');
   assert.equal(logo1.hasAttribute('data-wizard-iptal'), false,
     'logo hâlâ sihirbaz-çıkışı işareti taşıyor; o mekanizma kaldırıldı, ölü işaret bırakma.');
+
+  /* ⚠️⚠️ ÖDEME EKRANI AYRIK (09-03 kullanıcı kararı): logo panele DEĞİL ana
+     sayfaya gidiyor. Marka logosuna basan kişi ana sayfayı bekliyor; ödemenin
+     ortasında panele fırlamak sürpriz. `odemeBekliyor` adım numarasından
+     BAĞIMSIZ, o yüzden step 2 ile birlikte deneniyor: koşul yanlışlıkla
+     `step`e bağlanırsa bu satır kırmızı verir. */
+  const logoOdeme = sahteOge({ href: '/dashboard' });
+  bagla({ ogeler: { onbLogo: logoOdeme }, onboardingWizard: { signup: true, step: 2, odemeBekliyor: true } });
+  assert.equal(logoOdeme.getAttribute('href'), '/',
+    'ödeme ekranında logo panele gidiyor: ödemenin ortasındaki kullanıcı dashboard\'a fırlıyor.');
+
+  /* ⚠️ LOGO ÖDEME EKRANINDA DA BAĞLANTI KALMAK ZORUNDA. O adımda geri düğmesi
+     yok ve "Ücretsiz kademeyle devam et" yalnız paket satın alınamazken
+     çıkıyor; logoyu tıklanamaz yapmak kullanıcıyı ödeme ekranına kilitler
+     (KAFES). Adres boş/kaldırılmışsa bu satır kırmızı verir. */
+  assert.ok(logoOdeme.getAttribute('href'), 'ödeme ekranında logonun adresi düşmüş: o ekranda başka çıkış yok.');
 });
 
 test('kayıt yalnız iki yerde siliniyor: kurulum bitince ve oturum kapanınca', () => {

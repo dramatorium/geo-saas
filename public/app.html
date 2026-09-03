@@ -1885,7 +1885,12 @@
             klavye odağı ve ekran okuyucu için gerçek `input` şart. Seçili
             durumu `:has()` ile DEĞİL sınıfla veriliyor; sihirbaz zaten her
             seçimde yeniden çiziliyor ve `:has()` desteği eski Safari'de yok. */
-      .okami-onb .kart-tipi{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 14px; }
+      /* ⚠️ ÜST BOŞLUK (09-03, kullanıcı: "kredi kartı ve banka kartı butonunu
+         biraz aşağıya al"). Üst marj 0 iken kartlar, hemen üstlerindeki cayma
+         hakkı onay kutusuna yapışıyordu: o etiket `margin:2px 0 0` taşıyor,
+         yani aradaki tek boşluk satır yüksekliğiydi. İki farklı karar (yasal
+         onay ve ödeme yöntemi) tek blok gibi okunuyordu. */
+      .okami-onb .kart-tipi{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0 14px; }
       .okami-onb .kt-sec{
         display:flex; flex-direction:column; gap:2px; cursor:pointer;
         border:1px solid var(--rule); border-radius:var(--r-btn, 12px);
