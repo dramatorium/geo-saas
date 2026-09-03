@@ -1201,18 +1201,13 @@ function onbLogoAdresi() {
 
 function onboardingWizardShell() {
   /* Signup (tam sayfa) → üst bar (Okami + Giriş yap + tema). Tenant (dashboard içi) → bar yok.
-     ⚠️⚠️ LOGO HESAP AÇILDIKTAN SONRA PANELE GİDİYOR (08-14). Adres koşulsuz kök
-        (/) idi ve o yol SPA'nın dışına çıkıyor (ön kapı Next). Hesabı olan
-        kullanıcı için doğru hedef panel; geri yükleme artık YALNIZ `/register`de
-        olduğu için bu bağlantı gerçekten panele ulaştırıyor (gerekçe `route()`
-        içindeki geri yükleme notunda).
-     ⚠️ Hesap adımında (step 0) hâlâ kök: henüz token yok, /dashboard girişe
-        yönlendirirdi.
+     ⚠️ LOGO ADRESİNİN ÜÇ HÂLİ VE GEREKÇELERİ `onbLogoAdresi()` İÇİNDE (09-03'te
+        oraya taşındı; ifade burada ve `wireOnboardingWizard` içinde kopya
+        duruyordu, ayrışma riskiydi).
      ⚠️⚠️ KABUK BİR KEZ BASILIYOR (adım geçişleri yalnız #onboardingWizard
         içeriğini çiziyor), o yüzden buradaki değer YALNIZ ilk boyama için
         doğru; her turda tazeleyen kod wireOnboardingWizard içinde. Kimlik
         (onbLogo) o yüzden var. */
-  const hesapVar = Number(onboardingWizard.step) >= 1;
   /* ÜST ÇUBUK ARTIK HER İKİ AKIŞTA DA BASILIYOR (08-15 denetim bulgusu, KAFES).
      Eskiden yalnız `signup` akışında basılıyordu; panelden "Siteni ekle" ile
      açılan sihirbaz (`renderAddTenant` -> `signup = false`) logosuz kalıyordu.
