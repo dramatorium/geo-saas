@@ -41,19 +41,23 @@
  */
 export const PROMPTLAR = Object.freeze({
   'icerik-taslagi': Object.freeze({
-    surum: 1, dosya: 'services/content/contentDrafts.js',
+    /* v2 (09-03): güvenilmeyen içerik çiti + sınır kuralı eklendi. */
+    surum: 2, dosya: 'services/content/contentDrafts.js',
   }),
   'studio-yazar': Object.freeze({
-    surum: 1, dosya: 'services/studio/aiWriter.js',
+    /* v2 (09-03): güvenilmeyen içerik çiti + sınır kuralı eklendi. */
+    surum: 2, dosya: 'services/studio/aiWriter.js',
   }),
   'sss-uretimi': Object.freeze({
-    surum: 1, dosya: 'services/boost/faqGenerator.js',
+    /* v2 (09-03): güvenilmeyen içerik çiti + sınır kuralı eklendi. */
+    surum: 2, dosya: 'services/boost/faqGenerator.js',
   }),
   'aksiyon-yazari': Object.freeze({
     surum: 1, dosya: 'services/insights/actionWriter.js',
   }),
   'anlamsal-cikarim': Object.freeze({
-    surum: 1, dosya: 'services/boost/semanticExtractor.js',
+    /* v2 (09-03): güvenilmeyen içerik çiti + sınır kuralı eklendi. */
+    surum: 2, dosya: 'services/boost/semanticExtractor.js',
   }),
   'anahtar-kelime-varyanti': Object.freeze({
     surum: 1, dosya: 'services/boostEngine.js',

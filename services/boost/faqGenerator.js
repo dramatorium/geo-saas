@@ -11,6 +11,7 @@
 
 import { generate } from '../llm/generate.js';
 import { promptKunyesi } from '../llm/promptKaydi.js';
+import { guvenilmeyenBlok, sinirKurali } from '../llm/guvenilmeyenBlok.js';
 import { extractSiteContent } from './semanticExtractor.js';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
@@ -57,8 +58,10 @@ function parseFaqJsonResult(raw) {
  */
 export async function generateFaqs({ companyName, businessType, industryKeywords = [], siteText = '' }) {
   try {
-    const content = String(siteText || '').replace(/\s+/g, ' ').trim().slice(0, MAX_SITE_CHARS);
+    const duzMetin = String(siteText || '').replace(/\s+/g, ' ').trim();
+    const content = duzMetin ? guvenilmeyenBlok(duzMetin, { etiket: 'SITE_METNI', tavan: MAX_SITE_CHARS }).blok : '';
     const prompt = [
+      sinirKurali(['SITE_METNI']),
       'Sen bir GEO (AI görünürlük) asistanısın. Aşağıdaki işletme için, müşterilerin yapay zeka asistanlarına soracağı türden 5-7 SIK SORULAN SORU ve KISA cevap üret.',
       'KATI KURALLAR:',
       '- Cevaplar yalnızca SAĞLANAN İÇERİĞE ve genel-doğru bilgilere dayansın. İçerikte bulunmayan somut iddiaları (fiyat, çalışma saati, garanti, kesin teslimat süresi) UYDURMA.',

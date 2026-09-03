@@ -19,6 +19,7 @@
 
 import { generate } from '../llm/generate.js';
 import { promptKunyesi } from '../llm/promptKaydi.js';
+import { guvenilmeyenBlok, sinirKurali } from '../llm/guvenilmeyenBlok.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { stripCodeFences } from '../llm/text.js';
 import { sanitizeHtml } from '../brand/htmlSanitizer.js';
@@ -181,7 +182,12 @@ export function buildPrompt({ task, profile, document, pageText = '', analysis =
   ];
 
   if (pageText) {
-    parts.push('', '## SAYFANIN MEVCUT METNİ', clip(pageText, MAX_CONTEXT_CHARS));
+    parts.push(
+      '',
+      sinirKurali(['SAYFA_METNI']),
+      '## SAYFANIN MEVCUT METNİ',
+      guvenilmeyenBlok(pageText, { etiket: 'SAYFA_METNI', tavan: MAX_CONTEXT_CHARS }).blok
+    );
   }
 
   if (analysis?.findings?.length) {

@@ -12,6 +12,7 @@ import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { generate } from '../llm/generate.js';
 import { promptKunyesi } from '../llm/promptKaydi.js';
+import { guvenilmeyenBlok, sinirKurali } from '../llm/guvenilmeyenBlok.js';
 import { stripCodeFences } from '../llm/text.js';
 import { discoverSitemap } from './sitemap.js';
 import logger from '../logger.js';
@@ -172,8 +173,9 @@ export async function generateLlmsTxtWithMetadata(tenant, { targetRoutes = [] } 
       ? 'Bu eşlemelerdeki gerçek sayfa URL’lerini ilgili hizmet/konu anlatımında koru; yeni URL veya doğrulanmamış bilgi uydurma.'
       : '',
     '',
+    sinirKurali(['HAM_METIN']),
     'HAM METİN:',
-    text.slice(0, MAX_TEXT),
+    guvenilmeyenBlok(text, { etiket: 'HAM_METIN', tavan: MAX_TEXT }).blok,
   ].filter(Boolean).join('\n');
 
   // multiline: llms.txt markdown'ının newline'larını koru; stripCodeFences: ``` çitini soy.
