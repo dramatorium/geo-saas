@@ -60,8 +60,12 @@ test('ON KOSUL: iki paketin yetkileri GERCEKTEN farkli', () => {
   const ucuz = getPaketLimitleri('PRO', UCUZ_UZUN);
   const pahali = getPaketLimitleri('PRO', PAHALI_KISA);
   assert.notDeepEqual(ucuz, pahali, 'iki paketin limitleri ayni, test anlamsiz');
-  assert.equal(ucuz.injector, false);
-  assert.equal(pahali.injector, true);
+  /* ⚠️ ÖRNEK ALAN 09-03'TE DEĞİŞTİ: `injector` iki pakette de AÇIK artık
+     (kullanıcı kararı, SEO paketine açıldı). İki paketi ayıran alan hâlâ
+     var ve ölçüm ona taşındı; `injector` bırakılsaydı bu ön koşul sessizce
+     yanlış olurdu. */
+  assert.equal(ucuz.rakipAiOlcumu, false);
+  assert.equal(pahali.rakipAiOlcumu, true);
 });
 
 test('⚠️⚠️ BIRIKTIRME: farkli paket ODEME ALINMADAN reddediliyor', async () => {
@@ -106,7 +110,10 @@ test('⚠️⚠️ BIRIKTIRME: kapi atlansa bile YETKI GENISLEMIYOR', async () =
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: PAHALI_KISA });
 
   const access = await getWorkspacePlanAccess(WS);
-  assert.equal(access.limits.injector, false, 'ucuz paketin suresine pahali paketin yetkisi binmis');
+  /* ⚠️ Ölçüm `injector`dan `rakipAiOlcumu`na taşındı (yukarıdaki ön koşul
+     notu): asıl kural "ucuz paketin süresine pahalı paketin yetkisi binmesin",
+     alan değil. */
+  assert.equal(access.limits.rakipAiOlcumu, false, 'ucuz paketin suresine pahali paketin yetkisi binmis');
   assert.equal(access.packageId, UCUZ_UZUN, `etkin paket ${access.packageId} olmus`);
 });
 

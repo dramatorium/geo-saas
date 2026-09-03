@@ -30,7 +30,14 @@ import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const WS = 'ws-paket-adi';
 const TENANT = 'tnt-paket-adi';
-/* SEO Paketi'nin 1 ay peşin (tek çekim) hâli: injector KAPALI, taslak 0. */
+/* SEO Paketi'nin 1 ay peşin (tek çekim) hâli.
+   ⚠️⚠️ KAPALI ÖZELLİK ÖRNEĞİ 09-03'TE DEĞİŞTİ: bu dosya `injector`ı "paketin
+      kapattığı özellik" örneği olarak kullanıyordu, ama o kapı kullanıcı
+      kararıyla SEO paketine AÇILDI. Dosyanın konusu kapının kendisi değil,
+      403 gövdesinin doğru PAKET ADINI yazması; örnek hâlâ kapalı olan bir
+      özellikle değiştirildi. Kapıyı zayıflatmak yerine örneği değiştirmek
+      şart: `injector` kalsaydı test 403 yerine geçiş görür ve sessizce
+      yeşile dönerdi. */
 const TEK_PAKET = 'seo-danismanlik-tek-aylik';
 
 beforeEach(() => {
@@ -45,6 +52,8 @@ beforeEach(() => {
 });
 
 const PAKET_ADI = getAnyPackage(TEK_PAKET).name;
+/* SEO paketinde hâlâ KAPALI olan bir özellik (bkz. yukarıdaki not). */
+const KAPALI_OZELLIK = 'rakipAiOlcumu';
 
 test('ON KOSUL: tek cekim paketi abonelik katalogunda YOK', async () => {
   const { getBillingPackage } = await import('../config/plans.js');
@@ -54,7 +63,7 @@ test('ON KOSUL: tek cekim paketi abonelik katalogunda YOK', async () => {
 
 test('⚠️⚠️ requirePlanFeature 403 gövdesi TEK ÇEKİM paketinin adını yazıyor', async () => {
   const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  const err = await runMiddleware(requirePlanFeature(KAPALI_OZELLIK), req, mockRes());
 
   assert.equal(err.statusCode, 403);
   assert.equal(err.details.kapatan, 'PAKET', 'kapatanin PAKET olmasi bu testin on kosulu');
@@ -63,16 +72,18 @@ test('⚠️⚠️ requirePlanFeature 403 gövdesi TEK ÇEKİM paketinin adını
   assert.doesNotMatch(err.message, /abonelik gerektirir/i, 'odeme yapmis musteriye "abonelik alin" deniyor');
 });
 
-test('⚠️⚠️ injector kapisi (tenant yolu) da paket adini yaziyor', async () => {
-  await assert.rejects(
-    () => assertTenantInjectorAccess(TENANT),
-    (err) => {
-      assert.equal(err.statusCode, 403);
-      assert.equal(err.details.kapatan, 'PAKET');
-      assert.equal(err.details.packageName, PAKET_ADI, 'paket adi cozulemedi');
-      return true;
-    },
-  );
+test('⚠️ enjektör tenant yolu: tek çekim SEO paketi artık GEÇİYOR (09-03)', async () => {
+  /* ⚠️⚠️ BU TEST TERSİNE DÖNDÜ VE SEBEBİ KAYDA GEÇMELİ. Eskiden burada
+     "tenant yolundaki 403 gövdesi paket adını yazıyor" ölçülüyordu ve örnek
+     `injector`dı. O kapı kullanıcı kararıyla SEO paketine AÇILDI ve artık
+     HİÇBİR paket enjektörü kapatmıyor (kademe FREE hâlâ kapatıyor), yani
+     "PAKET kapattı" senaryosu bu kapı üzerinden ÜRETİLEMİYOR.
+     ⚠️ Kaybolan güvence başka yerde duruyor ve orada ölçülüyor: 403 gövdesinin
+        paket adını çözmesi `requirePlanFeature` yolunda ("PAKET kapısı hâlâ
+        çalışıyor" ve "ABONELIK paketi bozulmadi" testleri).
+     ⚠️ Buradaki iddia artık yeni davranışın nöbetçisi: enjektör kapanırsa
+        müşteri üretilen sinyali yayınlayamaz. */
+  await assert.doesNotReject(() => assertTenantInjectorAccess(TENANT));
 });
 
 test('⚠️⚠️ kota 402 cumlesi TEK ÇEKİM paketinin adını yazıyor', async () => {
@@ -81,10 +92,16 @@ test('⚠️⚠️ kota 402 cumlesi TEK ÇEKİM paketinin adını yazıyor', asy
   const kullanim = await getWorkspaceUsage(WS);
   const { mesaj, alanlar } = kotaDolduAyrintisi('CONTENT_DRAFT', kullanim);
 
+  /* ⚠️⚠️ DAL DEĞİŞTİ (09-03): SEO paketinde içerik hakkı 0 -> 15 olunca cümle
+     "PAKET içermiyor" dalından "bu ayki hakkın doldu" dalına geçti. Paket ADI
+     hâlâ `alanlar`da çözülüyor ve panel onu okuyor; testin asıl konusu buydu.
+     ⚠️ "Cümle paket adıyla başlıyor" iddiası YALNIZ limit=0 dalında geçerli ve
+        o dal aşağıdaki ayrı testte ölçülüyor. Burada bırakılsaydı test, doğru
+        çalışan bir davranışı yanlış sayardı. */
   assert.equal(alanlar.packageId, TEK_PAKET);
   assert.equal(alanlar.packageName, PAKET_ADI, 'paket adi cozulemedi');
-  assert.ok(mesaj.startsWith(PAKET_ADI), `paket adi cumleye girmedi: ${mesaj}`);
-  assert.doesNotMatch(mesaj, /^Planınız/, 'genel "Planınız" cumlesi: musteri hangi paketi aldigini goremiyor');
+  assert.equal(alanlar.kapatan, 'KOTA', 'hak varken kapsam dili kullanılmış');
+  assert.doesNotMatch(mesaj, /^Plan kullanım limitiniz doldu/, 'genel cumle: musteri kalan hakkini goremiyor');
 });
 
 test('ABONELIK paketi bozulmadi (regresyon kapisi)', async () => {
@@ -93,12 +110,15 @@ test('ABONELIK paketi bozulmadi (regresyon kapisi)', async () => {
     plan: 'PRO', status: 'ACTIVE', subscriptionReferenceCode: 'r-1',
   }]);
   const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  const err = await runMiddleware(requirePlanFeature(KAPALI_OZELLIK), req, mockRes());
 
   assert.equal(err.details.packageName, getAnyPackage('seo-danismanlik').name);
 });
 
 test('KADEME kapatiyorsa paket adi YAZILMIYOR (uydurmuyor)', async () => {
+  /* ⚠️ ÖZELLİK `injector`: FREE kademesi onu hâlâ kapatıyor (paketler artık
+     kapatmıyor). `KAPALI_OZELLIK` (rakipAiOlcumu) burada KULLANILAMAZ, çünkü
+     FREE onu AÇIK veriyor ve kapı hiç tetiklenmez. */
   await prisma.workspace.update({
     where: { id: WS },
     data: { plan: 'FREE', planSource: 'MANUAL', planPaidUntil: null, planPackageId: null },

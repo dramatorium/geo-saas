@@ -53,7 +53,11 @@ test('KATALOG ON KOSULU: tek cekim SEO paketi kademeden gercekten kisitli', () =
   assert.ok(getAnyPackage(SEO_TEK), 'tek cekim SEO paketi katalogda yok');
   const ayrisan = ayrisanAlanlar(SEO_TEK, 'PRO');
   assert.ok(ayrisan.length > 0, 'paket kademeden hic ayrismiyor, test olcecek bir sey bulamaz');
-  assert.ok(ayrisan.includes('injector'), `injector kisiti kaybolmus: ${ayrisan.join(',')}`);
+  /* ⚠️ ÖRNEK ALAN 09-03'TE DEĞİŞTİ: bu satır `injector`ı "paketin kademeden
+     ayrıştığı alan" örneği olarak kullanıyordu, ama o kapı kullanıcı kararıyla
+     SEO paketine açıldı ve artık kademeyle AYNI. Testin konusu ayrışmanın
+     KENDİSİ; örnek hâlâ ayrışan bir alanla değiştirildi. */
+  assert.ok(ayrisan.includes('manualScans'), `paket kisiti kaybolmus: ${ayrisan.join(',')}`);
 });
 
 test('⚠️⚠️ TEK CEKIM: paket kisiti etkin limitlere UYGULANIYOR', async () => {
@@ -67,13 +71,17 @@ test('⚠️⚠️ TEK CEKIM: paket kisiti etkin limitlere UYGULANIYOR', async (
   assert.deepEqual(access.limits, getPaketLimitleri('PRO', SEO_TEK));
 });
 
-test('⚠️ TEK CEKIM: injector paketin dedigi gibi KAPALI', async () => {
-  /* Yukarıdaki deepEqual'ın insan tarafından okunabilir hâli: hatanın canlıda
-     görünen belirtisi tam olarak buydu (eklenti .zip + edge anahtarı açılıyordu). */
+test('⚠️ TEK CEKIM: paket kisiti etkin limitlere uygulaniyor (AI olcumu)', async () => {
+  /* ⚠️⚠️ ESKİDEN `injector` ÖLÇÜLÜYORDU ve o kapı 09-03'te SEO paketine
+     AÇILDI (kullanıcı kararı). Testin asıl konusu "tek çekimle alınan paketin
+     kısıtı gerçekten uygulanıyor mu"; ölçüm hâlâ kısıtlı olan bir alana
+     taşındı. `injector` bırakılsaydı test sessizce yeşile döner ve tek çekim
+     yolundaki kısıt denetimi korumasız kalırdı. */
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: SEO_TEK });
 
   const access = await getWorkspacePlanAccess(WS);
-  assert.equal(access.limits.injector, false, 'tek cekim SEO musterisine injector ACIK');
+  assert.equal(access.limits.manualScans, 2, 'tek cekim SEO musterisine kademe kotasi (30) acik');
+  assert.equal(access.limits.rakipAiOlcumu, false, 'tek cekim SEO musterisine rakip AI olcumu acik');
 });
 
 test('PAKETSIZ tek cekim (eski kayit) yalniz kademe limitleri aliyor', async () => {

@@ -62,12 +62,22 @@ beforeEach(() => {
 
 // ───────────── etkin limit çözümü ─────────────
 
-test('SEO Paketi (PRO kademe) injector VERMEZ, AI ölçümünü SINIRLI verir', async () => {
+test('SEO Paketi (PRO kademe): düzeltme araçları AÇIK, AI ölçümü SINIRLI', async () => {
   abonelikEkle('seo-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.plan, 'PRO');
   assert.equal(access.packageId, 'seo-danismanlik');
-  assert.equal(access.limits.injector, false, 'satılmayan özellik açılmamalı');
+  /* ⚠️⚠️ 09-03 KULLANICI KARARI: enjektör AÇILDI. Paket "sitendeki sorunları
+     görürsün ama düzeltemezsin" diyordu ve kapalı olan dört kalemin dördü de
+     düzeltme tarafındaydı (denetim uçları zaten plana kapılı değildi).
+     ⚠️ Boost ile BİRLİKTE açıldı, ayrılamaz: üretilen JSON-LD/llms.txt siteye
+        enjektörle gidiyor; biri açık diğeri kapalı olsaydı müşteri "üretildi
+        ama yayınlanamıyor" ekranı görürdü. */
+  assert.equal(access.limits.injector, true, 'enjektör kapatılmış: üretilen sinyal yayınlanamaz');
+  assert.equal(access.limits.boostRuns, 5, 'Boost hakkı değişmiş (09-03 kullanıcı sayısı)');
+  assert.equal(access.limits.contentDrafts, 15, 'içerik hakkı değişmiş (09-03 kullanıcı sayısı)');
+  /* ⚠️ AI ÖLÇÜMÜ FARK OLARAK KALIYOR: paket ayrımı artık burada. */
+  assert.equal(access.limits.rakipAiOlcumu, false, 'rakip AI ölçümü açılmış: paket farkı kalmaz');
   /* ⚠️⚠️ 08-14 ürün kararı İKİ KEZ değişti; bugünkü hâli: "SEO pakette ai ölçüm
      olmalı freedeki gibi". Yani ölçüm AÇIK (`aiVisibility`), otomatiği KAPALI
      (`otomatikAiTaramasi`), hak AYDA 2. Kademe kotası (30) bu satırla kısılıyor. */
@@ -232,13 +242,26 @@ test('terminal abonelik durumları paymentService ile aynı kümede (drift kapan
 
 // ───────────── gerçek kapılar ─────────────
 
-test('requirePlanFeature(injector): seo-danismanlik → 403 PLAN_UPGRADE_REQUIRED', async () => {
+test('⚠️ PAKET kapısı hâlâ çalışıyor: seo-danismanlik → 403 PLAN_UPGRADE_REQUIRED', async () => {
+  /* ⚠️⚠️ ÖRNEK ÖZELLİK 09-03'TE DEĞİŞTİ. Bu test `injector`ı kullanıyordu ama
+     o kapı SEO paketine AÇILDI. Testin konusu kapının KENDİSİ (paket
+     övergüsünün kademeyi gerçekten kısması); `injector` bırakılsaydı test
+     403 yerine geçiş görür ve sessizce yeşile dönerdi. Örnek, SEO paketinde
+     hâlâ kapalı olan bir özellikle değiştirildi. */
   abonelikEkle('seo-danismanlik');
   const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  const err = await runMiddleware(requirePlanFeature('rakipAiOlcumu'), req, mockRes());
   assert.equal(err?.statusCode, 403, 'ESKİ KODDA BU SATIR DÜŞER: kapı kademeye bakıp geçiriyordu');
   assert.equal(err.details.code, 'PLAN_UPGRADE_REQUIRED');
   assert.equal(err.details.packageId, 'seo-danismanlik');
+});
+
+test('⚠️ enjektör SEO paketinde artık GEÇİYOR (09-03 kararının nöbetçisi)', async () => {
+  abonelikEkle('seo-danismanlik');
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
+  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  assert.equal(err, undefined, 'enjektör kapısı geri kapanmış: "üretildi ama yayınlanamıyor" ekranı doğar');
+  assert.equal(req.planLimits.injector, true);
 });
 
 test('requirePlanFeature(injector): yapay-zeka-danismanlik → geçer', async () => {
@@ -249,12 +272,24 @@ test('requirePlanFeature(injector): yapay-zeka-danismanlik → geçer', async ()
   assert.equal(req.planLimits.injector, true);
 });
 
-test('assertTenantInjectorAccess: seo-danismanlik tenant\'ında 403 (edge de kapanır)', async () => {
-  abonelikEkle('seo-danismanlik');
+test('assertTenantInjectorAccess: enjektörü OLMAYAN kademede 403 (edge de kapanır)', async () => {
+  /* ⚠️ 09-03: SEO paketi artık enjektör veriyor, o yüzden kapalı örnek FREE
+     kademesine çevrildi. Tenant yolunun kapısı korunuyor; değişen yalnız
+     hangi planın kapattığı. */
+  /* ⚠️ `__seed` EKLİYOR, EZMİYOR ve `beforeEach` çalışma alanını PRO
+     tohumluyor; abonelik eklememek enjektörü KAPATMIYOR (kademe zaten
+     veriyor). Kapalı örnek için AYRI bir FREE çalışma alanı kuruluyor. */
+  prisma.__seed('workspace', [{ id: 'ws-free', name: 'Free W', plan: 'FREE' }]);
+  prisma.__seed('tenant', [{ id: 'tnt-free', name: 'F', url: 'https://f.example', workspaceId: 'ws-free' }]);
   await assert.rejects(
-    () => assertTenantInjectorAccess(TENANT),
+    () => assertTenantInjectorAccess('tnt-free'),
     (err) => err.statusCode === 403 && err.details.feature === 'injector',
   );
+});
+
+test('assertTenantInjectorAccess: seo-danismanlik artık GEÇİYOR (09-03)', async () => {
+  abonelikEkle('seo-danismanlik');
+  await assert.doesNotReject(() => assertTenantInjectorAccess(TENANT));
 });
 
 test('assertTenantInjectorAccess: workspace\'siz tenant (admin/pilot) hâlâ geçer', async () => {
@@ -262,11 +297,14 @@ test('assertTenantInjectorAccess: workspace\'siz tenant (admin/pilot) hâlâ ge�
   assert.equal(await assertTenantInjectorAccess('tnt-pilot'), 'ADMIN');
 });
 
-test('dashboard tenant detayı: seo-danismanlik → injectorAllowed false (panel kurulum kartını kapatır)', async () => {
+test('dashboard tenant detayı: seo-danismanlik → injectorAllowed TRUE (09-03 kararı)', async () => {
+  /* ⚠️⚠️ BU SATIR 09-03'TE TERSİNE DÖNDÜ (kullanıcı kararı). Panelin kurulum
+     kartı `injectorAllowed`a bakıyor; false kalsaydı enjektör açıldığı hâlde
+     kart kapalı görünür ve müşteri üretilen sinyali yayınlayamazdı. */
   abonelikEkle('seo-danismanlik');
   const res = mockRes();
   await tenantDashboard(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { id: TENANT } }), res);
-  assert.equal(res.body.planAccess.injectorAllowed, false, 'ESKİ KODDA true DÖNÜYORDU');
+  assert.equal(res.body.planAccess.injectorAllowed, true, 'panel kurulum kartı kapalı kalır');
   assert.equal(res.body.planAccess.packageId, 'seo-danismanlik');
 });
 

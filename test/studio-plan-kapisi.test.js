@@ -221,12 +221,25 @@ test('⚠️⚠️ FREE workspace `aiVisibility` kapısından GEÇİYOR (mutasyo
   assert.equal(req.plan, 'FREE');
 });
 
-test('⚠️⚠️ SEO Paketi (₺10.000/ay) injector kapısından GEÇEMİYOR, aiVisibility AÇIK', async () => {
+test('⚠️⚠️ SEO Paketi (₺10.000/ay): enjektör AÇIK, rakip AI ölçümü KAPALI', async () => {
+  /* ⚠️⚠️ BU TESTİN ÖNERMESİ 09-03'TE DEĞİŞTİ (kullanıcı kararı). Eskiden
+     "enjektör kapalı olmazsa iki paket arasındaki ₺5.000 farkı satılamaz"
+     diyordu. Kullanıcı paketin fazla içeriksiz kaldığına karar verdi ve
+     düzeltme araçlarını açtı; fark artık AI ÖLÇÜMÜNDE (rakip AI ölçümü,
+     otomatik tarama, ayda 30 vs 2 manuel tarama, 4 vs 3 motor) ve ÜRETİM
+     HACMİNDE (30 vs 15 içerik, 30 vs 5 Boost).
+     ⚠️ Fark tamamen kapanırsa bu test kırmızı verir: aşağıdaki satır iki
+        paketin hâlâ ayrıştığını kolluyor. */
   const reddedilen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
-  const err = await runMiddleware(requirePlanFeature('injector'), reddedilen, mockRes());
-  assert.ok(err, 'SEO Paketi injector kapısından geçti: iki paket arasındaki ₺5.000 farkı satılamaz');
+  const err = await runMiddleware(requirePlanFeature('rakipAiOlcumu'), reddedilen, mockRes());
+  assert.ok(err, 'SEO Paketi ile üst paket arasında hiçbir fark kalmamış: ₺5.000 farkı satılamaz');
   assert.equal(err.statusCode, 403);
   assert.equal(err.details.kapatan, 'PAKET', 'kademe değil PAKET kapatmalı (403 cümlesi buna bağlı)');
+
+  /* Enjektör artık GEÇİYOR: üretilen sinyalin yayınlanabilmesi buna bağlı. */
+  const enjektor = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
+  assert.equal(await runMiddleware(requirePlanFeature('injector'), enjektor, mockRes()), undefined,
+    'enjektör geri kapanmış: müşteri üretilen sinyali yayınlayamaz');
 
   const gecen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
   const err2 = await runMiddleware(requirePlanFeature('aiVisibility'), gecen, mockRes());

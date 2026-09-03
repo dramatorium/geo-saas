@@ -393,14 +393,33 @@ export const BILLING_PACKAGES = Object.freeze({
          (`Math.min`, tek yönlü). Daraltma tarama kaydına ve panele yazılıyor;
          gerekçe ve bedeli PLAN_LIMITS.FREE üstündeki notta. */
       motorTavani: 3,
-      injector: false,
+      /* ⚠️⚠️ ENJEKTÖR AÇILDI (09-03 kullanıcı kararı). `injector: false` satırı
+         KALDIRILDI, yani paket kademenin (PRO) değerini miras alıyor. Sebep:
+         paket "sitendeki sorunları görürsün ama düzeltemezsin" diyordu; dört
+         SEO kapısının hepsi düzeltme tarafındaydı ve ekranın denetim uçlarının
+         hiçbiri zaten plana kapılı değildi.
+         ⚠️ Panelde iki kartı canlandırıyor: "WordPress bağlantısı" ve
+            "Yayın Kanalı". Kapalıyken ikisi de ölü duruyordu.
+         ⚠️ BOOST'LA BİRLİKTE ANLAM KAZANIYOR: üretilen JSON-LD/llms.txt siteye
+            enjektörle gidiyor. Biri açık diğeri kapalı olsaydı müşteri
+            "üretildi ama yayınlanamıyor" ekranı görürdü. */
       taramaSikligi: 'HAFTALIK',
       competitorsPerSite: 3,
       manualScans: 2,
       otomatikAiTaramasi: false,
       rakipAiOlcumu: false,
-      boostRuns: 0,
-      contentDrafts: 0,
+      /* ⚠️ BOOST 0 -> 5 (09-03 kullanıcı kararı). Bir koşu JSON-LD + llms.txt +
+         meta etiketleri BİRLİKTE yazıyor, yani 5 koşu ayda 5 yayın turu demek.
+         Maliyet koşu başına 1-2 LLM çağrısı + 9 HTTP çekim.
+         ⚠️ AI paketi 30'da kalıyor: hacim farkı üst pakete geçme sebebi. */
+      boostRuns: 5,
+      /* ⚠️ İÇERİK ÜRETİMİ 0 -> 15 (09-03 kullanıcı kararı). Sayaç ÜRETİM
+         başına, taslak başına değil: bir üretim çağrısı en fazla
+         `TASLAK_URETIM_BASINA_TAVAN` (3) taslak yaratıyor, yani 15 üretim =
+         en fazla 45 taslak. Para üretim başına yanıyor (1 site çıkarımı +
+         1 LLM çağrısı), o yüzden sayaç orada.
+         ⚠️ AI paketi 30'da kalıyor. */
+      contentDrafts: 15,
     }),
   }),
   'yapay-zeka-danismanlik': Object.freeze({

@@ -112,7 +112,10 @@ test('her kota anahtarı ÜÇ kademede de tanımlı (yarım eklenen limit sını
    "SEO Paketi"nda yapısal sinyal deploy ✗; kademesi PRO olduğu için
    kademeye bakan kod injector'ı AÇIYORDU (08-14 düzeltmesi). */
 test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun)', () => {
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').injector, false);
+  /* ⚠️ 09-03: SEO paketinde enjektör AÇILDI, yani bu satır artık "övergü
+     kapatıyor" örneği DEĞİL. Övergünün gerçekten çalıştığını gösteren örnek
+     aşağıda `competitorsPerSite` (25 -> 3) ve `manualScans` (30 -> 2). */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').injector, true);
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').injector, true);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
   /* SAYI övergüsünün canlıdaki ilk kullanımı (08-14 rakip kararı): "seoda 3
@@ -160,8 +163,10 @@ test('paket övergüsü kademeyi GENİŞLETEMEZ (yalnız kısıtlar)', () => {
    yakıyordu. Bu test artık üç şeyi kilitliyor: (1) SEO paketinde ÜRETİM KAPALI,
    (2) diğer iki pakette kademe değeri bozulmadan geçiyor, (3) FREE'ye indirilmiş
    workspace'te hak geri açılmıyor. */
-test('boostRuns: SEO paketinde kapalı, diğer paketlerde kademe değeri', () => {
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').boostRuns, 0);
+test('boostRuns: SEO paketinde SINIRLI, diğer paketlerde kademe değeri', () => {
+  /* ⚠️ 09-03 kullanıcı kararı: 0 -> 5. Kapalı değil, kısıtlı. Gerekçe "SEO
+     Paketi" testinde. */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').boostRuns, 5);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').boostRuns, 30);
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').boostRuns, 30);
   assert.equal(getPaketLimitleri('AGENCY', 'yapay-zeka-danismanlik').boostRuns, 300);
@@ -184,7 +189,7 @@ test('boostRuns: SEO paketinde kapalı, diğer paketlerde kademe değeri', () =>
    verilen hizmetler kilitli olmalı". Yani: ÖLÇÜM VAR (sınırlı), DÜZELTME YOK.
    Aşağıdaki satırlar hem ESKİ KODDA (bayraklar yoktu, SEO her şeyi alıyordu) hem
    İLK TUR KODUNDA (ölçüm tamamen kapalıydı) DÜŞER. */
-test('SEO Paketi: AI ölçümü SINIRLI açık, düzeltme araçları kilitli', () => {
+test('SEO Paketi: AI ölçümü SINIRLI, düzeltme araçları AÇIK ama hacmi düşük', () => {
   const seo = getPaketLimitleri('PRO', 'seo-danismanlik');
   // ÖLÇÜM AÇIK, ama talep üzerine ve aylık sınırlı.
   assert.equal(seo.aiVisibility, true, 'ölçüm bu pakette VAR (freedeki gibi)');
@@ -198,10 +203,23 @@ test('SEO Paketi: AI ölçümü SINIRLI açık, düzeltme araçları kilitli', (
      bandı %50'de 18 → 21, motor başına 45 → 53 puana genişliyordu. Kalite bedeli
      seçilmedi; birinci kaldıraç zaten maliyeti yarıya indirdi. */
   assert.equal(seo.taramaTekrari, 3, 'ölçüm derinliği üst paketle AYNI kalmalı');
-  // DÜZELTME/YAYINLAMA KİLİTLİ (YZ ve Kurumsal'ın hizmetleri).
-  assert.equal(seo.injector, false, 'yapısal sinyal deploy kapalı (landing matrisi ✗)');
-  assert.equal(seo.boostRuns, 0, 'Boost üretimi kapalı (deploy edilemiyor)');
-  assert.equal(seo.contentDrafts, 0, 'içerik taslağı YZ paketinin vaadi');
+  /* ⚠️⚠️ DÜZELTME ARAÇLARI 09-03'TE AÇILDI (kullanıcı kararı: "seo paketine
+     geo paketindeki seo özellikleri ekleyelim çünkü seo pakette fazla içerik
+     yok"). Paket "sitendeki sorunları görürsün ama düzeltemezsin" diyordu:
+     ekranın DENETİM uçlarının hiçbiri zaten plana kapılı değildi, kapalı olan
+     dört kalemin dördü de düzeltme tarafındaydı.
+     ⚠️ HACİM FARKI KORUNUYOR (AI paketi 30/30): açmak eşitlemek değil.
+     ⚠️ ENJEKTÖR VE BOOST BİRLİKTE AÇILDI, ayrılamaz: üretilen JSON-LD/llms.txt
+        siteye enjektörle gidiyor. Biri açık diğeri kapalı olsaydı müşteri
+        "üretildi ama yayınlanamıyor" ekranı görürdü. */
+  assert.equal(seo.injector, true, 'enjektör kapatılmış: üretilen sinyal siteye yayınlanamaz');
+  assert.equal(seo.boostRuns, 5, 'Boost hakkı değişmiş (09-03 kullanıcı sayısı: 5)');
+  assert.equal(seo.contentDrafts, 15, 'içerik üretimi hakkı değişmiş (09-03 kullanıcı sayısı: 15)');
+  /* ⚠️ HACİM ÜST PAKETTEN DÜŞÜK KALMAK ZORUNDA: eşitlenirse üst pakete geçme
+     sebebi yalnız AI ölçümüne iner ve bu bilinçli bir karar olmalı, kaza değil. */
+  const yz = getPaketLimitleri('PRO', 'yapay-zeka-danismanlik');
+  assert.ok(seo.contentDrafts < yz.contentDrafts, 'içerik hacmi üst paketle eşitlenmiş');
+  assert.ok(seo.boostRuns < yz.boostRuns, 'Boost hacmi üst paketle eşitlenmiş');
   // SEO paketinin SATIN ALDIĞI şeyler AÇIK kalmalı (fazla kısmak da hatadır).
   assert.equal(seo.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
   assert.equal(seo.competitorsPerSite, 3, 'üç rakip takibi satılıyor');

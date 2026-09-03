@@ -129,7 +129,14 @@ test('402 kota gövdesi: hak HİÇ YOKSA kota dili değil KAPSAM dili', async ()
   /* `contentDrafts` SEO paketinde 0, yani "yenilenir" demek yalan olur.
      Plan kapısı normalde daha önce 403 veriyor; bu, kapının unutulduğu uçlar
      için emniyet dalı. */
-  abonelikEkle('seo-danismanlik');
+  /* ⚠️⚠️ ÖRNEK 09-03'TE DEĞİŞTİ: SEO paketinde içerik hakkı 0 -> 15 oldu
+     (kullanıcı kararı), yani o paket artık "hak HİÇ YOK" örneği DEĞİL. Kural
+     aynen duruyor ve hâlâ ölçülüyor; fixture hakkı gerçekten 0 olan FREE
+     kademesine taşındı. SEO paketi bırakılsaydı test "doldu" cümlesini görür
+     ve kapsam/kota ayrımı korumasız kalırdı.
+     ⚠️ `beforeEach` çalışma alanını PRO tohumluyor; abonelik EKLEMEMEK yetmez
+        çünkü kademe zaten 30 hak veriyor. Kademe açıkça FREE'ye çekiliyor. */
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
   const err = await runMiddleware(
     usageGuard(USAGE_OPERATIONS.CONTENT_DRAFT, { reason: 'test:draft' }),
     mockReq({ user: { role: 'CLIENT', workspaceId: WS } }),
@@ -137,7 +144,8 @@ test('402 kota gövdesi: hak HİÇ YOKSA kota dili değil KAPSAM dili', async ()
   );
   assert.equal(err?.statusCode, 402);
   assert.equal(err.details.kapatan, 'PAKET');
-  assert.match(err.message, /SEO Paketi içerik taslağı üretimi içermiyor/);
+  assert.equal(err.details.limit, 0, 'fixture hakkı 0 değil: kapsam dalı hiç tetiklenmez');
+  assert.match(err.message, /içerik taslağı üretimi içermiyor/);
   assert.doesNotMatch(err.message, /doldu/, 'hiç olmayan hak "doldu" diye anlatılmamalı');
 });
 
@@ -317,7 +325,7 @@ test('nöbet: plan okuması patlarsa tenant ATLANIR (fail-closed, AI\'a düşmez
 
 /* ───────────────────── 4) OTONOM ADIMLAR: NE KAPANIYOR, NE AÇIK KALIYOR ───────────────────── */
 
-test('adım kapısı: SEO paketinde rapor + SERP AÇIK, Boost doğrulama + pilot e-postası KAPALI', async () => {
+test('adım kapısı: SEO paketinde rapor + SERP + Boost doğrulama AÇIK, pilot e-postası KAPALI', async () => {
   abonelikEkle('seo-danismanlik');
   const tenant = { id: TENANT, workspaceId: WS };
 
@@ -330,8 +338,13 @@ test('adım kapısı: SEO paketinde rapor + SERP AÇIK, Boost doğrulama + pilot
        Boost doğrulama → `boostRuns` (0): doğrulanacak Boost üretilmiyor.
        Pilot e-postası  → `otomatikAiTaramasi` (false): haftalık otomatik ölçüm
          olmayan pakette e-postanın sayıları haftalarca aynı kalırdı. */
+  /* ⚠️⚠️ BOOST DOĞRULAMA 09-03'TE AÇILDI: SEO paketinde `boostRuns` 0 -> 5
+     (kullanıcı kararı). Hak verilince doğrulamayı kapalı tutmak, üretilen
+     Boost'un yayına gidip gitmediğini ölçmemek olurdu. */
+  const kapiBoost = await otonomAdimKapisi(tenant, { adim: NOBET_ADIMLARI.BOOST_DOGRULAMA });
+  assert.equal(kapiBoost.izinli, true, 'Boost hakkı verildi ama doğrulama kapalı: üretilen sinyal ölçülmez');
+
   const beklenenEksik = {
-    [NOBET_ADIMLARI.BOOST_DOGRULAMA]: 'boostRuns',
     [NOBET_ADIMLARI.PILOT_EPOSTA]: 'otomatikAiTaramasi',
   };
   for (const [adim, eksik] of Object.entries(beklenenEksik)) {
@@ -351,8 +364,15 @@ test('adım kapısı: sayısal hak (boostRuns) 0 iken kapalı, >0 iken açık', 
   assert.equal(kapi.izinli, true, 'boostRuns 30 iken adım açık olmalı');
 });
 
-test('otonomBoostDogrulama: SEO paketinde doğrulayıcı HİÇ çağrılmıyor, YZ paketinde çağrılıyor', async () => {
-  abonelikEkle('seo-danismanlik');
+test('otonomBoostDogrulama: Boost hakkı OLMAYAN kademede çağrılmıyor, olanda çağrılıyor', async () => {
+  /* ⚠️⚠️ ÖRNEK 09-03'TE DEĞİŞTİ. Eskiden SEO paketi "Boost hakkı yok" örneğiydi;
+     kullanıcı kararıyla o pakete 5 Boost hakkı verildi ve doğrulayıcı orada
+     ARTIK ÇAĞRILIYOR (hak verilip doğrulamayı kapalı tutmak, üretilen Boost'un
+     yayına gidip gitmediğini ölçmemek olurdu).
+     ⚠️ Kural aynen duruyor: hak 0 iken canlı site ÇEKİLMEMELİ (eski kodda
+        çekiliyor ve Boost FAILED işaretleniyordu). Fixture hakkı gerçekten 0
+        olan FREE kademesine taşındı. */
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
   let cagri = 0;
   const dogrulaFn = async () => { cagri += 1; return { deployed: 1 }; };
 
@@ -362,12 +382,20 @@ test('otonomBoostDogrulama: SEO paketinde doğrulayıcı HİÇ çağrılmıyor, 
   assert.equal(atlandi.atlandi, true, 'nöbet özeti şekli de dönmeli');
   assert.equal(atlandi.kod, ATLAMA_KODLARI.PLAN);
 
+  /* ⚠️ SEO paketi artık GEÇİYOR: 09-03 kararının nöbetçisi. */
+  prisma.__reset();
+  prisma.__seed('workspace', [{ id: WS, name: 'X', plan: 'PRO' }]);
+  prisma.__seed('tenant', [{ id: TENANT, name: 'T', url: 'https://t.test', workspaceId: WS, isActive: true }]);
+  abonelikEkle('seo-danismanlik');
+  await otonomBoostDogrulama(TENANT, { dogrulaFn });
+  assert.equal(cagri, 1, 'SEO paketine Boost hakkı verildi ama doğrulayıcı çağrılmıyor');
+
   prisma.__reset();
   prisma.__seed('workspace', [{ id: WS, name: 'X', plan: 'PRO' }]);
   prisma.__seed('tenant', [{ id: TENANT, name: 'T', url: 'https://t.test', workspaceId: WS, isActive: true }]);
   abonelikEkle('yapay-zeka-danismanlik');
   const sonuc = await otonomBoostDogrulama(TENANT, { dogrulaFn });
-  assert.equal(cagri, 1, 'YZ paketinin hakkı kapanmamalı');
+  assert.equal(cagri, 2, 'YZ paketinin hakkı kapanmamalı');
   assert.deepEqual(sonuc, { deployed: 1 });
 });
 
