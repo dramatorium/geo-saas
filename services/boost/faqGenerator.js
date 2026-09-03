@@ -10,6 +10,7 @@
  */
 
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { extractSiteContent } from './semanticExtractor.js';
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
@@ -73,7 +74,7 @@ export async function generateFaqs({ companyName, businessType, industryKeywords
         : 'Site içeriği yok; cevapları işletme tipine göre genel ve temkinli tut.',
     ].join('\n');
 
-    const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
+    const { answer } = await generate(prompt, { locale: 'tr', grounding: false, kunye: promptKunyesi('sss-uretimi') });
     const parsed = parseFaqJsonResult(answer);
     if (!parsed.valid) throw new Error('FAQ sağlayıcısı geçersiz JSON döndürdü.');
     return parsed.faqs;

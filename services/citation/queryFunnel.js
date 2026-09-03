@@ -16,6 +16,7 @@
  */
 
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import logger from '../logger.js';
 
 // Satın alma hunisi aşamaları (Keşif → Değerlendirme → Karar). İç anahtarlar
@@ -158,7 +159,7 @@ export async function classifyQueriesFunnel(queries, opts = {}) {
   if (!cleaned.length) return { map: {}, source: 'heuristic' };
   const fallback = heuristicFunnelMap(cleaned, opts);
   try {
-    const { answer } = await generate(buildClassifyPrompt(cleaned), { locale: 'tr', grounding: false, multiline: true });
+    const { answer } = await generate(buildClassifyPrompt(cleaned), { locale: 'tr', grounding: false, multiline: true, kunye: promptKunyesi('sorgu-hunisi') });
     const llmLabels = parseFunnelLabels(answer, cleaned);
     if (!Object.keys(llmLabels).length) return { map: fallback, source: 'heuristic' };
     return { map: { ...fallback, ...llmLabels }, source: 'llm' };

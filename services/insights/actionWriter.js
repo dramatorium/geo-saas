@@ -42,6 +42,7 @@
 import { createHash } from 'node:crypto';
 
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import logger from '../logger.js';
 
 /** Model yanıtının üst sınırları (uzun metin panelde kartı taşırıyor). */
@@ -315,7 +316,7 @@ export async function dinamikAksiyonlar(olgular, { generateFn = generate, timeou
       if (typeof t.unref === 'function') t.unref();
     });
     /* maxRetries:0 — panel yolundayız, ilk hatada kurallıya düş. */
-    const uretim = generateFn(promptKur(olgular), { locale: 'tr', grounding: false, multiline: true, maxRetries: 0 });
+    const uretim = generateFn(promptKur(olgular), { locale: 'tr', grounding: false, multiline: true, maxRetries: 0, kunye: promptKunyesi('aksiyon-yazari') });
     cevap = await Promise.race([uretim, zamanAsimi]);
   } catch (err) {
     logger.warn('[actionWriter] uretim basarisiz, kuralli aksiyonlar kullaniliyor', { error: err && err.message });

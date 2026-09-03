@@ -12,6 +12,7 @@
 
 import prisma from '../db/prisma.js';
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import logger from '../logger.js';
 
 /** LLM JSON çıktısını katı şekilde ayrıştırır; hata -> null. */
@@ -138,7 +139,7 @@ export async function decideStrategy(tenantId) {
       `Mevcut varlıklar: FAQ=${Array.isArray(tenant.faqItems) ? tenant.faqItems.length : 0}, Google puanı=${tenant.googleRating ?? 'yok'}, bağlı profil=${(tenant.sameAsLinks || []).length}`,
     ].filter(Boolean).join('\n');
 
-    const { answer, provider } = await generate(prompt, { locale: 'tr', grounding: false });
+    const { answer, provider } = await generate(prompt, { locale: 'tr', grounding: false, kunye: promptKunyesi('strateji') });
     const strategy = parseStrategyJson(answer);
     if (strategy) {
       logger.info('[aiStrategist] strateji üretildi', {

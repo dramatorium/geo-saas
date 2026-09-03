@@ -1873,6 +1873,11 @@ model LlmCall {
 
   /// Bağlamdan türetilen iş adı (jobType / cron işi / kuyruk / kaynak).
   amac      String
+  /// Hangi prompt bu çağrıyı yaptı (`services/llm/promptKaydi.js`).
+  /// ⚠️ `null` = künyesiz çağrı noktası. Nöbetçi künyesiz nokta bırakmıyor,
+  ///    yani üretimde dolu olmalı; boş satır bir kaçağın işareti.
+  promptAdi    String?
+  promptSurumu Int?
   saglayici String
   model     String?
   /// Arama destekli (grounded) çağrı mıydı: fiyat ve gecikme farkı buradan okunur.

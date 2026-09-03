@@ -8,6 +8,7 @@
 
 import prisma from '../db/prisma.js';
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { NOBET_ADIMLARI, adimAtlamaRaporu, otonomAdimKapisi } from '../scheduler/nobetKapisi.js';
 import logger from '../logger.js';
 
@@ -101,7 +102,7 @@ export async function generateWeeklyReport(tenantId, { kapiFn = otonomAdimKapisi
     let summaryText = '';
     try {
       const prompt = `${SYSTEM_PROMPT}\n\nVERİ (JSON):\n${JSON.stringify(snapshot)}`;
-      const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
+      const { answer } = await generate(prompt, { locale: 'tr', grounding: false, kunye: promptKunyesi('haftalik-rapor') });
       summaryText = (answer || '').trim().slice(0, 800);
     } catch (err) {
       logger.warn('[report] Gemini özeti başarısız, şablon kullanılıyor', { tenantId, error: err.message });

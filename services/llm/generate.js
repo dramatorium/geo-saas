@@ -57,6 +57,7 @@ async function olcVeKaydet(saglayici, { grounding, opts }, fn) {
       basarili: true,
       sureMs: Date.now() - bas,
       amac: opts?.amac ?? null,
+      kunye: opts?.kunye ?? null,
       grounding,
       yazimlar: opts?.yazimlar ?? null,
     });
@@ -69,6 +70,7 @@ async function olcVeKaydet(saglayici, { grounding, opts }, fn) {
       hataKodu: hataKodu(err),
       sureMs: Date.now() - bas,
       amac: opts?.amac ?? null,
+      kunye: opts?.kunye ?? null,
       grounding,
       yazimlar: opts?.yazimlar ?? null,
     });

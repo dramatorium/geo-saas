@@ -18,6 +18,7 @@
  */
 
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { stripCodeFences } from '../llm/text.js';
 import { sanitizeHtml } from '../brand/htmlSanitizer.js';
@@ -280,7 +281,7 @@ export function parseWriterOutput(raw) {
  */
 export async function runWriter(context, { generateFn = generate } = {}) {
   const prompt = buildPrompt(context);
-  const response = await generateFn(prompt, { locale: 'tr', multiline: true });
+  const response = await generateFn(prompt, { locale: 'tr', multiline: true, kunye: promptKunyesi('studio-yazar') });
   const answer = response?.answer;
   if (!answer) throw new AppError('AI Writer yanıt üretemedi.', 502);
 

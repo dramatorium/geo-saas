@@ -24,6 +24,7 @@ import { isValidMeasurementId } from '../services/attribution/ga4Forward.js';
 import logger from '../services/logger.js';
 import env from '../config/env.js';
 import { generate } from '../services/llm/generate.js';
+import { promptKunyesi } from '../services/llm/promptKaydi.js';
 import { releaseUsageReservation } from '../services/billing/usageService.js';
 import { latestCompleteMetric } from '../services/citation/measurement.js';
 import { getPlanLimits, RAKIP_HEPSI } from '../config/plans.js';
@@ -243,7 +244,7 @@ async function classifySectorLlm({ businessName = '', description = '', keywords
     desc ? `Site açıklaması: ${desc}` : '',
   ].filter(Boolean).join('\n');
   try {
-    const { answer } = await generate(prompt, { locale: 'tr' });
+    const { answer } = await generate(prompt, { locale: 'tr', kunye: promptKunyesi('sektor-tespiti') });
     const s = String(answer || '').trim().split('\n')[0].replace(/^["'`\s.–—-]+|["'`\s.–—-]+$/g, '').trim();
     if (!s || s.length > SECTOR_MAX_LEN || /[<>{}]/.test(s)) return fallback;
     return s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);

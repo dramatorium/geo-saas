@@ -18,6 +18,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { AppError } from '../middleware/errorHandler.js';
 import { generate } from './llm/generate.js';
+import { promptKunyesi } from './llm/promptKaydi.js';
 import logger from './logger.js';
 import { escapeJsonLdForHtml as jsonLdKacis } from './jsonLdKacis.js';
 
@@ -419,7 +420,7 @@ export class BoostEngine {
         'Farklı bir açıdan, AI yanıtlarında alıntılanmayı artıracak 4-6 ALTERNATIF Türkçe anahtar kelime/öbek öner.',
         'Yalnızca virgülle ayrılmış liste döndür, başka hiçbir metin yazma.',
       ].filter(Boolean).join(' ');
-      const { answer } = await generate(prompt, { locale: 'tr', grounding: false });
+      const { answer } = await generate(prompt, { locale: 'tr', grounding: false, kunye: promptKunyesi('anahtar-kelime-varyanti') });
       return String(answer || '')
         .split(/[,\n;]/)
         .map((s) => s.replace(/^[-*\d.\s]+/, '').trim())

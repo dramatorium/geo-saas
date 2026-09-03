@@ -20,6 +20,7 @@
 
 import prisma from '../db/prisma.js';
 import { generateAll } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { detectLocation } from '../analytics/discoveryEngine.js';
 import { classifyQueriesFunnel, heuristicFunnelMap } from './queryFunnel.js';
 import logger from '../logger.js';
@@ -148,7 +149,7 @@ export async function generateTrackedQueries(tenant) {
   try {
     // Fallback DEĞİL: Gemini VE OpenAI paralel çalışır; ikisinin sorguları
     // dönüşümlü birleştirilip tek sanitize+cap'ten geçer (her ikisi de temsil edilir).
-    const results = await generateAll(prompt, { locale: 'tr', multiline: true });
+    const results = await generateAll(prompt, { locale: 'tr', multiline: true, kunye: promptKunyesi('sorgu-uretimi') });
     if (!results.length) return [];
     const lists = results.map((r) => parseQueries(r.answer));
     const queries = sanitizeQueries(interleave(lists), {

@@ -11,6 +11,7 @@ import * as cheerio from 'cheerio';
 import { safeGet } from '../ssrfGuard.js';
 import { htmlWithRenderFallback } from '../render/renderClient.js';
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { stripCodeFences } from '../llm/text.js';
 import { discoverSitemap } from './sitemap.js';
 import logger from '../logger.js';
@@ -176,7 +177,7 @@ export async function generateLlmsTxtWithMetadata(tenant, { targetRoutes = [] } 
   ].filter(Boolean).join('\n');
 
   // multiline: llms.txt markdown'ının newline'larını koru; stripCodeFences: ``` çitini soy.
-  const { answer } = await generate(prompt, { locale: 'tr', grounding: false, multiline: true });
+  const { answer } = await generate(prompt, { locale: 'tr', grounding: false, multiline: true, kunye: promptKunyesi('anlamsal-cikarim') });
   const markdown = stripCodeFences(answer || '');
   if (!markdown) throw new Error('semanticExtractor: LLM boş yanıt döndürdü.');
 

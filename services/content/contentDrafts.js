@@ -6,6 +6,7 @@ import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { classifyQueryFunnel } from '../citation/queryFunnel.js';
 import { analyzeGeoTechniques } from '../seo/geoTechniques.js';
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import { TASLAK_URETIM_BASINA_TAVAN } from '../../config/plans.js';
 import { getWorkspacePlanAccess } from '../billing/planLimits.js';
 import { escapeJsonLdForHtml } from '../jsonLdKacis.js';
@@ -563,7 +564,7 @@ async function uretimGovdesi(tenantId, {
     'GERÇEK WEBSITE VERİSİ:',
     String(site.text || '').slice(0, MAX_SOURCE_TEXT),
   ].join('\n\n');
-  const result = await generateFn(prompt, { locale: 'tr', grounding: false, multiline: true });
+  const result = await generateFn(prompt, { locale: 'tr', grounding: false, multiline: true, kunye: promptKunyesi('icerik-taslagi') });
   const parsed = parseJsonAnswer(result?.answer);
   const generated = asArray(parsed?.drafts || parsed);
   const generatedByQuery = new Map(generated.map((item) => [normalizeQuery(item?.targetQuery), item]));

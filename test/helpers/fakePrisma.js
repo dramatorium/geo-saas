@@ -629,6 +629,7 @@ const TABLES = {
     unique: ['id'],
     defaults: {
       izlemId: null, workspaceId: null, tenantId: null, model: null,
+      promptAdi: null, promptSurumu: null,
       grounding: false, girdiJeton: null, ciktiJeton: null, toplamJeton: null,
       jetonKaynagi: 'yok', maliyetMikroUsd: null, fiyatDurumu: 'JETON_YOK',
       basarili: true, hataKodu: null, sureMs: 0,

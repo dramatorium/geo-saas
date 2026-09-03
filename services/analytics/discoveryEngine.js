@@ -7,6 +7,7 @@
  */
 
 import { generate } from '../llm/generate.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 import logger from '../logger.js';
 
 /** Türkiye'nin büyük şehirleri — anahtar kelimelerden lokasyon tespiti için. */
@@ -65,7 +66,7 @@ export async function discoverCompetitors({ keywords = [], location, clientUrl }
   let answer = '';
   let sources = [];
   try {
-    ({ answer, sources } = await generate(prompt, { locale: 'tr', grounding: true }));
+    ({ answer, sources } = await generate(prompt, { locale: 'tr', grounding: true, kunye: promptKunyesi('rakip-kesfi') }));
   } catch (err) {
     logger.warn('[discovery] Gemini sorgusu başarısız', { error: err.message });
     return [];

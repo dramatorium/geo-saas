@@ -59,6 +59,7 @@ export function amacBelirle(baglam, acikAmac = null) {
  * @param {string|null} [o.hataKodu]
  * @param {number} o.sureMs
  * @param {string|null} [o.amac]
+ * @param {{ad:string, surum:number}|null} [o.kunye] `promptKaydi.js` künyesi.
  * @param {boolean} [o.grounding]
  * @param {Array<Promise>|null} [o.yazimlar] Verilirse söz buraya eklenir.
  */
@@ -69,6 +70,7 @@ export function llmCagrisiKaydet({
   hataKodu = null,
   sureMs = 0,
   amac = null,
+  kunye = null,
   grounding = false,
   yazimlar = null,
   db = prisma,
@@ -93,6 +95,12 @@ export function llmCagrisiKaydet({
           workspaceId: baglam?.workspaceId || null,
           tenantId: baglam?.tenantId || null,
           amac: amacBelirle(baglam, amac),
+          /* ⚠️ KÜNYESİZ ÇAĞRI `null` YAZIYOR, uydurma bir ad DEĞİL. Künyesiz
+             kalan bir çağrı noktası olursa kayıt bunu açıkça söylemeli;
+             `test/prompt-kaydi.test.js` zaten künyesiz çağrı noktasını
+             kırmızı veriyor, yani bu alan üretimde dolu olmalı. */
+          promptAdi: typeof kunye?.ad === 'string' ? kunye.ad.slice(0, 80) : null,
+          promptSurumu: Number.isInteger(kunye?.surum) ? kunye.surum : null,
           saglayici: String(saglayici || 'bilinmiyor').slice(0, 40),
           model: model ? String(model).slice(0, 120) : null,
           grounding: Boolean(grounding),
