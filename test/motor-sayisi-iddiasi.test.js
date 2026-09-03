@@ -20,6 +20,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ALL_ENGINES } from '../services/citation/engines/index.js';
+import { getPlanLimits, getPaketLimitleri, BILLING_PACKAGES } from '../config/plans.js';
 import { panelKaynagi } from './helpers/panelKaynak.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,6 +72,23 @@ test('⚠️⚠️ LANDING`in motor sayısı motor kaydıyla AYNI', () => {
      kayda bağlı olmazsa yeni bir motor eklendiğinde landing eski sayıda kalır
      (08-20'de tam olarak bu oldu: kayıt 8'e çıkmış, her yerde 6 yazıyordu). */
   const beklenen = ALL_ENGINES.length;
+  /* ⚠️⚠️ PAKET TAVANLARI DA GEÇERLİ SAYI (09-03). Bu nöbetçi "landing'deki her
+     N motor, ürünün DESTEKLEDİĞİ kümeye eşit olmalı" diyordu ve o kural, her
+     paket sekiz motoru kullanırken doğruydu. Paket başına `motorTavani`
+     gelince (Ücretsiz 2, SEO 3, AI 4, Pro 8) sayfa haklı olarak paket-özel
+     sayılar yazmaya başladı ve kural fazla katı kaldı.
+     ⚠️ ORİJİNAL KORUMA DURUYOR: bayat bir sayı (ör. 6) hâlâ kırmızı verir,
+        çünkü ne kümeye ne de tavanlardan birine eşit. Genişleyen tek şey,
+        katalogda GERÇEKTEN tanımlı tavanların kabul edilmesi.
+     ⚠️ Tavanlar katalogdan türetiliyor, elle yazılmıyor: tavan değişince bu
+        liste kendiliğinden değişiyor. */
+  const gecerli = new Set([
+    beklenen,
+    getPlanLimits('FREE').motorTavani,
+    getPlanLimits('PRO').motorTavani,
+    getPlanLimits('AGENCY').motorTavani,
+    ...Object.keys(BILLING_PACKAGES).map((id) => getPaketLimitleri('PRO', id).motorTavani),
+  ].filter((n) => Number.isFinite(n) && n > 0));
   const hatalar = [];
   const gez = (dizin) => {
     for (const ad of readdirSync(path.join(root, dizin), { withFileTypes: true })) {
@@ -79,7 +97,7 @@ test('⚠️⚠️ LANDING`in motor sayısı motor kaydıyla AYNI', () => {
       if (!/\.(tsx?|ts)$/.test(ad.name)) continue;
       const metin = oku(yol).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
       for (const m of metin.matchAll(/(\d+)\s*(AI\s*)?motor/gi)) {
-        if (Number(m[1]) !== beklenen) hatalar.push(`${yol}: "${m[0]}"`);
+        if (!gecerli.has(Number(m[1]))) hatalar.push(`${yol}: "${m[0]}"`);
       }
       /* ⚠️ YAZIYLA YAZILAN SAYI DA İDDİA: `sss.ts`te "altı motorda" yazıyordu
          ve rakam arayan tarama onu göremiyordu. Sessiz kaçak tam olarak bu. */
@@ -87,13 +105,14 @@ test('⚠️⚠️ LANDING`in motor sayısı motor kaydıyla AYNI', () => {
          ("bir motor seni anmıyorsa…"). Sayı iddiası ikiden başlıyor. */
       const sayilar = { iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
       for (const m of metin.matchAll(/(iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)\s+(AI\s*)?motor/gi)) {
-        if (sayilar[m[1].toLocaleLowerCase('tr')] !== beklenen) hatalar.push(`${yol}: "${m[0]}"`);
+        if (!gecerli.has(sayilar[m[1].toLocaleLowerCase('tr')])) hatalar.push(`${yol}: "${m[0]}"`);
       }
     }
   };
   gez('landing/src');
   assert.deepEqual(hatalar, [],
-    `motor kaydı ${beklenen} motor tanımlıyor, landing başka sayı söylüyor:\n  ` + hatalar.join('\n  '));
+    `motor kaydı ${beklenen} motor tanımlıyor, paket tavanları ${[...gecerli].sort((a, b) => a - b).join('/')}; `
+    + `landing bunların hiçbirine uymayan bir sayı söylüyor:\n  ` + hatalar.join('\n  '));
 });
 
 test('⚠️ motor kaydındaki her motorun ETİKETİ var (panel adları oradan yazıyor)', () => {

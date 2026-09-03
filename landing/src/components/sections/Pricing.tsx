@@ -148,7 +148,15 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      vermek, hiç vermemekten kötü.
      Kaynak: `getPlanLimits`/`getPaketLimitleri` → sites. */
   { ad: "Takip edilen site", d: ["1", "3", "3", "3", "25"] },
-  { ad: "AI görünürlük ölçümü ve skoru (8 motor)", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  /* ⚠️⚠️ ETİKETTEN "(8 motor)" KALDIRILDI (09-03): motor sayısı artık pakete
+     bağlı ve tek bir sayı yazmak dört sütunun üçünde yalan olurdu. Sayı kendi
+     satırına taşındı. */
+  { ad: "AI görünürlük ölçümü ve skoru", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  /* ⚠️⚠️ KATALOGLA BİREBİR (`config/plans.js` -> `motorTavani`). Ayrışırsa site
+     satmadığı kapsamı vaat eder; `test/landing-motor-sayisi.test.js` kolluyor.
+     ⚠️ Skorlar farklı motor sayılarıyla alındığında birebir karşılaştırılamaz;
+        panel bunu "paketinizin kapsamı" notuyla söylüyor. */
+  { ad: "Ölçümde kullanılan AI motoru", d: ["2", "3", "4", "8", "8"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
      (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde

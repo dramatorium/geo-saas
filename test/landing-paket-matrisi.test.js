@@ -125,6 +125,48 @@ test('matristeki rakip sayısı katalogla BİREBİR (1 · 3 · 25 · 25 · 25)',
   });
 });
 
+test('⚠️⚠️ matristeki MOTOR sayısı katalogla BİREBİR (2 · 3 · 4 · 8 · 8)', () => {
+  /* ⚠️⚠️ BU NÖBETÇİ 09-03'TE, BİR AYRIŞMA CANLIYA ÇIKTIKTAN SONRA YAZILDI.
+     Paket başına motor tavanı eklendiğinde landing'in iki yeri "8 motor"
+     demeye devam etti (ücretsiz kart özeti ve matris satırının ETİKETİ) ve
+     hiçbir test görmedi: `motorTavani` yeni bir alandı, hiçbir satır ona
+     bağlı değildi. Ücretsiz kademe 2 motor kullanırken sayfa 8 vaat ediyordu.
+     ⚠️ Sayılar ELLE YAZILMIYOR, katalogdan türetiliyor: sayı değişince test
+        kendiliğinden yeni sayıyı bekliyor, sayfa eskirse kırmızı veriyor. */
+  const hucreler = matrisSatiri('Ölçümde kullanılan AI motoru');
+  const s = sutunlar();
+  assert.equal(hucreler.length, s.length, 'hücre sayısı sütun sayısından farklı');
+  s.forEach((sutun, i) => {
+    const beklenen = String(SUTUN_LIMITLERI[sutun]().motorTavani);
+    assert.equal(
+      hucreler[i], beklenen,
+      `SATILAN ≠ VERİLEN — "${sutun}" sütunu ${hucreler[i]} motor diyor, katalog ${beklenen} veriyor `
+      + '(config/plans.js -> motorTavani ile Pricing.tsx birlikte güncellenmeli).',
+    );
+  });
+});
+
+test('⚠️ matris ETİKETİNE sabit motor sayısı yazılmamış', () => {
+  /* Sayı etikete gömülürse ("... (8 motor)") sütun bazında yanlış olur ve
+     yukarıdaki nöbetçi onu göremez: iddia hücrelere bakıyor. */
+  const src = kaynak(PRICING_TSX);
+  const etiketler = [...src.matchAll(/ad: "([^"]*)"/g)].map((m) => m[1]);
+  const kacak = etiketler.filter((e) => /\d+\s*motor/i.test(e));
+  assert.deepEqual(kacak, [], `matris etiketine sabit motor sayısı gömülmüş: ${kacak.join(' · ')}`);
+});
+
+test('⚠️ ücretsiz kart özetindeki motor sayısı da katalogla aynı', () => {
+  const kart = kartlar().find((k) => k.ad === 'Test et');
+  assert.ok(kart, 'Test et kartı bulunamadı');
+  const beklenen = getPlanLimits('FREE').motorTavani;
+  const madde = kart.ozet.find((o) => /AI motorunda ölçüm/i.test(o));
+  assert.ok(madde, `ücretsiz kart motor maddesi kaybolmuş (ozet: ${JSON.stringify(kart.ozet)})`);
+  assert.equal(
+    madde, `${beklenen} AI motorunda ölçüm`,
+    `SATILAN ≠ VERİLEN — kart "${madde}" diyor, katalog ${beklenen} motor veriyor.`,
+  );
+});
+
 test('kart maddelerindeki rakip sayısı da katalogla aynı', () => {
   const bulunan = [];
   for (const kart of kartlar()) {
@@ -184,9 +226,12 @@ function kotaMetni(limitler) {
 
 test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 2 · 30 · 300)', () => {
   /* ⚠️ SATIR ADINDA SAYI SABİTLENMİYOR: motor sayısı `ALL_ENGINES`ten geliyor
-     ve 08-20'de 6 → 8 oldu; sabit metin arayan bu satır, davranış hiç
-     bozulmadığı hâlde kırmızıya döndü. Ölçülen şey KOTA sütunları. */
-  const h = matrisSatiri(`AI görünürlük ölçümü ve skoru (${ALL_ENGINES.length} motor)`);
+     ve 08-20'de 6 -> 8 oldu; sabit metin arayan bu satır, davranış hiç
+     bozulmadığı hâlde kırmızıya döndü. Ölçülen şey KOTA sütunları.
+     ⚠️⚠️ 09-03: SAYI ETİKETTEN TAMAMEN ÇIKTI. Motor sayısı artık PAKETE bağlı
+        (2/3/4/8/8), yani tek bir sayı etikette dört sütunun üçünde yalan
+        olurdu. Sayı kendi satırına taşındı ve orada sütun sütun ölçülüyor. */
+  const h = matrisSatiri('AI görünürlük ölçümü ve skoru');
   sutunlar().forEach((sutun, i) => {
     const beklenen = kotaMetni(SUTUN_LIMITLERI[sutun]());
     assert.equal(
