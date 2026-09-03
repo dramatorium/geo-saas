@@ -631,6 +631,7 @@ const TABLES = {
       izlemId: null, workspaceId: null, tenantId: null, model: null,
       promptAdi: null, promptSurumu: null,
       grounding: false, girdiJeton: null, ciktiJeton: null, toplamJeton: null,
+      dusunceJeton: null,
       jetonKaynagi: 'yok', maliyetMikroUsd: null, fiyatDurumu: 'JETON_YOK',
       basarili: true, hataKodu: null, sureMs: 0,
     },

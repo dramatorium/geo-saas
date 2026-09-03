@@ -80,6 +80,22 @@ const COK_KAYITLI = new Set([
    kiracıların satırlarını döndürüyor; bunu KİM çağırıyor ve o yüzey kiracıya
    açık mı? Açıksa istisna değil, HATA. */
 const ISTISNALAR = new Map(Object.entries({
+  /* ——— Retention süpürmeleri (2026-09-03'te GÖRÜNÜR oldu, bkz. tarayıcıdaki
+     `prismaClient` notu). Dokuzu da YAŞ ya da TERMİNAL DURUM bazlı sistem
+     geneli budama; kiracıyla filtrelemek üç şeyi birden bozardı: kiracı başına
+     ayrı tur (N+1), kiracısı silinmiş yetim satırların HİÇ budanmaması, ve
+     `workspaceId`/`tenantId` alanı null olan satırların sonsuza dek kalması.
+     Hepsi `runRetention` içinde, hiçbiri istek yolunda değil. ——— */
+  'services/maintenance/retention.js::serpRankCheck.deleteMany': 'Retention: `checkedAt` yaşına göre budama. SERP ölçümü tenant\'a bağlı ama budama ölçütü YAŞ; kiracı kapsamı budamayı tamamlamaz, yalnız yavaşlatır.',
+  'services/maintenance/retention.js::technicalCrawl.deleteMany': 'Retention: `checkedAt` yaşına göre budama. Aynı gerekçe.',
+  'services/maintenance/retention.js::llmCall.deleteMany': 'Retention: `createdAt` yaşına göre budama. ⚠️ Bu tabloda bağlamsız (workspaceId/tenantId null) satırlar MEŞRU (operatör betiği, açılış işi); kiracı kapsamı onları hiç budayamaz ve tablo sınırsız büyürdü.',
+  'services/maintenance/retention.js::usageReservation.deleteMany': 'Retention: yalnız TERMİNAL durumlar (CONSUMED/RELEASED) + yaş. RESERVED satırlara dokunulmuyor (canlı/sweep\'e ait). Muhasebe süpürmesi sistem geneli.',
+  'services/maintenance/retention.js::contentDraft.deleteMany': 'Retention: yalnız TERMİNAL durumlar (ARCHIVED/FAILED) + yaş. DRAFT/APPROVED korunuyor.',
+  'services/maintenance/retention.js::jobQueueTracker.deleteMany': 'Retention: yalnız TERMİNAL durumlar (COMPLETED/FAILED/SKIPPED) + yaş. Uçuştaki iş kaydına dokunulmuyor.',
+  'services/maintenance/retention.js::anomalyLog.deleteMany': 'Retention: yalnız `resolved: true` + yaş. Açık anomali korunuyor.',
+  'services/maintenance/retention.js::workspaceInvite.deleteMany': 'Retention: SÜRESİ DOLMUŞ davetler (`expiresAt < now`). Süresi dolmuş davet tanımı gereği kimseye ait değil; kiracı kapsamı anlamsız.',
+  'services/maintenance/retention.js::sharedReport.deleteMany': 'Retention: SÜRESİ DOLMUŞ paylaşım bağlantıları (`expiresAt < now`). Aynı gerekçe.',
+
 
   // ——— Kapasite modeli (routes/admin.js dosya geneli ADMIN korumalı) ———
   'services/observability/kapasite.js::jobQueueTracker.findMany': 'Kapasite modeli: tarama SÜRELERİ sistem geneli ölçülüyor; kiracıyla filtrelemek "kaç müşteri taşır" sorusunu cevaplanamaz kılardı.',
@@ -254,7 +270,15 @@ function kapsamsizCagrilarKaynakta(ham, etiket, kapsamli = kapsamliModeller()) {
       return kod.slice(bas);
     };
 
-    for (const m of kod.matchAll(/\b(?:prisma|db|tx)\.(\w+)\.(\w+)\s*\(/g)) {
+    /* ⚠️⚠️ `prismaClient` 2026-09-03'TE EKLENDİ, KÖR NOKTAYDI. Desen
+       `\b(?:prisma|db|tx)\.` idi ve `prismaClient.` ile yapılan HİÇBİR
+       çağrıyı görmüyordu (`prisma`dan sonra nokta değil `Client` geliyor).
+       Ölçüldü: 5 dosyada 19 çok-kayıtlı çağrı bu kör noktadaydı
+       (retention 11 · boostVerifier 4 · holdout 2 · sectorBenchmark 1 ·
+       trendEngine 1). O gün gerçek sızıntı YOKTU (18'i `where: { tenantId }`
+       taşıyordu, 1'i tasarım gereği agrega) ama delik gerçekti: enjekte
+       edilebilir istemci deseni bu depoda yaygın ve nöbetçi onu görmüyordu. */
+    for (const m of kod.matchAll(/\b(?:prismaClient|prisma|db|tx)\.(\w+)\.(\w+)\s*\(/g)) {
       const [, model, op] = m;
       if (!kapsamli.has(model) || !COK_KAYITLI.has(op)) continue;
 

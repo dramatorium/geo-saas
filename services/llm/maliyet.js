@@ -27,6 +27,18 @@
  *    Sıfır "bedavaya çalıştı" demek olurdu ve bu, ürünün dürüst ölçüm
  *    iddiasının tam karşıtı.
  *
+ * ⚠️⚠️ DÜŞÜNME JETONU AYRI SAYILIR VE ÇIKTI FİYATINDAN ÜCRETLENİR.
+ *    Bu, CANLI ÖLÇÜMDE bulunan bir hata (2026-09-03, ilk üretim çağrısı):
+ *      promptTokenCount 10 · candidatesTokenCount 2 · thoughtsTokenCount 63
+ *      totalTokenCount 75
+ *    İlk sürüm maliyeti yalnız girdi+çıktı üzerinden hesaplıyordu, yani 75
+ *    jetonun 12'sini sayıyordu: ALTI KAT EKSİK ölçüm. Düşünen modellerde
+ *    (Gemini 2.5, OpenAI o-serisi) düşünme jetonu tipik olarak toplamın
+ *    çoğunluğu; onu saymayan bir bütçe tavanı hiçbir şeyi tutmaz.
+ *    ⚠️ Sağlayıcı bu jetonları ÇIKTI fiyatından faturalandırıyor; formül de
+ *       öyle yapıyor. Alan AYRI saklanıyor ki bu varsayım görünür kalsın ve
+ *       fiyatlandırma değişirse tek yerden düzeltilebilsin.
+ *
  * ⚠️ FİYAT BİRİMİ: sağlayıcıların ilan ettiği birimle AYNI, yani
  *    "1 milyon jeton başına ABD doları". Böylece ortam değişkenine yazılan sayı
  *    fiyat sayfasından KOPYALANABİLİR; birim çevirmek elle hata kaynağı olurdu.
@@ -54,10 +66,10 @@ export const FIYAT_DURUMU = Object.freeze({
  *
  * @param {object|null} raw Sağlayıcının ham yanıt gövdesi.
  * @param {string} saglayici 'gemini' | 'openai'
- * @returns {{girdi:number|null, cikti:number|null, toplam:number|null, kaynak:'saglayici'|'yok'}}
+ * @returns {{girdi:number|null, cikti:number|null, dusunce:number|null, toplam:number|null, kaynak:'saglayici'|'yok'}}
  */
 export function jetonCikar(raw, saglayici) {
-  const bos = { girdi: null, cikti: null, toplam: null, kaynak: 'yok' };
+  const bos = { girdi: null, cikti: null, dusunce: null, toplam: null, kaynak: 'yok' };
   if (!raw || typeof raw !== 'object') return bos;
 
   if (saglayici === 'gemini') {
@@ -65,9 +77,10 @@ export function jetonCikar(raw, saglayici) {
     if (!u || typeof u !== 'object') return bos;
     const girdi = tamSayi(u.promptTokenCount);
     const cikti = tamSayi(u.candidatesTokenCount);
+    const dusunce = tamSayi(u.thoughtsTokenCount);
     const toplam = tamSayi(u.totalTokenCount);
     if (girdi === null && cikti === null && toplam === null) return bos;
-    return { girdi, cikti, toplam: toplam ?? topla(girdi, cikti), kaynak: 'saglayici' };
+    return { girdi, cikti, dusunce, toplam: toplam ?? topla(girdi, cikti, dusunce), kaynak: 'saglayici' };
   }
 
   if (saglayici === 'openai') {
@@ -75,9 +88,13 @@ export function jetonCikar(raw, saglayici) {
     if (!u || typeof u !== 'object') return bos;
     const girdi = tamSayi(u.prompt_tokens);
     const cikti = tamSayi(u.completion_tokens);
+    /* OpenAI o-serisinde düşünme jetonu burada ve `completion_tokens` İÇİNDE
+       zaten sayılı; ayrı satır yalnız görünürlük için, maliyete İKİNCİ KEZ
+       eklenmiyor (aşağıdaki `ciftSayim` bayrağı). */
+    const dusunce = tamSayi(u.completion_tokens_details?.reasoning_tokens);
     const toplam = tamSayi(u.total_tokens);
     if (girdi === null && cikti === null && toplam === null) return bos;
-    return { girdi, cikti, toplam: toplam ?? topla(girdi, cikti), kaynak: 'saglayici' };
+    return { girdi, cikti, dusunce, toplam: toplam ?? topla(girdi, cikti), kaynak: 'saglayici', ciftSayim: true };
   }
 
   return bos;
@@ -87,9 +104,9 @@ function tamSayi(v) {
   return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
 }
 
-function topla(a, b) {
-  if (a === null && b === null) return null;
-  return (a || 0) + (b || 0);
+function topla(...sayilar) {
+  if (sayilar.every((s) => s === null || s === undefined)) return null;
+  return sayilar.reduce((acc, s) => acc + (s || 0), 0);
 }
 
 /**
@@ -138,9 +155,16 @@ export function fiyatTablosu(ham = env.LLM_FIYAT_TABLOSU) {
  *    `gpt-4o-mini`ye uygulamak sessiz ve büyük bir hata olurdu (mini onlarca
  *    kat ucuz). Eşleşme yoksa `FIYAT_YOK`; operatör tabloya satır ekler.
  *
+ * ⚠️⚠️ DÜŞÜNME JETONU ÇIKTI FİYATINDAN EKLENİR (canlı ölçümde bulunan hata).
+ *    Gemini'de `thoughtsTokenCount` `candidatesTokenCount`ın DIŞINDA, yani
+ *    ayrıca eklenmeli. OpenAI o-serisinde ise `reasoning_tokens`
+ *    `completion_tokens`ın İÇİNDE, yani eklenirse ÇİFT SAYILIR; `ciftSayim`
+ *    bayrağı bu farkı taşıyor. İki sağlayıcının aynı kavramı farklı
+ *    muhasebeleştirmesi, tek formülle geçilemeyecek bir fark.
+ *
  * @returns {{mikroUsd:number|null, durum:string}}
  */
-export function maliyetHesapla({ model, girdi, cikti, tablo = null } = {}) {
+export function maliyetHesapla({ model, girdi, cikti, dusunce = null, ciftSayim = false, tablo = null } = {}) {
   if (girdi === null && cikti === null) {
     return { mikroUsd: null, durum: FIYAT_DURUMU.JETON_YOK };
   }
@@ -154,7 +178,9 @@ export function maliyetHesapla({ model, girdi, cikti, tablo = null } = {}) {
   if (!Number.isFinite(gFiyat) || !Number.isFinite(cFiyat) || gFiyat < 0 || cFiyat < 0) {
     return { mikroUsd: null, durum: FIYAT_DURUMU.FIYAT_YOK };
   }
-  const mikroUsd = Math.round((girdi || 0) * gFiyat + (cikti || 0) * cFiyat);
+  // Düşünme jetonu çıktı fiyatından; sağlayıcı onu çıktının içinde saymışsa ekleme.
+  const ciktiJetonu = (cikti || 0) + (ciftSayim ? 0 : (dusunce || 0));
+  const mikroUsd = Math.round((girdi || 0) * gFiyat + ciktiJetonu * cFiyat);
   return { mikroUsd, durum: FIYAT_DURUMU.HESAPLANDI };
 }
 

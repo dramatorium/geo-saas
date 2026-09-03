@@ -36,7 +36,7 @@ test('Gemini kullanım bloğu okunuyor', () => {
     { usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 40, totalTokenCount: 160 } },
     'gemini'
   );
-  assert.deepEqual(j, { girdi: 120, cikti: 40, toplam: 160, kaynak: 'saglayici' });
+  assert.deepEqual(j, { girdi: 120, cikti: 40, dusunce: null, toplam: 160, kaynak: 'saglayici' });
 });
 
 test('OpenAI kullanım bloğu okunuyor', () => {
@@ -44,7 +44,48 @@ test('OpenAI kullanım bloğu okunuyor', () => {
     { usage: { prompt_tokens: 300, completion_tokens: 90, total_tokens: 390 } },
     'openai'
   );
-  assert.deepEqual(j, { girdi: 300, cikti: 90, toplam: 390, kaynak: 'saglayici' });
+  assert.deepEqual(j, {
+    girdi: 300, cikti: 90, dusunce: null, toplam: 390, kaynak: 'saglayici', ciftSayim: true,
+  });
+});
+
+/* ───────────── düşünme jetonu: CANLI ÖLÇÜMDEN gelen gerileme testi ───────────── */
+
+test('⚠️⚠️ GEMİNİ DÜŞÜNME JETONU okunuyor (canlı ölçümün gerçek sayıları)', () => {
+  /* 2026-09-03, üretimdeki ilk çağrı. Bu sayılar uydurulmadı, ölçüldü:
+     10 + 2 + 63 = 75. İlk sürüm yalnız 12'sini sayıyordu. */
+  const j = jetonCikar(
+    { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2, thoughtsTokenCount: 63, totalTokenCount: 75 } },
+    'gemini'
+  );
+  assert.equal(j.dusunce, 63);
+  assert.equal(j.toplam, 75);
+});
+
+test('⚠️⚠️ maliyet DÜŞÜNME JETONUNU çıktı fiyatından sayıyor (altı kat eksik ölçüm hatası)', () => {
+  const tablo = { m: { girdi: 1, cikti: 10 } };
+  const r = maliyetHesapla({ model: 'm', girdi: 10, cikti: 2, dusunce: 63, tablo });
+  // 10x1 + (2+63)x10 = 10 + 650 = 660
+  assert.equal(r.mikroUsd, 660);
+  const dusuncesiz = maliyetHesapla({ model: 'm', girdi: 10, cikti: 2, tablo });
+  assert.equal(dusuncesiz.mikroUsd, 30);
+  assert.ok(r.mikroUsd > dusuncesiz.mikroUsd * 20, 'düşünme jetonu maliyeti baskın; sayılmazsa tavan hiçbir şey tutmaz');
+});
+
+test('⚠️⚠️ OpenAI\'de düşünme jetonu ÇİFT SAYILMIYOR (çıktının içinde geliyor)', () => {
+  /* Gemini `thoughtsTokenCount`u çıktının DIŞINDA, OpenAI `reasoning_tokens`ı
+     `completion_tokens` İÇİNDE sayıyor. Aynı formülü ikisine uygulamak
+     OpenAI'da maliyeti şişirirdi. */
+  const j = jetonCikar(
+    { usage: { prompt_tokens: 10, completion_tokens: 65, total_tokens: 75, completion_tokens_details: { reasoning_tokens: 63 } } },
+    'openai'
+  );
+  assert.equal(j.dusunce, 63);
+  assert.equal(j.ciftSayim, true);
+  const tablo = { m: { girdi: 1, cikti: 10 } };
+  const r = maliyetHesapla({ model: 'm', girdi: j.girdi, cikti: j.cikti, dusunce: j.dusunce, ciftSayim: j.ciftSayim, tablo });
+  // 10x1 + 65x10 = 660  (63 ikinci kez EKLENMİYOR)
+  assert.equal(r.mikroUsd, 660);
 });
 
 test('⚠️⚠️ kullanım bloğu YOKSA jetonlar SIFIR değil NULL', () => {

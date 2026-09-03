@@ -1885,6 +1885,11 @@ model LlmCall {
 
   girdiJeton   Int?
   ciktiJeton   Int?
+  /// Düşünen modellerin (Gemini 2.5, OpenAI o-serisi) akıl yürütme jetonu.
+  /// ⚠️ CANLI ÖLÇÜMDE BULUNDU: ilk üretim çağrısında 75 jetonun 63'ü buydu.
+  ///    Ayrı saklanıyor çünkü Gemini onu çıktının DIŞINDA, OpenAI İÇİNDE
+  ///    sayıyor; maliyet formülü bu farkı bilmek zorunda.
+  dusunceJeton Int?
   toplamJeton  Int?
   /// 'saglayici' (yanıttan okundu) | 'yok' (sağlayıcı göndermedi)
   jetonKaynagi String @default("yok")

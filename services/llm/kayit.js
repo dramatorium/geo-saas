@@ -81,7 +81,10 @@ export function llmCagrisiKaydet({
       const jeton = jetonCikar(raw, saglayici);
       const model = modelAdi(raw, saglayici);
       const { mikroUsd, durum } = basarili
-        ? maliyetHesapla({ model, girdi: jeton.girdi, cikti: jeton.cikti })
+        ? maliyetHesapla({
+            model, girdi: jeton.girdi, cikti: jeton.cikti,
+            dusunce: jeton.dusunce, ciftSayim: jeton.ciftSayim === true,
+          })
         /* ⚠️ BAŞARISIZ ÇAĞRIDA MALİYET HESAPLANMIYOR ama SATIR YAZILIYOR.
            Sağlayıcı hata döndürdüğünde jeton gövdesi de gelmiyor, yani
            hesaplanacak bir şey yok; ama çağrının YAPILDIĞI bilgisi duruyor.
@@ -106,6 +109,7 @@ export function llmCagrisiKaydet({
           grounding: Boolean(grounding),
           girdiJeton: jeton.girdi,
           ciktiJeton: jeton.cikti,
+          dusunceJeton: jeton.dusunce,
           toplamJeton: jeton.toplam,
           jetonKaynagi: jeton.kaynak,
           maliyetMikroUsd: mikroUsd,
