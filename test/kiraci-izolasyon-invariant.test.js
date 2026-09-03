@@ -80,6 +80,9 @@ const COK_KAYITLI = new Set([
    kiracıların satırlarını döndürüyor; bunu KİM çağırıyor ve o yüzey kiracıya
    açık mı? Açıksa istisna değil, HATA. */
 const ISTISNALAR = new Map(Object.entries({
+  /* ——— Ajan koşumunun harcama toplamı (Faz 1, 09-03) ——— */
+  'services/agents/kosum.js::llmCall.findMany': 'Harcama toplamı, kapsamı `izlemId`: SUNUCU TARAFI üretilmiş 32 hex rastgele kimlik (`izlemKimligiUret`), istemciden HİÇ gelmiyor, yani başka bir koşumun satırlarını okumak tahmin edilemez. ⚠️⚠️ `tenantId` EKLEMEK YANLIŞ OLURDU, savunma derinliği değil: koşumun LLM satırları tenantId\'yi ALS bağlamından alıyor ve bir alt çağrı bağlamı zenginleştirirse (baglamEkle) o satır filtreden düşer, yani HARCAMA EKSİK TOPLANIR. Bu turda tam da eksik harcama ölçümü (düşünme jetonu) bir hata olarak bulundu; aynı sınıfı filtreyle geri getirmek olurdu.',
+
   /* ——— Retention süpürmeleri (2026-09-03'te GÖRÜNÜR oldu, bkz. tarayıcıdaki
      `prismaClient` notu). Dokuzu da YAŞ ya da TERMİNAL DURUM bazlı sistem
      geneli budama; kiracıyla filtrelemek üç şeyi birden bozardı: kiracı başına

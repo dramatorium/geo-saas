@@ -1,0 +1,184 @@
+/**
+ * AJAN KOŞUMU: manifest sözleşmesi altında bir işi çalıştırır ve kaydeder.
+ *
+ * ⚠️⚠️ HARCAMA ZİNCİRİ KENDİLİĞİNDEN KURULUYOR, İKİNCİ MUHASEBE YOK. Koşum
+ *    kendi `izlemId`siyle bir `izlemIle` bağlamı açıyor; `services/llm/kayit.js`
+ *    her LLM çağrısını ZATEN bağlamdaki `izlemId` ile yazıyor. Yani koşumun
+ *    harcaması `LlmCall` üzerinde tek bir `where: { izlemId }` ile toplanıyor.
+ *    Ajan başına ayrı bir maliyet tablosu açmak, aynı parayı iki yerde saymak
+ *    olurdu (ve ikisi er ya da geç ayrışırdı).
+ *
+ * ⚠️⚠️ BÜTÇE SONRADAN-KONTROL, ÖNCEDEN-KAPI DEĞİL. Bir LLM çağrısının maliyeti
+ *    ancak çağrı döndükten sonra biliniyor (jetonlar yanıtta geliyor). Bu
+ *    yüzden tavan koşum BİTİNCE denetleniyor ve aşım `butceAsildi` ile
+ *    işaretleniyor. Tek bir dev çağrıyı ENGELLEMİYOR; kaçak DÖNGÜYÜ (retry
+ *    fırtınası, adım tekrarı) ilk aşımda görünür kılıyor.
+ *    ⚠️ Bunu "bütçe koruması" diye yazmak abartı olurdu; kayıt ne olduğunu
+ *       söylüyor, panel de öyle söyleyecek.
+ *
+ * ⚠️⚠️ FİYAT TABLOSU YOKSA BÜTÇE ÖLÇÜLEMEZ VE BU SESSİZ GEÇMİYOR.
+ *    `maliyetMikroUsd` `null` gelen satırlar toplama katılamaz; koşum o zaman
+ *    `butceOlculemedi: true` yazıyor. "Tavanı aşmadı" ile "tavanı ölçemedik"
+ *    aynı şey değil ve bu depoda bu ayrım ürünün kendisi.
+ */
+
+import prisma from '../db/prisma.js';
+import logger from '../logger.js';
+import { izlemIle, izlemKimligiUret } from '../observability/izlem.js';
+import { manifestAl } from './manifest.js';
+
+/** Koşum durumları: `AnalysisState` ile AYNI sözlük (ikinci sözlük kurulmadı). */
+export const DURUMLAR = Object.freeze({
+  PENDING: 'PENDING',
+  RUNNING: 'RUNNING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  DEGRADED: 'DEGRADED',
+});
+
+/**
+ * Bir koşumun LLM harcamasını `LlmCall`dan toplar.
+ *
+ * @returns {{mikroUsd:number, cagri:number, olculemeyen:number}}
+ */
+export async function kosumHarcamasi(izlemId, { db = prisma } = {}) {
+  const satirlar = await db.llmCall.findMany({ where: { izlemId } });
+  let mikroUsd = 0;
+  let olculemeyen = 0;
+  for (const s of satirlar) {
+    if (Number.isFinite(s.maliyetMikroUsd)) mikroUsd += s.maliyetMikroUsd;
+    else olculemeyen += 1;
+  }
+  return { mikroUsd, cagri: satirlar.length, olculemeyen };
+}
+
+/**
+ * Zaman aşımıyla yarıştırır. Kazanan iş ise sonucu, değilse fırlatır.
+ *
+ * ⚠️ DIŞA AÇIK, çünkü manifest tavanı 120 sn ve gerçek bir koşumu bekleterek
+ *    sınamak süiti 2 dakika yavaşlatırdı. Mekanizmanın kendisi burada
+ *    doğrudan sınanıyor; ilk yazımda "zaman aşımı" adlı bir test vardı ama
+ *    aslında KISA bir işi sınıyordu, yani hiçbir şey doğrulamıyordu.
+ */
+export function zamanAsimiyla(sozVer, ms) {
+  let zamanlayici;
+  const saat = new Promise((_, red) => {
+    zamanlayici = setTimeout(() => {
+      const e = new Error(`Ajan zaman aşımına uğradı (${ms} ms)`);
+      e.kod = 'AGENT_TIMEOUT';
+      red(e);
+    }, ms);
+    /* ⚠️ `unref` ŞART: zamanlayıcı süreci ayakta tutarsa iş erken bitse bile
+       worker kapanmaz ve testte süit asılır (bu depoda ölçülmüş tuzak). */
+    if (typeof zamanlayici.unref === 'function') zamanlayici.unref();
+  });
+  return Promise.race([sozVer, saat]).finally(() => clearTimeout(zamanlayici));
+}
+
+/**
+ * Ajanı manifest sözleşmesi altında çalıştırır.
+ *
+ * ⚠️ İŞİN KENDİSİ DIŞARIDAN GELİYOR (`calistir`). Koşum modülü ne yapıldığını
+ *    bilmiyor, yalnız SÖZLEŞMEYİ uyguluyor: kimlik, bağlam, zaman aşımı,
+ *    harcama toplamı, durum. Böylece mevcut servisler ÇOĞALTILMADAN ajan
+ *    sözleşmesine girebiliyor.
+ *
+ * @param {string} ad Manifest adı.
+ * @param {object} o
+ * @param {string|null} [o.tenantId]
+ * @param {string|null} [o.workspaceId]
+ * @param {object} [o.girdi] Kayda yazılacak girdi özeti (sır İÇERMEMELİ).
+ * @param {(baglam:{izlemId:string, manifest:object}) => Promise<any>} o.calistir
+ * @returns {Promise<{kosumId:string, durum:string, sonuc:any, harcama:object}>}
+ */
+export async function ajaniKosur(ad, {
+  tenantId = null,
+  workspaceId = null,
+  girdi = null,
+  calistir,
+  db = prisma,
+} = {}) {
+  const manifest = manifestAl(ad);
+  if (typeof calistir !== 'function') {
+    throw new Error(`ajaniKosur(${ad}): calistir bir fonksiyon olmalı`);
+  }
+
+  const izlemId = izlemKimligiUret();
+  const kosum = await db.agentRun.create({
+    data: {
+      ajanAdi: manifest.ad,
+      ajanSurumu: manifest.surum,
+      izlemId,
+      tenantId,
+      workspaceId,
+      durum: DURUMLAR.RUNNING,
+      girdi: girdi ?? undefined,
+      baslangic: new Date(),
+    },
+  });
+
+  let durum = DURUMLAR.COMPLETED;
+  let sonuc = null;
+  let hataKodu = null;
+  let hataMesaji = null;
+
+  try {
+    sonuc = await izlemIle(
+      { izlemId, tenantId, workspaceId, kaynak: 'agent', is: manifest.ad },
+      () => zamanAsimiyla(
+        Promise.resolve().then(() => calistir({ izlemId, manifest })),
+        manifest.zamanAsimiMs
+      )
+    );
+  } catch (err) {
+    durum = DURUMLAR.FAILED;
+    hataKodu = err?.kod || err?.code || 'AGENT_ERROR';
+    hataMesaji = String(err?.message || '').slice(0, 300);
+    logger.warn('[ajan] koşum başarısız', { ajan: manifest.ad, kosumId: kosum.id, hataKodu });
+  }
+
+  /* Harcama HER DURUMDA toplanıyor: başarısız koşum da para harcamış olabilir
+     (çağrı gitti, ayrıştırma patladı). Yalnız başarılıları saymak, faturayı
+     sistematik olarak düşük gösterirdi. */
+  let harcama = { mikroUsd: 0, cagri: 0, olculemeyen: 0 };
+  try {
+    harcama = await kosumHarcamasi(izlemId, { db });
+  } catch (err) {
+    logger.warn('[ajan] harcama toplanamadı', { kosumId: kosum.id, error: err?.message });
+  }
+
+  const butceOlculemedi = harcama.olculemeyen > 0;
+  const butceAsildi = !butceOlculemedi && harcama.mikroUsd > manifest.enFazlaMaliyetMikroUsd;
+  const cagriAsildi = harcama.cagri > manifest.enFazlaCagri;
+
+  /* ⚠️ AŞIM BAŞARIYI "FAILED" YAPMIYOR, `DEGRADED` YAPIYOR. İş gerçekten
+     bitmişse "başarısız" demek yanlış olurdu; ama tavanı aşmış bir koşumu
+     temiz "COMPLETED" saymak da tavanı anlamsız kılardı. `DEGRADED`in bu
+     depodaki tanımı zaten bu: sonuç var ama eksiksiz/temiz değil. */
+  if (durum === DURUMLAR.COMPLETED && (butceAsildi || cagriAsildi)) {
+    durum = DURUMLAR.DEGRADED;
+    logger.warn('[ajan] tavan aşıldı', {
+      ajan: manifest.ad, kosumId: kosum.id,
+      mikroUsd: harcama.mikroUsd, tavan: manifest.enFazlaMaliyetMikroUsd,
+      cagri: harcama.cagri, cagriTavan: manifest.enFazlaCagri,
+    });
+  }
+
+  await db.agentRun.update({
+    where: { id: kosum.id },
+    data: {
+      durum,
+      bitis: new Date(),
+      maliyetMikroUsd: butceOlculemedi ? null : harcama.mikroUsd,
+      cagriSayisi: harcama.cagri,
+      butceOlculemedi,
+      butceAsildi,
+      hataKodu,
+      hataMesaji,
+    },
+  });
+
+  return { kosumId: kosum.id, izlemId, durum, sonuc, harcama, butceAsildi, butceOlculemedi };
+}
+
+export default { ajaniKosur, kosumHarcamasi, DURUMLAR };

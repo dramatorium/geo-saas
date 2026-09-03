@@ -27,6 +27,7 @@ import { detectAndAct } from '../analytics/trendEngine.js';
 import { refreshTenantSemantics } from '../analytics/pythonBridge.js';
 import { monitorTenantContent } from '../boost/contentMonitor.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
+import { ajaniKosur } from '../agents/kosum.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
 import { yenilemeHatirlatmalariniGonder } from '../billing/yenilemeHatirlatma.js';
@@ -149,10 +150,24 @@ export async function nobetAdimiCalistir(tenant, { adim, calistir, atlamalar = n
 }
 
 async function refreshChangedSiteSignals({ tenantId, content }) {
-  const [sameAsLinks, faqs] = await Promise.all([
+  /* ⚠️⚠️ SSS TAZELEME AJAN SÖZLEŞMESİNDEN GEÇİYOR (Faz 1, 09-03). İşin kendisi
+     DEĞİŞMEDİ: `refreshTenantFaqs` aynı fonksiyon, aynı argümanlarla çağrılıyor.
+     Değişen tek şey ETRAFI: koşum kendi `izlemId`siyle kaydediliyor, harcaması
+     `LlmCall` üzerinden toplanıyor, zaman aşımı ve tavan manifestten geliyor
+     (`services/agents/manifest.js` -> `sss-tazeleme`).
+     ⚠️ Ajan koşumu HATA FIRLATMIYOR: başarısızlık `durum: FAILED` olarak
+        kaydına yazılıyor ve `sonuc` null dönüyor. Nöbetin geri kalanı bir SSS
+        tazelemesi patladı diye durmamalı; eski davranış da böyleydi
+        (`refreshTenantFaqs` kendi içinde yutuyordu). */
+  const [sameAsLinks, faqKosum] = await Promise.all([
     refreshTenantSameAs(tenantId),
-    refreshTenantFaqs(tenantId, { siteText: content.text }),
+    ajaniKosur('sss-tazeleme', {
+      tenantId,
+      girdi: { siteMetniUzunlugu: String(content?.text || '').length },
+      calistir: () => refreshTenantFaqs(tenantId, { siteText: content.text }),
+    }),
   ]);
+  const faqs = faqKosum?.sonuc ?? null;
   return {
     sameAsRefreshed: Array.isArray(sameAsLinks),
     sameAsCount: Array.isArray(sameAsLinks) ? sameAsLinks.length : null,

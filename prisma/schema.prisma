@@ -1908,3 +1908,53 @@ model LlmCall {
   @@index([izlemId])
   @@index([createdAt])
 }
+
+
+/// ——— AJAN KOŞUMU (Faz 1, 2026-09-03) ———
+/// Bir satır = bir ajan çalıştırması. Manifest KODDA (`services/agents/manifest.js`),
+/// burada yalnız KOŞUM durumu var: araç izni ve bütçe tavanı bir güvenlik sınırı
+/// ve veritabanından düzenlenebilir olmamalı.
+///
+/// ⚠️⚠️ HARCAMA BURADA İKİNCİ KEZ SAYILMIYOR. `maliyetMikroUsd`, koşumun kendi
+///    `izlemId`si ile `LlmCall` üzerinden TOPLANAN değer; kaynak gerçek hâlâ
+///    `LlmCall`. Bu alan bir ÖZET (sorgu hızlansın diye), ikinci bir muhasebe
+///    değil. Çelişki olursa `LlmCall` doğrudur.
+///
+/// ⚠️⚠️ `maliyetMikroUsd` NULL = "ölçülemedi", 0 DEĞİL. Fiyat tablosu tanımlı
+///    olmayan bir model kullanıldıysa toplam hesaplanamaz; `butceOlculemedi`
+///    bunu ayrıca söylüyor. "Tavanı aşmadı" ile "tavanı ölçemedik" aynı şey değil.
+///
+/// ⚠️ Durum sözlüğü `AnalysisState` ile AYNI (ikinci sözlük kurulmadı).
+///    DEGRADED burada "iş bitti ama tavan aşıldı" anlamına da geliyor.
+model AgentRun {
+  id          String  @id @default(cuid())
+  ajanAdi     String
+  ajanSurumu  Int
+  /// `services/observability/izlem.js` kimliği. Bu koşumun harcadığı her LLM
+  /// çağrısı `LlmCall.izlemId` ile buraya bağlanıyor.
+  izlemId     String
+  tenantId    String?
+  workspaceId String?
+
+  durum       AnalysisState @default(PENDING)
+  /// Kayda yazılan girdi ÖZETİ. ⚠️ Sır, jeton ya da kişisel veri KONMAZ.
+  girdi       Json?
+
+  maliyetMikroUsd Int?
+  cagriSayisi     Int     @default(0)
+  butceOlculemedi Boolean @default(false)
+  butceAsildi     Boolean @default(false)
+
+  hataKodu   String?
+  hataMesaji String?
+
+  baslangic DateTime  @default(now())
+  bitis     DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([ajanAdi, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([izlemId])
+  @@index([durum, createdAt])
+}
