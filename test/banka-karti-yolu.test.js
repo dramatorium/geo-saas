@@ -221,14 +221,37 @@ test('⚠️ seçici yalnız GERÇEK seçim varken çiziliyor (tek yol = radyo y
   assert.match(odemeAdimi('kredi'), /name="kartTipi"/, 'iki yol açıkken seçici kaybolmuş');
 });
 
-test('⚠️ HİÇBİR yol alınamıyorsa ÇIKIŞ düğmesi var, alınabiliyorsa YOK', () => {
-  /* `frontend-smoke.test.js` bu kuralın kaynak tarafını kolluyor; burada
-     davranışı ölçülüyor. Ödeme atlanabilir olsaydı ücretli akış anlamsızlaşır,
-     hiç atlanamaz olsaydı iyzico kapalıyken kullanıcı sihirbazda kilitlenirdi. */
-  assert.match(odemeAdimi('kredi', { abonelikAlinir: false, tekCekimAlinir: false }), /id="odemeAtla"/);
-  assert.ok(!/id="odemeAtla"/.test(odemeAdimi('kredi')), 'ödeme alınabilirken atlama düğmesi basılmış');
-  assert.ok(!/id="odemeAtla"/.test(odemeAdimi('kredi', { abonelikAlinir: false })),
-    'tek çekim açıkken atlama düğmesi basılmış');
+test('⚠️⚠️ ÇIKIŞ DÜĞMESİ HER DURUMDA VAR, ETİKET DURUMA GÖRE DEĞİŞİYOR', () => {
+  /* ⚠️⚠️ SÖZLEŞME 09-03'TE DEĞİŞTİ (kullanıcı: "ödeme ekranında geri dönme
+     butonu ekle"). Eski kural "alınabiliyorsa çıkış YOK" idi ve ödeme duvarını
+     koruyordu; ama o durumda ekranın tek çıkışı üst çubuktaki logoydu, yani bir
+     marka işaretiydi. Kullanıcı vazgeçtiğinde ne yapacağını bulamıyordu.
+     ⚠️ ÖDEME DUVARI YIKILMADI: "İleri" hâlâ yok, yani ödeme atlanıp sonraki
+        adıma GEÇİLEMİYOR. Çıkış düğmesi sihirbazı ilerletmiyor, ödeme niyetini
+        düşürüp site kurulumuna alıyor ve hesap zaten FREE açılmış oluyor.
+     ⚠️ ETİKET AYRIMI ANLAMLI, süs değil: alınabilirken mesele VAZGEÇMEK, paket
+        satın alınamazken mesele ödemenin teknik olarak MÜMKÜN OLMAMASI. İkisine
+        aynı metni yazmak, iyzico kapalıyken kullanıcıya "sen vazgeçtin" demek
+        olurdu. */
+  const kapali = odemeAdimi('kredi', { abonelikAlinir: false, tekCekimAlinir: false });
+  assert.match(kapali, /id="odemeAtla"/, 'hiçbir yol alınamazken çıkış düğmesi düşmüş');
+  assert.match(kapali, /Ücretsiz kademeyle devam et/, 'kapalı durumda etiket değişmiş');
+
+  for (const [ad, html] of [
+    ['iki yol da açık', odemeAdimi('kredi')],
+    ['yalnız tek çekim açık', odemeAdimi('kredi', { abonelikAlinir: false })],
+  ]) {
+    assert.match(html, /id="odemeAtla"/,
+      `${ad}: çıkış düğmesi basılmamış; ekranın tek çıkışı marka logosuna kalır (09-03 kullanıcı isteği).`);
+    assert.match(html, /Sonra ödeyeceğim/, `${ad}: vazgeçme etiketi yanlış`);
+    assert.ok(!/Ücretsiz kademeyle devam et/.test(html),
+      `${ad}: ödeme mümkünken "ücretsiz kademe" deniyor; bu, kullanıcıya ödemenin kapalı olduğunu ima eder.`);
+  }
+
+  /* Ödeme duvarı: bu adımda "İleri" yok, hiçbir durumda. */
+  for (const html of [kapali, odemeAdimi('kredi')]) {
+    assert.ok(!/Devam et<\/button>|>İleri</.test(html), 'ödeme adımına "İleri" sızmış: ödeme atlanabilir olur.');
+  }
 });
 
 test('⚠️⚠️ TEK ÇEKİM "alınabilir"i ÖLÇÜM, VARSAYIM DEĞİL', async () => {

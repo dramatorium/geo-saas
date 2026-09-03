@@ -123,8 +123,23 @@ test('ödeme atlanamaz, ama paket satın alınamıyorsa çıkış yolu açık ka
   assert.match(app, /const alinir = \(x\) => Boolean\(x\) && x\.available !== false/,
     'satın alınabilirlik `available` bayrağından türetilmeli');
   assert.match(app, /const alinabilir = alinir\(p\)/, 'çıkış yolu kararı satın alınabilirliğe bağlı değil');
-  assert.match(app, /alinabilir \? '' : [\s\S]{0,200}id="odemeAtla"/, 'atlama düğmesi YALNIZ satın alınamıyorken basılmalı');
-  assert.doesNotMatch(app, /<button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et<\/button>\s*\n\s*<button/, 'koşulsuz atlama düğmesi geri gelmemeli');
+
+  /* ⚠️⚠️ KURAL 09-03'TE DEĞİŞTİ (kullanıcı: "ödeme ekranında geri dönme butonu
+     ekle"). Eskiden burada "atlama düğmesi YALNIZ satın alınamıyorken
+     basılmalı" yazıyordu; artık düğme HER durumda basılıyor, değişen ETİKET.
+     Gerekçe: alınabilir durumda ekranın tek çıkışı üst çubuktaki marka
+     logosuydu ve kullanıcı vazgeçtiğinde ne yapacağını bulamıyordu.
+     ⚠️ ÖDEME DUVARI KORUNUYOR ve asıl kilit o: bu adımda "İleri" yok, yani
+        ödeme atlanıp SONRAKİ ADIMA geçilemiyor. Düğme sihirbazı ilerletmiyor,
+        ödeme niyetini düşürüp site kurulumuna alıyor.
+     ⚠️ Etiketin duruma göre ayrışması ŞART: alınabilirken mesele vazgeçmek,
+        alınamazken ödemenin teknik olarak mümkün olmaması. Davranışsal
+        karşılığı `test/banka-karti-yolu.test.js`te. */
+  assert.match(app, /id="odemeAtla"[^>]*>\$\{alinabilir \? 'Sonra ödeyeceğim' : 'Ücretsiz kademeyle devam et'\}/,
+    'çıkış düğmesi koşullu basılıyor ya da etiket ayrımı düşmüş');
+  assert.doesNotMatch(app, /alinabilir \? '' : [\s\S]{0,200}id="odemeAtla"/,
+    'düğme yine "yalnız satın alınamıyorken" koşuluna alınmış: alınabilir durumda ekranın tek çıkışı logoya kalır');
+  assert.doesNotMatch(app, /<button type="button" id="odemeAtla" class="btn btn-ghost">Şimdilik ücretsiz devam et<\/button>/, 'eski koşulsuz atlama metni geri gelmemeli');
 });
 
 /* ⚠️⚠️ REGRESYON KİLİDİ (08-12): eski landing geri sızmasın.

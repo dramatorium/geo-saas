@@ -78,14 +78,16 @@ function wizardStepContent() {
         henüz doldurulmamış form alanları.
         ⚠️ `BILLING_RESULT_URL`i değiştirirsen bu varsayım çöker; dönüşün
            panele düştüğünden emin ol.
-     ⚠️ Ödeme atlanamaz: bu adımda "İleri" yok, geri düğmesi de yok.
-        ⚠️⚠️ VAZGEÇENİN TEK ÇIKIŞI ÜST ÇUBUKTAKİ LOGO ve o logo 09-03'ten beri
-           `/dashboard`a DEĞİL ana sayfaya gidiyor (kullanıcı kararı; gerekçe
-           `onbLogoAdresi` başında). Yani vazgeçen kullanıcı paneli bir hop
-           uzakta buluyor: landing -> Giriş yap. Hesap her koşulda FREE
-           açıldığı için erişimi kaybetmiyor.
-        ⚠️ Bu ekrana ikinci bir çıkış EKLERSEN logoyu tıklanamaz yapabilirsin;
-           bugün yapılamamasının tek sebebi başka çıkış olmaması. */
+     ⚠️ Bu adımda "İleri" YOK: ödeme atlanıp sonraki adıma geçilemiyor.
+        ⚠️ VAZGEÇENİN ÇIKIŞI "Sonra ödeyeceğim" düğmesi (09-03'te eklendi;
+           öncesinde yalnız paket satın alınamazken basılıyordu ve alınabilir
+           durumda ekranın tek çıkışı üst çubuktaki logoydu).
+        ⚠️ Üst çubuktaki logo da 09-03'ten beri `/dashboard`a DEĞİL ana sayfaya
+           gidiyor (kullanıcı kararı; gerekçe `onbLogoAdresi` başında).
+        ⚠️ ARTIK GÖRÜNÜR BİR ÇIKIŞ OLDUĞU İÇİN logo istenirse tıklanamaz
+           yapılabilir; 09-03'te yapılamamasının tek sebebi başka çıkış
+           olmamasıydı (kafes riski). Kaldırmadan önce bu düğmenin HER
+           durumda basıldığından emin ol. */
   if (onboardingWizard.odemeBekliyor) {
     /* ═══════════ KART TİPİ: KREDİ (abonelik) / BANKA (tek çekim) ═══════════
        ⚠️⚠️ BU BİR AYAR DEĞİL, İKİ AYRI İYZİCO ÜRÜNÜ. Kartın tipini bizim
@@ -213,8 +215,27 @@ function wizardStepContent() {
                gizleyip sepette sürpriz tutar göstermek olmazdı. -->
           ` : ''}
           ${alinabilir ? `<p class="oz-not oz-devir">Devam edince <b>iyzico'nun güvenli kart formu bu ekranda açılır</b>. Kart bilgilerin bize hiç ulaşmaz.</p>` : ''}
+          <!-- ⚠️⚠️ ÇIKIŞ DÜĞMESİ ARTIK HER DURUMDA VAR (09-03 kullanıcı isteği:
+               "ödeme ekranında geri dönme butonu ekle"). Eskiden YALNIZ paket
+               satın alınamazken basılıyordu; paket alınabilirken bu ekranın tek
+               çıkışı üst çubuktaki logoydu ve o da bir marka işareti, çıkış
+               düğmesi değil. Kullanıcı vazgeçtiğinde ne yapacağını bulamıyordu.
+               ⚠️⚠️ 08-14 KARARINI BOZMUYOR. O karar ("o kısmı kaldır komple")
+                  DİĞER adımlardaki "Panele dön / Sonra tamamla" düğmeleri
+                  içindi ve orada geçerli: o adımlarda zaten "Devam et" var,
+                  yani ekran çıkışsız değil. Ödeme adımı tek istisna, çünkü
+                  orada "İleri" de yok. Bu düğmeyi diğer adımlara YAYMA.
+               ⚠️ ETİKET "Geri dön" DEĞİL, bilerek: odemeyiAtla sihirbazı
+                  kapatmıyor, odemeBekliyor bayragini dusurup site kurulum
+                  adimina geciriyor. Yani hareket ileri; "Geri don" yazsaydik
+                  dugme yaptigi isi yanlis anlatirdi.
+               ⚠️ BU YORUMDA TERS TIRNAK YOK ve olmayacak: blok bir sablon
+                  dizesinin icinde, ters tirnak dizeyi erken kapatiyor. Ayni
+                  tuzaga 09-03'te dusuldu, nobetci yakaladi.
+               ⚠️ Paket satın ALINAMAZKEN etiket farklı kalıyor: orada mesele
+                  vazgeçmek değil, ödemenin teknik olarak mümkün olmaması. -->
           <div class="wnav">
-            ${alinabilir ? '' : `<button type="button" id="odemeAtla" class="btn btn-ghost">Ücretsiz kademeyle devam et</button>`}
+            <button type="button" id="odemeAtla" class="btn btn-ghost">${alinabilir ? 'Sonra ödeyeceğim' : 'Ücretsiz kademeyle devam et'}</button>
             <button type="button" data-checkout-package="${esc(secilenId)}" class="btn btn-ink"${alinabilir ? '' : ' disabled style="opacity:.55; cursor:not-allowed"'}>Kart bilgilerine geç</button>
           </div>
         </div>
