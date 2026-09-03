@@ -1343,6 +1343,93 @@ async function bindBilling(root, status, statusHatasi){
   const sumDisc = screen.querySelector('#sumDisc'), sumNote = screen.querySelector('#sumNote');
   let secili = paketler.length ? paketler[0] : null;
   const sumPlanEt = sumPlan && sumPlan.parentElement;
+  const kartTipiKutu = screen.querySelector('#sumKartTipi');
+  /* ═══════════ KART TİPİ: KREDİ (abonelik) / BANKA (tek çekim) ═══════════
+     ⚠️⚠️ 09-03 kullanıcı isteği: "faturalandırma kısmına debit kartı
+        seçeneğini de ekleyelim çünkü eksik". Panelden ödemeye giden yolda kart
+        tipi HİÇ sorulmuyordu; `startCheckout` doğrudan abonelik paketiyle
+        çağrılıyordu, yani banka kartı yolu sihirbazda vardı panelde yoktu.
+     ⚠️⚠️ BU BİR AYAR DEĞİL, İKİ AYRI İYZİCO ÜRÜNÜ (aynı gerekçe sihirbazda da
+        yazılı): abonelik yinelenen çekim, tek çekim değil. Kartın tipini bizim
+        kodumuz seçmiyor; hangi kartın kabul edildiğini kullanılan ürün
+        belirliyor. Banka kartı yinelenen çekim için saklanamıyor.
+     ⚠️ 08-19 KARARI KORUNUYOR: yukarıdaki `paketler` listesi hâlâ yalnız
+        abonelikleri gösteriyor. Orada HİZMET seçiliyor, burada o hizmetin
+        NASIL ödeneceği. Tek çekim kardeşlerini plan listesine koymak aynı
+        hizmeti ikişer kez göstermişti ve kullanıcı bildirmişti. */
+  let kartTipi = 'kredi';
+
+  /** Seçili hizmetin tek çekim kardeşi (varsa). Kardeş kimliği sözleşme:
+      `<abonelikId>-tek-aylik` (`billingController.tekCekimKardesleri`). */
+  const tekCekimKardesi = function(p){
+    if (!p || !p.id) return null;
+    return tumPaketler.find(function(x){ return x && x.id === p.id + '-tek-aylik'; }) || null;
+  };
+  const alinir = function(x){ return Boolean(x) && x.available !== false; };
+  /* ⚠️ SEÇİCİ YALNIZ GERÇEK SEÇİM VARKEN ÇİZİLİYOR (sihirbazdaki
+     `secimSunulsun` kuralının aynısı): tek yol açıkken radyo göstermek
+     ötekini ölü düğme yapar. */
+  const secimSunulsun = function(){
+    return alinir(secili) && alinir(tekCekimKardesi(secili));
+  };
+  /** Checkout'a gidecek paket: banka kartı seçiliyse tek çekim kardeşi. */
+  const odemePaketi = function(){
+    if (kartTipi === 'banka'){
+      const k = tekCekimKardesi(secili);
+      if (alinir(k)) return k;
+    }
+    return secili;
+  };
+  /* ⚠️⚠️ İLERİ BİLDİRİM, TDZ YÜZÜNDEN. `updateSummary` onay düğmesinin
+     etiketini ve alt notunu da tazelemek zorunda, ama `confirmBtn`/`not` bu
+     fonksiyondan ÇOK SONRA tanımlanıyor (`const`, yani erişim TDZ'ye takılır)
+     ve `updateSummary` ilk kez o satırlardan önce çağrılıyor. Değişkenleri
+     yukarı taşımak da olmaz: dosyanın kendi notu "`paketler`den SONRA olmak
+     zorunda" diyor. Çözüm bu kanca: başta no-op, düğme kurulduktan sonra
+     gerçek işlevle değiştiriliyor. */
+  let onayYuzeyiniTazele = function(){};
+
+  /** Seçiciyi çizer ve dinleyicisini takar. Koşul sağlanmazsa kutuyu boşaltır. */
+  const kartTipiniCiz = function(){
+    if (!kartTipiKutu) return;
+    if (!secimSunulsun()){
+      /* ⚠️ Tek yol kaldıysa seçim de sıfırlanmalı: kullanıcı banka kartını
+         seçip sonra o yol kapanırsa (`available:false`), bayrak "banka"da
+         kalıp checkout'a alınamayan bir paket gönderirdi. */
+      kartTipi = 'kredi';
+      kartTipiKutu.innerHTML = '';
+      return;
+    }
+    const kardes = tekCekimKardesi(secili);
+    const banka = kartTipi === 'banka';
+    const indirimVar = secili && secili.indirimliTRY && Number(secili.indirimliTRY) < Number(secili.priceTRY);
+    kartTipiKutu.innerHTML =
+      '<div class="kart-tipi" role="radiogroup" aria-label="Ödeme yöntemi" style="margin:14px 0 0">'
+      + '<label class="kt-sec' + (banka ? '' : ' is-secili') + '">'
+      + '<input type="radio" name="odemeKartTipi" value="kredi"' + (banka ? '' : ' checked') + '>'
+      + '<span class="kt-ad">Kredi kartı</span>'
+      /* ⚠️ İndirim cümlesi KOŞULLU: indirimsiz pakette "giriş indirimi
+         geçerli" yazmak olmayan bir avantajı vaat etmek olurdu. */
+      + '<span class="kt-alt">Her ay otomatik yenilenir' + (indirimVar ? ', giriş indirimi geçerli' : '') + '</span>'
+      + '</label>'
+      + '<label class="kt-sec' + (banka ? ' is-secili' : '') + '">'
+      + '<input type="radio" name="odemeKartTipi" value="banka"' + (banka ? ' checked' : '') + '>'
+      + '<span class="kt-ad">Banka kartı</span>'
+      + '<span class="kt-alt">Tek seferlik, 1 ay. Otomatik yenileme yok</span>'
+      + '</label></div>'
+      /* ⚠️⚠️ FARK AÇIKÇA YAZILIYOR (sihirbazdaki kuralın aynısı): banka kartı
+         giriş indirimini düşürüyor. Gizleyip sepette sürpriz tutar göstermek
+         olmazdı; özet zaten yukarıda güncelleniyor, bu cümle SEBEBİNİ söylüyor. */
+      + (indirimVar
+        ? '<p class="qs-note" style="margin:8px 0 0">Banka kartı tek çekimdir; giriş indirimi aboneliğe özeldir ve bu yolda uygulanmaz.</p>'
+        : '');
+    kartTipiKutu.querySelectorAll('input[name="odemeKartTipi"]').forEach(function(r){
+      r.onchange = function(){
+        kartTipi = r.value === 'banka' && alinir(kardes) ? 'banka' : 'kredi';
+        updateSummary();
+      };
+    });
+  };
   /* ⚠️⚠️ İNDİRİM ARTIK ÖZETE GİRİYOR (08-12, kullanıcı bildirdi).
      ESKİ HÂLİ YANLIŞTI ve müşteriye İKİ FARKLI RAKAM gösteriyordu: plan
      kartında "ilk 3 ay ₺9.000" yazarken özet liste fiyatını alıp
@@ -1369,11 +1456,24 @@ async function bindBilling(root, status, statusHatasi){
       if (sumKdv) sumKdv.textContent = '—';
       if (sumTotal) sumTotal.textContent = '—';
       if (sumNote){ sumNote.hidden = true; sumNote.textContent = ''; }
+      /* Paket yokken seçici de çizilmemeli; aksi hâlde veri yokluğunda ekranda
+         seçilebilir ama hiçbir şeye bağlanmayan iki kutu kalır. */
+      if (kartTipiKutu) kartTipiKutu.innerHTML = '';
+      onayYuzeyiniTazele();
       return;
     }
-    const liste = secili ? Number(secili.priceTRY) || 0 : 0;
-    const indirimli = secili && secili.indirimliTRY && Number(secili.indirimliTRY) < liste
-      ? Number(secili.indirimliTRY) : null;
+    /* ⚠️⚠️ HESAP `secili`DEN DEĞİL `odemePaketi()`DEN (09-03). Banka kartı
+       seçiliyken çekilen tutar tek çekim kardeşinin fiyatı; abonelik
+       rakamlarını gösterip kardeşin tutarını çekmek, deponun 08-18'de
+       kapattığı "ekran bir sayı diyor, karttan başkası çekiliyor" hatasının
+       aynısı olurdu.
+       ⚠️ Tek çekimde `indirimliTRY` YOK (giriş indirimi aboneliğin 3 ay
+          kurgusuna bağlı), yani `indirimli` kendiliğinden null çıkıyor ve
+          indirim satırı gizleniyor. Kardeşe indirim UYDURMA. */
+    const odemeP = odemePaketi();
+    const liste = odemeP ? Number(odemeP.priceTRY) || 0 : 0;
+    const indirimli = odemeP && odemeP.indirimliTRY && Number(odemeP.indirimliTRY) < liste
+      ? Number(odemeP.indirimliTRY) : null;
     const odenecek = indirimli !== null ? indirimli : liste;
     /* ⚠️⚠️ FİYATLAR KDV DAHİL (08-18, kullanıcı kararı). Burada `odenecek * 0.2`
        ile KDV ÜSTÜNE EKLENİYORDU ve sonuç canlıda ölçülen bir uyuşmazlıktı:
@@ -1384,9 +1484,22 @@ async function bindBilling(root, status, statusHatasi){
           7.500 ve içindeki KDV 1.500. Toplam = ödenecek tutarın KENDİSİ.
        ⚠️ `Math.round` bilerek: kuruş göstermiyoruz, satırlar tam TL. */
     const kdv = Math.round(odenecek - odenecek / 1.2);
-    if (sumPlanEt && secili) sumPlanEt.childNodes[0].nodeValue = 'Plan (' + secili.name + ', aylık)';
+    /* ⚠️ ETİKET ÖDEME BİÇİMİNİ SÖYLÜYOR: "aylık" abonelikte doğru, tek
+       çekimde yalan olurdu (o ürün bir kez tahsil ediliyor, yenilenmiyor). */
+    if (sumPlanEt && secili) {
+      sumPlanEt.childNodes[0].nodeValue = 'Plan (' + secili.name + ', '
+        + (kartTipi === 'banka' ? 'tek seferlik' : 'aylık') + ')';
+    }
     if (sumPlan) sumPlan.textContent = fmt(liste);
-    if (sumDisc) sumDisc.textContent = indirimli !== null ? '−' + fmt(liste - indirimli) : '—';
+    /* ⚠️⚠️ İNDİRİM SATIRI YOKKEN GİZLENİYOR, "—" BASILMIYOR (09-03). Banka
+       kartında indirim hiç yok; satırı "—" ile bırakmak kullanıcıya "bir
+       indirim vardı ama hesaplanamadı" hissi veriyordu. Aynı kural indirimsiz
+       aboneliklerde de geçerli, tek koşula bağlı. */
+    if (sumDisc) {
+      sumDisc.textContent = indirimli !== null ? '−' + fmt(liste - indirimli) : '';
+      const satir = sumDisc.parentElement;
+      if (satir) satir.hidden = indirimli === null;
+    }
     if (sumKdv) sumKdv.textContent = fmt(kdv);
     /* ⚠️⚠️ TOPLAM = ÖDENECEK TUTARIN KENDİSİ. `odenecek + kdv` yazmak KDV'yi
        iki kez saymaktı: fiyat zaten KDV dahil. Bu satırın çekilen tutarla
@@ -1403,6 +1516,8 @@ async function bindBilling(root, status, statusHatasi){
         sumNote.hidden = false;
       } else { sumNote.hidden = true; sumNote.textContent = ''; }
     }
+    kartTipiniCiz();
+    onayYuzeyiniTazele();
   };
   planCards.forEach(function(card, i){
     card.onclick = function(){
@@ -1439,12 +1554,22 @@ async function bindBilling(root, status, statusHatasi){
     confirmBtn.onclick = null;
     if (not) not.textContent = mesaj;
   };
+  /* ⚠️⚠️ ETİKET VE NOT SEÇİME BAĞLI (09-03). "Aboneliği Onayla" ve "istediğin
+     zaman iptal et" banka kartı yolunda YALAN: o ürün tek çekim, ortada iptal
+     edilecek bir abonelik yok. Sihirbazda da aynı ayrım var. */
+  const onayEtiketi = function(){ return kartTipi === 'banka' ? 'Ödemeyi Onayla' : 'Aboneliği Onayla'; };
+  const onayNotu = function(){
+    return kartTipi === 'banka'
+      ? 'Güvenli ödeme · Iyzico · tek çekim, otomatik yenileme yok'
+      : 'Güvenli ödeme · Iyzico · istediğin zaman iptal et';
+  };
   const ac = function(){
     if (!confirmBtn) return;
     confirmBtn.disabled = false;
     confirmBtn.style.opacity = '';
     confirmBtn.style.cursor = '';
-    if (not) not.textContent = 'Güvenli ödeme · Iyzico · istediğin zaman iptal et';
+    confirmBtn.textContent = onayEtiketi();
+    if (not) not.textContent = onayNotu();
   };
   if (confirmBtn){
     if (!secili){
@@ -1462,9 +1587,26 @@ async function bindBilling(root, status, statusHatasi){
       kapat('Online abonelik şu anda kapalı. Paket için bizimle iletişime geçin.');
     } else {
       ac();
-      confirmBtn.onclick = function(){ startCheckout(secili.id, confirmBtn); };
+      /* ⚠️⚠️ CHECKOUT'A `odemePaketi()` GİDİYOR, `secili` DEĞİL. Banka kartı
+         seçiliyken tek çekim kardeşinin kimliği gönderiliyor; sunucu
+         `billingType === 'ONE_TIME'` görüp `createOneTimeCheckout`a
+         dallanıyor. `secili.id` bırakılsaydı seçici ekranda çalışır görünür,
+         ödeme yine abonelik olarak açılırdı: sessiz ve pahalı bir yalan. */
+      confirmBtn.onclick = function(){
+        const p = odemePaketi();
+        if (p && p.id) startCheckout(p.id, confirmBtn);
+      };
     }
   }
+  /* ⚠️ KANCA BURADA GERÇEK İŞLEVİNİ ALIYOR (yukarıdaki TDZ notuna bak) ve
+     hemen bir kez koşuyor: `updateSummary` ilk çağrıldığında kanca hâlâ no-op
+     olduğu için düğme etiketi ilk boyamada tazelenmemiş olurdu. */
+  onayYuzeyiniTazele = function(){
+    if (!confirmBtn || confirmBtn.disabled) return;
+    confirmBtn.textContent = onayEtiketi();
+    if (not) not.textContent = onayNotu();
+  };
+  onayYuzeyiniTazele();
   /* ═══════════ ABONELİK İPTALİ ═══════════
      ⚠️⚠️ 08-18'DE YAYINA ALINAN ÖZELLİĞİN PANEL YÜZEYİ YOKTU (08-19'da ölçüldü).
         `abonelikIptalBlogu` yazılmıştı ve `test/abonelik-iptali.test.js` onu

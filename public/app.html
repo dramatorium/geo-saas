@@ -1878,6 +1878,14 @@
       /* Hesaptan taşınan alanın kaynağını söyleyen rozet (ad soyad + telefon). */
       .okami-onb .fl-src{ font-weight:500; font-size:10.5px; letter-spacing:.02em; color:var(--faint); text-transform:none; }
       /* ═══ KART TİPİ SEÇİMİ (kredi / banka) ═══
+         ⚠️⚠️ KAPSAM İKİ YÜZEY (09-03): `.okami-onb` kayıt sihirbazı,
+            `.okp` panelin Faturalandırma ekranı. Bileşen ikinci yüzeye
+            eklenirken kural KOPYALANMADI, seçici genişletildi; iki kopya
+            kaçınılmaz olarak ayrışır ve aynı seçici iki ekranda farklı
+            görünürdü.
+         ⚠️ Renkler değişkenlerden geliyor, sabit değil: `--accent` onb'de
+            terrakota, panelde yeşil. Aynı bileşen her yüzeyde o yüzeyin
+            kimliğini alıyor; buraya sabit renk yazma.
          ⚠️ İki eşit kart, yan yana: biri "asıl" biri "alternatif" görünürse
             kullanıcı banka kartını bir kaçış yolu sanır. Oysa ikisi de tam
             ödeme yolu, farkları yalnız yenilemenin kimde olduğu.
@@ -1890,21 +1898,21 @@
          hakkı onay kutusuna yapışıyordu: o etiket `margin:2px 0 0` taşıyor,
          yani aradaki tek boşluk satır yüksekliğiydi. İki farklı karar (yasal
          onay ve ödeme yöntemi) tek blok gibi okunuyordu. */
-      .okami-onb .kart-tipi{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0 14px; }
-      .okami-onb .kt-sec{
+      .okami-onb .kart-tipi, .okp .kart-tipi{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0 14px; }
+      .okami-onb .kt-sec, .okp .kt-sec{
         display:flex; flex-direction:column; gap:2px; cursor:pointer;
         border:1px solid var(--rule); border-radius:var(--r-btn, 12px);
         padding:11px 13px; transition:border-color .15s, background .15s;
       }
-      .okami-onb .kt-sec:hover{ border-color:rgba(255,255,255,.22); }
-      .okami-onb .kt-sec.is-secili{ border-color:var(--accent); background:var(--accent-soft); }
-      .okami-onb .kt-sec input{ position:absolute; opacity:0; width:1px; height:1px; }
-      .okami-onb .kt-sec:focus-within{ outline:2px solid var(--accent); outline-offset:2px; }
-      .okami-onb .kt-ad{ font-size:13.5px; font-weight:600; color:var(--ink); }
-      .okami-onb .kt-alt{ font-size:11.5px; line-height:1.5; color:var(--faint); }
+      .okami-onb .kt-sec:hover, .okp .kt-sec:hover{ border-color:rgba(255,255,255,.22); }
+      .okami-onb .kt-sec.is-secili, .okp .kt-sec.is-secili{ border-color:var(--accent); background:var(--accent-soft); }
+      .okami-onb .kt-sec input, .okp .kt-sec input{ position:absolute; opacity:0; width:1px; height:1px; }
+      .okami-onb .kt-sec:focus-within, .okp .kt-sec:focus-within{ outline:2px solid var(--accent); outline-offset:2px; }
+      .okami-onb .kt-ad, .okp .kt-ad{ font-size:13.5px; font-weight:600; color:var(--ink); }
+      .okami-onb .kt-alt, .okp .kt-alt{ font-size:11.5px; line-height:1.5; color:var(--faint); }
       /* Dar ekranda alt alta: iki kart yan yana sığmıyor ve metin kırılıyor. */
       @media (max-width: 560px){
-        .okami-onb .kart-tipi{ grid-template-columns:1fr; }
+        .okami-onb .kart-tipi, .okp .kart-tipi{ grid-template-columns:1fr; }
       }
       .okami-onb .oz-devir{ border-top:1px solid var(--hair); padding-top:12px; }
       .okami-onb .odeme-ozet{ position:sticky; top:20px; background:var(--inset); border:1px solid var(--hair);

@@ -176,19 +176,29 @@ test('startCheckout artık "kayıt akışından başlat" çıkmazına düşmüyo
 });
 
 test('Aboneliği Onayla düğmesi her turda YENİDEN bağlanıyor (bayat kapanış yok)', () => {
-  const g = govde('async function bindBilling(', 16000);
+  const g = govde('async function bindBilling(', 40000);
   assert.ok(
     !/confirmBtn\.dataset\.wired/.test(g),
     'confirmBtn `dataset.wired` kapısına geri dönmüş. O kapı işleyiciyi İLK turun `secili`\n'
     + 'paketine kilitliyor; bindBilling ise tenant değişiminde ve her "Tekrar dene"de yeniden\n'
     + 'koşup plan kartlarını yeniden çiziyor → kullanıcı seçtiğinden BAŞKA paketle abone olur.'
   );
-  assert.match(g, /confirmBtn\.onclick = function\(\)\{ startCheckout\(secili\.id, confirmBtn\); \};/,
-    'Onay düğmesi startCheckout ile bağlanmıyor.');
+  /* ⚠️⚠️ İDDİA TAM DİZGEDEN NİYETE ÇEVRİLDİ (09-03). Eskiden birebir
+     `startCheckout(secili.id, confirmBtn)` aranıyordu; kart tipi seçicisi
+     eklenince çağrı `odemePaketi()` üzerinden geçti ve test, DAVRANIŞ hiç
+     bozulmadığı hâlde kırmızıya döndü. Bu dosyanın `govde` notu aynı dersi
+     zaten yazıyor: nöbetçi kaynağın harfine değil kurala bağlı olmalı. */
+  assert.match(g, /confirmBtn\.onclick = function\(\)/, 'Onay düğmesi her turda yeniden bağlanmıyor.');
+  assert.match(g, /startCheckout\(/, 'Onay düğmesi startCheckout ile bağlanmıyor.');
+  /* ⚠️⚠️ CHECKOUT'A GİDEN PAKET SEÇİME BAĞLI OLMAK ZORUNDA (09-03). Banka
+     kartı seçiliyken `secili.id` gönderilirse seçici ekranda çalışır görünür
+     ama ödeme yine ABONELİK olarak açılır: sessiz ve pahalı bir yalan. */
+  assert.match(g, /const p = odemePaketi\(\);[\s\S]{0,80}startCheckout\(p\.id, confirmBtn\)/,
+    'Onay düğmesi seçilen kart tipini yok sayıp doğrudan abonelik paketini gönderiyor.');
 });
 
 test('paket listesi gelmediğinde onay düğmesi kapatılıyor (ölü ama tıklanabilir değil)', () => {
-  const g = govde('async function bindBilling(', 16000);
+  const g = govde('async function bindBilling(', 40000);
   assert.match(g, /if \(!secili\)\{/, 'secili yokken kapatma dalı yok.');
   assert.match(g, /kapat\(statusHatasi/, 'Paket listesi alınamadığında düğme kapatılmıyor.');
 });
@@ -197,7 +207,7 @@ test('kota, kullanım ve ödeme geçmişi Faturalandırma ekranında', () => {
   const bil = ekranDilimi('billing', 'portfolio');
   assert.match(bil, /id="billUsage"/, 'Kullanım/kota kabı yok.');
   assert.match(bil, /id="billPayments"/, 'Ödeme geçmişi kabı yok.');
-  const g = govde('async function bindBilling(', 16000);
+  const g = govde('async function bindBilling(', 40000);
   assert.match(g, /status\.usage/, 'bindBilling `usage` alanını okumuyor (veri zaten geliyordu).');
   assert.match(g, /status\.recentPayments/, 'bindBilling `recentPayments` alanını okumuyor.');
 });
@@ -979,7 +989,7 @@ test('zil rozeti gerçek okunmamış sayısına bağlı (liste 12 ile sınırlı
 });
 
 test('içerik taslağı kotasının birimi sunucudan okunuyor', () => {
-  assert.match(govde('async function bindBilling(', 17000), /unitLabel/,
+  assert.match(govde('async function bindBilling(', 40000), /unitLabel/,
     'birim kodda sabit: kota ÜRETİM sayıyor, bir üretim 3 taslağa kadar çıkıyor.');
   assert.match(govde('async function generateDrafts(', 1800), /unitLabel/,
     '402 mesajı hâlâ "taslak" diyor; kullanıcı kalan hakkını yanlış okur.');

@@ -803,7 +803,11 @@ function renderOverview(){
                  yerine kaldirildi.
                  UYARI: buraya sahte kart/indirim geri koyma. Gercek bir kayitli
                  kart listesi istenirse once uc yazilmali. -->
-            <div class="note2" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır; burada saklanmaz. "Aboneliği Onayla" sizi Iyzico'ya yönlendirir.</div>
+            <!-- ⚠️ DÜĞME ETİKETİ BURADA ALINTILANMIYOR (09-03). Eskiden "Aboneliği
+                 Onayla" diye tırnak içinde yazıyordu; kart tipi seçicisi
+                 eklenince banka kartında düğme "Ödemeyi Onayla" oluyor ve not
+                 ekranda olmayan bir düğmeyi tarif ediyordu. -->
+            <div class="note2" style="margin-top:0">Kart bilgileri güvenli <b>Iyzico</b> ödeme sayfasında alınır; burada saklanmaz. Onay düğmesi sizi Iyzico'ya yönlendirir.</div>
           </div>
           <div class="card">
             <div class="card-h"><div class="t">Sipariş Özeti</div></div>
@@ -824,6 +828,19 @@ function renderOverview(){
               <!-- Indirimli pakette "3 ay boyunca X, sonra Y" notu buraya
                    yaziliyor; indirim yoksa gizli kaliyor. -->
               <p class="oz-not" id="sumNote" style="margin:8px 0 0" hidden></p>
+              <!-- ⚠️⚠️ KART TİPİ SEÇİCİSİ (09-03, kullanıcı: "faturalandırma
+                   kısmına debit kartı seçenegide ekleyelim cunku eksik").
+                   Panelden ödemeye giden yolda kart tipi HİÇ sorulmuyordu:
+                   düğme doğrudan abonelik paketiyle /odeme'ye gidiyordu, yani
+                   banka kartı yolu (tek çekim kardeş paket) sihirbazda vardı
+                   panelde yoktu.
+                   ⚠️ KUTU BURADA BOŞ, içeriği bindBilling dolduruyor: seçicinin
+                      çizilip çizilmeyeceği KOŞULLU (iki yol da alınabilir
+                      olmalı) ve o bilgi yalnız /billing/status yanıtında var.
+                   ⚠️ ÖZETİN ALTINDA, düğmenin ÜSTÜNDE olmak zorunda: seçim
+                      toplamı ve indirim satırını değiştiriyor, kullanıcı
+                      değişikliği onaylamadan ÖNCE görmeli. -->
+              <div id="sumKartTipi"></div>
               <button class="btn btn-ink" style="width:100%; justify-content:center; margin-top:14px">Aboneliği Onayla</button>
               <div class="qs-note" style="text-align:center; margin-top:10px">Güvenli ödeme · Iyzico · istediğin zaman iptal et</div>
             </div>
