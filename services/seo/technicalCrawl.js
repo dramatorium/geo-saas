@@ -14,11 +14,26 @@ import * as cheerio from 'cheerio';
 import prisma from '../db/prisma.js';
 import { safeGet } from '../ssrfGuard.js';
 import { discoverSitemap } from '../boost/sitemap.js';
+import { htmlWithRenderFallback, isRenderEnabled } from '../render/renderClient.js';
+import { analyzeOnPageSeo } from './onPageAudit.js';
 import logger from '../logger.js';
 
 const MAX_PAGES = 12;
 const MAX_LINKS = 40;
 const MAX_HOPS = 5;
+/* ⚠️⚠️ RENDER BÜTÇESİ (09-03). Bu tarama senkron HTTP ucundan koşuyor
+   (`POST /:tenantId/technical-crawl/run`) ve ≤12 sayfa çekiyor. Her sayfayı
+   headless render'a vermek en kötü durumda 12 × RENDER_TIMEOUT_MS (20 sn) =
+   240 sn eder; istek çoktan zaman aşımına düşer. Bütçe ilk N sayfayla sınırlı.
+   ⚠️ SIRA ANLAMLI: `pages` listesinin başında HER ZAMAN ana sayfa var
+      (`pages.unshift(baseUrl)`), yani bütçe önce ona harcanıyor. On-page SEO
+      puanı da ana sayfadan çıkıyor, yani en değerli render birincidir.
+   ⚠️ Bütçe dolduktan sonraki sayfalar STATİK HTML ile taranıyor ve bu
+      dürüstçe raporlanıyor (`render.butceDoldu`): kırık link ve yönlendirme
+      denetimi zaten durum kodlarına bakıyor, render'sız da doğru çalışıyor.
+      Etkilenen tek denetim kopya içerik ve o yüzden JS-kabuk sitede
+      bastırılıyor (bkz. `kopyaGuvenilirMi`). */
+const MAX_RENDERS = 3;
 const SKIP_SCHEME = /^(?:mailto:|tel:|javascript:|data:|#)/i;
 
 function hostOf(url) {
@@ -125,6 +140,49 @@ async function defaultGet(url) {
   };
 }
 
+/**
+ * `getFn`i render bütçesiyle sarar: statik HTML JS-kabuk ise headless render'a
+ * düşer, bütçe dolunca statik HTML'e geri döner.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (09-03 kullanıcı isteği: "3b sitelerin okunabilmesini ve
+ *    ölçülebilmesini sağla"). SEO tarafının TAMAMI bugüne kadar ham HTML
+ *    okuyordu; Three.js/WebGL ya da herhangi bir SPA ile kurulmuş sitede
+ *    denetim boş kabuğu görüyor ve "H1 yok, metin yok, başlık yok" diyordu.
+ *    AI görünürlük tarafı (onboarding, semantik çıkarım, Boost doğrulama)
+ *    render'ı zaten kullanıyordu, yani iki taraf AYNI SİTEYİ farklı görüyordu.
+ *
+ * ⚠️ CANVAS İÇERİĞİ YİNE OKUNMAZ ve bu bir eksiklik değil, sınır: render DOM'u
+ *    çiziyor. İçerik gerçekten 3B sahnenin içindeyse (canvas'a çizilen yazı)
+ *    o piksel, DOM değil; Google da okuyamaz. Çözüm okumak değil, sitenin o
+ *    içeriği DOM'a da basması.
+ *
+ * ⚠️ SAYAÇ DIŞARIDA TUTULUYOR (kapanış): her `runSiteCrawl` çağrısı kendi
+ *    bütçesini alıyor. Modül seviyesinde tutulsaydı bütçe süreç ömrü boyunca
+ *    paylaşılır ve ikinci tarama render'sız kalırdı.
+ */
+export function renderBütçeliGet(getFn, durum, { renderFn } = {}) {
+  return async function (url) {
+    const r = await getFn(url);
+    const body = r && typeof r.body === 'string' ? r.body : '';
+    /* ⚠️ ENJEKTE EDİLMİŞ `renderFn` KAPIYI AÇAR. `isRenderEnabled()` VARSAYILAN
+       render servisinin yapılandırılıp yapılandırılmadığını söylüyor; çağıran
+       kendi renderleyicisini verdiyse o soru anlamsız. Bu ayrım olmadan
+       fonksiyon enjeksiyonla test EDİLEMİYOR (ilk yazımda iki test yanlış
+       sebeple kırıldı) ve `htmlWithRenderFallback`in `opts.enabled` kapısı da
+       aynı gerekçeyle var. */
+    const acik = Boolean(renderFn) || isRenderEnabled();
+    if (!body || !acik) return r;
+    if (durum.kullanilan >= MAX_RENDERS) { durum.butceDoldu = true; return r; }
+    const html = await htmlWithRenderFallback(url, body, renderFn ? { renderFn, enabled: true } : {});
+    if (html !== body) {
+      durum.kullanilan += 1;
+      durum.renderlenen.push(url);
+      return { ...r, body: html, renderlendi: true };
+    }
+    return r;
+  };
+}
+
 async function defaultHead(url) {
   const res = await safeGet(url, { maxRedirects: 0, validateStatus: () => true, maxContentLength: 256 * 1024 });
   return { status: res.status, location: res.headers?.location || null };
@@ -145,13 +203,14 @@ function pageTitle(html) {
  * SSRF-güvenli + sınırlı + graceful. tenant & competitor wrapper'ları bunu paylaşır.
  * @returns {Promise<{brokenLinks,redirectChains,duplicates,pagesCrawled,linksChecked}>}
  */
-async function runSiteCrawl(baseUrl, {
-  getFn = defaultGet,
-  headFn = defaultHead,
-  pageUrls,
-  maxPages = MAX_PAGES,
-  maxLinks = MAX_LINKS,
-} = {}) {
+async function runSiteCrawl(baseUrl, opts = {}) {
+  const {
+    getFn = defaultGet,
+    headFn = defaultHead,
+    pageUrls,
+    maxPages = MAX_PAGES,
+    maxLinks = MAX_LINKS,
+  } = opts;
   // Sayfa listesi: verildiyse onu, yoksa sitemap keşfi, hep ana sayfa dahil.
   let pages = Array.isArray(pageUrls) ? pageUrls.slice() : null;
   if (!pages) {
@@ -165,12 +224,20 @@ async function runSiteCrawl(baseUrl, {
   if (!pages.includes(baseUrl)) pages.unshift(baseUrl);
   pages = [...new Set(pages)].slice(0, maxPages);
 
+  /* Render durumu bu çağrıya ÖZEL (gerekçe `renderBütçeliGet` başında). */
+  const renderDurumu = { kullanilan: 0, butceDoldu: false, renderlenen: [] };
+  const cekFn = renderBütçeliGet(getFn, renderDurumu, opts.renderFn ? { renderFn: opts.renderFn } : {});
+
   const crawledPages = [];
   const internalLinks = new Set();
+  /* ⚠️ Ana sayfanın HTML'i on-page SEO puanı için ayrıca tutuluyor: `pages`
+     dizisinin ilki HER ZAMAN `baseUrl` (yukarıda `unshift` ediliyor). */
+  let girisHtml = '';
   for (const url of pages) {
     try {
-      const r = await getFn(url);
+      const r = await cekFn(url);
       const body = r.body || '';
+      if (!girisHtml) girisHtml = body;
       crawledPages.push({
         url,
         finalUrl: r.finalUrl || url,
@@ -197,13 +264,51 @@ async function runSiteCrawl(baseUrl, {
     }
   }
 
-  const duplicates = findDuplicates(crawledPages);
+  /* ⚠️⚠️ KOPYA İÇERİK BULGUSU JS-KABUK SİTEDE BASTIRILIYOR (09-03). Render
+     bütçesi (3 sayfa) dolduktan sonraki sayfalar STATİK HTML ile taranıyor ve
+     bir SPA'da o kabukların hepsi BİREBİR AYNI. `findDuplicates` içerik
+     hash'ine baktığı için her sayfayı "kopya içerik" ilan ederdi; müşteriye
+     olmayan bir sorun raporlamak, bu deponun kaçındığı "veri yokluğunu bulgu
+     gibi sunma" sınıfının bir örneği olurdu.
+     ⚠️ Diğer denetimler ETKİLENMİYOR: kırık link ve yönlendirme zinciri durum
+        kodlarına bakıyor, render'sız da doğru çalışıyor.
+     ⚠️ Bastırma SESSİZ DEĞİL: `kopyaDenetimiAtlandi` sonuçta duruyor ve panel
+        bunu söyleyebiliyor. */
+  const kabukSite = renderDurumu.kullanilan > 0;
+  const kopyaGuvenilir = !(kabukSite && renderDurumu.butceDoldu);
+  const duplicates = kopyaGuvenilir ? findDuplicates(crawledPages) : [];
+
+  /* ⚠️⚠️ ON-PAGE SEO PUANI (09-03 kullanıcı isteği: "seo puanını göstermeye
+     çalış"). `analyzeOnPageSeo` bugüne kadar YALNIZ demo ucundan, rakip
+     denetiminden ve içerik düzeltmeden çağrılıyordu; müşterinin KENDİ sitesi
+     için hiç hesaplanmıyordu ve panelde `#seoTechScore` rozeti ölü markup
+     olarak duruyordu.
+     ⚠️ RENDER'LI HTML'DEN hesaplanıyor: statik kabuktan hesaplansaydı 3B/SPA
+        sitede puan haksız yere sıfıra yakın çıkardı. Bu iki isteğin (okuma +
+        puan) birbirine bağlı olma sebebi tam olarak bu.
+     ⚠️ ASLA FIRLATMAZ: puan hesabı patlarsa tarama yine kaydediliyor. Teknik
+        tarama ürünün teslim ettiği asıl şey; puan onun üstünde bir katman. */
+  let onPage = null;
+  try {
+    if (girisHtml) onPage = analyzeOnPageSeo(girisHtml, { url: baseUrl });
+  } catch (err) {
+    logger.warn('[tech-crawl] on-page puan hesaplanamadı (atlandı)', { baseUrl, error: err.message });
+  }
+
   return {
     brokenLinks,
     redirectChains,
     duplicates,
     pagesCrawled: crawledPages.length,
     linksChecked: linksToCheck.length,
+    onPage,
+    render: {
+      etkin: isRenderEnabled(),
+      kullanilan: renderDurumu.kullanilan,
+      butceDoldu: renderDurumu.butceDoldu,
+      renderlenen: renderDurumu.renderlenen,
+    },
+    kopyaDenetimiAtlandi: !kopyaGuvenilir,
   };
 }
 

@@ -1649,7 +1649,27 @@ export async function getCompetitorSeo(req, res) {
     getTechnicalCrawlHistory(tenantId, { limit: 1 }),
     getCompetitorCrawls(tenantId),
   ]);
-  const crawlRow = (c) => c && ({ brokenCount: c.brokenCount, redirectCount: c.redirectCount, duplicateCount: c.duplicateCount, pagesCrawled: c.results?.pagesCrawled ?? null, checkedAt: c.checkedAt });
+  /* ⚠️⚠️ ON-PAGE PUANI VE RENDER DURUMU DA TAŞINIYOR (09-03). Panelde
+     `#seoTechScore` rozeti markup'ta duruyordu ama hiçbir kod ona yazmıyordu:
+     `analyzeOnPageSeo` 0-100 puan üretiyor ama müşterinin KENDİ sitesi için
+     hiç çağrılmıyordu (yalnız demo ucu, rakip denetimi ve içerik düzeltme).
+     ⚠️ `render` alanı DÜRÜSTLÜK İÇİN: 3B/SPA sitede puan render'lı HTML'den
+        çıkıyor, statik kabuktan değil. Kaç sayfanın render'landığı ve bütçenin
+        dolup dolmadığı görünmezse, kopya-içerik denetiminin neden atlandığı da
+        açıklanamaz.
+     ⚠️ Eski kayıtlar bu alanları TAŞIMIYOR ve `?? null` ile null dönüyorlar;
+        panel null'da hüküm kurmuyor (bu dosyanın genel kuralı). */
+  const crawlRow = (c) => c && ({
+    brokenCount: c.brokenCount,
+    redirectCount: c.redirectCount,
+    duplicateCount: c.duplicateCount,
+    pagesCrawled: c.results?.pagesCrawled ?? null,
+    onPageScore: c.results?.onPage?.score ?? null,
+    onPageGrade: c.results?.onPage?.grade ?? null,
+    render: c.results?.render ?? null,
+    duplicateCheckSkipped: c.results?.kopyaDenetimiAtlandi ?? false,
+    checkedAt: c.checkedAt,
+  });
   const crawl = {
     tenant: crawlRow(tenantCrawlHistory[0]),
     competitors: competitorCrawls.map((c) => ({ competitorId: c.competitorId, ...crawlRow(c) })),
@@ -1729,7 +1749,33 @@ export async function getTechnicalCrawl(req, res) {
   // Düzeltme önerileri (#14): en güncel crawl'dan (ucuz — GET'te ek fetch yok;
   // on-page "eksik alt" düzeltmeleri WP'ye gönderirken eklenir).
   const fixSuggestions = buildTechnicalFixSuggestions({ crawl: history[0] || null });
-  res.status(200).json({ error: false, tenant: { id: tenant.id, name: tenant.name }, latest: history[0] || null, history, fixSuggestions });
+  /* ⚠️⚠️ SATIR DÜZLEŞTİRİLİYOR VE BU BİR HATA DÜZELTMESİ (09-03, canlı veriyle
+     ölçüldü). Panel `latest.brokenLinks` / `latest.pagesCrawled` okuyor ama
+     Prisma satırında o alanlar `results` JSON'unun İÇİNDE; üst seviyede yalnız
+     `brokenCount`/`redirectCount`/`duplicateCount` var. Sonuç: SEO ekranı
+     GERÇEKTE 2 kırık link ve 1 yinelenen içerik bulunmuş bir taramada
+     "Kırık link yok · Yinelenen içerik yok · 0 sayfa tarandı" diyordu.
+     Yani kart HER ZAMAN yeşildi ve müşteriye olmayan bir temizlik raporluyordu.
+     ⚠️ Düzeltme SUNUCUDA: panelin okuma biçimi zaten makul ve iki ayrı yerde
+        (bento + rakip tablosu) aynı şekli bekliyor; sözleşmeyi burada
+        sabitlemek iki tarafı da tek noktadan doğru tutuyor.
+     ⚠️ `history` HAM bırakılıyor: `buildTechnicalFixSuggestions` ve geçmiş
+        tablosu satırın kendi şeklini bekliyor. Düzleştirme yalnız `latest`te. */
+  const duzlestir = (c) => (c ? {
+    ...(c.results && typeof c.results === 'object' ? c.results : {}),
+    id: c.id,
+    brokenCount: c.brokenCount,
+    redirectCount: c.redirectCount,
+    duplicateCount: c.duplicateCount,
+    checkedAt: c.checkedAt,
+  } : null);
+  res.status(200).json({
+    error: false,
+    tenant: { id: tenant.id, name: tenant.name },
+    latest: duzlestir(history[0]),
+    history,
+    fixSuggestions,
+  });
 }
 
 /** GET /api/v1/insights/:tenantId/entity-audit — entity/otorite hazırlığı (C3; Wikidata canlı). */

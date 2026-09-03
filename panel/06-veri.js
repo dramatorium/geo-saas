@@ -2333,6 +2333,55 @@ async function bindRakipSeo(root, tid){
 
 // SEO ekranı ← serp-rank + technical-crawl + entity-audit + robots-audit + directory-presence.
 // Async, kendi fetch'li, fire-and-forget (overview yükünü bloklamaz). Sahte yok → veri yoksa boş-durum.
+/**
+ * Teknik SEO kartındaki on-page puan rozetini yazar.
+ *
+ * ⚠️⚠️ ROZET 09-03'E KADAR ÖLÜ MARKUP'TI. `#seoTechScore` `display:none` ile
+ *    basılıyordu ve HİÇBİR kod ona yazmıyordu (ölçüldü: panel kaynağında tek
+ *    geçiş, o da tanım). `analyzeOnPageSeo` 0-100 puan üretiyor ama
+ *    müşterinin KENDİ sitesi için hiç çağrılmıyordu; kullanıcı isteği
+ *    ("seo puanını göstermeye çalış") bu boşluğu kapatıyor.
+ *
+ * ⚠️⚠️ PUAN YOKSA ROZET GİZLİ KALIYOR, "0" ya da "—" BASILMIYOR. Eski
+ *    taramalar bu alanı taşımıyor ve ölçülmemiş bir siteye sıfır yazmak, bu
+ *    depoda beş kez çıkan "veri yokluğunu ölçüm gibi sunma" sınıfının bir
+ *    örneği olurdu. Sıfır puan gerçek bir bulgu; ölçüm yokluğu değil.
+ *
+ * ⚠️ RENK EŞİĞİ `onPageAudit` İLE AYNI KAYNAKTAN: `grade` sunucudan geliyor
+ *    (good >= 80, warning >= 50, altı critical). Panelde ikinci bir eşik
+ *    yazmak iki tarafı ayrıştırırdı.
+ */
+function seoPuanRozetiniYaz(root, tenantCrawl){
+  var el = root && root.querySelector('#seoTechScore');
+  if (!el) return;
+  var puan = tenantCrawl && tenantCrawl.onPageScore;
+  if (typeof puan !== 'number' || !isFinite(puan)) { el.style.display = 'none'; return; }
+  var not = tenantCrawl.onPageGrade;
+  var sinif = not === 'good' ? 'ok' : (not === 'warning' ? 'warn' : 'no');
+  el.className = 'badge ' + sinif;
+  el.innerHTML = '<span class="pt"></span>Sayfa içi SEO ' + Math.round(puan) + '/100';
+  el.style.display = '';
+  el.title = not === 'good' ? 'İyi' : (not === 'warning' ? 'İyileştirilebilir' : 'Kritik');
+}
+
+/**
+ * 3B/SPA sitede taramanın nasıl yapıldığını söyler.
+ *
+ * ⚠️⚠️ SESSİZ KALAMAZ. Site JS ile çiziliyorsa sayfalar headless render'dan
+ *    geçiyor ve render bütçesi (3 sayfa) dolduktan sonrakiler statik HTML ile
+ *    taranıyor; o durumda kopya-içerik denetimi BASTIRILIYOR çünkü bir SPA'nın
+ *    statik kabukları birebir aynı ve her sayfa "kopya" ilan edilirdi.
+ *    Bastırmayı söylemeden yapmak, olmayan bir temizliği yapılmış göstermek
+ *    olurdu.
+ */
+function seoRenderNotu(tenantCrawl){
+  var r = tenantCrawl && tenantCrawl.render;
+  if (!r || !r.kullanilan) return '';
+  var n = ' · site JS ile çiziliyor, ' + r.kullanilan + ' sayfa tarayıcıda açılarak okundu';
+  if (tenantCrawl.duplicateCheckSkipped) n += ' (kopya içerik denetimi bu turda atlandı)';
+  return n;
+}
+
 async function bindSeo(root, tid){
   if (!root.querySelector('#seoBento') && !root.querySelector('#seoOtorite')) return;
   /* ⚠️ TENANT YOKKEN DE ÇAĞRILIYOR (sıfır siteli kullanıcı). Uçlara boş kimlikle
@@ -2346,6 +2395,7 @@ async function bindSeo(root, tid){
     const o0 = root.querySelector('#seoOtorite');
     if (o0) o0.innerHTML = emptyVis('Otorite ve dizin denetimi ilk site eklendikten sonra çalışır.');
     const m0 = root.querySelector('#seoTechMeta'); if (m0) m0.textContent = 'Teknik tarama bulguları';
+    seoPuanRozetiniYaz(root, null);
     const g0 = root.querySelector('#seoGsc');
     if (g0) g0.innerHTML = '<div class="s" style="color:var(--sub)">Search Console bağlantısı ilk site eklendikten sonra kurulabilir.</div>';
     return;
@@ -2397,8 +2447,13 @@ async function bindSeo(root, tid){
         + item(nd===0, 'Yinelenen içerik', nd===0?'Yinelenen içerik yok':nd+' yinelenen bulundu');
       /* ⚠️ Doğrudan `textContent` DEĞİL: son başarısız denemenin sebebi bu
          satırda yaşıyor ve yeniden çizimde kaybolmamalı (gerekçe runCrawl). */
-      seoTeknikNotuYaz(root, tid, 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+(L.pagesCrawled||0)+' sayfa');
+      /* ⚠️ Puan rozeti ve render notu burada: ikisi de EN GÜNCEL taramadan
+         geliyor ve bento'yla aynı kaynağı kullanıyor (ayrı istek yok). */
+      seoPuanRozetiniYaz(root, L);
+      seoTeknikNotuYaz(root, tid, 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+(L.pagesCrawled||0)+' sayfa'+seoRenderNotu(L));
+      // Tarama yoksa/patladıysa rozet gizli kalır: puan yokluğuna sayı yazmıyoruz.
     } else if (ucHatalari['technical-crawl']){
+      seoPuanRozetiniYaz(root, null);
       /* ⚠️ "Henüz tarama yok" DEĞİL: veri gelmedi, yokluğunu ölçmedik. Eski
          metin kullanıcıyı manuel taramaya (kota harcamaya) yolluyordu. */
       bento.innerHTML = '<div class="seo-item"><span class="si warn">'+WARN+'</span><div class="sb"><div class="st">Teknik tarama verisi alınamadı</div><div class="sd">Mevcut bulguları çekemedik; yeni bir tarama başlatman gerekmiyor. '+TEKRAR+'</div></div></div>';
