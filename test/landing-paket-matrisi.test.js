@@ -220,31 +220,32 @@ test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR
   );
 });
 
-test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + deploy)', () => {
+test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + rakip AI ölçümü)', () => {
   const seo = kartlar().find((k) => k.ad === 'SEO Paketi');
   assert.ok(seo, 'SEO Paketi kartı bulunamadı');
   assert.ok(
     seo.yok.some((y) => /otomatik AI/i.test(y)),
     `SEO kartı otomatik AI taramasının olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}). `
-    + 'Müşteri haftalık AI takibi satın aldığını sanır; ₺5.000\'lik farkın nedeni de okunmaz.',
+    + 'Müşteri haftalık AI takibi satın aldığını sanır.',
   );
-  /* 09-01 sade dil: "Yapısal sinyal deploy yok" musteri dilinde
-     "Tanıtım kodlarını siteye yayınlama yok" oldu. Iddianin ozu ayni:
-     SEO paketi kartı, siteye yayin ozelliginin OLMADIGINI soylemek zorunda. */
+  /* ⚠️⚠️ İDDİA 09-03'TE DEĞİŞTİ VE SEBEBİ KAYDA GEÇMELİ. Eskiden kart "siteye
+     yayınlama yok" demek ZORUNDAYDI; kullanıcı kararıyla enjektör bu pakete
+     AÇILDI ve o cümle YALAN hâline geldi. "Ne olmadığını yaz" kuralı aynen
+     duruyor, yalnız eksik olan şey değişti: fark artık AI ölçümünde.
+     ⚠️ Eski cümle geri gelirse test kırmızı verir: satılan ile verilen
+        ayrışmasın. */
   assert.ok(
-    seo.yok.some((y) => /yayınlama yok/i.test(y)),
-    'SEO kartı tanıtım kodu yayınlamanın olmadığını söylemiyor',
-  );
-  /* ⚠️ TERS YÖNDE DE YANLIŞ OLABİLİR: kart "AI ölçümü yok" derse bu kez
-     VERİLEN (ayda 2 ölçüm) satılandan fazla olur ve müşteri paketini eksik
-     tanır. Birinci turun metni tam olarak buydu. */
-  assert.ok(
-    !seo.yok.some((y) => /AI görünürlük ölçümü yok/i.test(y)),
-    'Kart "AI görünürlük ölçümü yok" diyor ama katalog o pakette ayda 2 ölçüm veriyor.',
+    !seo.yok.some((y) => /yayınlama yok/i.test(y)),
+    `SEO kartı hâlâ "yayınlama yok" diyor ama enjektör bu pakette AÇIK (yok: ${JSON.stringify(seo.yok)}).`,
   );
   assert.ok(
-    seo.ozet.some((m) => /AI görünürlük ölçümü/i.test(m) && /\d/.test(m)),
-    'SEO kartı aldığı AI ölçüm kotasını (ayda 2) hiç söylemiyor.',
+    seo.yok.some((y) => /AI görünürlüğü ölçülmez|rakip/i.test(y)),
+    `SEO kartı rakip AI ölçümünün olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}); `
+    + 'üst pakete geçme sebebi okunmaz.',
+  );
+  assert.ok(
+    seo.ozet.some((o) => /yayınlama/i.test(o)),
+    'SEO kartı artık yayınlamayı SATIYOR ama özet listesinde yazmıyor.',
   );
 });
 

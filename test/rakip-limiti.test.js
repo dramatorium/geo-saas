@@ -84,8 +84,10 @@ test('kademe tablosu: FREE 1 · PRO hepsi · AGENCY hepsi', () => {
   assert.equal(JSON.parse(JSON.stringify({ n: RAKIP_HEPSI })).n, RAKIP_HEPSI, 'Infinity olsaydı null olurdu');
 });
 
-test('paket tablosu: seo 3 · yapay-zeka hepsi · kurumsal hepsi', () => {
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 3,
+test('paket tablosu: seo 1 · yapay-zeka hepsi · kurumsal hepsi', () => {
+  /* ⚠️ 09-03 kullanıcı kararı: SEO paketinde rakip 3 -> 1. Sayı iki kez
+     değişti (5 -> 3 -> 1); korunan kural paketin kademeyi DARALTABİLMESİ. */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 1,
     'ESKİ KODDA 5: paket kısıtlaması yoktu');
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').competitorsPerSite, RAKIP_HEPSI);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, RAKIP_HEPSI);
@@ -147,15 +149,15 @@ test('PRO "hepsi": 5 rakibin 5\'i de alınıyor', () => {
   assert.equal(competitorLimit.dropped, 0);
 });
 
-test('seo-danismanlik: 5 rakipten 3\'ü alınıyor ve sebep pakete işaret ediyor', () => {
+test('seo-danismanlik: 5 rakipten 1\'i alınıyor ve sebep pakete işaret ediyor', () => {
   const limits = getPaketLimitleri('PRO', 'seo-danismanlik');
   const { competitors, competitorLimit } = rakipTavaniUygula(RAKIPLER(5), limits.competitorsPerSite, {
     plan: 'PRO', packageId: 'seo-danismanlik',
   });
-  assert.equal(competitors.length, 3);
-  assert.equal(competitorLimit.dropped, 2);
+  assert.equal(competitors.length, 1);
+  assert.equal(competitorLimit.dropped, 4);
   assert.equal(competitorLimit.packageId, 'seo-danismanlik', 'destek bileti hangi pakette olduğunu sorar');
-  assert.match(competitorLimit.detail, /Paketinde site başına 3 rakip/);
+  assert.match(competitorLimit.detail, /Paketinde site başına 1 rakip/);
 });
 
 test('tavan 0 / bozuk limit → hak yok, ama yine SÖYLENİYOR (fail-closed)', () => {

@@ -404,7 +404,14 @@ export const BILLING_PACKAGES = Object.freeze({
             enjektörle gidiyor. Biri açık diğeri kapalı olsaydı müşteri
             "üretildi ama yayınlanamıyor" ekranı görürdü. */
       taramaSikligi: 'HAFTALIK',
-      competitorsPerSite: 3,
+      /* ⚠️ RAKİP 3 -> 1 (09-03 kullanıcı kararı: "seo paketinde rakip takibi
+         1 olsun"). Bu satır 08-14'te 3'e ("seoda 3 rakip sadece") çekilmişti;
+         aynı sınıf karar, yeni sayı. Kademe (PRO) `RAKIP_HEPSI` veriyor, övergü
+         `Math.min` ile kısıyor.
+         ⚠️ Ücretsiz kademe de 1 rakip veriyor; bu iki kademe artık bu alanda
+            eşit. Fark diğer kalemlerde (içerik 15, iyileştirme 5, site
+            bağlantısı, aylık 2 ölçüm) duruyor. */
+      competitorsPerSite: 1,
       manualScans: 2,
       otomatikAiTaramasi: false,
       rakipAiOlcumu: false,

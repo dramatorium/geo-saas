@@ -247,8 +247,11 @@ const OLCULMUS_INS = Object.freeze({
 test('SEO paketi katalogda rakip AI ölçümünü GERÇEKTEN kapatıyor (senaryonun dayanağı)', () => {
   assert.equal(SEO_LIMITLERI.rakipAiOlcumu, false,
     'Katalog değişmiş: bu dosyadaki senaryo artık gerçeği taklit etmiyor.');
-  assert.equal(SEO_LIMITLERI.competitorsPerSite, 3,
-    'Rakip TAKİBİ duruyor olmalı; ölçülmeyen şey yalnız atıf skoru.');
+  /* ⚠️ 09-03 kullanıcı kararı: 3 -> 1. Korunan kural sayı değil, TAKİBİN
+     durması: ölçülmeyen şey yalnız rakibin AI skoru. 0 olsaydı bu dosyanın
+     senaryosu (rakip satırı var, skoru null) gerçeği taklit etmezdi. */
+  assert.ok(SEO_LIMITLERI.competitorsPerSite > 0,
+    'Rakip TAKİBİ duruyor olmalı; ölçülmeyen şey yalnız rakibin AI skoru.');
 });
 
 /* ═════════════ 2. ANA İDDİA: HİÇBİR YÜZEYDE YÜZDE VE FARK YOK ═════════════ */
@@ -327,7 +330,13 @@ test('rakip kapsam cümlesi "sen başlatıyorsun" DEMİYOR (kullanıcı başlata
     'ÖLÇÜLMÜŞ KUSUR: bu pakette rakip ölçümünü kullanıcı BAŞLATAMIYOR '
     + '(citationScannerProcessor competitorId taşıyan işi reddediyor, /scan ucu competitorId almıyor).');
   assert.match(cumle, /AI skoru bu pakette ölçülmüyor/, 'Gerçek sebep söylenmiyor.');
-  assert.match(cumle, /site başına 3 rakip/, 'Rakip takibi duruyor, cümle bunu da söylemeli.');
+  /* ⚠️ Sayı KATALOGTAN türetiliyor, elle yazılmıyor (09-03'te 3 -> 1 oldu ve
+     elle yazılsaydı bu satır her sayı değişiminde kırılırdı). Korunan kural:
+     cümle rakip takibinin DURDUĞUNU söylüyor. */
+  assert.match(
+    cumle, new RegExp(`site başına ${SEO_LIMITLERI.competitorsPerSite} rakip`),
+    'Rakip takibi duruyor, cümle bunu da söylemeli.',
+  );
 });
 
 test('ölçüm AÇIK + nöbet kapalı pakette "tazelenmiyor" cümlesi DURUYOR', () => {

@@ -86,7 +86,7 @@ test('⚠️ ETKIN LIMIT: paketin daralttigi tavan uygulaniyor (kademe DEGIL)', 
     plan: 'PRO', status: 'ACTIVE', subscriptionReferenceCode: 'r-1',
   }]);
   const tavan = await rakipTavaniniCoz(WS);
-  assert.equal(tavan.limit, 3, 'paket daraltmasi uygulanmadi');
+  assert.equal(tavan.limit, 1, 'paket daraltmasi uygulanmadi (09-03: SEO paketinde rakip 1)');
   assert.match(tavan.kaynak, /seo-danismanlik/);
 });
 

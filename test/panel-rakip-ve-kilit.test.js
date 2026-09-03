@@ -263,13 +263,14 @@ test('ücretsiz pakette cümle ÜÇ gerçeği de söylüyor (hak · elle ekleme 
       `/scan` ucu competitorId almıyor, yani kullanıcının rakip ölçümünü
       başlatacak hiçbir yolu yok. Doğru cümle sebebi söylüyor. "Tazelenmiyor"
       cümlesi ölçümü AÇIK olan paketler için duruyor (bir alttaki test). */
-test('SEO paketinde sayı 3, keşif cümlesi yok, "sen başlatıyorsun" YOK', () => {
+test('SEO paketinde sayı 1, keşif cümlesi yok, "sen başlatıyorsun" YOK', () => {
   const limitler = getPaketLimitleri('PRO', 'seo-danismanlik');
   assert.equal(limitler.scheduledScans, true, 'katalog değişmiş: nöbet kapanmış');
   assert.equal(limitler.otomatikAiTaramasi, false, 'katalog değişmiş: otomatik AI taraması açılmış');
   assert.equal(limitler.rakipAiOlcumu, false, 'katalog değişmiş: rakip AI ölçümü açılmış');
   const c = kapsamCumlesi({ limits: limitler });
-  assert.match(c, /site başına 3 rakip/);
+  /* ⚠️ 09-03 kullanıcı kararı: SEO paketinde rakip 3 -> 1. */
+  assert.match(c, /site başına 1 rakip/);
   assert.ok(!/kendin yazıyorsun/.test(c), 'Keşif açıkken kapalı gibi anlatılıyor.');
   assert.match(c, /AI skoru bu pakette ölçülmüyor/,
     'Rakiplerin atıf skoru bu pakette HİÇ ölçülmüyor; panel bunu söylemiyor.');

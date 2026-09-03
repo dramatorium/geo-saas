@@ -120,7 +120,9 @@ test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
   /* SAYI övergüsünün canlıdaki ilk kullanımı (08-14 rakip kararı): "seoda 3
      rakip sadece", diğer iki pakette kademenin "hepsi"si. */
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 3);
+  /* ⚠️ 09-03 kullanıcı kararı: 3 -> 1. Övergünün kademeyi (RAKIP_HEPSI)
+     gerçekten kıstığını gösteren örnek; sayı değişti, kural değil. */
+  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 1);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, getPlanLimits('PRO').competitorsPerSite);
   /* ⚠️⚠️ 08-14 ÜRÜN KARARI, İKİNCİ TUR: "SEO pakette ai ölçüm olmalı freedeki
      gibi". Bu satır İKİ KEZ değişti: önce `30` (kademeden aynen), sonra `0`
@@ -222,7 +224,7 @@ test('SEO Paketi: AI ölçümü SINIRLI, düzeltme araçları AÇIK ama hacmi d�
   assert.ok(seo.boostRuns < yz.boostRuns, 'Boost hacmi üst paketle eşitlenmiş');
   // SEO paketinin SATIN ALDIĞI şeyler AÇIK kalmalı (fazla kısmak da hatadır).
   assert.equal(seo.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
-  assert.equal(seo.competitorsPerSite, 3, 'üç rakip takibi satılıyor');
+  assert.equal(seo.competitorsPerSite, 1, 'rakip takibi sayısı değişmiş (09-03 kullanıcı sayısı: 1)');
   assert.equal(seo.taramaSikligi, 'HAFTALIK');
 });
 

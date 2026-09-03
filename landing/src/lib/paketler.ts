@@ -114,8 +114,13 @@ export const PAKETLER = [
       "Genel SEO çalışması",
       "Ayda 2 AI görünürlük ölçümü",
       "Haftalık otomatik SEO taraması",
-      "3 rakip takibi",
+      "1 rakip takibi",
       "Rakipleri sizin yerinize bulma",
+      /* ⚠️ 09-03 kullanıcı kararı: içerik üretimi ve siteye yayınlama bu pakete
+         AÇILDI. Paket "sorunları görürsün ama düzeltemezsin" diyordu; kartın
+         `yok` listesindeki "yayınlama yok" satırı da aynı turda kalktı. */
+      "Ayda 15 içerik üretimi",
+      "Bulunan eksikleri sitenize yayınlama",
     ],
     /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
        sinyal deploy'u (injector) GEO tarafı ve üst kademelerde.
@@ -124,7 +129,12 @@ export const PAKETLER = [
           geçmenin başlıca sebebi tam olarak bu (haftalık nöbet + trend).
        ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺5.000'lik farkın nedeni anlaşılmıyor.
           Fark büyüdükçe bu kural daha da geçerli. */
-    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Tanıtım kodlarını siteye yayınlama yok"],
+    /* ⚠️⚠️ "Tanıtım kodlarını siteye yayınlama yok" SATIRI KALDIRILDI (09-03):
+       enjektör bu pakete açıldı ve cümle yalan hâle gelmişti. Geri koymadan
+       önce `config/plans.js` -> `seo-danismanlik` övergüsüne bak.
+       ⚠️ NE OLMADIĞINI YAZMA KURALI DURUYOR: fark artık AI ölçümünde
+          (otomatik tarama + rakip AI ölçümü) ve üretim hacminde. */
+    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Rakiplerinizin AI görünürlüğü ölçülmez"],
   },
   {
     id: "yapay-zeka-danismanlik",

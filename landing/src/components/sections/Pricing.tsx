@@ -160,7 +160,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
   { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, false, false, false] },
   /* ⚠️ SAYI, ✓ DEĞİL: bu satır "var/yok" değil KAÇ TANE sorusunun cevabı ve
      kademeler arasındaki en somut fark. Gerekçe ve senkron kuralı yukarıda. */
-  { ad: "Takip edilen rakip (site başına)", d: ["1", "3", "25", "25", "25"] },
+  { ad: "Takip edilen rakip (site başına)", d: ["1", "1", "25", "25", "25"] },
   /* ⚠️ Rakip TAKİBİ ile rakip KEŞFİ ayrı satır: ücretsiz kademede 1 rakip
      takip edilebiliyor ama adayları biz bulmuyoruz (arama destekli LLM
      çağrısı = ücretli). Tek satırda birleştirilirse ücretsiz kullanıcı ya
@@ -320,7 +320,7 @@ export function Pricing() {
                birden küçülür. */
             ledeClass="text-[0.9375rem]"
             /* ⚠️⚠️ "Her pakette tüm rakiplerinizi görürsünüz" İDİ VE YANLIŞTI:
-               kodda rakip sayısı pakete göre 1/3/25 (`config/plans.js`). Cümle
+               kodda rakip sayısı pakete göre 1/25 (`config/plans.js`). Cümle
                artık bir vaat değil, tabloya yönlendirme; sayıyı tek yerde
                (matriste) tutmak sürüklenme yüzeyini de daraltıyor. */
             lede="Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Takip edilen rakip sayısı ve tarama sıklığı pakete göre değişir."
