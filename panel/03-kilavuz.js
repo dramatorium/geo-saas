@@ -208,7 +208,16 @@ var KILAVUZLAR = {
     ozet: 'Paketin, kullanım hakların ve ödemelerin.',
     bolumler: [
       { t: 'Plan seç', m: [
-        'Paket kartlarından birini seçip <b>Aboneliği Onayla</b> ile devam edersin. Ödeme, iyzico’nun güvenli sayfasında alınır; kart bilgin bu sisteme hiç girmez.',
+        'Paket kartlarından birini seçip onay düğmesiyle devam edersin. Ödeme, iyzico’nun güvenli sayfasında alınır; kart bilgin bu sisteme hiç girmez.',
+      ] },
+      /* ⚠️ 09-03'te eklendi: kart tipi seçimi paneldeki en kolay atlanan
+         ayrım ve para farkı üretiyor. Kılavuzda yoksa kullanıcı banka
+         kartını seçip indirimin neden kaybolduğunu anlamıyor. */
+      { t: 'Kredi kartı / Banka kartı', m: [
+        'Özetin altındaki seçim, ödemenin <b>nasıl</b> yapılacağını belirler; hangi hizmeti aldığını değil.',
+        '<b>Kredi kartı</b>: aylık abonelik, her ay kendiliğinden yenilenir. Giriş indirimi varsa bu yolda geçerlidir.',
+        '<b>Banka kartı</b>: tek seferlik, 1 aylık. Otomatik yenileme yok, süre bitince yeniden alman gerekir. Banka kartı yinelenen çekim için saklanamadığı için ayrı bir ürün olarak sunulur.',
+        'Giriş indirimi aboneliğin ilk aylar kurgusuna bağlıdır, bu yüzden banka kartında uygulanmaz. Seçimi değiştirdiğinde özetteki toplam da anında değişir; ödeyeceğin tutar her zaman ekranda yazan tutardır.',
       ] },
       { t: 'Kullanım & Kota', m: [
         'Bu dönem ne kadar hak kullandığını gösterir: site sayısı, tarama, içerik üretimi. Sayaçlar her ayın 1’inde yenilenir.',
@@ -220,6 +229,24 @@ var KILAVUZLAR = {
       ] },
       { t: 'Ödeme geçmişi', m: [
         'Geçmiş ödemelerin listesi. Sorun gördüğünde destek e-postasına bu listedeki tarihle yaz.',
+      ] },
+    ],
+  },
+  iletisim: {
+    baslik: 'İletişim kılavuzu',
+    ozet: 'Ekibe panelden yaz, yanıt hesabındaki adrese gelsin.',
+    bolumler: [
+      { t: 'Nasıl çalışır', m: [
+        'Konuyu seçip mesajını yazman yeterli. Ad ve e-posta sorulmaz çünkü hesabından okunur; yanıt da o adrese gelir.',
+        'Formun üstündeki satır mesajın hangi adresle gideceğini yazar. Farklı bir adresten yazmak istersen doğrudan <b>info@okamihub.com</b> adresine e-posta gönder.',
+      ] },
+      { t: 'Konu seçimi', m: [
+        'Konu, mesajın bizde hangi sıraya gireceğini belirler. Emin değilsen <b>Diğer</b> bırak; mesaj yine ulaşır.',
+        'Fatura ve abonelik sorularında tarih yazarsan işi hızlandırır: Faturalandırma ekranındaki ödeme geçmişinden tarihi alabilirsin.',
+      ] },
+      { t: 'Ne gönderiliyor', m: [
+        'Mesajınla birlikte hesabının e-postası, paketin ve kayıtlı sitelerin iletilir. Bunlar olmadan her soruda "kimsiniz, hangi site" turu dönmek gerekiyor.',
+        'Mesajın içine parola, kart numarası ya da kimlik numarası <b>yazma</b>; bu bilgilerin hiçbiri destek için gerekli değil.',
       ] },
     ],
   },

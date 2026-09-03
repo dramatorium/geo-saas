@@ -118,7 +118,17 @@ export async function sendEmail({ to, subject, text, link, purpose }) {
  * non-auth flows (e.g. pilot weekly report). Same configured/fallback/never-throw
  * contract as sendEmail.
  */
-export async function sendRawEmail({ to, subject, html, text, purpose = 'notification' }) {
+/**
+ * ⚠️ `replyTo` 09-03'te EKLENDİ (panel destek formu için). Gönderen adres
+ *    `MAIL_FROM` olmak zorunda (SPF/DKIM bize ait), ama operatör gelen kutuda
+ *    "Yanıtla" deyince mesaj MÜŞTERİYE gitmeli; `replyTo` olmadan yanıt kendi
+ *    gönderen adresimize dönüyordu.
+ * ⚠️ Verilmediğinde davranış DEĞİŞMİYOR: `undefined` alanı nodemailer yok
+ *    sayıyor, yani mevcut tüm çağıranlar etkilenmiyor.
+ * ⚠️ Landing iletişim formu (`contactController`) bunu HENÜZ kullanmıyor;
+ *    orada da mantıklı ama ayrı bir karar, bu turda kapsam dışı bırakıldı.
+ */
+export async function sendRawEmail({ to, subject, html, text, replyTo, purpose = 'notification' }) {
   const missing = missingMailConfig();
   if (missing.length) {
     logger.info('[mail:fallback] SMTP yapılandırılmamış; email gönderilmedi (loglandı)', {
@@ -128,7 +138,7 @@ export async function sendRawEmail({ to, subject, html, text, purpose = 'notific
   }
 
   try {
-    const result = await transporter().sendMail({ from: mailFrom(), to, subject, text, html });
+    const result = await transporter().sendMail({ from: mailFrom(), to, replyTo, subject, text, html });
     logger.info('[mail] email gönderildi', { to, purpose, messageId: result.messageId });
     return { delivered: true, configured: true, provider: 'smtp', messageId: result.messageId };
   } catch (err) {

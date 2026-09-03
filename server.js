@@ -23,6 +23,7 @@ import dashboardRouter from './routes/dashboard.js';
 import authRouter from './routes/auth.js';
 import healthRouter from './routes/health.js';
 import insightsRouter from './routes/insights.js';
+import supportRouter from './routes/support.js';
 import studioRouter from './routes/studio.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
@@ -502,6 +503,9 @@ app.use(express.static(path.join(__dirname, 'public'), { redirect: false }));
 // API routes (specific mounts first, generic /api last).
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/insights', insightsRouter);
+/* Panel içi destek formu. Landing'in `/api/contact` ucundan AYRI: orada rıza
+   zorunlu, burada kimlik oturumdan geliyor (gerekçe supportController başında). */
+app.use('/api/v1/support', supportRouter);
 /* Okami Cloud Content Studio (sayfa seviyesinde içerik + revision + dağıtım).
    ⚠️ `/api` catch-all"undan ÖNCE mount ediliyor: aşağıdaki `app.use('/api', …)`
       daha genel ve önce eşleşseydi Studio rotaları hiç çalışmazdı. */

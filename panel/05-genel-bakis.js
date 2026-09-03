@@ -1174,6 +1174,60 @@ function renderOverview(){
   </section><!-- /ekran: kurulum -->
 
   <!-- ═══════════ EKRAN: ÖNCELİKLİ AKSİYONLAR ═══════════ -->
+  <!-- ═══════════ İLETİŞİM (panel içi destek formu) ═══════════
+       UYARI: bu yorumlara TERS TIRNAK koyma, sablon dizesi erken kapanir
+       (ayni tuzaga 09-03te iki kez dusuldu, nobetci yakaladi).
+       ⚠️⚠️ 09-03 kullanıcı isteği: "panelde iletişime geçince landingdeki
+          iletişime gitmesin, panel içindeki iletişim formu olsun". Panelin
+          üç yerindeki bağlantı (footer, genel bakış, sihirbaz) kullanıcıyı
+          /#iletisim ile SPA'nın dışına, pazarlama sayfasına atıyordu.
+       ⚠️⚠️ FORM AD/E-POSTA SORMUYOR, bilerek: kimlik oturumdan geliyor
+          (POST /api/v1/support gövdeden e-posta OKUMUYOR). Sormak hem
+          gereksiz sürtünme hem de kullanıcının başkasının adresini yazmasına
+          açık kapı olurdu.
+       ⚠️⚠️ KVKK ONAY KUTUSU DA YOK, ve bu bir eksiklik DEĞİL: landing formunda
+          rıza var çünkü orada anonim ziyaretçi ilk kez veri bırakıyor. Burada
+          ad ve e-posta zaten hesapta, işleme sebebi sözleşmenin ifası. Kutu
+          koymak işleme sebebini yanlış beyan etmek olurdu. Gerekçenin tamamı
+          controllers/supportController.js başında; oraya bakmadan buraya
+          onay kutusu EKLEME. -->
+  <section class="screen" data-screen="iletisim" style="display:none">
+    <section class="hero">
+      <div class="greet">
+        <div style="display:flex; align-items:center; gap:14px">
+          <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+          <div><h1>İletişim</h1><div class="sub">Sorunuzu buradan yazın, ekibimiz yanıtlasın</div></div>
+        </div>
+      </div>
+    </section>
+    <div class="screen-body">
+      <div class="card" style="max-width:680px">
+        <div class="card-h"><div class="t">Bize yazın</div></div>
+        <!-- Kimden gittiği AÇIKÇA yazılıyor: kullanıcı ne gönderdiğini
+             görmeden "Gönder"e basmamalı. Adres bindIletisim dolduruyor. -->
+        <p class="note2" id="iltKimden" style="margin:0 0 14px">Hesabınızdaki e-posta adresiyle gönderilecek.</p>
+        <form id="iletisimForm" novalidate>
+          <div class="set-field">
+            <label for="ilt-konu">Konu</label>
+            <select class="input" id="ilt-konu" name="topic"></select>
+          </div>
+          <div class="set-field" style="margin-top:12px">
+            <label for="ilt-mesaj">Mesajınız</label>
+            <textarea class="input" id="ilt-mesaj" name="message" rows="7" placeholder="Neye ihtiyacınız olduğunu birkaç cümleyle anlatın." required></textarea>
+          </div>
+          <p class="qs-note" id="iltDurum" style="margin:10px 0 0" hidden></p>
+          <div style="display:flex; gap:10px; align-items:center; margin-top:14px">
+            <button type="submit" class="btn btn-ink" id="iltGonder">Gönder</button>
+            <!-- ⚠️ Doğrudan e-posta yolu HER ZAMAN görünür: SMTP kapalıysa ya da
+                 kullanıcının e-postası doğrulanmamışsa (uç sıkı authenticate
+                 altında) form çalışmaz ve tek çıkış bu bağlantıdır. -->
+            <span class="qs-note">ya da <a href="mailto:info@okamihub.com">info@okamihub.com</a></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
   <section class="screen" data-screen="actions" style="display:none">
     <section class="hero">
       <div class="greet">
@@ -1367,7 +1421,7 @@ function renderOverview(){
          <a href="#" data-screen="rehber">Rehber</a>
          <a href="/llms.txt">llms.txt</a>
          <a href="/sss">Sık sorulanlar</a>
-         <a href="/#iletisim">İletişim</a>
+         <a href="#" data-screen="iletisim">İletişim</a>
          <a href="mailto:info@okamihub.com">info@okamihub.com</a>
        </div>
        <div class="mobil-yasal-baglar mobil-yasal-hukuk">
@@ -1556,7 +1610,7 @@ function renderOverview(){
               gezinme oluyor ve Next sürümü açılıyor.
            UYARI: bu yoruma TERS TIRNAK koyma. -->
       <div class="foot-col" data-foot="kaynaklar"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="/llms.txt">llms.txt</a><a href="/sss">Sık sorulanlar</a></div>
-      <div class="foot-col" data-foot="sirket"><h4>Şirket</h4><a href="/#iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
+      <div class="foot-col" data-foot="sirket"><h4>Şirket</h4><a href="#" data-screen="iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
     </div>
     <div class="foot-legal">
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">

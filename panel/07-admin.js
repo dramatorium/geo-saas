@@ -1062,6 +1062,95 @@ function bindAccount(root, me){
  *    çiziliyor. İki ayrı istek atmak hem gereksiz hem de iki farklı ana ait iki
  *    doğru üretiyordu.
  */
+/**
+ * Panel içi iletişim ekranı.
+ *
+ * ⚠️⚠️ AD/E-POSTA ALANI YOK VE OLMAYACAK. Kimlik oturumdan geliyor; uç
+ *    (`POST /api/v1/support`) e-postayı gövdeden OKUMUYOR. Alan koymak hem
+ *    gereksiz sürtünme hem de kullanıcının başkasının adresiyle talep açmasına
+ *    açık kapı olurdu.
+ * ⚠️⚠️ KVKK ONAY KUTUSU DA YOK: landing formunda rıza var çünkü orada anonim
+ *    ziyaretçi ilk kez veri bırakıyor; burada ad/e-posta zaten hesapta ve
+ *    işleme sebebi sözleşmenin ifası. Gerekçe `controllers/supportController.js`
+ *    başında.
+ * ⚠️ KONU LİSTESİ SUNUCUDAN: tek kaynak orada. Panele sabit liste yazmak, iki
+ *    tarafın ayrışması demekti (gelen kutusunda tanınmayan konu "Diğer"e
+ *    düşer ve neden düştüğü anlaşılmaz).
+ * ⚠️ Liste alınamazsa form YİNE ÇALIŞIR: konu boş gider, sunucu "Diğer" yazar.
+ *    Ölçüm ucu bir tur patladı diye destek talebini düşürmek en kötü sonuç.
+ */
+async function bindIletisim(root){
+  const screen = root.querySelector('.screen[data-screen="iletisim"]');
+  if (!screen) return;
+  const form = screen.querySelector('#iletisimForm');
+  const konuSec = screen.querySelector('#ilt-konu');
+  const mesaj = screen.querySelector('#ilt-mesaj');
+  const durum = screen.querySelector('#iltDurum');
+  const gonder = screen.querySelector('#iltGonder');
+  const kimden = screen.querySelector('#iltKimden');
+  if (!form || !konuSec || !mesaj) return;
+
+  const notYaz = function(metin, tur){
+    if (!durum) return;
+    durum.textContent = metin || '';
+    durum.hidden = !metin;
+    durum.style.color = tur === 'error' ? 'var(--neg)' : 'var(--sub)';
+  };
+
+  /* Kimden gittiğini göster: kullanıcı ne gönderdiğini görmeden onaylamamalı.
+     ⚠️ Adres alınamazsa cümle genel kalıyor, uydurma adres yazılmıyor. */
+  try {
+    const me = await api('/api/v1/auth/me');
+    const adres = me && (me.email || (me.user && me.user.email));
+    if (adres && kimden) kimden.textContent = 'Mesajınız ' + adres + ' adresiyle iletilecek; yanıt da oraya gelir.';
+  } catch (err) { /* sessiz: form yine çalışıyor */ }
+
+  try {
+    const r = await api('/api/v1/support/konular');
+    const konular = (r && r.konular) || [];
+    konuSec.innerHTML = konular.map(function(k){
+      return '<option value="' + esc(k.deger) + '">' + esc(k.etiket) + '</option>';
+    }).join('');
+  } catch (err) {
+    konuSec.innerHTML = '<option value="diger">Diğer</option>';
+  }
+
+  form.onsubmit = async function(e){
+    e.preventDefault();
+    const metin = String(mesaj.value || '').trim();
+    /* ⚠️ İstemci kontrolü sunucununkiyle AYNI eşik (10 karakter): kullanıcı
+       ağ turu beklemeden görsün. Sunucu yine de kendi kapısını koşuyor. */
+    if (metin.length < 10){
+      notYaz('Mesaj çok kısa, birkaç cümle yazar mısın?', 'error');
+      mesaj.focus();
+      return;
+    }
+    if (gonder){ gonder.disabled = true; gonder.textContent = 'Gönderiliyor…'; }
+    notYaz('');
+    try {
+      /* ⚠️ `body` NESNE OLARAK GEÇİYOR: `api()` kendisi `JSON.stringify`
+         uyguluyor, burada da sarmak gövdeyi iki kez stringler ve sunucu
+         `"{...}"` biçiminde bir dize alır. Nöbetçi bunu kolluyor. */
+      const r = await api('/api/v1/support', {
+        method: 'POST',
+        body: { topic: konuSec.value, message: metin },
+      });
+      /* ⚠️ `delivered:false` = SMTP yapılandırılmamış; mesaj loglandı ama
+         gitmedi. Bunu "gönderildi" diye göstermek kullanıcıyı bekletirdi. */
+      if (r && r.delivered === false){
+        notYaz('Mesajın alındı ama e-posta gönderimi şu an kapalı. Acilse info@okamihub.com adresine de yazabilirsin.');
+      } else {
+        notYaz('Mesajın iletildi. En kısa sürede dönüş yapacağız.');
+        form.reset();
+      }
+    } catch (err) {
+      notYaz(err.message || 'Gönderilemedi. Doğrudan info@okamihub.com adresine yazabilirsin.', 'error');
+    } finally {
+      if (gonder){ gonder.disabled = false; gonder.textContent = 'Gönder'; }
+    }
+  };
+}
+
 async function bindBilling(root, status, statusHatasi){
   const screen = root.querySelector('.screen[data-screen="billing"]');
   if (!screen) return;

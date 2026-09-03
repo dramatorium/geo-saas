@@ -186,7 +186,11 @@ function wizardStepContent() {
                   atlayan kisi ucretli ozelliklere ZATEN erisemiyordu; bu
                   degisiklik akisi netlestiriyor, bir guvenlik acigini
                   kapatmiyor. -->
-          ${alinabilir ? '' : `<p class="oz-not" style="margin:0 0 10px">Online abonelik şu anda kapalı. Paketi başlatmak için <a href="/#iletisim">bizimle iletişime geçin</a>; bu arada ücretsiz kademeyle devam edebilirsiniz.</p>`}
+          /* ⚠️ SİHİRBAZDA PANEL EKRANI YOK, o yüzden burada data-screen değil
+             dogrudan e-posta (09-03). Sihirbaz kabugu kendi yuzeyi; panelin
+             ekran sistemi orada calismiyor ve /#iletisim de kullaniciyi
+             pazarlama sayfasina atiyordu. */
+          ${alinabilir ? '' : `<p class="oz-not" style="margin:0 0 10px">Online abonelik şu anda kapalı. Paketi başlatmak için <a href="mailto:info@okamihub.com">bizimle iletişime geçin</a>; bu arada ücretsiz kademeyle devam edebilirsiniz.</p>`}
           <!-- ⚠️ Devir uyarisi: iyzico'nun kart formu KENDI beyaz yuzeyini
                getiriyor ve onu markalayamayiz (bizim DOM'umuzda cizilse de
                destekledikleri bir arayuz degil). Yapabilecegimiz tek sey

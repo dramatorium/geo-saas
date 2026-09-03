@@ -227,6 +227,9 @@ async function wireOverviewData(){
           fonksiyonun başında yazılı). */
     _bind('account', function(){ bindAccount(root, me); });
     _bind('billing', function(){ return bindBilling(root, billingStatus, billingHata); });
+    /* ⚠️ İletişim TENANT'A BAĞLI DEĞİL, bu dalda da koşmalı: sitesi henüz
+       olmayan yeni kullanıcı forma en çok orada ihtiyaç duyuyor. */
+    _bind('iletisim', function(){ return bindIletisim(root); });
     _bind('admin',   function(){ return bindAdmin(root); });
     /* ⚠️ Son işlemler de portföyden bağımsız (`/api/dashboard/operations`
        workspace bazlı). Bu dala eklenmeseydi kart kalıcı "Yükleniyor…"da
@@ -295,6 +298,7 @@ async function wireOverviewData(){
     _bind('islemler',     function(){ return bindPanelIslemleri(root); });
     _bind('visibility',   function(){ bindVisibility(root, null, null, null, _visPencere); });
     _bind('actions',      function(){ bindActions(root, null, ''); });
+    _bind('iletisim', function(){ return bindIletisim(root); });
     _bind('competitors',  function(){ bindCompetitors(root, null); });
     _bind('portfolio',    function(){ bindPortfolio(root, []); });
     _bind('seo',          function(){ return bindSeo(root, ''); });
@@ -609,6 +613,7 @@ async function wireOverviewData(){
   _lastIns = ins; _lastTid = tid; // dönem-toggle için sakla
   // ── Aksiyonlar + Rakipler + Portföy ekranları (gerçek veri: ins.coaching / ins.competitors / tenants)
   _bind('actions',     function(){ bindActions(root, ins, tid); });
+  _bind('iletisim', function(){ return bindIletisim(root); });
   _bind('competitors', function(){ bindCompetitors(root, ins); });
   _bind('portfolio',   function(){ bindPortfolio(root, tenants); });
   // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
