@@ -454,10 +454,21 @@ const SCHEMA = {
     required: false,
     sensitive: true,
   },
+  /* ⚠️⚠️ ARAMA DESTEKLİ MODEL OLMAK ZORUNDA. Bu motor "marka AI cevabında
+     anılıyor mu" sorusunu ölçüyor; web araması yapmayan bir model soruyu
+     hafızasından cevaplar ve ölçüm anlamını kaybeder. Düz `gpt-4o` ya da
+     `gpt-4.1` buraya YAZILAMAZ.
+     ⚠️⚠️ `gpt-4o-search-preview` 09-03'te DEPRECATED oldu ve motor her taramada
+     404 alıp atlanıyordu: panelde "1/8 motor ölçüm yapamadı" bildirimi bunun
+     karşılığı. OpenAI'nin katkısı 0'a düşmüştü ama skor yine de yazılıyordu.
+     ⚠️ `gpt-4o-mini-search-preview` de aynı gün deprecated; ikisi de model
+     LİSTESİNDE görünmeye devam ediyor, yani listede olması çağrılabilir olduğu
+     anlamına GELMİYOR. Değiştirmeden önce gerçek bir çağrı yap.
+     ⚠️ Yeni varsayılan canlı uçtan doğrulandı (09-03). */
   OPENAI_MODEL: {
     type: 'string',
     required: false,
-    default: 'gpt-4o-search-preview',
+    default: 'gpt-5-search-api',
   },
   // Üretken (generative) fallback modeli — Gemini doluyken FAQ/rapor/llms.txt vb.
   // için ucuz, arama-gerektirmeyen model.

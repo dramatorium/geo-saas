@@ -1,7 +1,7 @@
 /**
  * Citation Engine Adapter — OpenAI (ChatGPT).
  *
- * Web-arama destekli model (varsayılan gpt-4o-search-preview) ile sorguyu
+ * Web-arama destekli model (varsayılan `OPENAI_MODEL`, bkz. config/env.js) ile sorguyu
  * çalıştırır; cevabı ve (varsa) url_citation annotation'larını kaynak olarak
  * döndürür. ANAHTAR YOKSA isAvailable() false -> motor atlanır (sahte skor yok).
  *

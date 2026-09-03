@@ -4,7 +4,7 @@
  * ⚠️⚠️ NEDEN VAR. Bu ürünün sattığı şey bir sayı: "AI görünürlüğünüz %38".
  *    O sayı YALNIZ üretildiği koşullarla birlikte anlamlı. Bugün kayıtta motor
  *    seti, tekrar sayısı ve güven aralığı var (iyi), ama şunlar YOKTU:
- *      · hangi MODEL cevapladı (`gpt-4o-search-preview` mi, sonraki sürüm mü)
+ *      · hangi MODEL cevapladı (hangi arama modeli sürümü)
  *      · hangi ALGILAYICI sürümü "anıldı/atıf verildi" dedi
  *      · hangi SORGU SETİ sürümü soruldu
  *      · skorun kendisi hangi FORMÜLLE hesaplandı

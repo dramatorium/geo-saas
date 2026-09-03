@@ -92,7 +92,7 @@ export const RAKIP_HEPSI = 25;
    kapıyı tutan tek şeydi.
    ÖLÇÜM (enstrümante koşum, sahte sağlayıcı; gerçek motora çıkılmadı): keşif ucu
    istek başına 1 `generate(..., { grounding:true })` = Google Search grounding'li
-   1 Gemini çağrısı; Gemini 429/5xx verirse OpenAI `gpt-4o-search-preview`
+   1 Gemini çağrısı; Gemini 429/5xx verirse OpenAI arama modeli
    (arama fiyatlı) ile 1 çağrı daha. Uçta KOTA YOK, yalnız 30/dk'lık JWT hız
    sınırı var → tek FREE hesap teoride 43.200 aramalı çağrı/gün açabilirdi.
    Bu, `contentDrafts` ve `boostRuns`ta üç turdur kapatılan kaçağın aynısı, o
