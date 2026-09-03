@@ -511,6 +511,7 @@ export async function runRetention({
   draftDays = Number(env.CONTENT_DRAFT_RETENTION_DAYS) || 180,
   actionDays = Number(env.ACTION_PROGRESS_RETENTION_DAYS) || 365,
   dlqDays = Number(env.DLQ_RETENTION_DAYS) || 30,
+  llmCallDays = Number(env.LLM_CALL_RETENTION_DAYS) || 400,
   dlqQueue = null, // BullMQ DLQ kuyruğu (worker'dan enjekte; testte stub/null) — Redis'i statik import ETME
   dlqAlert = null, // (info)=>void: park birikimi eşik üstündeyse uyar
   prismaClient = prisma,
@@ -586,6 +587,20 @@ export async function runRetention({
         orderBy: [{ scannedAt: 'desc' }, { id: 'desc' }],
         grupAnahtari: (row) => row.tenantId,
       });
+    }],
+    ['llmCall', async () => {
+      /* LLM çağrı kaydı: YAŞ. Muhasebe satırı olduğu için diğer ölçüm
+         tablolarından uzun tutuluyor (varsayılan 400 gün), aylık maliyet
+         karşılaştırması bir yıl geriye bakabilsin.
+         ⚠️ Kiracı kapsamı YOK ve olamaz: sistem geneli süpürme, komşu
+            retention blokları gibi. Bağlamsız (workspaceId/tenantId null)
+            satırlar da budanmalı, yoksa tablo sınırsız büyür.
+            `test/kiraci-izolasyon-invariant.test.js` istisnasına gerekçesiyle
+            yazıldı. */
+      const r = await prismaClient.llmCall.deleteMany({
+        where: { createdAt: { lt: ageCutoff(now, llmCallDays) } },
+      });
+      out.llmCallDeleted = r.count;
     }],
     ['usageEvent', async () => {
       // Aylık eventler (lifetime/sites kalıcı markerler hariç).

@@ -1843,3 +1843,58 @@ enum PlanSource {
   SUBSCRIPTION /// iyzico aboneliği (durumu webhook yürütüyor)
   ONE_TIME /// tek çekim ödeme; `planPaidUntil` dolunca FREE'ye düşer
 }
+
+/// ——— LLM ÇAĞRI MALİYETİ (Faz 1, 2026-09-03) ———
+/// Bir satır = bir sağlayıcı çağrısı. Faz 0 ölçümü: `services/llm/` içinde
+/// jeton ya da maliyet geçen SIFIR satır vardı; yazılım para harcayıp
+/// harcadığını hiçbir yere yazmıyordu.
+///
+/// ⚠️⚠️ `workspaceId`/`tenantId` İLİŞKİ DEĞİL, DÜZ ALAN, bilerek. İkisi de
+///    `AsyncLocalStorage` bağlamından geliyor ve bağlam her zaman dolu değil
+///    (operatör betiği, açılış işi). Foreign key koymak iki şeyi birden
+///    bozardı: bağlamsız çağrı yazılamaz olurdu (yani ölçüm kaybı) ve
+///    `onDelete: Cascade` bir kiracı silindiğinde GEÇMİŞ HARCAMAYI da silerdi.
+///    Muhasebe kaydı, hakkında olduğu satırdan uzun yaşamalı.
+///
+/// ⚠️⚠️ MALİYET `null` OLABİLİR VE BU BİR KUSUR DEĞİL. `fiyatDurumu` neden
+///    hesaplanamadığını söylüyor: `FIYAT_YOK` (o model için ortamda fiyat
+///    tanımlı değil) ya da `JETON_YOK` (sağlayıcı kullanım bloğu döndürmedi).
+///    Bilinmeyeni 0 yazmak "bedavaya çalıştı" demek olurdu; bu depoda ölçülmüş
+///    hata sınıfı (bkz. `linkDataAvailable`, `incompleteMeasurementEngines`).
+///
+/// ⚠️ Para birimi MİKRO-DOLAR ve TAM SAYI: kayan noktalı para saklanmıyor.
+///    1.000.000 mikro-dolar = 1 ABD doları.
+model LlmCall {
+  id       String  @id @default(cuid())
+  /// `services/observability/izlem.js` zinciri: bu çağrıyı doğuran isteğe/işe bağlar.
+  izlemId  String?
+  workspaceId String?
+  tenantId    String?
+
+  /// Bağlamdan türetilen iş adı (jobType / cron işi / kuyruk / kaynak).
+  amac      String
+  saglayici String
+  model     String?
+  /// Arama destekli (grounded) çağrı mıydı: fiyat ve gecikme farkı buradan okunur.
+  grounding Boolean @default(false)
+
+  girdiJeton   Int?
+  ciktiJeton   Int?
+  toplamJeton  Int?
+  /// 'saglayici' (yanıttan okundu) | 'yok' (sağlayıcı göndermedi)
+  jetonKaynagi String @default("yok")
+
+  maliyetMikroUsd Int?
+  /// 'HESAPLANDI' | 'FIYAT_YOK' | 'JETON_YOK'
+  fiyatDurumu     String @default("JETON_YOK")
+
+  basarili  Boolean @default(true)
+  hataKodu  String?
+  sureMs    Int     @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([izlemId])
+  @@index([createdAt])
+}

@@ -188,6 +188,7 @@ const MUAF = new Map([
   ['UsageEvent', 'Aynı gerekçe: nullable etiket, sahibi Workspace, faturalama kaydı tenant silinince kaybolmamalı.'],
   ['PromptIntentClassification', 'AYNI SINIF, HENÜZ KAPATILMADI (prompt omurgası, 08-17). Sahibi TrackedPrompt üzerinden bağlı; ayrı bir turda ölçülüp eklenmeli.'],
   ['PromptMeasurement', 'AYNI SINIF, HENÜZ KAPATILMADI (prompt omurgası, 08-17). Sahibi CitationMetric/TrackedPrompt üzerinden bağlı.'],
+  ['LlmCall', 'MUHASEBE KAYDI, tenant FK\'si BİLEREK yok (Faz 1, 09-03). İki sebep: (a) bağlam AsyncLocalStorage\'dan geliyor ve her zaman dolu değil (operatör betiği, açılış işi), FK zorunlu olsa bağlamsız çağrı yazılamaz ve ölçüm kaybolurdu; (b) Cascade silme, kiracı silindiğinde GEÇMİŞ HARCAMAYI da silerdi. Aynı gerekçe UsageEvent/UsageReservation satırlarında da yazılı.'],
 ]);
 
 test('tenantId taşıyan her model tenant relation da taşır (muaflar hariç)', () => {

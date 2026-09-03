@@ -961,6 +961,36 @@ const SCHEMA = {
     min: 90,
     max: 3650,
   },
+
+  /* ⚠️⚠️ SAĞLAYICI FİYATI KODA GÖMÜLMÜYOR, ORTAMDAN GELİYOR (Faz 1, 09-03).
+     `config/plans.js` deseni BİZİM fiyatlarımız için doğru: orada her sayının
+     yanında ölçülmüş gerekçe duruyor ve fiyatı biz belirliyoruz. Sağlayıcı
+     fiyatı bizim kontrolümüzde DEĞİL, sık değişiyor ve hesap kademesine göre
+     farklı; koda gömmek bu deponun tekrar tekrar yakaladığı "bayat sayı"
+     sınıfının aynısı olurdu (bkz. "8 motor" ayrışması, "3 rakip" beş yerde).
+     ⚠️ TANIMSIZ MODELİN MALİYETİ 0 DEĞİL `null` YAZILIR ve panel bunu
+        `FIYAT_YOK` diye söyler. Bilinmeyeni sıfır yazmak "bedavaya çalıştı"
+        demek olurdu.
+     Biçim, sağlayıcının ilan ettiği birimle AYNI (1 milyon jeton başına ABD
+     doları), böylece fiyat sayfasından kopyalanabiliyor:
+       {"gemini-2.5-flash":{"girdi":0.30,"cikti":2.50}}
+     Bozuk JSON çağrıyı DÜŞÜRMEZ, boş tabloya düşer (services/llm/maliyet.js). */
+  LLM_FIYAT_TABLOSU: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+
+  /* LLM çağrı kaydının saklama süresi. Muhasebe kaydı olduğu için diğer
+     ölçüm tablolarından UZUN: aylık maliyet karşılaştırması bir yıl geriye
+     bakabilmeli. */
+  LLM_CALL_RETENTION_DAYS: {
+    type: 'number',
+    required: false,
+    default: 400,
+    min: 30,
+    max: 3650,
+  },
 };
 
 /**

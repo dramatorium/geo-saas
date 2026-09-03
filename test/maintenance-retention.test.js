@@ -99,6 +99,7 @@ test('runRetention: bir tablo hatası diğerlerini engellemez (izolasyon + error
     // ⚠️ YENİ RETENTION TABLOSU EKLEYEN BU LİSTEYİ DE GÜNCELLEMELİ. Aksi hâlde
     //    shim'de olmayan tablo `undefined` olur, görev patlar ve bu test
     //    "iki hata" görüp kırılır. Kırılması İYİ: sessizce atlanmasından iyi.
+    llmCall: prisma.llmCall,
     analysisRun: prisma.analysisRun,
     refreshToken: prisma.refreshToken,
     authToken: prisma.authToken,

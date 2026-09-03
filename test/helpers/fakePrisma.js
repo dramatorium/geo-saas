@@ -621,6 +621,19 @@ const TABLES = {
      süpürme onları yanlışlıkla CONSUMED yazardı. */
   usageReservation: { unique: ['id', 'jobTrackerId'], defaults: { status: 'RESERVED', consumedAt: null, releasedAt: null, releaseReason: null, jobTrackerId: null, queueJobId: null, tenantId: null, consumeFailedAt: null, consumeFailReason: null } },
   usageEvent: { unique: ['id', 'reservationId'] },
+  /* ⚠️ LLM maliyet kaydı (Faz 1). Varsayılanlar EKSİKSİZ: retention ve toplam
+     sorguları `{ not: null }` ile süzüyor ve bu sahte istemcide `not` ham
+     karşılaştırma yapıyor (`undefined !== null` = TRUE). Varsayılansız her
+     satır "maliyeti hesaplanmış" görünürdü. */
+  llmCall: {
+    unique: ['id'],
+    defaults: {
+      izlemId: null, workspaceId: null, tenantId: null, model: null,
+      grounding: false, girdiJeton: null, ciktiJeton: null, toplamJeton: null,
+      jetonKaynagi: 'yok', maliyetMikroUsd: null, fiyatDurumu: 'JETON_YOK',
+      basarili: true, hataKodu: null, sureMs: 0,
+    },
+  },
   /* ⚠️⚠️ SAHTEDE HİÇ OLMAYAN MODEL, SAPMA ALARMINI DA SUSTURUYORDU
      (2026-08-22 ikinci tur denetimi). Nöbetçi "sahtede tanımlı modeller"
      üzerinde geziyordu, yani şemada `@unique` taşıyıp burada hiç bulunmayan

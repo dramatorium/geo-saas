@@ -17,6 +17,7 @@ import logger from '../logger.js';
 import { runQuery as geminiRunQuery } from '../citation/gemini.js';
 import openaiEngine from '../citation/engines/openai.js';
 import { normalizeInline, normalizeMultiline } from './text.js';
+import { llmCagrisiKaydet } from './kayit.js';
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
 
@@ -24,6 +25,55 @@ const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
 function shouldFallback(err) {
   const status = err?.response?.status;
   return status === 429 || (typeof status === 'number' && status >= 500) || err?.code === 'ETIMEDOUT';
+}
+
+/** Kayıt için kısa, makine-okur hata kodu. */
+function hataKodu(err) {
+  const status = err?.response?.status;
+  if (typeof status === 'number') return `http_${status}`;
+  if (err?.code) return String(err.code).toLowerCase();
+  return 'bilinmiyor';
+}
+
+/**
+ * Bir sağlayıcı çağrısını ölçer ve maliyet satırını yazar.
+ *
+ * ⚠️⚠️ HER SAĞLAYICI DALI AYRI SATIR YAZIYOR, bilerek. Gemini patlayıp OpenAI'a
+ *    düşüldüğünde İKİ çağrı yapılmış olur ve ikisi de para/kota harcar (Gemini
+ *    tarafında başarısız istek de hız limitine sayılır). Tek satır yazmak,
+ *    fallback'in gerçek bedelini görünmez kılardı; oysa "Gemini bugün kaç kez
+ *    düştü" tam da bütçe tavanı konurken sorulacak soru.
+ *
+ * ⚠️ KAYIT `await` EDİLMİYOR: üretim yanıtı, ölçüm yazımını beklemesin.
+ *    Testler `opts.yazimlar` dizisiyle sözü toplayıp bekleyebiliyor.
+ */
+async function olcVeKaydet(saglayici, { grounding, opts }, fn) {
+  const bas = Date.now();
+  try {
+    const r = await fn();
+    llmCagrisiKaydet({
+      saglayici,
+      raw: r?.raw ?? null,
+      basarili: true,
+      sureMs: Date.now() - bas,
+      amac: opts?.amac ?? null,
+      grounding,
+      yazimlar: opts?.yazimlar ?? null,
+    });
+    return r;
+  } catch (err) {
+    llmCagrisiKaydet({
+      saglayici,
+      raw: null,
+      basarili: false,
+      hataKodu: hataKodu(err),
+      sureMs: Date.now() - bas,
+      amac: opts?.amac ?? null,
+      grounding,
+      yazimlar: opts?.yazimlar ?? null,
+    });
+    throw err;
+  }
 }
 
 /** Arama gerektirmeyen, ucuz OpenAI metin üretimi (grounding:false fallback). */
@@ -59,7 +109,11 @@ export async function generate(prompt, opts = {}) {
   // OpenAI fallback varsa Gemini'yi fail-fast yap (35sn backoff bekleme).
   const geminiOpts = env.OPENAI_API_KEY ? { ...opts, maxRetries: 0 } : opts;
   try {
-    const r = await geminiRunQuery(prompt, geminiOpts);
+    const r = await olcVeKaydet(
+      'gemini',
+      { grounding: opts.grounding !== false, opts },
+      () => geminiRunQuery(prompt, geminiOpts)
+    );
     return { ...r, provider: 'gemini' };
   } catch (err) {
     if (!shouldFallback(err) || !env.OPENAI_API_KEY) throw err;
@@ -69,10 +123,14 @@ export async function generate(prompt, opts = {}) {
     });
     // grounding gerekiyorsa (kaynaklı) arama-motoru adaptörünü kullan; değilse ucuz plain.
     if (opts.grounding) {
-      const r = await openaiEngine.runQuery(prompt, opts);
+      const r = await olcVeKaydet(
+        'openai',
+        { grounding: true, opts },
+        () => openaiEngine.runQuery(prompt, opts)
+      );
       return { ...r, provider: 'openai' };
     }
-    return openaiPlain(prompt, opts);
+    return olcVeKaydet('openai', { grounding: false, opts }, () => openaiPlain(prompt, opts));
   }
 }
 
@@ -89,14 +147,22 @@ export async function generateAll(prompt, opts = {}) {
   const tasks = [];
   if (env.GEMINI_API_KEY) {
     tasks.push(
-      geminiRunQuery(prompt, { ...opts, maxRetries: 0 }).then((r) => ({ ...r, provider: 'gemini' }))
+      olcVeKaydet(
+        'gemini',
+        { grounding: opts.grounding !== false, opts },
+        () => geminiRunQuery(prompt, { ...opts, maxRetries: 0 })
+      ).then((r) => ({ ...r, provider: 'gemini' }))
     );
   }
   if (env.OPENAI_API_KEY) {
     tasks.push(
       opts.grounding
-        ? openaiEngine.runQuery(prompt, opts).then((r) => ({ ...r, provider: 'openai' }))
-        : openaiPlain(prompt, opts)
+        ? olcVeKaydet(
+            'openai',
+            { grounding: true, opts },
+            () => openaiEngine.runQuery(prompt, opts)
+          ).then((r) => ({ ...r, provider: 'openai' }))
+        : olcVeKaydet('openai', { grounding: false, opts }, () => openaiPlain(prompt, opts))
     );
   }
   const settled = await Promise.allSettled(tasks);
