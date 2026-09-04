@@ -156,3 +156,33 @@ test('⚠️ FREE kademesinde ekran gizli (o pakette otomatik iş hiç çalışm
   const free = blok.slice(blok.indexOf('FREE:'), blok.indexOf('\n', blok.indexOf('FREE:')));
   assert.ok(free.includes("'komuta'"), 'FREE listesinde komuta yok: boş ekran gösterilir');
 });
+
+/* ───────────────── çağrı zinciri (canlıda yakalanan kusur) ───────────────── */
+
+test('⚠️⚠️ EKRAN AÇILINCA VERİ YÜKLENİYOR (yoksa sonsuza kadar "Yükleniyor…")', () => {
+  /* ⚠️ BU BİR GERİLEME TESTİ ve kusur CANLIYA ÇIKMIŞ paketten yakalandı.
+     `komutaYukle` tanımlıydı ve onay/ret sonrası çağrılıyordu, ama ekran
+     AÇILDIĞINDA çağıran hiçbir şey yoktu: kullanıcı ekranı açar, dört kart da
+     "Yükleniyor…" der ve orada kalırdı. Bundle'da kodun BULUNMASI onun
+     ÇAĞRILDIĞI anlamına gelmiyor; iki ayrı soru. */
+  const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
+  const bas = genel.indexOf('function ovSwitch');
+  assert.ok(bas > 0, 'ovSwitch bulunamadı, desen eskimiş');
+  const govde = genel.slice(bas, bas + 6000);
+  assert.match(
+    govde,
+    /key === 'komuta'[\s\S]{0,160}komutaYukle\(/,
+    'ekran açılışında komutaYukle çağrılmıyor: ekran boş kalır'
+  );
+});
+
+test('⚠️ yükleme kancası Studio/SEO ile AYNI yerde (panel açılışında değil)', () => {
+  /* Panel açılışında çekmek, ekranı hiç kullanmayan müşteride her oturumda
+     gereksiz istek demek; depo bu kararı Studio ve SEO için zaten vermiş. */
+  const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
+  const wire = genel.slice(genel.indexOf('function wireOverview'), genel.indexOf('function ovSwitch'));
+  assert.ok(
+    !/komutaYukle\(/.test(wire),
+    'veri panel açılışında çekiliyor: o ekranı kullanmayan müşteri boşuna istek yiyor'
+  );
+});

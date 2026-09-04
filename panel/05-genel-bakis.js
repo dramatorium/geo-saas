@@ -2284,6 +2284,17 @@ function wireOverview(){
     if (key === 'seo' && found && typeof bindRakipSeo === 'function'){
       bindRakipSeo(view(), selectedTenantId).catch(function(err){ console.error('[panel] rakip SEO yükleme hatası', err); });
     }
+    /* ⚠️⚠️ KOMUTA VERİSİ EKRAN AÇILINCA YÜKLENİYOR, Studio/SEO ile AYNI
+       gerekçe: panel açılışında çekmek, o ekranı hiç kullanmayan müşteride
+       her oturumda gereksiz bir istek demek.
+       ⚠️⚠️ BU SATIR OLMADAN EKRAN SONSUZA KADAR "Yükleniyor…" GÖSTERİR ve
+          yüklendiği hâlde boş görünür. Kusur canlıya çıkan pakette yakalandı:
+          `komutaYukle` yalnız tanımlanıp onay/ret sonrası çağrılıyordu, açılış
+          yolu HİÇ yoktu. Ders: "kod bundle'da var" ile "kod çağrılıyor" ayrı
+          sorular; ikincisi ancak çağrı zincirini izleyerek görülüyor. */
+    if (key === 'komuta' && found && typeof komutaYukle === 'function'){
+      komutaYukle();
+    }
     if (sub && found){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');
       const dugme = ekran && ekran.querySelector('.subnav-item[data-sub="'+sub+'"]');
