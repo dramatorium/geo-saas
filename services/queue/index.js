@@ -21,6 +21,7 @@ import { tasinacakBaglam } from '../observability/izlem.js';
 import { taramaOnceligi, bekleyenIsSayisi } from './oncelik.js';
 
 export const QUEUE_NAMES = {
+  AGENT_RUN: 'agent-run-queue',
   ONBOARDING: 'onboarding-queue',
   CITATION: 'citation-scanner-queue',
   ASSET_GEN: 'asset-generation-queue',
@@ -148,6 +149,17 @@ export const studioWriteQueue = new Queue(QUEUE_NAMES.STUDIO_WRITE, {
   connection,
   defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 1 },
 });
+/* ⚠️⚠️ `attempts: 1` — AJAN KOŞUMU TEKRAR DENENMEZ, Studio yazarıyla AYNI
+   gerekçe ve bir tane daha: her deneme yeni bir LLM çağrısı, yani tek istek
+   birden çok kez faturalanır. Ek olarak ONAY TEK KULLANIMLIK: ilk deneme onayı
+   tüketirse ikinci deneme "onay kullanılmış" diye düşer ve kullanıcı sebebini
+   anlamayan bir hata görür. Geçici arızada doğru davranış kullanıcının tekrar
+   istemesi. */
+export const agentRunQueue = new Queue(QUEUE_NAMES.AGENT_RUN, {
+  connection,
+  defaultJobOptions: { ...DEFAULT_JOB_OPTIONS, attempts: 1 },
+});
+
 // DLQ: tekrar denenmez (attempts:1); circuit breaker buraya park eder.
 export const dlqQueue = new Queue(QUEUE_NAMES.DLQ, {
   connection,
@@ -428,6 +440,58 @@ export async function enqueueAssetGeneration(data, {
  *    ⚠️ ATLAMA, HATA DEĞİL: `ATLAMA_KODLARI.TEKRAR` damgasıyla yazılıyor ki panel
  *       kırmızı hata satırı basmasın (aynı gerekçe Boost tarafında yazılı).
  */
+/**
+ * Ajan koşumunu kuyruğa alır.
+ *
+ * ⚠️⚠️ TEKİLLEŞTİRME ANAHTARINDA `onayId` VAR ve olmak zorunda. Anahtar yalnız
+ *    `ajan+tenant+gün` olsaydı, aynı gün ikinci kez onay veren kullanıcının
+ *    işi SESSİZCE ATLANIRDI ("zaten kuyrukta") ve verdiği onay hiç
+ *    kullanılmadan süresi dolardı. Onaysız işlerde (`onayGerekir:false`) gün
+ *    bazlı tekilleştirme doğru: aynı gün iki kez tetiklemek aynı işi iki kez
+ *    faturalar.
+ */
+export async function enqueueAgentRun(data, {
+  queue = agentRunQueue,
+  createTrackerFn = createTracker,
+  setTrackerStatusFn = setTrackerStatus,
+  now = () => new Date(),
+} = {}) {
+  if (!data?.ajanAdi) throw new Error('agent run: ajanAdi gerekli.');
+  const gun = now().toISOString().slice(0, 10);
+  const deduplicationId = data.onayId
+    ? `agent-run-${data.ajanAdi}-${data.onayId}`
+    : `agent-run-${data.ajanAdi}-${data.tenantId || 'yok'}-${gun}`;
+  const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
+  if (existingJobId) {
+    const existingJob = await queue.getJob(existingJobId);
+    if (existingJob) return existingJob;
+  }
+  const trackerId = await createTrackerFn('AGENT_RUN', data.tenantId || null, {
+    workspaceId: data.workspaceId || null,
+    context: izlemeBaglami(data) || 'AGENT_RUN',
+  });
+  // ⚠️ `add` patlarsa izleyici FAILED kapanıyor (gerekçe: `izleyiciliEkle`).
+  const addedJob = await izleyiciliEkle(
+    queue,
+    'agent-run',
+    { ...data, trackerId, izlem: tasinacakBaglam() },
+    { trackerId, setTrackerStatusFn, secenekler: { deduplication: { id: deduplicationId } } },
+  );
+  const persistedJob = await queue.getJob(addedJob.id);
+  /* Kardeş kuyruklarla aynı ikinci kontrol: dedupe anahtarı Redis'te dururken
+     iş silinmişse açtığımız izleyici satırı kimse tüketmez ve panelde sonsuza
+     dek PENDING kalır. */
+  if (trackerId && persistedJob?.data?.trackerId !== trackerId) {
+    await setTrackerStatusFn(trackerId, 'COMPLETED', {
+      errorLog: atlamaNotu(
+        `Aynı otomatik iş zaten kuyrukta (${addedJob.id}); tekrar işlenmedi.`,
+        ATLAMA_KODLARI.TEKRAR,
+      ),
+    });
+  }
+  return persistedJob || addedJob;
+}
+
 export async function enqueueSeoCrawl(data, {
   queue = seoCrawlQueue,
   createTrackerFn = createTracker,

@@ -22,6 +22,7 @@ import { processAssetGeneration } from './processors/assetGenerationProcessor.js
 import { processComparison } from './processors/comparisonProcessor.js';
 import { processSeoCrawl } from './processors/seoCrawlProcessor.js';
 import { processStudioWrite } from './processors/studioWriterProcessor.js';
+import { processAgentRun } from './processors/agentRunProcessor.js';
 import logger from '../logger.js';
 import { izlemIle, isBaglami } from '../observability/izlem.js';
 import { ESZAMANLILIK } from '../../config/kuyrukEszamanlilik.js';
@@ -237,6 +238,7 @@ function startWorker({ name, jobType, processor, concurrency }) {
 }
 
 const workers = [
+  startWorker({ name: QUEUE_NAMES.AGENT_RUN, jobType: 'AGENT_RUN', processor: processAgentRun, concurrency: ESZAMANLILIK.AGENT_RUN }),
   startWorker({ name: QUEUE_NAMES.ONBOARDING, jobType: 'ONBOARDING', processor: processOnboarding, concurrency: ESZAMANLILIK.ONBOARDING }),
   startWorker({ name: QUEUE_NAMES.CITATION, jobType: 'CITATION_SCAN', processor: processCitationScan, concurrency: ESZAMANLILIK.CITATION_SCAN }),
   startWorker({ name: QUEUE_NAMES.ASSET_GEN, jobType: 'ASSET_GEN', processor: processAssetGeneration, concurrency: ESZAMANLILIK.ASSET_GEN }),

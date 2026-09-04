@@ -52,6 +52,11 @@ enum ContentDraftStatus {
 }
 
 enum JobType {
+  /// Ajan koşumu (manifest sözleşmesi altında çalışan otomatik iş).
+  /// ⚠️ Kendi kovası: bir ajan LLM çağırıyor ve site çekiyor, yani ASSET_GEN
+  ///    ile aynı eşzamanlılık bütçesini paylaşması sağlayıcı hız limitini
+  ///    ikisine birden yedirir.
+  AGENT_RUN
   ONBOARDING
   CITATION_SCAN
   ASSET_GEN

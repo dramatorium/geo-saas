@@ -39,7 +39,9 @@ import {
   enqueueCitationScan,
   enqueueAssetGeneration,
   enqueueComparison,
-  enqueueSeoCrawl, enqueueStudioWrite } from './index.js';
+  enqueueSeoCrawl, enqueueStudioWrite,
+  enqueueAgentRun,
+} from './index.js';
 import { enqueueScheduledCitationScan } from '../scheduler/scheduledCitationScan.js';
 import {
   reserveUsage,
@@ -74,6 +76,14 @@ const DEFAULT_DEPS = {
           `operation` merdivenine eklemek `ASSET_GEN`de kapatılan çift-rezervasyon
           hatasını geri getirirdi. */
     [QUEUE_NAMES.STUDIO_WRITE]: enqueueStudioWrite,
+    /* ⚠️⚠️ AJAN KOŞUMU (09-05). Üstteki iki uyarının aynısı burada da geçerli
+       ve bir tanesi daha var: bu kuyruk da bilerek `attempts: 1`, yani park
+       edilen bir ajan koşumunun tek şansı vardı.
+       ⚠️ ONAY TÜKETİLMİŞ OLABİLİR: koşum onayı tükettikten SONRA park
+          edildiyse, replay "onay kullanılmış" ile düşer. Bu bir kusur değil,
+          tasarım: onay tek kullanımlık. Operatör replay yerine kullanıcıdan
+          YENİ onay istemeli; DLQ ekranındaki hata sebebi bunu söylüyor. */
+    [QUEUE_NAMES.AGENT_RUN]: enqueueAgentRun,
   },
   enqueueScheduledScan: enqueueScheduledCitationScan,
   reserveUsage,

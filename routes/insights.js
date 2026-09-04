@@ -12,7 +12,7 @@ import { asyncHandler } from '../middleware/errorHandler.js';
       `requireTenantAccess` kapıları değişmedi.
    ⚠️ Gerekçenin tamamı `routes/dashboard.js` ve `middleware/auth.js`te. */
 import { authenticateOnboarding as authenticate, checkRole, requireTenantAccess } from '../middleware/auth.js';
-import { dashboardLimiter, tenantWriteLimiter } from '../middleware/rateLimiters.js';
+import { dashboardLimiter, tenantWriteLimiter, apiWriteLimiter } from '../middleware/rateLimiters.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
 import { usageGuard } from '../middleware/usageGuard.js';
 import { settleUsage } from '../middleware/usageSettle.js';
@@ -49,6 +49,7 @@ import {
   sendPilot,
   trackSerpRank,
   updateActionProgress,
+  firsatBaslatHandler,
 } from '../controllers/insightsController.js';
 
 const router = Router();
@@ -150,6 +151,18 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(createCaseStudyHandler)
+);
+
+/* Fırsatı çalıştırılabilir işe çevirir (fırsat -> onay/kuyruk -> koşum).
+   ⚠️ `dashboardLimiter` DEĞİL `apiWriteLimiter`: bu uç kuyruğa iş atıyor ve o
+      iş PARA harcıyor. Okuma sınırlayıcısı burada yetersizdi. */
+router.post(
+  '/:tenantId/firsat/:actionCode/baslat',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  apiWriteLimiter,
+  asyncHandler(firsatBaslatHandler)
 );
 
 // Rakip teknik crawl (#12-B): AĞIR (≤12 sayfa) → ADMIN-tetikli, tek rakip.

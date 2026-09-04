@@ -14,6 +14,7 @@ import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { firsatPuanla, firsatlariSirala } from '../services/insights/firsatPuani.js';
+import { firsatiBaslat } from '../services/insights/firsatKopru.js';
 import { dinamikAksiyonlar, olgulariTopla, olguOzeti } from '../services/insights/actionWriter.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
@@ -1998,3 +1999,28 @@ export default {
   getAiCrawlers,
   sendPilot,
 };
+
+
+/**
+ * POST /api/v1/insights/:tenantId/firsat/:actionCode/baslat
+ *
+ * Fırsatı çalıştırılabilir işe çevirir.
+ *
+ * ⚠️⚠️ ELLE YAPILAN İŞ 200 DÖNÜYOR, HATA DEĞİL. Coaching'in 15 aksiyonundan
+ *    bugün yalnız birinin otomatik karşılığı var; ötekiler insanın yapacağı
+ *    işler (içerik yazmak, dizine kaydolmak). Onlara 4xx dönmek, kullanıcıya
+ *    var olmayan bir arıza göstermek olurdu. Yanıt `elle: true` diyor ve panel
+ *    "bu iş sizde" yazıyor.
+ *
+ * ⚠️ KAPSAM ROTADAN (`requireTenantAccess`); gövdeden tenant okunmuyor.
+ */
+export async function firsatBaslatHandler(req, res) {
+  const sonuc = await firsatiBaslat({
+    tenantId: req.params.tenantId,
+    workspaceId: req.user?.workspaceId || null,
+    actionCode: String(req.params.actionCode || ''),
+    ozet: typeof req.body?.ozet === 'string' ? req.body.ozet.slice(0, 500) : null,
+    gerekce: typeof req.body?.gerekce === 'string' ? req.body.gerekce.slice(0, 4000) : null,
+  });
+  return res.status(200).json({ ok: true, ...sonuc });
+}

@@ -1249,6 +1249,7 @@ const JOB_TYPE_LABEL = {
   COMPARISON: 'Rakip karşılaştırma',
   SEO_CRAWL: 'Teknik SEO taraması',
   STUDIO_AI_WRITE: 'Studio icerik uretimi',
+  AGENT_RUN: 'Otomatik iş',
 };
 function jobTypeLabel(t) { return JOB_TYPE_LABEL[t] || t; }
 // Ham hata sebebini kullanıcıya anlaşılır Türkçe açıklamaya çevirir.

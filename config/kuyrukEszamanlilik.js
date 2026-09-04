@@ -22,6 +22,10 @@
  *    sayı ürünün FRENİ, keyfî bir ayar değil.
  */
 export const ESZAMANLILIK = Object.freeze({
+  /* ⚠️ Ajan koşumu: iş başına 1-2 LLM çağrısı + site çekimi. Düşük tutuldu
+     çünkü ajanlar kullanıcı tetiklemeli ve eşzamanlı çok koşum, sağlayıcı hız
+     limitini nöbetin ölçüm işleriyle paylaşır. */
+  AGENT_RUN: 2,
   ONBOARDING: 3,
   /* ⚠️ Atıf taraması: iş başına 120'ye varan sağlayıcı çağrısı ve ücretli kota.
      Kapasite modelinin günlük tavanı doğrudan bu sayıya bağlı. */
