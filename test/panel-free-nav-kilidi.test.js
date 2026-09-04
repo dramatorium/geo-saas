@@ -116,11 +116,13 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
      Sekme eklendiğinde bu sayıyı artırmak ve yeni sekmeyi paket kapısına
      yazmak AYNI turda yapılmak zorunda; kırmızı vermesi tam da bunu
      hatırlatıyor.
-     09-04: `komuta` eklendi (Komuta Merkezi), 7 -> 8. */
+     09-04: `komuta` eklendi (Komuta Merkezi), 7 -> 8.
+     09-04: `strateji` eklendi (Strateji Hafızası), 8 -> 9. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 8, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 9, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
   assert.ok(nav.includes('komuta'), 'komuta navbarda yok');
+  assert.ok(nav.includes('strateji'), 'strateji navbarda yok');
 });
 
 test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {

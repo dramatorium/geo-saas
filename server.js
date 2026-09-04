@@ -26,6 +26,7 @@ import insightsRouter from './routes/insights.js';
 import supportRouter from './routes/support.js';
 import studioRouter from './routes/studio.js';
 import agentsRouter from './routes/agents.js';
+import strategyRouter from './routes/strategy.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import blogRouter from './routes/blog.js';
@@ -201,6 +202,7 @@ const PANEL_PARCALARI = [
      (`test/panel-parca-butunlugu.test.js`). "08b" üç listeyi de bozmadan
      araya giriyor; yeniden numaralamak üçünü birden riske atardı. */
   '08b-komuta.js',
+  '08c-strateji.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI
@@ -518,6 +520,7 @@ app.use('/api/v1/support', supportRouter);
 app.use('/api/v1/studio', studioRouter);
 /* ⚠️ `/api` catch-all'undan ÖNCE (server.js'in mount sırası kritik). */
 app.use('/api/v1/agents', agentsRouter);
+app.use('/api/v1/strategy', strategyRouter);
 app.use('/api/v1/billing', billingRouter);
 /* ⚠️⚠️ `/api/billing` DE BAĞLI, `/api/edge` ile AYNI GEREKÇE: dış sistemlere
    verilmiş adresler yanlış sürüm ön ekiyle kaydedilmiş olabiliyor ve bunu

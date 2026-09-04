@@ -48,6 +48,7 @@ function renderOverview(){
         <a href="#" data-screen="studio">Studio</a>
         <a href="#" data-screen="competitors">Rakipler</a>
         <a href="#" data-screen="komuta">Komuta</a>
+        <a href="#" data-screen="strateji">Strateji</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -112,6 +113,7 @@ function renderOverview(){
     <a href="#" data-screen="studio">Studio</a>
     <a href="#" data-screen="competitors">Rakipler</a>
     <a href="#" data-screen="komuta">Komuta</a>
+    <a href="#" data-screen="strateji">Strateji</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -158,6 +160,9 @@ function renderOverview(){
     <a href="#" data-screen="komuta">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="12" r="4"/><path d="M12 18v3M3 12h3M18 12h3"/></svg>
       <span>Komuta</span></a>
+    <a href="#" data-screen="strateji">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M7.6 8.9 11 15M16.4 8.9 13 15M8.5 7h7"/></svg>
+      <span>Strateji</span></a>
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
@@ -1701,7 +1706,7 @@ function panelOzellikAcik(ad){
       Güvenli taraf bu, çünkü müşteriyi ödediği şeyden mahrum bırakmıyor. */
 const PAKET_GIZLI_EKRANLAR = Object.freeze({
   /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
-  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta'],
+  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   'seo-danismanlik': ['content', 'studio', 'setup'],
 });
@@ -1983,6 +1988,9 @@ function wireOverview(){
     if (_kscr && !_kscr.querySelector('[data-screen="komuta"]')) {
       _kscr.insertAdjacentHTML('beforeend', komutaScreenHtml());
       komutaDinleyicileriTak();
+    }
+    if (_kscr && !_kscr.querySelector('[data-screen="strateji"]')) {
+      _kscr.insertAdjacentHTML('beforeend', stratejiScreenHtml());
     }
   }
   /* Ekran kilavuzu dugmeleri (bilgi isareti): kaydi olan her ekranin
@@ -2294,6 +2302,11 @@ function wireOverview(){
           sorular; ikincisi ancak çağrı zincirini izleyerek görülüyor. */
     if (key === 'komuta' && found && typeof komutaYukle === 'function'){
       komutaYukle();
+    }
+    /* Strateji grafiği de ekran açılınca yükleniyor (aynı gerekçe) ve
+       SEÇİLİ SİTEYE bağlı: hafıza kiracı başına. */
+    if (key === 'strateji' && found && typeof stratejiYukle === 'function'){
+      stratejiYukle(selectedTenantId);
     }
     if (sub && found){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');

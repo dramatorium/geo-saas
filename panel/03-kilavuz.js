@@ -29,6 +29,37 @@
    UYARI 5: bu yoruma TERS TIRNAK koyma (şablon dizgisi erken kapanır). */
 
 var KILAVUZLAR = {
+  strateji: {
+    baslik: 'Strateji Hafızası kılavuzu',
+    ozet: 'Markanızın kararları burada durur: kime satıyorsunuz, ne diyorsunuz, hangi kanaldan. Yapay zekâ içerik üretirken bu kararlara bakar.',
+    bolumler: [
+      { t: 'Neden ayrı bir yer', m: [
+        'Profil ekranındaki bilgiler markanızın <b>gerçekleri</b>: telefon, adres, hizmetler. Bunlar yanlışsa üretilen metin yalan söyler.',
+        'Buradakiler markanızın <b>kararları</b>. Yanlışsa yalan olmaz, yalnız kötü karar olur. İkisi bu yüzden ayrı tutulur.',
+      ] },
+      { t: 'Bağlantı haritası', m: [
+        'Her nokta bir kayıt, her çizgi iki kayıt arasındaki bağ.',
+        '<b>Düz çizgi.</b> Onaylanmış bağ.',
+        '<b>Kesik çizgi.</b> Öneri; siz onaylayana kadar öyle kalır.',
+        '<b>Halkalı nokta.</b> Kilitli kayıt: otomatik işler onu değiştiremez, yalnız siz değiştirebilirsiniz.',
+        '<b>Kırmızı nokta.</b> Hiçbir şeye bağlı olmayan kayıt. Örneğin müşteri yolculuğu yazılmış ama hiçbir içerik konusu ona bağlanmamış.',
+        'Aynı bilgi hemen altındaki <b>Kayıtlar</b> listesinde de var; haritayı kullanmak zorunda değilsiniz.',
+      ] },
+      { t: 'Kaynak neden önemli', m: [
+        'Her kaydın nereden geldiği yazılır: sizin girdiğiniz mi, sitenizden mi okundu, yoksa çıkarım mı.',
+        '<b>Kaynağı yok</b> uyarısı, o bilginin doğrulanamadığını söyler. Yapay zekânın çıkardığı bir bilgi ile sizin kararınız aynı şey değildir.',
+        'Bilmediğiniz bir şeyi doldurmak zorunda değilsiniz. Boş bırakmak, uydurmaktan iyidir.',
+      ] },
+      { t: 'Bağ kurmak', m: [
+        'Otomatik işler bağ <b>önerebilir</b> ama kuramaz. Öneriyi siz onaylarsınız.',
+        'Böylece sistem kendi tahminini bir sonraki sefer "kayıtlı bilgi" diye okumaz.',
+      ] },
+      { t: 'Boşluk uyarıları', m: [
+        'Uyarılar haritadan hesaplanır, tahmin edilmez. "3 kayıt hiçbir şeye bağlı değil" derse gerçekten öyledir.',
+        'Hiç kayıt yokken ya da hiç bağ kurulmamışken sistem bunu kusur saymaz; henüz yapılmamış bir iş olarak söyler.',
+      ] },
+    ],
+  },
   komuta: {
     baslik: 'Komuta Merkezi kılavuzu',
     ozet: 'Otomatik işlerin tek ekranı: senden onay bekleyenler, son çalışmalar ve ne kadar harcandığı.',
