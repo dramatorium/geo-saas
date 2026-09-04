@@ -196,6 +196,11 @@ const PANEL_PARCALARI = [
      çağrılıyor ve o an Studio fonksiyonlarının tanımlı olması gerekiyor.
      Bu yüzden eski `08-yonlendirme.js` 09'a kaydırıldı; numara süs değil. */
   '08-studio.js',
+  /* ⚠️ "08b" ADI BİLEREK: yönlendirme (`09-…`) EN SONDA kalmak zorunda ve
+     klasörün alfabetik sırası bu listeyle birebir eşleşmeli
+     (`test/panel-parca-butunlugu.test.js`). "08b" üç listeyi de bozmadan
+     araya giriyor; yeniden numaralamak üçünü birden riske atardı. */
+  '08b-komuta.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI

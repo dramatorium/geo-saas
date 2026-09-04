@@ -1,0 +1,255 @@
+/* ═══════════ PANEL KAYNAGI · KOMUTA MERKEZI ═══════════
+   Otomatik islerin tek ekrani: onay bekleyenler, son kosumlar, harcama.
+
+   DOSYA ADI NEDEN "08b" (uyari 1): parcalar tek kuresel kapsami paylasiyor ve
+     `09-yonlendirme.js` sonundaki `route()` her seyin tanimli olmasina
+     guveniyor, yani yonlendirme EN SONDA kalmak zorunda. Klasorun alfabetik
+     sirasi ile `server.js` -> PANEL_PARCALARI ve `scripts/build-js.mjs` ->
+     HEDEFLER listeleri BIREBIR ayni olmali (nobetci:
+     test/panel-parca-butunlugu.test.js). "08b" bu ucunu de bozmadan araya
+     giriyor. Alternatif `09-komuta.js` + yonlendirmeyi `10`a tasimakti;
+     deponun kendi kaydi bu tur yeniden numaralamayi zaten "uc listeyi birden
+     riske atar" diye eliyor (bkz. `03` numarasinin bilerek bos birakilmasi).
+
+   UYARI 2: GORUNUR METINDE JARGON YOK (test/gorunen-dil-sade.test.js).
+     Yasakli kokler: injector, boost, verdict, lift, deploy, prompt, workspace,
+     SERP, revision, tenant, atif. Bu ekranda "otomasyon", "yayinlama",
+     "hesap", "site" kullaniliyor.
+
+   UYARI 3: UC DURUM AYRI GOSTERILIYOR ve karistirilmiyor:
+     - kosum TAMAMLANDI  = is bitti
+     - kosum EKSIK       = bitti ama tavan asildi ya da sonuc eksik
+     - maliyet OLCULEMEDI= fiyat listesi girilmediginden para hesaplanamadi
+     Sonuncusu "0 harcandi" DEGIL. Bunlari tek rozete indirmek, urunun
+     dogruluk iddiasinin karsiti olurdu.
+
+   UYARI 4: BOS/YUKLENIYOR/HATA durumlari ayri yaziliyor. Veri gelmeden once
+     "hic is yok" yazmak, gelmeyen veriyi "yok" diye okutur; bu depoda
+     olculmus bir hata sinifi (blog listesi canlida bosalmisti). */
+
+/* Ekranin son okunan ozeti: onay/ret sonrasi listeyi yeniden cizerken
+   gereksiz istek atmamak icin tutuluyor. */
+var komutaOzetiSon = null;
+
+function komutaScreenHtml(){
+  return `<section class="screen" data-screen="komuta" style="display:none">
+    <section class="hero"><div class="greet">
+      <div style="display:flex;align-items:center;gap:14px">
+        <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+        <div><h1>Komuta Merkezi</h1><div class="sub">Otomatik işler, onay bekleyenler ve harcama</div></div>
+      </div>
+    </div></section>
+
+    <div class="card" id="komutaOnaylar">
+      <div class="card-h"><h3>Onay bekleyenler</h3><span class="muted" id="komutaOnaySayi"></span></div>
+      <div id="komutaOnayGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaMaliyet">
+      <div class="card-h"><h3>Harcama</h3></div>
+      <div id="komutaMaliyetGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaKosumlar">
+      <div class="card-h"><h3>Son çalışmalar</h3><span class="muted" id="komutaKosumSayi"></span></div>
+      <div id="komutaKosumGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaAjanlar">
+      <div class="card-h"><h3>Otomasyonlar</h3><span class="muted" id="komutaAjanSayi"></span></div>
+      <div id="komutaAjanGovde" class="muted">Yükleniyor…</div>
+    </div>
+  </section>`;
+}
+
+/* Mikro-dolari okunur paraya cevirir.
+   UYARI: `null` "0" DEGIL. Fiyat listesi girilmemisse toplam hesaplanamaz ve
+     ekran bunu acikca soyluyor; 0 yazmak "bedavaya calisti" yalanini uretirdi. */
+function komutaPara(mikroUsd){
+  if (mikroUsd === null || mikroUsd === undefined) return null;
+  var usd = mikroUsd / 1000000;
+  if (usd > 0 && usd < 0.01) return '0,01 $ altı';
+  return usd.toFixed(2).replace('.', ',') + ' $';
+}
+
+function komutaTarih(deger){
+  if (!deger) return '';
+  try { return new Date(deger).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }); }
+  catch (e) { return ''; }
+}
+
+/* Kosum durumunun GORUNUR karsiligi.
+   UYARI: "Tamamlandi" ile "Eksik" ayri. DEGRADED bu depoda "sonuc var ama
+     eksiksiz degil" demek; onu yesil gostermek tavani anlamsiz kilardi. */
+function komutaDurumRozeti(kosum){
+  var d = String(kosum && kosum.durum || '');
+  if (d === 'COMPLETED') return '<span style="color:var(--pos)">Tamamlandı</span>';
+  if (d === 'DEGRADED')  return '<span style="color:var(--warn)">Eksik tamamlandı</span>';
+  if (d === 'FAILED')    return '<span style="color:var(--neg)">Başarısız</span>';
+  if (d === 'RUNNING')   return '<span class="muted">Çalışıyor…</span>';
+  return '<span class="muted">Bekliyor</span>';
+}
+
+function komutaOnayKarti(o){
+  var maliyet = komutaPara(o.tahminiMaliyetMikroUsd);
+  var satirlar = [];
+  if (o.gerekce)  satirlar.push('<div class="muted" style="margin-top:6px">' + esc(o.gerekce) + '</div>');
+  if (o.riskNotu) satirlar.push('<div style="margin-top:6px;color:var(--warn)">Dikkat: ' + esc(o.riskNotu) + '</div>');
+  satirlar.push('<div class="muted" style="margin-top:6px">Tahmini maliyet: '
+    + (maliyet ? esc(maliyet) : 'hesaplanamıyor (fiyat listesi girilmemiş)') + '</div>');
+  if (o.planlananAn) {
+    satirlar.push('<div class="muted">Planlanan zaman: ' + esc(komutaTarih(o.planlananAn)) + '</div>');
+  }
+  satirlar.push('<div class="muted">Geçerlilik bitişi: ' + esc(komutaTarih(o.sonKullanma)) + '</div>');
+
+  return '<div class="okp-row" data-onay="' + esc(o.id) + '" style="padding:12px 0;border-top:1px solid var(--line)">'
+    + '<div style="font-weight:600">' + esc(o.ozet) + '</div>'
+    + satirlar.join('')
+    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
+    + '<button class="btn btn-ink" data-komuta-onayla="' + esc(o.id) + '">Onayla</button>'
+    + '<button class="btn btn-ghost-d" data-komuta-reddet="' + esc(o.id) + '">Reddet</button>'
+    + '</div></div>';
+}
+
+function komutaCiz(ozet){
+  komutaOzetiSon = ozet;
+  var onaylar = (ozet && ozet.bekleyenOnaylar) || [];
+  var kosumlar = (ozet && ozet.sonKosumlar) || [];
+  var ajanlar = (ozet && ozet.ajanlar) || [];
+  var m = (ozet && ozet.maliyet) || null;
+
+  var onaySayi = document.getElementById('komutaOnaySayi');
+  if (onaySayi) onaySayi.textContent = onaylar.length ? String(onaylar.length) : '';
+  var onayGovde = document.getElementById('komutaOnayGovde');
+  if (onayGovde) {
+    onayGovde.className = onaylar.length ? '' : 'muted';
+    onayGovde.innerHTML = onaylar.length
+      ? onaylar.map(komutaOnayKarti).join('')
+      : 'Onay bekleyen iş yok. Sitenize bir şey yayınlanacağı zaman burada sorulur.';
+  }
+
+  var mg = document.getElementById('komutaMaliyetGovde');
+  if (mg) {
+    if (!m) { mg.className = 'muted'; mg.textContent = 'Harcama bilgisi gelmedi.'; }
+    else {
+      var bugun = komutaPara(m.bugun && m.bugun.mikroUsd);
+      var ay = komutaPara(m.buAy && m.buAy.mikroUsd);
+      /* UYARI: olculemeyen cagri varsa gosterilen toplam "en az" degeridir.
+         Tek sayi gostermek, eksik bir toplami kesin gibi sunmak olurdu. */
+      var onek = m.eksikOlcum ? 'en az ' : '';
+      mg.className = '';
+      mg.innerHTML = '<div>Bugün: <strong>' + esc(onek + (bugun || '0,00 $')) + '</strong>'
+        + ' <span class="muted">(' + esc(String(m.bugun ? m.bugun.cagri : 0)) + ' çağrı)</span></div>'
+        + '<div style="margin-top:4px">Bu ay: <strong>' + esc(onek + (ay || '0,00 $')) + '</strong>'
+        + ' <span class="muted">(' + esc(String(m.buAy ? m.buAy.cagri : 0)) + ' çağrı)</span></div>'
+        + (m.eksikOlcum
+          ? '<div style="margin-top:8px;color:var(--warn)">Bazı çağrıların ücreti hesaplanamadı: '
+            + 'kullanılan model için fiyat listesi girilmemiş. Çağrı sayısı doğru, tutar eksik.</div>'
+          : '');
+    }
+  }
+
+  var ks = document.getElementById('komutaKosumSayi');
+  if (ks) ks.textContent = kosumlar.length ? String(kosumlar.length) : '';
+  var kg = document.getElementById('komutaKosumGovde');
+  if (kg) {
+    kg.className = kosumlar.length ? '' : 'muted';
+    kg.innerHTML = kosumlar.length
+      ? kosumlar.map(function(k){
+        var para = komutaPara(k.maliyetMikroUsd);
+        return '<div style="padding:10px 0;border-top:1px solid var(--line)">'
+          + '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">'
+          + '<span style="font-weight:600">' + esc(k.ajanAdi) + '</span>'
+          + komutaDurumRozeti(k) + '</div>'
+          + '<div class="muted" style="margin-top:4px">' + esc(komutaTarih(k.baslangic))
+          + ' · ' + esc(String(k.cagriSayisi || 0)) + ' çağrı · '
+          + (k.butceOlculemedi ? 'ücret hesaplanamadı' : esc(para || '0,00 $'))
+          + (k.butceAsildi ? ' · <span style="color:var(--warn)">bütçe sınırı aşıldı</span>' : '')
+          + (k.hataKodu ? ' · <span style="color:var(--neg)">' + esc(k.hataKodu) + '</span>' : '')
+          + '</div></div>';
+      }).join('')
+      : 'Henüz çalışma yok. Otomatik işler haftalık kontrolde başlar.';
+  }
+
+  var as = document.getElementById('komutaAjanSayi');
+  if (as) as.textContent = ajanlar.length ? String(ajanlar.length) : '';
+  var ag = document.getElementById('komutaAjanGovde');
+  if (ag) {
+    ag.className = ajanlar.length ? '' : 'muted';
+    ag.innerHTML = ajanlar.length
+      ? ajanlar.map(function(a){
+        return '<div style="padding:10px 0;border-top:1px solid var(--line)">'
+          + '<div style="font-weight:600">' + esc(a.ad) + '</div>'
+          + '<div class="muted" style="margin-top:4px">' + esc(a.amac) + '</div>'
+          + '<div class="muted" style="margin-top:4px">'
+          + (a.onayGerekir ? 'Çalışmadan önce sizin onayınızı ister' : 'Onay istemez, kendi verinizde çalışır')
+          + '</div></div>';
+      }).join('')
+      : 'Tanımlı otomasyon yok.';
+  }
+}
+
+function komutaHata(mesaj){
+  /* UYARI: HATA ile BOS AYRI. "Yok" yazmak, gelmeyen veriyi yokmus gibi
+     okutur; bu depoda olculmus bir hata sinifi. */
+  ['komutaOnayGovde', 'komutaMaliyetGovde', 'komutaKosumGovde', 'komutaAjanGovde'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.className = '';
+    el.innerHTML = '<span style="color:var(--neg)">' + esc(mesaj) + '</span>';
+  });
+}
+
+async function komutaYukle(){
+  try {
+    const ozet = await api('/api/v1/agents/ozet');
+    komutaCiz(ozet);
+  } catch (e) {
+    var kod = e && e.code;
+    if (kod === 'WORKSPACE_REQUIRED') {
+      komutaHata('Bu hesap henüz bir ekibe bağlı değil, otomatik işler görünmüyor.');
+    } else {
+      komutaHata('Bilgiler yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
+    }
+  }
+}
+
+/* Onay/ret tiklamalari.
+   UYARI: DELEGASYON kullaniliyor, kart basina dinleyici DEGIL. Liste her
+     yenilemede yeniden ciziliyor; kart basina baglanan dinleyiciler her
+     cizimde birikip ayni istegi birden fazla gonderirdi. */
+function komutaDinleyicileriTak(){
+  const kap = document.querySelector('[data-screen="komuta"]');
+  if (!kap || kap.__komutaBagli) return;
+  kap.__komutaBagli = true;
+  kap.addEventListener('click', async function(ev){
+    const onaylaBtn = ev.target.closest('[data-komuta-onayla]');
+    const reddetBtn = ev.target.closest('[data-komuta-reddet]');
+    if (!onaylaBtn && !reddetBtn) return;
+    ev.preventDefault();
+    const btn = onaylaBtn || reddetBtn;
+    const id = btn.getAttribute(onaylaBtn ? 'data-komuta-onayla' : 'data-komuta-reddet');
+    if (!id) return;
+
+    /* UYARI: BUTON ANINDA KILITLENIYOR. Onay tek kullanimlik; cift tiklama
+       ikinci istegi gonderir ve kullanici "onay kullanilmis" hatasi gorurdu. */
+    const kardesler = btn.parentElement ? btn.parentElement.querySelectorAll('button') : [btn];
+    kardesler.forEach(function(b){ b.disabled = true; });
+
+    /* UYARI: RET SEBEBI BU EKRANDA SORULMUYOR. Tarayicinin engelleyici
+       giris kutusu hem kotu bir deneyim hem de sayfayi kilitliyor; sunucu
+       sebebi zaten istege bagli tutuyor. Sebep gerektiginde ayri bir yuzeyle
+       eklenecek, yarim bir cozum simdi konmuyor. */
+    try {
+      await api('/api/v1/agents/onaylar/' + encodeURIComponent(id) + (onaylaBtn ? '/onayla' : '/reddet'), {
+        method: 'POST',
+        body: {},
+      });
+      toast(onaylaBtn ? 'Onaylandı.' : 'Reddedildi.');
+      await komutaYukle();
+    } catch (e) {
+      kardesler.forEach(function(b){ b.disabled = false; });
+      toast('İşlem tamamlanamadı. Sayfayı yenileyip tekrar deneyin.');
+    }
+  });
+}

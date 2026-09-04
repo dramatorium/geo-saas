@@ -47,6 +47,7 @@ function renderOverview(){
         <a href="#" data-screen="content">İçerik</a>
         <a href="#" data-screen="studio">Studio</a>
         <a href="#" data-screen="competitors">Rakipler</a>
+        <a href="#" data-screen="komuta">Komuta</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -110,6 +111,7 @@ function renderOverview(){
     <a href="#" data-screen="content">İçerik</a>
     <a href="#" data-screen="studio">Studio</a>
     <a href="#" data-screen="competitors">Rakipler</a>
+    <a href="#" data-screen="komuta">Komuta</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -153,6 +155,9 @@ function renderOverview(){
     <a href="#" data-screen="competitors">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg>
       <span>Rakipler</span></a>
+    <a href="#" data-screen="komuta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="12" r="4"/><path d="M12 18v3M3 12h3M18 12h3"/></svg>
+      <span>Komuta</span></a>
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
@@ -1696,7 +1701,7 @@ function panelOzellikAcik(ad){
       Güvenli taraf bu, çünkü müşteriyi ödediği şeyden mahrum bırakmıyor. */
 const PAKET_GIZLI_EKRANLAR = Object.freeze({
   /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
-  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup'],
+  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   'seo-danismanlik': ['content', 'studio', 'setup'],
 });
@@ -1965,6 +1970,21 @@ function sectorLabelTR(bt){
   return m[k] || k || 'İşletme';
 }
 function wireOverview(){
+  /* ⚠️ KOMUTA EKRANI KILAVUZ ÇAĞRISINDAN ÖNCE ENJEKTE EDİLİYOR, sırası
+     anlamlı: `kilavuzDugmeleriniTak` yalnız O AN DOM'da olan ekranlara düğme
+     takıyor. Sonra enjekte edilseydi kendi takma çağrısı gerekirdi ve
+     `test/panel-ekran-kilavuzlari.test.js` çağrı sayısını kolluyor (fazladan
+     çağrı, "her ekran kendi takmasını yapsın" dağınıklığının başlangıcı olurdu).
+     ⚠️ Rol kapısı YOK: ekran her hesaba açık ve yalnız kendi hesabının işlerini
+        gösteriyor (sunucu kapsamı `req.user.workspaceId`). Paket kapısı ayrı
+        (`PAKET_GIZLI_EKRANLAR`). */
+  {
+    const _kscr = view().querySelector('#screens');
+    if (_kscr && !_kscr.querySelector('[data-screen="komuta"]')) {
+      _kscr.insertAdjacentHTML('beforeend', komutaScreenHtml());
+      komutaDinleyicileriTak();
+    }
+  }
   /* Ekran kilavuzu dugmeleri (bilgi isareti): kaydi olan her ekranin
      basligina 03-kilavuz.js takar. Idempotent, o yuzden her wire'da
      cagirmak guvenli. */

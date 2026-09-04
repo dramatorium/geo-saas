@@ -29,6 +29,33 @@
    UYARI 5: bu yoruma TERS TIRNAK koyma (şablon dizgisi erken kapanır). */
 
 var KILAVUZLAR = {
+  komuta: {
+    baslik: 'Komuta Merkezi kılavuzu',
+    ozet: 'Otomatik işlerin tek ekranı: senden onay bekleyenler, son çalışmalar ve ne kadar harcandığı.',
+    bolumler: [
+      { t: 'Onay bekleyenler', m: [
+        'Bir iş sitenize bir şey <b>yazacaksa</b> önce buradan sizin onayınızı ister. Onay vermeden hiçbir şey yayınlanmaz.',
+        '<b>Onayla.</b> İşin bir kez çalışmasına izin verir. Aynı onay ikinci kez kullanılamaz; bir sonraki sefer tekrar sorulur.',
+        '<b>Reddet.</b> İş yapılmaz ve kaydı kalır.',
+        '<b>Geçerlilik bitişi.</b> Onaylar süresizdir sanılmasın diye tarihlidir. O tarih geçerse iş çalışmaz, yeniden sorulur; çünkü aradan geçen sürede sitenizin durumu değişmiş olabilir.',
+      ] },
+      { t: 'Harcama', m: [
+        'Yapay zekâ çağrılarının size maliyeti. Bugün ve bu ay ayrı gösterilir.',
+        '<b>"En az" yazıyorsa</b> bazı çağrıların ücreti hesaplanamamıştır: kullanılan model için fiyat listesi girilmemiş demektir. Çağrı sayısı yine de doğrudur.',
+        'Ücreti hesaplanamayan çağrı sıfır sayılmaz. Sıfır yazmak "bedavaya çalıştı" demek olurdu.',
+      ] },
+      { t: 'Son çalışmalar', m: [
+        '<b>Tamamlandı.</b> İş baştan sona bitti.',
+        '<b>Eksik tamamlandı.</b> İş bitti ama sınırlardan biri aşıldı ya da sonuç eksik. Yeşil saymıyoruz.',
+        '<b>Başarısız.</b> İş çalışamadı; yanında sebebi yazar.',
+        'Bir işin tamamlanmış olması "işe yaradı" demek değildir. Sonucun ölçümü ayrı yapılır ve ayrı gösterilir.',
+      ] },
+      { t: 'Otomasyonlar', m: [
+        'Hesabınızda tanımlı otomatik işlerin listesi ve her birinin sizden onay isteyip istemediği.',
+        'Kendi verinizde çalışan işler onay istemez; sitenize yazan işler her seferinde ister.',
+      ] },
+    ],
+  },
   overview: {
     baslik: 'Genel Bakış kılavuzu',
     ozet: 'Bu ekran sitenin yapay zekâdaki durumunun özeti: son ölçümler, skor ve sırada ne olduğu tek yerde.',

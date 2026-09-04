@@ -109,10 +109,18 @@ function navSonucu(arg) {
 
 /* ─────────────── ön koşul ─────────────── */
 
-test('ON KOSUL: navbar gercekten yedi ekran tasiyor', () => {
+test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
+  /* ⚠️ SAYI ELLE PINLI, BILEREK. Bu bir ön koşul: aşağıdaki FREE/SEO kilit
+     testleri "navbarda ne varsa doğru olan gizleniyor mu" diye ölçüyor ve
+     navbar sessizce büyürse o testler yeni sekmeyi HİÇ görmeden yeşil kalır.
+     Sekme eklendiğinde bu sayıyı artırmak ve yeni sekmeyi paket kapısına
+     yazmak AYNI turda yapılmak zorunda; kırmızı vermesi tam da bunu
+     hatırlatıyor.
+     09-04: `komuta` eklendi (Komuta Merkezi), 7 -> 8. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 7, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 8, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
+  assert.ok(nav.includes('komuta'), 'komuta navbarda yok');
 });
 
 test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {
