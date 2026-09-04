@@ -625,6 +625,27 @@ const TABLES = {
      sorguları `{ not: null }` ile süzüyor ve bu sahte istemcide `not` ham
      karşılaştırma yapıyor (`undefined !== null` = TRUE). Varsayılansız her
      satır "maliyeti hesaplanmış" görünürdü. */
+  strategyDocument: {
+    unique: ['id'],
+    defaults: {
+      govde: null, kaynakUrl: null, kaynakAlindi: null, guven: 'BILINMIYOR',
+      dogrulama: 'DOGRULANMADI', kilitli: false, surum: 1,
+      onaylayanId: null, onaylandiAn: null,
+    },
+  },
+  /* ⚠️ `@@unique([kaynakId, hedefId, tur])` şemada var: aynı iki kayıt
+     arasında aynı türde İKİ bağ olamaz. Sahtede kayıtlı olmasaydı o kısıt
+     hiç sınanamazdı (bkz. test/sahte-prisma-sapmasi.test.js dersi). */
+  strategyLink: {
+    unique: ['id'],
+    composite: [['kaynakId', 'hedefId', 'tur']],
+    defaults: { durum: 'ONERILEN', kaynakKosumId: null, onaylayanId: null, onaylandiAn: null },
+  },
+  strategyRevision: {
+    unique: ['id'],
+    composite: [['belgeId', 'surum']],
+    defaults: { govde: null, degistirenId: null },
+  },
   ajanOnayi: {
     unique: ['id'],
     defaults: {

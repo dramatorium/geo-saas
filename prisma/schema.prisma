@@ -239,6 +239,10 @@ model Tenant {
   @@unique([workspaceId, url])
   @@index([isActive])
   @@index([workspaceId])
+  /// Strateji hafızası (Faz 1): markanın kararları.
+  strategyDocuments StrategyDocument[]
+  strategyLinks     StrategyLink[]
+  strategyRevisions StrategyRevision[]
 }
 
 /// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
@@ -2028,4 +2032,149 @@ enum OnayDurumu {
   ONAYLANDI
   REDDEDILDI
   SURESI_DOLDU
+}
+
+
+/// ——— STRATEJİ HAFIZASI (Faz 1, 2026-09-04) ———
+/// Markanın stratejisi: ICP, konumlandırma, içerik sütunu, kanal, plan.
+///
+/// ⚠️⚠️ `BrandProfile` İLE FARKI: orası markanın DOĞRULANMIŞ GERÇEKLERİ
+///    (telefon, adres, hizmetler, sertifikalar) ve üretimde kapalı-dünya
+///    kaynağı. Burası markanın KARARLARI (kime satıyoruz, ne diyoruz, hangi
+///    kanaldan). Gerçek yanlışsa yalan olur; karar yanlışsa yalnız kötü karar.
+///    İkisini tek modele koymak, doğrulama kapısını (validator.js) karar
+///    metnine de uygulamak demekti ve o kapı gerçekler için yazıldı.
+///
+/// ⚠️⚠️ KÖKEN ALANLARI BU MODELİN VAROLUŞ SEBEBİ (Faz 0 boşluğu). `BrandProfile`
+///    hiçbir alanının NEREDEN geldiğini bilmiyordu: şemada `sourceUrl`,
+///    `capturedAt`, `confidence`, `verificationState` için sıfır eşleşme vardı.
+///    Kaynaksız bir strateji, AI'nin uydurduğu ile kullanıcının söylediğini
+///    ayırt edemez.
+///
+/// ⚠️⚠️ `BILINMIYOR` GERÇEK BİR DEĞER, eksik veri değil. Görev tanımı: "Bilinmeyen
+///    bir bilgiyi AI'ya uydurtma. Kullanıcıdan iste veya bilinmiyor olarak
+///    işaretle." Boş bırakmakla "bilinmiyor" demek AYNI ŞEY DEĞİL: birincisi
+///    "henüz bakmadık", ikincisi "baktık, bulamadık".
+model StrategyDocument {
+  id       String        @id @default(cuid())
+  tenantId String
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tur      StratejiTuru
+  baslik   String
+  govde    String?       @db.Text
+
+  /// Nereden geldi. `null` = kullanıcı elle girdi ya da kaynak bilinmiyor.
+  kaynakUrl    String?
+  /// Kaynağın okunduğu an. Strateji bayatlar; tarihi olmayan bilgi
+  /// "hâlâ geçerli mi" sorusunu cevaplayamaz.
+  kaynakAlindi DateTime?
+  guven        StratejiGuven     @default(BILINMIYOR)
+  dogrulama    StratejiDogrulama @default(DOGRULANMADI)
+
+  /// ⚠️ `BrandProfile.lockedFields` ile AYNI kavram: kilitli düğümü LLM
+  ///    yeniden YAZAMAZ. Kullanıcının kararı, modelin önerisini yener.
+  kilitli Boolean @default(false)
+
+  /// Elle artan sürüm. Gövde değişince artıyor; geçmiş `StrategyRevision`da.
+  surum         Int     @default(1)
+  onaylayanId   String?
+  onaylandiAn   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cikanBaglar  StrategyLink[] @relation("StratejiKaynak")
+  girenBaglar  StrategyLink[] @relation("StratejiHedef")
+  surumler     StrategyRevision[]
+
+  @@index([tenantId, tur])
+  @@index([tenantId, updatedAt])
+}
+
+/// İki strateji düğümü arasındaki atıf: grafiğin kenarı.
+///
+/// ⚠️⚠️ LLM KENDİ BAŞINA KENAR KURAMAZ. Modelin önerisi `ONERILEN` olarak
+///    duruyor ve ancak insan `ONAYLI` yapıyor. Aksi hâlde model kendi
+///    uydurduğu ilişkiyi bir sonraki turda "kayıtlı gerçek" diye okurdu.
+model StrategyLink {
+  id       String @id @default(cuid())
+  /// ⚠️ `tenantId` HIZLI SORGU İÇİN KOPYA (`where: { tenantId, durum }`);
+  ///    asıl sahiplik `kaynakId` -> StrategyDocument -> Tenant zinciri.
+  ///    İlişki yine de kuruldu: kopya alanın var olmayan bir kiracıyı
+  ///    göstermesi engellensin (nöbetçi: test/sema-butunlugu.test.js).
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  kaynakId String
+  kaynak   StrategyDocument @relation("StratejiKaynak", fields: [kaynakId], references: [id], onDelete: Cascade)
+  hedefId  String
+  hedef    StrategyDocument @relation("StratejiHedef", fields: [hedefId], references: [id], onDelete: Cascade)
+
+  /// 'destekler' | 'kapsar' | 'hedefler' | 'karsi'
+  tur   String
+  durum StratejiBagDurumu @default(ONERILEN)
+
+  /// Öneriyi hangi model/koşum yaptı (künye zinciri).
+  kaynakKosumId String?
+  onaylayanId   String?
+  onaylandiAn   DateTime?
+  createdAt     DateTime @default(now())
+
+  @@unique([kaynakId, hedefId, tur])
+  @@index([tenantId, durum])
+}
+
+/// Strateji belgesinin geçmiş sürümü. "Kim ne zaman neyi değiştirdi".
+model StrategyRevision {
+  id         String           @id @default(cuid())
+  /// ⚠️ Aynı gerekçe: kopya kapsam alanı, asıl sahiplik `belgeId` üzerinden.
+  tenantId   String
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  belgeId    String
+  belge      StrategyDocument @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  surum      Int
+  baslik     String
+  govde      String?          @db.Text
+  degistirenId String?
+  createdAt  DateTime         @default(now())
+
+  @@unique([belgeId, surum])
+  @@index([tenantId, createdAt])
+}
+
+enum StratejiTuru {
+  SIRKET
+  ICP
+  KONUMLANDIRMA
+  RAKIP
+  MARKA_SESI
+  ICERIK_SUTUNU
+  KANAL
+  PLAN
+  YOLCULUK
+}
+
+/// ⚠️ `BILINMIYOR` varsayılan: bir bilgi kanıtlanana kadar güvenilir sayılmaz.
+enum StratejiGuven {
+  YUKSEK
+  ORTA
+  DUSUK
+  BILINMIYOR
+}
+
+/// ⚠️ `BILINMIYOR` ile `DOGRULANMADI` AYRI: birincisi "baktık, bulamadık",
+///    ikincisi "henüz bakmadık". İkisini birleştirmek eksik veriyi olumsuz
+///    bulguya çevirirdi.
+enum StratejiDogrulama {
+  KULLANICI_GIRDI
+  KAYNAKLI
+  CIKARIM
+  DOGRULANMADI
+  BILINMIYOR
+}
+
+enum StratejiBagDurumu {
+  ONERILEN
+  ONAYLI
+  REDDEDILEN
 }
