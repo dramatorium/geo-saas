@@ -1438,10 +1438,69 @@ function actionItemHtml(a){
   const impW = (p) => p==='high'?'yüksek':p==='medium'?'orta':'düşük';
   const effW = (e) => e==='high'?'yüksek':e==='low'?'düşük':'orta';
   const chk = aksiyonKutucugu(a, 'chk');
+  /* PUAN ROZETI (09-05). Sunucu aksiyonu alti boyutta olcuyor
+     (services/insights/firsatPuani.js) ve olculemeyen boyutu ORTA DEGER
+     YAPMIYOR.
+     UYARI: "6 boyuttan 4'u olculdu" bilgisi GOSTERILIYOR. Yalniz puani
+       gostermek, eksik olculmus bir sayiyi kesin gibi sunmak olurdu.
+     UYARI: Puani olmayan aksiyonda rozet HIC cizilmiyor; "0 puan" yazmak
+       "kotu firsat" diye okunurdu, oysa dogrusu "puanlayamadik". */
+  var puanRozeti = '';
+  if (a.puan && typeof a.puan.skor === 'number') {
+    var eksik = (a.puan.eksikBoyutlar || []).length;
+    var not = eksik
+      ? ' (6 ölçütten ' + (6 - eksik) + '\u2019si ölçüldü)'
+      : '';
+    puanRozeti = '<span class="tag imp" title="Etki, güven, efor, maliyet, tazelik ve riskten hesaplanır'
+      + esc(not) + '">Öncelik puanı: ' + esc(String(a.puan.skor)) + not + '</span>';
+  }
   const tags = a.done
     ? '<span class="tag eff">Tamamlandı</span>'
-    : '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
-  return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div></div>';
+    : puanRozeti + '<span class="tag imp">Etki: '+impW(a.priority)+'</span><span class="tag eff">Efor: '+effW(a.effort)+'</span>';
+
+  /* BASLAT DUGMESI (09-05). Bazi isler otomatik yapilabiliyor
+     (services/insights/firsatKopru.js). Panel HANGISININ otomatik oldugunu
+     BILMIYOR; sunucu soyluyor.
+     UYARI: DUGMEYI HERKESE CIZMIYORUZ. Otomatik karsiligi olmayan bir ise
+       "Başlat" dugmesi koymak, basip "bu is elle yapilir" cevabi alan
+       kullanicida bozuk bir ozellik izlenimi birakirdi. Sunucu
+       `otomatik: true` dedigi aksiyonlarda cikiyor. */
+  /* UYARI: `code` GONDERILIYOR, `actionKey` DEGIL. Ikisi ayni sey degil:
+     `actionKey`, kodun sha256 ozeti (createActionKey). Uc esleme haritasini
+     KODLA aritiyor; ozet gonderilirse hicbir zaman eslesmez ve uc SESSIZCE
+     "bu is elle yapilir" der. Yani hata gorunmez olurdu: dugme calisir gibi
+     gorunur, her seferinde ayni yanlis cevabi verirdi. */
+  var baslatDugmesi = (!a.done && a.otomatik && a.code)
+    ? '<button type="button" class="btn btn-ghost-d" data-firsat-baslat="' + esc(String(a.code))
+      + '" style="margin-left:auto;flex:none">Başlat</button>'
+    : '';
+
+  return '<div class="act'+(a.done?' done':'')+'">'+chk+'<div class="ab"><div class="atitle">'+esc(a.title||'')+'</div><div class="atags">'+tags+'</div></div>'+baslatDugmesi+'</div>';
+}
+
+/* Baslat dugmelerini uca bagla.
+   UYARI: DELEGASYON DEGIL dogrudan baglama kullaniliyor, cunku aksiyon
+     satirlari `aksiyonKutucuklariniBagla` ile ayni turda yeniden ciziliyor ve
+     o fonksiyon da dogrudan bagliyor; iki farkli desen ayni listede
+     kafa karistirici olurdu. Yeniden cizim `onclick` uzerine yazdigi icin
+     dinleyici birikmiyor. */
+function firsatBaslatDugmeleriniBagla(root, tid){
+  root.querySelectorAll('[data-firsat-baslat]').forEach(function(btn){
+    btn.onclick = async function(){
+      const kod = btn.getAttribute('data-firsat-baslat');
+      if (!tid){ toast('Önce bir site seçin.', 'info'); return; }
+      btn.disabled = true;
+      try {
+        const r = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/firsat/'+encodeURIComponent(kod)+'/baslat',
+          { method:'POST', body:{} });
+        /* UYARI: UC ELLE YAPILAN ISE DE 200 DONUYOR; "hata" gibi gostermiyoruz. */
+        if (r && r.elle) { toast('Bu iş sizde: otomatik yapılabilen bir karşılığı yok.', 'info'); }
+        else if (r && r.onayId) { toast('Onayınız için Komuta Merkezi\u2019ne eklendi.', 'ok'); }
+        else { toast('İş sıraya alındı. Bitince Komuta Merkezi\u2019nde görünür.', 'ok'); }
+      } catch(err){ toast(err.message, 'error'); }
+      btn.disabled = false;
+    };
+  });
 }
 const COV_CHK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>';
 function covRow(covered, main, extra){
@@ -1824,6 +1883,7 @@ function bindActions(root, ins, tid){
      önce bağlansa yeni düğmeler bağsız kalırdı. Genel Bakış ve Görünürlük
      ekranlarındaki kutucuklar da bu tarama içinde (kök `root`). */
   aksiyonKutucuklariniBagla(root, tid);
+  firsatBaslatDugmeleriniBagla(root, tid);
 }
 
 // Rakipler ekranı ← ins.competitors + clientScore/clientGap + coaching.failingQueries. Sahte yok.

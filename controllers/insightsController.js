@@ -14,7 +14,7 @@ import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { firsatPuanla, firsatlariSirala } from '../services/insights/firsatPuani.js';
-import { firsatiBaslat } from '../services/insights/firsatKopru.js';
+import { firsatiBaslat, otomatiklestirilebilir } from '../services/insights/firsatKopru.js';
 import { dinamikAksiyonlar, olgulariTopla, olguOzeti } from '../services/insights/actionWriter.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
@@ -799,6 +799,12 @@ export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar 
   const olcumAni = metrics?.[0]?.scannedAt || null;
   const toplamBasarisizSorgu = asArray(coaching?.failingQueries).length;
   for (const action of actions) {
+    /* ⚠️⚠️ `otomatik` BAYRAĞINI SUNUCU SÖYLÜYOR, panel TAHMİN ETMİYOR. Hangi
+       aksiyonun otomatik karşılığı olduğu `services/insights/firsatKopru.js`
+       eşleme haritasında ve panelin o haritayı bilmesi gerekmiyor; bilseydi
+       harita değiştiğinde panel bayatlar ve olmayan bir işe "Başlat" düğmesi
+       çizerdi. */
+    action.otomatik = otomatiklestirilebilir(action.code);
     action.puan = firsatPuanla({
       aksiyon: action,
       toplamBasarisizSorgu,

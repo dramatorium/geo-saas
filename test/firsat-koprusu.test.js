@@ -204,3 +204,49 @@ test('⚠️⚠️ ELLE yapılan iş 200 dönüyor, HATA değil', () => {
   assert.match(govde, /status\(200\)/);
   assert.ok(!/status\(4\d\d\)/.test(govde), 'elle yapılan işe hata durumu dönülüyor');
 });
+
+/* ───────────────── panel <-> uç sözleşmesi ───────────────── */
+
+test('⚠️⚠️ PANEL `code` GÖNDERİYOR, `actionKey` DEĞİL (sessiz kırılma)', () => {
+  /* ⚠️ BU BİR GERİLEME TESTİ ve kusur commit ÖNCESİ yakalandı. `actionKey`,
+     kodun sha256 özeti (`createActionKey`), kodun kendisi DEĞİL. Uç eşleme
+     haritasını KODLA arıyor; özet gönderilseydi hiçbir zaman eşleşmez ve uç
+     SESSİZCE "bu iş elle yapılır" derdi. Görünmez bir hata olurdu: düğme
+     çalışıyor gibi görünür, her seferinde aynı yanlış cevabı verirdi. */
+  const panel = readFileSync(path.join(KOK, 'panel/06-veri.js'), 'utf8');
+  const bas = panel.indexOf('var baslatDugmesi');
+  assert.ok(bas > 0, 'başlat düğmesi panelde yok');
+  const govde = panel.slice(bas, bas + 420);
+  assert.match(govde, /a\.code/, 'panel kodu göndermiyor');
+  assert.ok(!/data-firsat-baslat="' \+ esc\(String\(a\.actionKey/.test(govde),
+    'panel özet gönderiyor: uç hiçbir zaman eşleşmez');
+});
+
+test('⚠️⚠️ `otomatik` bayrağını SUNUCU söylüyor, panel TAHMİN ETMİYOR', () => {
+  /* Panel eşleme haritasını bilseydi, harita değiştiğinde bayatlar ve olmayan
+     bir işe "Başlat" düğmesi çizerdi. */
+  const ctrl = readFileSync(path.join(KOK, 'controllers/insightsController.js'), 'utf8');
+  assert.match(ctrl, /action\.otomatik = otomatiklestirilebilir\(action\.code\)/,
+    'sunucu otomatik bayrağını yazmıyor');
+  const panel = readFileSync(path.join(KOK, 'panel/06-veri.js'), 'utf8');
+  const kod = panel.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/sss_genislet|AJAN_ESLEMESI/.test(kod),
+    'panel eşleme haritasını kendi taşıyor: bayatlar');
+});
+
+test('⚠️ otomatik karşılığı OLMAYAN işe düğme çizilmiyor', () => {
+  const panel = readFileSync(path.join(KOK, 'panel/06-veri.js'), 'utf8');
+  const bas = panel.indexOf('var baslatDugmesi');
+  const govde = panel.slice(bas, bas + 420);
+  assert.match(govde, /a\.otomatik/,
+    'düğme herkese çiziliyor: basıp "elle yapılır" alan kullanıcı bozuk özellik sanır');
+});
+
+test('⚠️ puanı OLMAYAN aksiyonda rozet çizilmiyor ("0 puan" kötü fırsat diye okunur)', () => {
+  const panel = readFileSync(path.join(KOK, 'panel/06-veri.js'), 'utf8');
+  const bas = panel.indexOf('var puanRozeti');
+  assert.ok(bas > 0, 'puan rozeti yok');
+  const govde = panel.slice(bas, bas + 600);
+  assert.match(govde, /typeof a\.puan\.skor === 'number'/, 'puan yokluğu kontrol edilmiyor');
+  assert.match(govde, /ölçüldü/, 'kaç ölçütün ölçüldüğü söylenmiyor');
+});
