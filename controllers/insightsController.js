@@ -13,6 +13,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
+import { firsatPuanla, firsatlariSirala } from '../services/insights/firsatPuani.js';
 import { dinamikAksiyonlar, olgulariTopla, olguOzeti } from '../services/insights/actionWriter.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
@@ -783,13 +784,48 @@ export function attachActionProgress(coaching, records, metrics, eskiAnahtarlar 
     };
   }).filter(Boolean);
 
+  /* ⚠️⚠️ FIRSAT PUANI (09-04). Aksiyonlar artık altı boyutta ölçülüyor
+     (`services/insights/firsatPuani.js`): etki · güven · efor · maliyet ·
+     tazelik · risk. Ölçülemeyen boyut ORTA DEĞER ALMIYOR, `null` kalıyor ve
+     `eksikBoyutlar` panele gidiyor; panel "6 boyuttan 4'ü ölçüldü" diyebilsin.
+     ⚠️ Puan LLM'den DEĞİL: metin `actionWriter.js`te, SIRA burada ve
+        sayılardan çıkıyor. Sıralamayı modele bırakmak, sıralamanın
+        gerekçesini de modelin uydurmasına bırakmak olurdu.
+     ⚠️ MALİYET BUGÜN `null`: bu aksiyonların hepsi ELLE yapılıyor, otomatik
+        bir iş tetiklemiyorlar. Sıfır yazmak "bedava" demek olurdu; boyut
+        geçerli olmadığı için hesaba KATILMIYOR. */
+  const olcumGuveni = metrics?.[0]?.selfMentions?.confidence || null;
+  const olcumAni = metrics?.[0]?.scannedAt || null;
+  const toplamBasarisizSorgu = asArray(coaching?.failingQueries).length;
+  for (const action of actions) {
+    action.puan = firsatPuanla({
+      aksiyon: action,
+      toplamBasarisizSorgu,
+      olcumGuveni,
+      olcumAni,
+      maliyetMikroUsd: null,
+      disIslem: false,
+      onayGerekir: false,
+    });
+  }
+
   /* ⚠️⚠️ SIRALAMA SUNUCUDA (08-17). Sırayı artık model belirliyor ve model
      neyin YAPILDIĞINI bilmiyor, yani tamamlanmış bir işi başa koyabilir.
      Genel Bakış kartı panelde ayrıca sıralıyordu ama Görev Listesi
      (`#visTasks`) sıralamıyor: orada bitmiş iş listenin başında görünürdü.
-     Tek yerden garanti: yapılmayanlar önce, sonra öncelik. */
+     Tek yerden garanti: yapılmayanlar önce, sonra PUAN, sonra öncelik.
+     ⚠️ "YAPILMAYANLAR ÖNCE" KURALI PUANDAN ÜSTTE ve öyle kalmalı: bitmiş bir
+        işi yüksek puanı yüzünden başa koymak, kullanıcıya yaptığı işi tekrar
+        önermek olurdu. */
   const oncelikSirasi = { high: 0, medium: 1, low: 2 };
+  const yapilmamislar = firsatlariSirala(actions.filter((a) => !a.done));
+  const yapilanlar = firsatlariSirala(actions.filter((a) => a.done));
+  actions.length = 0;
+  actions.push(...yapilmamislar, ...yapilanlar);
+  /* Puanı olmayanlar arasında eski kural (öncelik) hâlâ geçerli: `firsatlariSirala`
+     puansızları sona koyuyor ama kendi aralarında sıralamıyor. */
   actions.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)
+    || (Number.isFinite(b?.puan?.skor) ? b.puan.skor : -1) - (Number.isFinite(a?.puan?.skor) ? a.puan.skor : -1)
     || (oncelikSirasi[a.priority] ?? 1) - (oncelikSirasi[b.priority] ?? 1));
 
   const completedActions = records
