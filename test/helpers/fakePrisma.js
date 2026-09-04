@@ -625,6 +625,15 @@ const TABLES = {
      sorguları `{ not: null }` ile süzüyor ve bu sahte istemcide `not` ham
      karşılaştırma yapıyor (`undefined !== null` = TRUE). Varsayılansız her
      satır "maliyeti hesaplanmış" görünürdü. */
+  ajanOnayi: {
+    unique: ['id'],
+    defaults: {
+      durum: 'BEKLIYOR', tenantId: null, workspaceId: null, gerekce: null,
+      onerilenDegisiklik: null, riskNotu: null, tahminiMaliyetMikroUsd: null,
+      planlananAn: null, karariVerenId: null, kararAni: null, redGerekcesi: null,
+      kullanildiAn: null, kosumId: null,
+    },
+  },
   agentRun: {
     unique: ['id'],
     defaults: {

@@ -26,6 +26,7 @@ import prisma from '../db/prisma.js';
 import logger from '../logger.js';
 import { izlemIle, izlemKimligiUret } from '../observability/izlem.js';
 import { manifestAl } from './manifest.js';
+import { onayiTuket, planlananAnGeldi, RET_SEBEPLERI } from './onay.js';
 
 /** Koşum durumları: `AnalysisState` ile AYNI sözlük (ikinci sözlük kurulmadı). */
 export const DURUMLAR = Object.freeze({
@@ -76,6 +77,21 @@ export function zamanAsimiyla(sozVer, ms) {
 }
 
 /**
+ * Onay kapısı: planlanan an geldi mi + onay tüketilebiliyor mu.
+ *
+ * ⚠️ SIRA ANLAMLI. Planlanan an ÖNCE sorulur, çünkü onayı tüketmek onu YAKAR
+ *    (tek kullanımlık); zamanı gelmemiş bir işin onayını tüketmek, o işin bir
+ *    daha hiç koşamaması demek olurdu.
+ */
+async function onayKapisi({ manifest, onayId, tenantId, kosumId, db }) {
+  if (!onayId) return { tamam: false, sebep: RET_SEBEPLERI.YOK };
+  const kayit = await db.ajanOnayi.findUnique({ where: { id: onayId } });
+  if (!kayit) return { tamam: false, sebep: RET_SEBEPLERI.YOK };
+  if (!planlananAnGeldi(kayit)) return { tamam: false, sebep: RET_SEBEPLERI.ERKEN };
+  return onayiTuket({ onayId, ajanAdi: manifest.ad, tenantId, kosumId, db });
+}
+
+/**
  * Ajanı manifest sözleşmesi altında çalıştırır.
  *
  * ⚠️ İŞİN KENDİSİ DIŞARIDAN GELİYOR (`calistir`). Koşum modülü ne yapıldığını
@@ -88,6 +104,7 @@ export function zamanAsimiyla(sozVer, ms) {
  * @param {string|null} [o.tenantId]
  * @param {string|null} [o.workspaceId]
  * @param {object} [o.girdi] Kayda yazılacak girdi özeti (sır İÇERMEMELİ).
+ * @param {string|null} [o.onayId] `onayGerekir: true` manifestler için ZORUNLU.
  * @param {(baglam:{izlemId:string, manifest:object}) => Promise<any>} o.calistir
  * @returns {Promise<{kosumId:string, durum:string, sonuc:any, harcama:object}>}
  */
@@ -95,6 +112,7 @@ export async function ajaniKosur(ad, {
   tenantId = null,
   workspaceId = null,
   girdi = null,
+  onayId = null,
   calistir,
   db = prisma,
 } = {}) {
@@ -121,6 +139,38 @@ export async function ajaniKosur(ad, {
   let sonuc = null;
   let hataKodu = null;
   let hataMesaji = null;
+
+  /* ⚠️⚠️ ONAY KAPISI KOŞUMUN İÇİNDE (bkz. services/agents/onay.js dosya başı).
+     Çağırana bırakmak, yeni bir çağıranın kapıyı atlaması demekti ve bu depoda
+     tekrar eden bir hata sınıfı.
+     ⚠️ REDDEDİLEN DENEME DE KAYDEDİLİYOR (satır zaten açıldı, FAILED yazılıyor):
+        "bir ajan onaysız koşmayı denedi" tam da denetim izinin göstermesi
+        gereken şey; sessizce dönmek onu görünmez yapardı. */
+  if (manifest.onayGerekir) {
+    const karar = await onayKapisi({ manifest, onayId, tenantId, kosumId: kosum.id, db });
+    if (!karar.tamam) {
+      await db.agentRun.update({
+        where: { id: kosum.id },
+        data: {
+          durum: DURUMLAR.FAILED,
+          bitis: new Date(),
+          hataKodu: 'AGENT_APPROVAL_REQUIRED',
+          hataMesaji: `Onay geçersiz: ${karar.sebep}`,
+        },
+      });
+      logger.warn('[ajan] onaysız koşum denemesi engellendi', {
+        ajan: manifest.ad, kosumId: kosum.id, sebep: karar.sebep,
+      });
+      return {
+        kosumId: kosum.id,
+        izlemId,
+        durum: DURUMLAR.FAILED,
+        sonuc: null,
+        harcama: { mikroUsd: 0, cagri: 0, olculemeyen: 0 },
+        onaySebebi: karar.sebep,
+      };
+    }
+  }
 
   try {
     sonuc = await izlemIle(

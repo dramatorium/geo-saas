@@ -1958,3 +1958,74 @@ model AgentRun {
   @@index([izlemId])
   @@index([durum, createdAt])
 }
+
+
+/// ——— AJAN ONAYI (Faz 1, 2026-09-04) ———
+/// Dış dünyayı etkileyen bir ajan koşumunun İNSAN YETKİSİ.
+///
+/// ⚠️⚠️ NEDEN `ActionProgress` DEĞİL. `ActionProgress` insana verilen ÖNERİNİN
+///    takibi ("koçluk bunu öneriyor, müşteri yaptı mı"): anahtar bazlı upsert
+///    ediliyor ve iki taramadan sonra listeden DÜŞÜYOR. Onay ise sistemin
+///    YÜRÜTECEĞİ bir işin yetkisi; düşemez, tek kullanımlıktır ve kararı
+///    kimin verdiği kalıcı kayıttır. İkisini tek modele sıkıştırmak, düşen bir
+///    satırın yetkiyi de düşürmesi demek olurdu.
+///
+/// ⚠️⚠️ TEK KULLANIMLIK (`kullanildiAn`). Aksi hâlde bir onay SINIRSIZ koşum
+///    yetkilendirirdi: "bir kez yayınla" dedin, ajan her hafta yayınlardı.
+///    Kapı `kullanildiAn IS NULL` şartını da arıyor.
+///
+/// ⚠️⚠️ SÜRESİ DOLAR (`sonKullanma`). Süresiz onay ayakta duran bir izindir;
+///    haftalar sonra bağlamı değişmiş bir işi yetkilendirir. Onay verildiği
+///    andaki duruma aittir.
+///
+/// ⚠️ Görev tanımındaki PROPOSED/REJECTED durumları burada; SCHEDULED
+///    `planlananAn` alanı; RUNNING zaten `AgentRun.durum`da. Aynı kavram için
+///    ikinci bir enum açılmadı.
+model AjanOnayi {
+  id          String  @id @default(cuid())
+  ajanAdi     String
+  ajanSurumu  Int
+  tenantId    String?
+  workspaceId String?
+
+  durum OnayDurumu @default(BEKLIYOR)
+
+  /// Kullanıcıya gösterilen özet: ne yapılacak.
+  ozet     String
+  /// Neden önemli.
+  gerekce  String? @db.Text
+  /// Önerilen değişiklik / önce-sonra farkı. ⚠️ Sır ya da ham jeton KONMAZ.
+  onerilenDegisiklik Json?
+  riskNotu String? @db.Text
+  /// ⚠️ TAHMİN, ölçüm DEĞİL. Gerçek harcama koşum bitince `AgentRun`da.
+  tahminiMaliyetMikroUsd Int?
+
+  /// SCHEDULED karşılığı: onaylandıktan sonra bu andan ÖNCE koşturulamaz.
+  planlananAn DateTime?
+
+  karariVerenId String?
+  kararAni      DateTime?
+  redGerekcesi  String? @db.Text
+
+  /// Onayın tüketildiği an. Doluysa kapı bir daha geçirmez.
+  kullanildiAn DateTime?
+  /// Onayı tüketen koşum.
+  kosumId      String?
+
+  sonKullanma DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, durum, createdAt])
+  @@index([workspaceId, durum, createdAt])
+  @@index([ajanAdi, durum])
+  @@index([durum, sonKullanma])
+}
+
+/// Onay yaşam döngüsü. BEKLIYOR = görev tanımındaki PROPOSED.
+enum OnayDurumu {
+  BEKLIYOR
+  ONAYLANDI
+  REDDEDILDI
+  SURESI_DOLDU
+}

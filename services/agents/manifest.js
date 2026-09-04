@@ -72,6 +72,31 @@ export const AJANLAR = Object.freeze({
     disIslem: false,
     promptlar: Object.freeze(['sss-uretimi']),
   }),
+
+  /* ⚠️⚠️ BU AJANIN ÜRETİMDE ÇAĞIRANI HENÜZ YOK ve bu bilerek. Manifest, onay
+     kapısının GERÇEK bir dış-işlem ajanıyla sınanabilmesi için tanımlı;
+     çağıran, otomatik yayının hangi kanalda kabul edilebilir olduğuna dair
+     ürün kararı verildikten sonra bağlanacak (bugün `autoPublishApprovedDrafts`
+     nöbette onaylı taslakları KENDİLİĞİNDEN yayınlıyor ve bu davranışı
+     kullanıcı kararı olmadan değiştirmiyoruz).
+     ⚠️ "Kullanılmıyor diye silme": kapının dış-işlem yolunu sınayan testler
+        buna dayanıyor ve `sss-tazeleme` onay gerektirmediği için o yolu
+        sınayamıyor. */
+  'icerik-yayini': Object.freeze({
+    ad: 'icerik-yayini',
+    surum: 1,
+    amac: 'Onaylanmış içerik taslağını müşterinin sitesine yayınlar.',
+    izinliAraclar: Object.freeze(['tenant.oku', 'kuyruk.ekle']),
+    enFazlaCagri: 1,
+    enFazlaMaliyetMikroUsd: 1000,
+    zamanAsimiMs: 180_000,
+    /* Müşterinin SİTESİNE yazıyor: görev tanımının değişmez maddesi gereği
+       insan yetkisi zorunlu. Şekil denetimi zaten `disIslem: true` iken
+       `onayGerekir: false` yazmayı reddediyor. */
+    onayGerekir: true,
+    disIslem: true,
+    promptlar: Object.freeze([]),
+  }),
 });
 
 /** Manifestin şeklini doğrular. Bozuk manifest süreç açılışında patlar. */
