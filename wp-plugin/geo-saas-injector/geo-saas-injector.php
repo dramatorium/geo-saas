@@ -1288,6 +1288,14 @@ function geo_saas_settings_page() {
             'cloudflare_zone_id'   => sanitize_text_field(wp_unslash($_POST['cloudflare_zone_id'] ?? '')),
             'cloudflare_api_token' => sanitize_text_field(wp_unslash($_POST['cloudflare_api_token'] ?? '')),
             'apply_meta'           => isset($_POST['apply_meta']) ? '1' : '0',
+            /* ⚠️⚠️ BU SATIR OLMADAN GÖVDE YAZICISI ÜRETİMDE ÖLÜ KODDU. Alanın
+               varsayılanı vardı (`'0'`), okuyanı vardı (`govde-yazici.php`),
+               ama YAZANI YOKTU: bu dizi her kaydetmede SIFIRDAN kuruluyor ve
+               `update_option` tüm diziyi değiştiriyor, yani müşteri değeri elle
+               `1` yapsa bile ayar ekranındaki ilk "Kaydet" onu geri siliyordu.
+               Depoda dokuz kez yakalanan sınıfın bir varyantı: kod pakette var,
+               ama onu AÇAN yol yok. */
+            'apply_body'           => isset($_POST['apply_body']) ? '1' : '0',
         );
         update_option(GEO_SAAS_OPTION, $new_settings);
 
@@ -1370,6 +1378,21 @@ function geo_saas_settings_page() {
                     <td>
                         <label><input type="checkbox" name="apply_meta" value="1" <?php checked($s['apply_meta'], '1'); ?>> Ana sayfada optimize başlık + meta açıklama + Open Graph uygula</label>
                         <p class="description">Yalnız <b>ana sayfada</b> uygulanır (üretilen meta site geneli içindir). <b>Yoast/Rank Math gibi bir SEO eklentin varsa KAPALI bırak</b> — yinelenen etiket oluşmasın.</p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Sayfa içi düzeltmeler</th>
+                    <td>
+                        <label><input type="checkbox" name="apply_body" value="1" <?php checked($s['apply_body'], '1'); ?>> Okami'nin ölçtüğü sayfa içi düzeltmeleri uygula</label>
+                        <p class="description">
+                            Bu seçenek açıkken eklenti, sayfanın <b>gövdesindeki</b> işaretlemeye de dokunabilir
+                            (görsel en/boy bilgisi, geç yükleme, eksik alt metin, iç bağlantı gibi).
+                            Yalnız Okami'de <b>onaylanmış</b> düzeltmeler uygulanır ve her biri panelden
+                            <b>tek tek geri alınabilir</b>.
+                            <br><b>Varsayılan kapalıdır.</b> Açtığında eklenti sayfanın tamamını üretim sırasında
+                            işlemek zorunda kalır; bu küçük bir maliyettir ve sitenin sayfa üretimi zaten sınırdaysa
+                            kapalı bırakmak daha doğrudur.
+                        </p>
                     </td>
                 </tr>
                 <tr>

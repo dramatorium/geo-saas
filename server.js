@@ -31,6 +31,7 @@ import knowledgeRouter from './routes/knowledge.js';
 import socialRouter from './routes/social.js';
 import campaignsRouter from './routes/campaigns.js';
 import skillsRouter from './routes/skills.js';
+import kodDegisikligiRouter from './routes/kodDegisikligi.js';
 import agiRouter from './routes/agi.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
@@ -536,6 +537,11 @@ app.use('/api/v1/social', socialRouter);
 app.use('/api/v1/campaigns', campaignsRouter);
 /* Skill kütüphanesi: uygulanmamış yetenekler listeden GİZLENMİYOR. */
 app.use('/api/v1/skills', skillsRouter);
+/* Kod değişikliği defteri: müşterinin sayfasındaki değişikliklerin onayı,
+   uygulanması ve GERİ ALINMASI. ⚠️ Bu yüzeyden onaylanan bir satır var olan
+   işaretlemeyi DEĞİŞTİRİYOR; kardeş uçların aksine yanlışsa sayfa bozulur.
+   Kapılar `services/coding/degisiklik.js` içinde, burada kopyası yok. */
+app.use('/api/v1/kod-degisikligi', kodDegisikligiRouter);
 /* AGI veri köprüsü: kamuya açık salt-okunur besleme (gerekçe controller'da). */
 app.use('/api/v1', agiRouter);
 app.use('/api/v1/billing', billingRouter);

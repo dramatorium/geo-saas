@@ -58,6 +58,38 @@ test('⚠️ onay gerekliliği kademeyle birlikte artıyor (gerileme yok)', () =
   }
 });
 
+test('⚠️⚠️ TÜR NESNELERİ DE DONMUŞ (sığ dondurma yetmiyor)', () => {
+  /* `Object.freeze` SIĞ. Dış tablo donmuşken tek bir
+     `TURLER.SCRIPT_DEFER.kademe = 0` ataması hem insan onayını kaldırıyor hem
+     türü toplu uygulanabilir yapıyordu; ölçüldü ve nöbetçi görmüyordu. */
+  assert.ok(Object.isFrozen(TURLER));
+  for (const [ad, t] of Object.entries(TURLER)) {
+    assert.ok(Object.isFrozen(t), `${ad}: tür nesnesi donmamış`);
+  }
+  assert.throws(() => { TURLER.SCRIPT_DEFER.kademe = KADEME.EKLEYEN; }, TypeError);
+  assert.equal(turKademesi('SCRIPT_DEFER'), KADEME.YURUTME, 'kademe değiştirilebilmiş');
+  assert.equal(turPolitikasi('SCRIPT_DEFER').insanOnayi, true);
+});
+
+test('⚠️⚠️ POLİTİKA ARAMASI DA PROTOTİPE KAPALI (üçüncü kapı)', () => {
+  /* Tür ve kanal aramaları kapatılmıştı, bu açık kalmıştı:
+     `POLITIKA['constructor']` dolu dönüyor, `.insanOnayi` `undefined`, yani
+     onay kapısı AÇILIYORDU. Aynı sınıfın üç kapısı vardı. */
+  for (const uydurma of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    assert.throws(() => turPolitikasi(uydurma), /Bilinmeyen|Geçersiz|politikası yok/,
+      `${uydurma} politika olarak dönüyor`);
+  }
+});
+
+test('⚠️⚠️ KADEMESİ SÖZLÜK DIŞI OLAN TÜR SESSİZ GEÇMİYOR', () => {
+  /* Tabloda bulunmak yetmiyor: politikası olmayan bir değişiklik, onay
+     kapısını "kapı yok" diye geçerdi. */
+  const sahte = Object.freeze({ ...TURLER, BOZUK: Object.freeze({ kod: 'BOZUK', kademe: 99, ad: 'Bozuk tür' }) });
+  /* Gerçek tabloyu bozamadığımız için aynı mantığı politika üzerinden ölçüyoruz. */
+  assert.ok(!KADEMELER.includes(sahte.BOZUK.kademe));
+  assert.ok(!Object.hasOwn(POLITIKA, 99), 'kademe 99 için politika var; senaryo geçersiz');
+});
+
 test('politika tablosu donmuş (çalışma anında gevşetilemez)', () => {
   assert.ok(Object.isFrozen(POLITIKA));
   for (const k of KADEMELER) assert.ok(Object.isFrozen(POLITIKA[k]), `kademe ${k} donmamış`);

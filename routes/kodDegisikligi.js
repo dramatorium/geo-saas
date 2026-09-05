@@ -1,0 +1,63 @@
+/**
+ * Kod değişikliği uçları (müşterinin sayfasındaki değişikliklerin defteri).
+ *
+ *  GET  /api/v1/kod-degisikligi/:tenantId/ozet
+ *  GET  /api/v1/kod-degisikligi/:tenantId/sayfa?sayfa=...
+ *  POST /api/v1/kod-degisikligi/:tenantId
+ *  POST /api/v1/kod-degisikligi/:tenantId/onayla
+ *  POST /api/v1/kod-degisikligi/:tenantId/reddet
+ *  POST /api/v1/kod-degisikligi/:tenantId/uygula                 (toplu, yalnız kademe 0)
+ *  POST /api/v1/kod-degisikligi/:tenantId/:degisiklikId/uygula   (tek, her kademe)
+ *  GET  /api/v1/kod-degisikligi/:tenantId/:degisiklikId/geri-alma-plani
+ *  POST /api/v1/kod-degisikligi/:tenantId/:degisiklikId/geri-al
+ *
+ * ⚠️⚠️ SIKI `authenticate`, `authenticateOnboarding` DEĞİL. Buradaki bir onay
+ *    müşterinin CANLI sayfasını değiştiren bir işi yetkilendiriyor;
+ *    e-postasını henüz doğrulamamış bir hesabın böyle bir yetkisi olamaz.
+ *    Aynı politika `routes/agents.js` ve `routes/support.js` için de geçerli.
+ *
+ * ⚠️⚠️ HER UÇ `requireTenantAccess` ALTINDA. Kapsam servis katmanında da
+ *    zorunlu; ikisi birbirinin yedeği değil, ikisi de gerekli.
+ *
+ * ⚠️ KARAR UÇLARI YAZMA SINIRLAYICISINDA: onay/uygula/geri-al tek tıklamayla
+ *    tetikleniyor ve tetiklediği şey müşterinin sayfasına dokunuyor.
+ */
+
+import { Router } from 'express';
+import { asyncHandler } from '../middleware/errorHandler.js';
+import { authenticate, requireTenantAccess } from '../middleware/auth.js';
+import { apiWriteLimiter as writeLimiter, dashboardLimiter } from '../middleware/rateLimiters.js';
+import {
+  ozetHandler,
+  sayfaHandler,
+  yazHandler,
+  onaylaHandler,
+  reddetHandler,
+  uygulaHandler,
+  tekUygulaHandler,
+  geriAlmaPlaniHandler,
+  geriAlHandler,
+} from '../controllers/kodDegisikligiController.js';
+
+const router = Router();
+
+router.use(authenticate);
+/* ⚠️ Kapsam kapısı dosya seviyesinde: yeni bir uç eklerken kapıyı yazmayı
+   unutmak, bu yüzeyde başka bir kiracının sayfasına dokunmak demek olurdu. */
+router.use('/:tenantId', requireTenantAccess((req) => req.params.tenantId));
+
+router.get('/:tenantId/ozet', dashboardLimiter, asyncHandler(ozetHandler));
+router.get('/:tenantId/sayfa', dashboardLimiter, asyncHandler(sayfaHandler));
+router.get('/:tenantId/:degisiklikId/geri-alma-plani', dashboardLimiter, asyncHandler(geriAlmaPlaniHandler));
+
+router.post('/:tenantId', writeLimiter, asyncHandler(yazHandler));
+router.post('/:tenantId/onayla', writeLimiter, asyncHandler(onaylaHandler));
+router.post('/:tenantId/reddet', writeLimiter, asyncHandler(reddetHandler));
+router.post('/:tenantId/uygula', writeLimiter, asyncHandler(uygulaHandler));
+/* ⚠️ TEK TEK uygulama ayrı adres: toplu uç yalnız kademe 0'ı kabul ediyor ve
+   "tek eleman gelirse kuralı yumuşat" davranışı aynı adresi bazen kademe 2'yi
+   kabul eder hâle getirirdi. Kapılar ikisinde de aynı. */
+router.post('/:tenantId/:degisiklikId/uygula', writeLimiter, asyncHandler(tekUygulaHandler));
+router.post('/:tenantId/:degisiklikId/geri-al', writeLimiter, asyncHandler(geriAlHandler));
+
+export default router;

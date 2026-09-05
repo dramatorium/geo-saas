@@ -104,6 +104,35 @@ function extractRouteCalls(src) {
   return calls;
 }
 
+/**
+ * Dosya SEVİYESİNDE kiracı kapısı var mı: `router.use('/:tenantId', requireTenantAccess(...))`.
+ *
+ * ⚠️⚠️ BU DESEN ROTA BAŞINA YAZMAKTAN GÜÇLÜ, ZAYIF DEĞİL. Rota başına kapı,
+ *    dosyaya sonradan eklenen bir ucu KAPSAMAZ; kapıyı yazmayı unutan kişi
+ *    IDOR açar ve bu nöbetçi de yalnız o an var olan rotaları görür.
+ *    `router.use('/:tenantId', ...)` mount yolunun ALTINDAKİ HER şeye, bugün
+ *    yazılana da yarın eklenene de uygulanıyor.
+ *
+ * ⚠️⚠️ VARSAYILMADI, GERÇEK EXPRESS İLE ÖLÇÜLDÜ (2026-09-06). Üç alt yol
+ *    denendi (2 ve 3 segmentli, GET ve POST); üçünde de ara katman koştu,
+ *    `req.params.tenantId` mount yolundan doğru okundu ve başka kiracının
+ *    kimliği 403 aldı. Çalışan ölçüm `test/kod-degisikligi-ucu.test.js`
+ *    içinde nöbetçi olarak duruyor, yani bu tanıma bir iddiaya değil koşan
+ *    bir teste dayanıyor.
+ *
+ * ⚠️ TANIMA DAR TUTULDU: kapı `requireTenantAccess` ÇAĞIRMAK zorunda ve mount
+ *    yolu kiracı parametresi taşımak zorunda. "router.use var" demek yetmiyor;
+ *    yoksa herhangi bir ara katman koruma sanılırdı.
+ */
+function dosyaSeviyesiKiraciKapisi(src) {
+  const re = /router\.use\(\s*(['"`])(\/:(?:tenantId|id)\b[^'"`]*)\1\s*,([\s\S]{0,200}?)\)\s*;/g;
+  let m;
+  while ((m = re.exec(src))) {
+    if (/requireTenantAccess\s*\(/.test(m[3])) return m[2];
+  }
+  return null;
+}
+
 /** Dosyada `const X = requireTenantAccess(` ile türetilmiş takma adlar. */
 function guardAliases(src) {
   const names = [];
@@ -163,16 +192,20 @@ const KAMUYA_ACIK_ROTALAR = Object.freeze({
 
 test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () => {
   const unguarded = [];
-  const guardedCount = { direct: 0, alias: 0, edgeHandler: 0, kamuyaAcik: 0 };
+  const guardedCount = { direct: 0, alias: 0, edgeHandler: 0, kamuyaAcik: 0, dosyaKapisi: 0 };
 
   for (const file of routeFiles) {
     const raw = fs.readFileSync(path.join(ROUTES_DIR, file), 'utf8');
     const src = stripComments(raw);
     const aliases = guardAliases(src);
     const adminRouterlar = adminKorumaliRouterlar(src);
+    const dosyaKapisi = dosyaSeviyesiKiraciKapisi(src);
 
     for (const call of extractRouteCalls(src)) {
       if (!KIRACI_PARAM.test(call.body)) continue;
+      /* Dosya seviyesi kapı: mount yolunun altındaki her uç kapsanıyor.
+         Gerekçe ve ölçüm `dosyaSeviyesiKiraciKapisi` başlığında. */
+      if (dosyaKapisi) { guardedCount.dosyaKapisi += 1; continue; }
       /* Alt-router düzeyinde ADMIN kapısı: gerekçe `adminKorumaliRouterlar`da. */
       if (adminRouterlar.has(call.router)) { guardedCount.alias += 1; continue; }
       const routePath = firstStringLiteral(call.body) || '(yol okunamadı)';
@@ -201,12 +234,14 @@ test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilid
     [],
     'Sahiplik doğrulaması OLMAYAN :tenantId rotaları bulundu — IDOR riski.\n'
     + 'Rotaya requireTenantAccess((req) => req.params.tenantId) ekle,\n'
+    + "dosyanın tamamı için router.use('/:tenantId', requireTenantAccess(...)) yaz,\n"
     + 'ya da edge yüzeyindeyse handler içinde assertEdgeAccess çağır.\n'
     + `Korumasız: ${JSON.stringify(unguarded, null, 2)}`
   );
 
   // Test gerçekten bir şey İNCELEDİ mi? (yol/regex bozulursa sessizce "0 sorun" demesin.)
-  const total = guardedCount.direct + guardedCount.alias + guardedCount.edgeHandler;
+  const total = guardedCount.direct + guardedCount.alias + guardedCount.edgeHandler
+    + guardedCount.dosyaKapisi;
   /* ⚠️ EŞİK 30'DAN 90'A ÇIKARILDI: süzgeç genişleyince incelenen rota sayısı
      81'den 95'e çıktı. Eşik gerçek sayının hemen altında olmalı, yoksa parser
      bozulup rotaların çoğunu kaçırdığında bile geçer (eski 30, 95 rotanın

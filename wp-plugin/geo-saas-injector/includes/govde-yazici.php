@@ -73,6 +73,21 @@ function okami_govde_yazimi_acik() {
  *    tamponlamamak yalnız bir iyileştirmeyi kaçırır.
  */
 function okami_govde_tamponlanabilir() {
+    /* ⚠️⚠️ 404 VE EK DOSYA SAYFALARI TAMPONLANMIYOR. Docblock bunu iddia
+       ediyordu ama kodda karşılığı YOKTU (denetim bulgusu). Etkisi teorik
+       değil: kimliksiz bir betik `site.com/<rastgele-1..N>` çağırdığında her
+       benzersiz yol için (a) `wp_options`ta iki satır (`_transient_` +
+       `_transient_timeout_`) açılıyor, (b) sayfa üretimini bloke eden bir dış
+       HTTP çağrısı yapılıyordu. 100 bin istek = 200 bin satır + bizim uca 100
+       bin çağrı; hem müşterinin sitesinde hem bizde yükseltici.
+       ⚠️ 404 sayfasında zaten uygulanacak bir değişiklik olamaz: değişiklikler
+          gerçek sayfalarda ölçülüyor. */
+    if (function_exists('is_404') && is_404()) {
+        return false;
+    }
+    if (function_exists('is_attachment') && is_attachment()) {
+        return false;
+    }
     if (is_admin() || wp_doing_ajax() || wp_doing_cron()) {
         return false;
     }
@@ -111,12 +126,38 @@ function okami_govde_tamponlanabilir() {
  *    her biri için ayrı önbellek girdisi açmak, önbelleği anlamsızca şişirirdi.
  */
 function okami_govde_gecerli_url() {
+    /* ⚠️⚠️ `home_url($yol)` KULLANILMIYOR ve bunun sebebi ölçülmüş bir hata.
+       `REQUEST_URI` alt dizin kurulumunda öneki ZATEN taşıyor; `home_url` onu
+       BİR KEZ DAHA ekliyordu. `home` = `https://site.com/blog` ve istek
+       `/blog/urun/x` ise sonuç `https://site.com/blog/blog/urun/x` oluyordu.
+       Aynı çift önek WPML/Polylang'in `home_url` süzgeciyle dil önekinde de
+       oluşuyor. Sunucu adresi TAM METİN eşleştirdiği için sonuç sessiz sıfır
+       değişiklik: sayfa aynen kalıyor ve hiçbir yerde uyarı çıkmıyor.
+
+       ⚠️ `$wp->request` WordPress'in kendi çözdüğü yol; önek WordPress
+          tarafından zaten ayıklanmış oluyor ve `home_url` ile birleştirmek
+          doğru sonucu veriyor. Yönlendirme kuralı çözülemezse (`$wp` yok ya da
+          boş) ham yola düşülüyor ve o durumda `home_url` KULLANILMIYOR. */
+    global $wp;
+    if (isset($wp) && is_object($wp) && isset($wp->request) && $wp->request !== '') {
+        return home_url(add_query_arg(array(), $wp->request));
+    }
+
     $yol = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '/';
     $yol = strtok((string) $yol, '?');
     if ($yol === false || $yol === '') {
         $yol = '/';
     }
-    return home_url($yol);
+    /* ⚠️ Ham yol zaten mutlak; `home_url` ile birleştirmek çift önek üretirdi.
+       Şema ve konak adı `home_url('/')`den alınıyor, YOL alınmıyor. */
+    $taban = wp_parse_url(home_url('/'));
+    $sema = isset($taban['scheme']) ? $taban['scheme'] : 'https';
+    $konak = isset($taban['host']) ? $taban['host'] : '';
+    $port = isset($taban['port']) ? ':' . $taban['port'] : '';
+    if ($konak === '') {
+        return $yol;
+    }
+    return $sema . '://' . $konak . $port . '/' . ltrim($yol, '/');
 }
 
 /**
@@ -148,10 +189,26 @@ function okami_govde_degisiklikleri($url) {
     }
 
     $s = geo_saas_get_settings();
-    $adres = rtrim($s['api_base'], '/') . '/api/v1/edge/govde/' . rawurlencode($s['tenant_id']);
+
+    /* ⚠️⚠️ `geo_saas_api_url` KULLANILIYOR, ELLE BİRLEŞTİRME DEĞİL. Bu istek
+       kiracının edge anahtarını taşıyor ve o anahtar kiracının bütün
+       varlıklarını okumaya yetiyor. Elle kurulan adres düz HTTP'ye ya da
+       yapılandırma hatasıyla başka bir kaynağa düşebilirdi. */
+    $adres = geo_saas_api_url('/api/v1/edge/govde/' . rawurlencode($s['tenant_id']));
+    if (is_wp_error($adres)) {
+        set_transient($anahtar, array(), MINUTE_IN_SECONDS);
+        return array();
+    }
     $adres = add_query_arg('sayfa', rawurlencode((string) $url), $adres);
+
     $yanit = wp_remote_get($adres, array(
         'timeout' => 5,
+        /* ⚠️⚠️ YÖNLENDİRME TAKİP EDİLMİYOR. WordPress varsayılanı beş
+           yönlendirme izliyor ve `x-edge-key` başlığı yönlendirme hedefine
+           gidiyor. Kardeş çağrıların altısı da bu iki alanı taşıyor; bu istek
+           eklentideki TEK sertleştirilmemiş dış çağrıydı. */
+        'redirection' => 0,
+        'reject_unsafe_urls' => true,
         'headers' => array('x-edge-key' => $s['api_key']),
     ));
 
@@ -220,9 +277,80 @@ function okami_govde_degisiklik_uygula($html, $degisiklik) {
  *    belge ciddi biçimde kısaldıysa ya da `</body>` kayboldusa bir şey ters
  *    gitmiş demektir; bozuk bir sayfa basmaktansa değişikliği atlıyoruz.
  */
-function okami_govde_donustur($tampon) {
+/** Dönüştürülecek en büyük belge (bayt). */
+define('OKAMI_GOVDE_EN_BUYUK_BELGE', 2 * 1024 * 1024);
+
+/**
+ * Bellekte dönüşüm için yer var mı.
+ *
+ * ⚠️⚠️ `catch (Throwable)` BELLEK TÜKENMESİNİ YAKALAMIYOR ve bu ölçüldü:
+ *    `memory_limit` aşıldığında PHP ölümcül hata veriyor, `catch` bloğu HİÇ
+ *    çalışmıyor ve ziyaretçiye 0 bayt gidiyor. Yani "her yolda dize
+ *    döndürüyoruz" güvencesi bu sınıf için geçerli DEĞİL. Tek çare hataya
+ *    düşmemek: belge büyükse ya da bellek darsa dönüşüme HİÇ girmemek.
+ *
+ * ⚠️ TEPE KULLANIM BELGENİN KABACA ÜÇ KATI: tampon bir kopya, `$html` bir
+ *    kopya, `substr_replace` her değişiklikte bir kopya daha. Ucuz paylaşımlı
+ *    barındırmada (`memory_limit = 40M`) ağır bir sayfa oluşturucu sayfasında
+ *    bu son damla olabiliyordu.
+ *
+ * ⚠️ Sınır okunamıyorsa (`-1` sınırsız ya da ayrıştırılamayan değer) bellek
+ *    kapısı ATLANIYOR ama boyut kapısı yine uygulanıyor: bilmediğimiz bir
+ *    ortamda "bol bellek var" varsaymak yanlış taraf olurdu, ama sınırsız
+ *    bellekte de dönüşümü engellemek gereksiz.
+ */
+function okami_govde_bellek_yeterli($uzunluk) {
+    if ($uzunluk > OKAMI_GOVDE_EN_BUYUK_BELGE) {
+        return false;
+    }
+    $ham = ini_get('memory_limit');
+    if ($ham === false || $ham === '' || (string) $ham === '-1') {
+        return true;
+    }
+    $sayi = (int) $ham;
+    $son = strtolower(substr(trim((string) $ham), -1));
+    if ($son === 'g') {
+        $sinir = $sayi * 1024 * 1024 * 1024;
+    } elseif ($son === 'm') {
+        $sinir = $sayi * 1024 * 1024;
+    } elseif ($son === 'k') {
+        $sinir = $sayi * 1024;
+    } else {
+        $sinir = $sayi;
+    }
+    if ($sinir <= 0) {
+        return true;
+    }
+    /* Dönüşümün tepe kullanımı belgenin üç katı; üstüne bir emniyet payı. */
+    return (memory_get_usage(true) + ($uzunluk * 3)) < ($sinir * 0.85);
+}
+
+function okami_govde_donustur($tampon, $asama = null) {
     if (!is_string($tampon) || $tampon === '') {
         return is_string($tampon) ? $tampon : '';
+    }
+
+    /* ⚠️⚠️ YALNIZ SON PARÇADA DÖNÜŞTÜRÜLÜYOR. Tema ya da bir eklenti
+       `flush()` / `ob_flush()` çağırıyorsa bu geri çağrı PARÇA PARÇA
+       çalışıyor ve ölçüldüğünde sonuç şuydu: ilk parçada `<html` görülüp
+       değişiklik uygulanıyor ve imza belgenin ORTASINA basılıyor; ikinci
+       parça `<html` içermediği için "HTML değil" sayılıp hiç işlenmiyor.
+       Yani (a) sayfanın alt yarısındaki değişiklikler SESSİZCE uygulanmıyor,
+       (b) `<!-- okami: ... -->` işareti belgenin ortasına giriyor ve sunucu
+       onu "uygulandı" sinyali sayıyor (yanlış doğrulama), (c) `</body>` akla
+       yatkınlık kapısı parça başına hesaplandığı için hiç ateşlenmiyor.
+
+       ⚠️ Aşama bilgisi verilmiyorsa (eski PHP davranışı ya da doğrudan çağrı)
+          dönüşüm YAPILIYOR: bilinmeyeni "parçalı" saymak, tek parçalı normal
+          yolu da kapatırdı. Parçalı akış ayrıca `ob_start` bayrağıyla da
+          kapatılıyor, yani bu iki koruma birbirinin yedeği. */
+    if ($asama !== null && !($asama & PHP_OUTPUT_HANDLER_FINAL)) {
+        return $tampon;
+    }
+
+    /* ⚠️⚠️ BELLEK KAPISI `try`DAN ÖNCE: `try` bu sınıfı zaten yakalayamıyor. */
+    if (!okami_govde_bellek_yeterli(strlen($tampon))) {
+        return $tampon;
     }
 
     try {
@@ -286,7 +414,11 @@ add_action('template_redirect', function () {
     if (!okami_govde_yazimi_acik() || !okami_govde_tamponlanabilir()) {
         return;
     }
-    ob_start('okami_govde_donustur');
+    /* ⚠️⚠️ PARÇALI AKIŞ KAPATILIYOR (`~PHP_OUTPUT_HANDLER_FLUSHABLE`). Erken
+       `flush()` çağıran bir tema geri çağrıyı parça parça çalıştırıyor ve
+       değişikliklerin yarısı sessizce uygulanmıyor; ayrıntı `okami_govde_donustur`
+       başlığında. Bayrak temizlenince PHP tamponu bitene kadar tutuyor. */
+    ob_start('okami_govde_donustur', 0, PHP_OUTPUT_HANDLER_STDFLAGS & ~PHP_OUTPUT_HANDLER_FLUSHABLE);
 }, 99);
 
 /**

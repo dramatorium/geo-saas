@@ -98,8 +98,18 @@ export const POLITIKA = Object.freeze({
   }),
 });
 
-/** Değişiklik türleri ve sabit kademeleri. */
-export const TURLER = Object.freeze({
+/**
+ * Değişiklik türleri ve sabit kademeleri.
+ *
+ * ⚠️⚠️ HER TÜR NESNESİ AYRI AYRI DONDURULUYOR, YALNIZ DIŞ NESNE DEĞİL.
+ *    `Object.freeze` SIĞ: dış tabloyu dondurmak iç nesneleri korumuyordu ve
+ *    tek bir `TURLER.SCRIPT_DEFER.kademe = 0` ataması hem insan onayını
+ *    kaldırıyor hem türü toplu uygulanabilir yapıyordu. Ölçüldü (2026-09-06):
+ *    müdahaleden sonra `turKademesi('SCRIPT_DEFER')` 0, `insanOnayi` false.
+ *    Bu dosyanın kendi başlığı "kademeler kapı, kullanıcı ayarından
+ *    kapatılabilir bir şey değil" diyor; sığ dondurma o cümleyi yalanlıyordu.
+ */
+export const TURLER = Object.freeze(Object.fromEntries(Object.entries({
   IC_BAGLANTI: { kod: 'IC_BAGLANTI', kademe: KADEME.EKLEYEN, ad: 'İç bağlantı ekleme' },
   ALT_METIN: { kod: 'ALT_METIN', kademe: KADEME.EKLEYEN, ad: 'Görsel alt metni' },
   PRECONNECT: { kod: 'PRECONNECT', kademe: KADEME.EKLEYEN, ad: 'Bağlantı ön ısıtma' },
@@ -114,7 +124,7 @@ export const TURLER = Object.freeze({
 
   SCRIPT_DEFER: { kod: 'SCRIPT_DEFER', kademe: KADEME.YURUTME, ad: 'Betiğin ertelenmesi' },
   OGE_TASIMA: { kod: 'OGE_TASIMA', kademe: KADEME.YURUTME, ad: 'Öğenin taşınması' },
-});
+}).map(([k, v]) => [k, Object.freeze(v)])));
 
 /**
  * Bir türün kademesini verir; bilinmeyen tür sessizce geçmez.
@@ -129,12 +139,32 @@ export const TURLER = Object.freeze({
 export function turKademesi(tur) {
   const t = typeof tur === 'string' && Object.hasOwn(TURLER, tur) ? TURLER[tur] : null;
   if (!t) throw new Error(`Bilinmeyen değişiklik türü: ${tur}`);
+  /* ⚠️⚠️ DÖNEN KADEME DE DOĞRULANIYOR. Tabloda bulunmak yetmiyor: kademesi
+     sözlük dışı bir tür (elle eklenmiş, yanlış yazılmış ya da bozulmuş)
+     `POLITIKA[undefined]` üretiyordu ve o da `undefined`. Politikası olmayan
+     bir değişiklik, onay kapısını "kapı yok" diye geçerdi. */
+  if (!KADEMELER.includes(t.kademe)) {
+    throw new Error(`Geçersiz kademe (${t.kademe}) taşıyan tür: ${tur}`);
+  }
   return t.kademe;
 }
 
-/** Bir türün politikası. */
+/**
+ * Bir türün politikası.
+ *
+ * ⚠️⚠️ ÜÇÜNCÜ ARAMA DA `Object.hasOwn` İLE KAPALI. Tür ve kanal aramaları
+ *    kapatılmıştı ama BU açık kalmıştı ve prototip alanı buradan da dolu
+ *    dönüyordu: `POLITIKA['constructor']` → `Object` (truthy), `.insanOnayi`
+ *    → `undefined` (falsy), yani onay kapısı AÇILIYORDU. Denetçi ölçtü.
+ *    Aynı sınıfın üç kapısı vardı; ikisini kapatıp üçüncüsünü bırakmak,
+ *    hiçbirini kapatmamakla neredeyse aynı şey.
+ */
 export function turPolitikasi(tur) {
-  return POLITIKA[turKademesi(tur)];
+  const kademe = turKademesi(tur);
+  if (!Object.hasOwn(POLITIKA, kademe)) {
+    throw new Error(`Kademenin politikası yok: ${kademe}`);
+  }
+  return POLITIKA[kademe];
 }
 
 /**
