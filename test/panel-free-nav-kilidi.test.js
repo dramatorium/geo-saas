@@ -117,12 +117,16 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
      yazmak AYNI turda yapılmak zorunda; kırmızı vermesi tam da bunu
      hatırlatıyor.
      09-04: `komuta` eklendi (Komuta Merkezi), 7 -> 8.
-     09-04: `strateji` eklendi (Strateji Hafızası), 8 -> 9. */
+     09-04: `strateji` eklendi (Strateji Hafızası), 8 -> 9.
+     09-05: `dagitim` eklendi (takvim + gönderi taslakları + kampanyalar +
+            bağlantılar), 9 -> 10. Dördü için dört ayrı ekran nav'ı şişirirdi
+            ve hiçbiri tek başına bir ekranı doldurmuyor. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 9, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 10, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
   assert.ok(nav.includes('komuta'), 'komuta navbarda yok');
   assert.ok(nav.includes('strateji'), 'strateji navbarda yok');
+  assert.ok(nav.includes('dagitim'), 'dagitim navbarda yok');
 });
 
 test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {

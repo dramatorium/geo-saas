@@ -29,6 +29,33 @@
    UYARI 5: bu yoruma TERS TIRNAK koyma (şablon dizgisi erken kapanır). */
 
 var KILAVUZLAR = {
+  dagitim: {
+    baslik: 'Dağıtım kılavuzu',
+    ozet: 'Dışarıya ne çıkacak, ne zaman ve hangi kanaldan. Takvim, gönderi taslakları, kampanyalar ve bağlantılar burada.',
+    bolumler: [
+      { t: 'Bu ekran hiçbir şey yayınlamaz', m: [
+        'Gönderiler <b>taslak</b> olarak durur. Reddit ve Hacker News\'te paylaşımı <b>siz</b> yaparsınız: o toplulukların kuralları otomatik gönderimi yasaklıyor ve ihlal etmek markanızı yakar.',
+        'X ve LinkedIn teknik olarak bağlanabilir ama bugün bağlı değil; onlarda da paylaşımı siz yaparsınız.',
+        '"Siz paylaştınız" yazan bir gönderi bizim <b>ölçtüğümüz</b> bir şey değil, sizin <b>beyanınız</b>. Gönderiyi biz görmüyoruz, o yüzden adresini istiyoruz.',
+      ] },
+      { t: 'Takvimdeki durumlar', m: [
+        '<b>Zamanlandı.</b> Karar verildi, saati bekliyor.',
+        '<b>Gönderildi.</b> Sitenize ilettik.',
+        '<b>Sitede doğrulandı.</b> Bağımsız bir kontrol sitenizi okudu ve değişikliği gördü. Bu, "gönderildi"den farklı ve daha güçlü bir ifadedir.',
+        '<b>Tarihi verilmemiş.</b> Onaylı ama gününü siz vermediniz. Bunlara tarih uydurmuyoruz; atanmadan takvimde yer almazlar.',
+      ] },
+      { t: 'Kampanyalar', m: [
+        'Kısa video tarafında <b>video dosyası üretilmiyor</b>. Ücretli bir sağlayıcı seçilmedi; ürettiğimiz şey senaryo, hook ve sahnelerden oluşan bir çekim tarifi.',
+        'İş birliği tarafı <b>takip modunda</b>: kimseye ulaşmıyoruz, sözleşme yapmıyoruz, ödeme yapmıyoruz. Erişim ve ödeme sizin kanallarınızdan yürür.',
+        'Ücretli iş birliğini belirtmek yasal zorunluluk. Nasıl belirteceğinizi yazmadan kampanyayı yürütmeye geçemezsiniz.',
+      ] },
+      { t: 'Bağlantılar', m: [
+        '<b>Hazır</b> olanlar gerçekten çalışıyor. <b>Planlanan</b> olanlar çalışmıyor ve üzerlerine gelince neyin eksik olduğunu yazıyoruz.',
+        '"Yakında" demiyoruz çünkü bilgi vermez. "OAuth uygulaması yok" verir.',
+      ] },
+    ],
+  },
+
   strateji: {
     baslik: 'Strateji Hafızası kılavuzu',
     ozet: 'Markanızın kararları burada durur: kime satıyorsunuz, ne diyorsunuz, hangi kanaldan. Yapay zekâ içerik üretirken bu kararlara bakar.',

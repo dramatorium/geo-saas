@@ -111,6 +111,7 @@ const HEDEFLER = [
   'panel/08b-komuta.js',
   'panel/08c-strateji.js',
   'panel/08d-uretken.js',
+  'panel/08e-dagitim.js',
   'panel/09-yonlendirme.js',
   'public/cerez.js',
   'public/odeme.js',

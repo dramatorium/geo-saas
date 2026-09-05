@@ -55,6 +55,24 @@ function komutaScreenHtml(){
       <div id="komutaKosumGovde" class="muted">Yükleniyor…</div>
     </div>
 
+    <div class="card" id="komutaCuzdan">
+      <div class="card-h"><h3>Harcama sınırı</h3><span class="muted" id="komutaCuzdanDurum"></span></div>
+      <div id="komutaCuzdanGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaPerformans">
+      <div class="card-h"><h3>Otomasyon performansı</h3><span class="muted" id="komutaPerfPencere"></span></div>
+      <div id="komutaPerfGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaYetenek">
+      <div class="card-h">
+        <h3>Yetenekler</h3>
+        <span class="muted" id="komutaYetenekSayi"></span>
+      </div>
+      <div id="komutaYetenekGovde" class="muted">Yükleniyor…</div>
+    </div>
+
     <div class="card" id="komutaPlanli">
       <div class="card-h"><h3>Saati bekleyenler</h3><span class="muted" id="komutaPlanliSayi"></span></div>
       <div id="komutaPlanliGovde" class="muted">Yükleniyor…</div>
@@ -262,10 +280,121 @@ function komutaHata(mesaj){
   });
 }
 
+/* Yuzdeyi okunur metne cevirir. `null` "0" DEGIL: olculemeyen oran gosterilmez.
+   UYARI: bu ayrim urunun kendisi. Iki kosumdan "%50 basarisizlik" yazmak
+     olmayan bir oruntu uydurmaktir; sunucu o yuzden `null` donuyor. */
+function komutaOran(deger){
+  if (deger === null || deger === undefined) return 'yeterli veri yok';
+  return Math.round(deger * 100) + '%';
+}
+
+/* CUZDAN: harcama tavani ve durdurma anahtari.
+   UYARI 1: TAVAN YOKSA "0" DEGIL "sinir yok" yaziliyor; 0 yazmak "hakkiniz
+     bitti" diye okunur.
+   UYARI 2: OLCUM KESIN DEGILSE soyleniyor. Fiyat listesi eksikken hesaplanan
+     bir toplam, olmayan bir guvence verir. */
+function komutaCuzdanCiz(c){
+  var govde = document.getElementById('komutaCuzdanGovde');
+  var durum = document.getElementById('komutaCuzdanDurum');
+  if (!govde) return;
+  if (!c) { govde.className = 'muted'; govde.textContent = 'Harcama bilgisi gelmedi.'; return; }
+
+  if (durum) {
+    durum.textContent = c.durduruldu ? (c.genelDurdurma ? 'tümü durduruldu' : 'durduruldu') : '';
+    durum.className = c.durduruldu ? 'chip bad' : 'muted';
+  }
+
+  var satir = function(etiket, blok){
+    if (!blok) return '';
+    var tavan = blok.tavan === null || blok.tavan === undefined
+      ? '<span class="muted">sınır yok</span>'
+      : komutaPara(blok.tavan);
+    var kalan = blok.kalan === null || blok.kalan === undefined ? '' :
+      ' · kalan <strong>' + esc(komutaPara(blok.kalan)) + '</strong>';
+    var eksik = blok.olculemeyenCagri
+      ? ' <span class="chip">' + blok.olculemeyenCagri + ' çağrı ölçülemedi</span>' : '';
+    return '<div class="komuta-satir">' + esc(etiket) + ': <strong>'
+      + esc(komutaPara(blok.harcanan) || '0,00 $') + '</strong> / ' + tavan + kalan + eksik + '</div>';
+  };
+
+  govde.className = '';
+  govde.innerHTML = satir('Bugün', c.gunluk) + satir('Bu ay', c.aylik)
+    + (c.durduruldu
+      ? '<div class="komuta-satir bad">Otomatik işler durduruldu'
+        + (c.gerekce ? ': ' + esc(c.gerekce) : '') + '</div>'
+      : '')
+    + (c.olcumKesin === false
+      ? '<div class="muted">⚠ Bu toplam eksik: bazı çağrıların maliyeti hesaplanamadı.</div>'
+      : '');
+}
+
+/* PERFORMANS: ne yapildi, ne ise yaradi DEGIL.
+   UYARI: sunucu yeterli ornek yoksa oran DONDURMUYOR ve ekran da uydurmuyor. */
+function komutaPerfCiz(p){
+  var govde = document.getElementById('komutaPerfGovde');
+  var pencere = document.getElementById('komutaPerfPencere');
+  if (!govde) return;
+  if (pencere && p) pencere.textContent = 'son ' + p.pencereGun + ' gün';
+  var liste = (p && p.ajanlar) || [];
+  if (!liste.length) {
+    govde.className = 'muted';
+    govde.textContent = 'Bu dönemde otomatik iş çalışmadı.';
+    return;
+  }
+  govde.className = '';
+  govde.innerHTML = liste.map(function(a){
+    return '<div class="komuta-satir"><strong>' + esc(a.ajanAdi) + '</strong>'
+      + ' <span class="muted">' + a.kosum + ' çalışma</span>'
+      + ' · başarısız <strong>' + esc(komutaOran(a.basarisizlikOrani)) + '</strong>'
+      + ' · eksik <strong>' + esc(komutaOran(a.eksikOrani)) + '</strong>'
+      + (a.onerilen ? ' · onay <strong>' + esc(komutaOran(a.kabulOrani)) + '</strong>' : '')
+      + (a.olculemeyenMaliyet
+          ? ' <span class="chip">' + a.olculemeyenMaliyet + ' çalışmanın maliyeti ölçülemedi</span>' : '')
+      + '</div>';
+  }).join('') + '<div class="muted">' + esc(p.not || '') + '</div>';
+}
+
+/* YETENEKLER: hazir olmayanlar GIZLENMIYOR.
+   UYARI: katalogda adi gecen ama calismayan bir yetenegi gizlemek, urunun ne
+     yapip ne yapamadigini gorunmez kilar. Sebebi de yaziliyor. */
+function komutaYetenekCiz(y){
+  var govde = document.getElementById('komutaYetenekGovde');
+  var sayi = document.getElementById('komutaYetenekSayi');
+  if (!govde) return;
+  if (!y || !y.skiller) { govde.className = 'muted'; govde.textContent = 'Yetenek listesi gelmedi.'; return; }
+  if (sayi) sayi.textContent = y.ozet.uygulanan + ' / ' + y.ozet.toplam + ' hazır';
+
+  var hazir = y.skiller.filter(function(s){ return s.uygulandi; });
+  var bekleyen = y.skiller.filter(function(s){ return !s.uygulandi; });
+  govde.className = '';
+  govde.innerHTML =
+    '<div class="komuta-satir"><strong>Hazır:</strong> '
+      + hazir.map(function(s){ return '<span class="chip ok">' + esc(s.ad) + '</span>'; }).join(' ')
+    + '</div>'
+    + (bekleyen.length
+      ? '<div class="komuta-satir"><strong>Henüz hazır değil:</strong> '
+        + bekleyen.map(function(s){
+            return '<span class="chip" title="' + esc(s.eksik || '') + '">' + esc(s.ad) + '</span>';
+          }).join(' ')
+        + '<div class="muted">Üzerine gelince neyin eksik olduğunu görürsünüz.</div></div>'
+      : '');
+}
+
 async function komutaYukle(){
   try {
-    const ozet = await api('/api/v1/agents/ozet');
+    /* UYARI: DORT AYRI UC, TEK EKRAN. Biri duserse digerleri cizilmeye devam
+       ediyor; tek bir `Promise.all` hepsini birden karartirdi ve kullanici
+       calisan kisimlari da goremezdi. */
+    const [ozet, cuzdan, perf, yetenek] = await Promise.all([
+      api('/api/v1/agents/ozet'),
+      api('/api/v1/agents/cuzdan').catch(function(){ return null; }),
+      api('/api/v1/agents/performans').catch(function(){ return null; }),
+      api('/api/v1/skills').catch(function(){ return null; }),
+    ]);
     komutaCiz(ozet);
+    komutaCuzdanCiz(cuzdan && cuzdan.cuzdan);
+    komutaPerfCiz(perf);
+    komutaYetenekCiz(yetenek);
   } catch (e) {
     var kod = e && e.code;
     if (kod === 'WORKSPACE_REQUIRED') {

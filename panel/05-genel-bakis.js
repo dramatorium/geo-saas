@@ -49,6 +49,7 @@ function renderOverview(){
         <a href="#" data-screen="competitors">Rakipler</a>
         <a href="#" data-screen="komuta">Komuta</a>
         <a href="#" data-screen="strateji">Strateji</a>
+        <a href="#" data-screen="dagitim">Dağıtım</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -114,6 +115,7 @@ function renderOverview(){
     <a href="#" data-screen="competitors">Rakipler</a>
     <a href="#" data-screen="komuta">Komuta</a>
     <a href="#" data-screen="strateji">Strateji</a>
+    <a href="#" data-screen="dagitim">Dağıtım</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -163,6 +165,9 @@ function renderOverview(){
     <a href="#" data-screen="strateji">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M7.6 8.9 11 15M16.4 8.9 13 15M8.5 7h7"/></svg>
       <span>Strateji</span></a>
+    <a href="#" data-screen="dagitim">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3"/></svg>
+      <span>Dağıtım</span></a>
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
@@ -1706,7 +1711,7 @@ function panelOzellikAcik(ad){
       Güvenli taraf bu, çünkü müşteriyi ödediği şeyden mahrum bırakmıyor. */
 const PAKET_GIZLI_EKRANLAR = Object.freeze({
   /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
-  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji'],
+  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji', 'dagitim'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   'seo-danismanlik': ['content', 'studio', 'setup'],
 });
@@ -1988,6 +1993,9 @@ function wireOverview(){
     if (_kscr && !_kscr.querySelector('[data-screen="komuta"]')) {
       _kscr.insertAdjacentHTML('beforeend', komutaScreenHtml());
       komutaDinleyicileriTak();
+    }
+    if (_kscr && !_kscr.querySelector('[data-screen="dagitim"]')) {
+      _kscr.insertAdjacentHTML('beforeend', dagitimScreenHtml());
     }
     if (_kscr && !_kscr.querySelector('[data-screen="strateji"]')) {
       _kscr.insertAdjacentHTML('beforeend', stratejiScreenHtml());
@@ -2305,6 +2313,11 @@ function wireOverview(){
     }
     /* Strateji grafiği de ekran açılınca yükleniyor (aynı gerekçe) ve
        SEÇİLİ SİTEYE bağlı: hafıza kiracı başına. */
+    /* ⚠️ EKRAN AÇILIŞINDA YÜKLENİYOR. Bu depoda daha önce iki kez yaşandı:
+       yükleyici tanımlı ama hiçbir yerden çağrılmıyor, ekran boş açılıyordu. */
+    if (key === 'dagitim' && found && typeof dagitimYukle === 'function'){
+      dagitimYukle(selectedTenantId);
+    }
     if (key === 'strateji' && found && typeof stratejiYukle === 'function'){
       stratejiYukle(selectedTenantId);
     }

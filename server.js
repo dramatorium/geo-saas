@@ -209,6 +209,7 @@ const PANEL_PARCALARI = [
   '08b-komuta.js',
   '08c-strateji.js',
   '08d-uretken.js',
+  '08e-dagitim.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI
