@@ -28,6 +28,7 @@ import { izlemIle, izlemKimligiUret } from '../observability/izlem.js';
 import { manifestAl } from './manifest.js';
 import { onayiTuket, planlananAnGeldi, RET_SEBEPLERI } from './onay.js';
 import { butceKapisi } from './cuzdan.js';
+import { semaDogrula } from './sema.js';
 
 /** Koşum durumları: `AnalysisState` ile AYNI sözlük (ikinci sözlük kurulmadı). */
 export const DURUMLAR = Object.freeze({
@@ -106,7 +107,7 @@ async function onayKapisi({ manifest, onayId, tenantId, kosumId, db }) {
  * @param {string|null} [o.workspaceId]
  * @param {object} [o.girdi] Kayda yazılacak girdi özeti (sır İÇERMEMELİ).
  * @param {string|null} [o.onayId] `onayGerekir: true` manifestler için ZORUNLU.
- * @param {(baglam:{izlemId:string, manifest:object}) => Promise<any>} o.calistir
+ * @param {(baglam:{izlemId:string, manifest:object, girdi:object}) => Promise<any>} o.calistir
  * @returns {Promise<{kosumId:string, durum:string, sonuc:any, harcama:object}>}
  */
 export async function ajaniKosur(ad, {
@@ -143,6 +144,22 @@ export async function ajaniKosur(ad, {
       butceSebebi: kapi.sebep,
       butceKesin: kapi.kesin,
     };
+  }
+
+  /* ⚠️⚠️ GİRDİ ŞEMASI KOŞUMDAN ÖNCE. Bozuk girdiyle koşmak, LLM çağrısı yapıp
+     parayı yaktıktan sonra çıktının anlamsız olduğunu görmek demek. Kapı burada
+     olunca hiç para harcanmıyor.
+     ⚠️ Kayıt da açılmıyor: çağıran tarafın sözleşme hatası bir "ajan koşumu"
+        değil, bir programlama hatası; koşum geçmişini onunla kirletmek,
+        gerçek başarısızlıkları görünmez yapardı. */
+  /* ⚠️ AJANIN GİRDİSİ = `{ tenantId, ...girdi }`. `tenantId` çağrı imzasında
+     ayrı bir parametre ama ajan için sıradan bir girdi alanı; ikisini ayrı
+     tutmak, şemanın ajanın gerçekten aldığı nesneyi tarif etmemesi demekti. */
+  const ajanGirdisi = { tenantId, ...(girdi && typeof girdi === 'object' ? girdi : {}) };
+  const girdiKontrol = semaDogrula(manifest.girdiSemasi, ajanGirdisi);
+  if (!girdiKontrol.gecerli) {
+    logger.warn('[ajan] girdi şemaya uymuyor', { ajan: manifest.ad, hatalar: girdiKontrol.hatalar });
+    throw new Error(`${manifest.ad}: girdi şemaya uymuyor — ${girdiKontrol.hatalar.join('; ')}`);
   }
 
   const izlemId = izlemKimligiUret();
@@ -200,12 +217,16 @@ export async function ajaniKosur(ad, {
     sonuc = await izlemIle(
       { izlemId, tenantId, workspaceId, kaynak: 'agent', is: manifest.ad },
       () => zamanAsimiyla(
-        Promise.resolve().then(() => calistir({ izlemId, manifest })),
+        Promise.resolve().then(() => calistir({ izlemId, manifest, girdi: ajanGirdisi })),
         manifest.zamanAsimiMs
       )
     );
   } catch (err) {
-    durum = DURUMLAR.FAILED;
+    /* ⚠️⚠️ DEGRADE İŞARETLİ HATA "BAŞARISIZ" DEĞİL. İş çalıştı ve kısmi bir
+       sonuç üretti ya da ölçemedi; bunu FAILED saymak, gerçek arızaları
+       (DLQ, SLO, öz-onarım ardışık-ret sayacı) sahte alarmla boğardı. Bu
+       ayrım deponun her yerinde aynı: eksik ölçüm ≠ hata. */
+    durum = err?.degrade === true ? DURUMLAR.DEGRADED : DURUMLAR.FAILED;
     hataKodu = err?.kod || err?.code || 'AGENT_ERROR';
     hataMesaji = String(err?.message || '').slice(0, 300);
     logger.warn('[ajan] koşum başarısız', { ajan: manifest.ad, kosumId: kosum.id, hataKodu });
@@ -219,6 +240,22 @@ export async function ajaniKosur(ad, {
     harcama = await kosumHarcamasi(izlemId, { db });
   } catch (err) {
     logger.warn('[ajan] harcama toplanamadı', { kosumId: kosum.id, error: err?.message });
+  }
+
+  /* ⚠️⚠️ ÇIKTI ŞEMASI KOŞUMDAN SONRA ve BAŞARISIZLIK "TAMAM" DEĞİL DEGRADED.
+     Ajan bir şey üretti ama beyan ettiği şekle uymuyorsa, o çıktıya güvenip
+     karar veremeyiz. FAILED de demiyoruz: iş çalıştı ve para harcandı, yalnız
+     sonucu sözleşmeye uymuyor. Bu ayrım faturayı ve SLO'yu doğru tutuyor. */
+  let ciktiHatalari = [];
+  if (durum === DURUMLAR.COMPLETED) {
+    const kontrol = semaDogrula(manifest.ciktiSemasi, sonuc);
+    if (!kontrol.gecerli) {
+      ciktiHatalari = kontrol.hatalar;
+      durum = DURUMLAR.DEGRADED;
+      hataKodu = hataKodu || 'AGENT_OUTPUT_SCHEMA';
+      hataMesaji = hataMesaji || `çıktı şemaya uymuyor: ${kontrol.hatalar.join('; ')}`.slice(0, 300);
+      logger.warn('[ajan] çıktı şemaya uymuyor', { ajan: manifest.ad, kosumId: kosum.id, hatalar: kontrol.hatalar });
+    }
   }
 
   const butceOlculemedi = harcama.olculemeyen > 0;
@@ -252,7 +289,7 @@ export async function ajaniKosur(ad, {
     },
   });
 
-  return { kosumId: kosum.id, izlemId, durum, sonuc, harcama, butceAsildi, butceOlculemedi };
+  return { kosumId: kosum.id, izlemId, durum, sonuc, harcama, butceAsildi, butceOlculemedi, ciktiHatalari };
 }
 
 export default { ajaniKosur, kosumHarcamasi, DURUMLAR };

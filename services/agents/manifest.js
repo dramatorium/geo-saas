@@ -27,6 +27,7 @@
  */
 
 import { AppError } from '../../middleware/errorHandler.js';
+import { semayiDogrula } from './sema.js';
 
 /** Bir ajanın beyan edebileceği araçlar. Beyan edilmeyen araç kullanılamaz. */
 export const ARACLAR = Object.freeze([
@@ -37,9 +38,36 @@ export const ARACLAR = Object.freeze([
   'kuyruk.ekle',
 ]);
 
+/**
+ * Bir ajanın çalıştırılabileceği yollar.
+ *
+ * ⚠️ BEYAN EDİLMEYEN TETİKLEYİCİ KULLANILAMAZ. "Günlük koşabilir mi" sorusunun
+ *    cevabı zamanlayıcının içinde gömülü kalırsa, bir ajanın hangi yollardan
+ *    çalışabildiği yalnız kod okunarak öğrenilir ve denetlenemez.
+ */
+export const TETIKLEYICILER = Object.freeze([
+  'manuel', 'gunluk', 'haftalik', 'olay', 'onaySonrasi', 'zamanli',
+]);
+
+/**
+ * Ajanın erişebileceği tenant veri sınıfları.
+ *
+ * ⚠️ Araç listesinden AYRI: `tenant.oku` "okuyabilir" der, bu liste "NEYİ
+ *    okuyabilir" der. İkisini tek listede toplamak, bir gün strateji hafızasına
+ *    erişen bir ajanın onu okuyabildiğinin manifestte görünmemesi demekti.
+ */
+export const VERI_KAPSAMLARI = Object.freeze([
+  'marka', 'sss', 'icerik', 'strateji', 'olcum', 'sorgu',
+]);
+
+/** Sağlayıcı politikası: hangi motorlar, hangi sırayla. */
+export const SAGLAYICILAR = Object.freeze(['gemini', 'openai', 'claude', 'perplexity']);
+
 const ZORUNLU_ALANLAR = [
   'ad', 'surum', 'amac', 'izinliAraclar', 'enFazlaCagri',
   'enFazlaMaliyetMikroUsd', 'zamanAsimiMs', 'onayGerekir', 'disIslem',
+  'girdiSemasi', 'ciktiSemasi', 'tetikleyiciler', 'veriKapsami',
+  'saglayiciPolitikasi', 'yenidenDeneme',
 ];
 
 /**
@@ -71,6 +99,26 @@ export const AJANLAR = Object.freeze({
     onayGerekir: false,
     disIslem: false,
     promptlar: Object.freeze(['sss-uretimi']),
+    /* Ölçüldü: `refreshTenantFaqs(tenantId)` tek argüman alıyor. */
+    girdiSemasi: Object.freeze({
+      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+    }),
+    /* ⚠️ ÇIKTI ŞEMASI DA GERÇEK: koşum sonrası doğrulanıyor ve tutmayan çıktı
+       koşumu DEGRADED yapıyor. `refreshTenantFaqs` sonucunda kaç SSS yazıldığı
+       dönüyor; sayı gelmezse "tazeledik" diyemeyiz. */
+    ciktiSemasi: Object.freeze({
+      sssSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+      degisti: Object.freeze({ tur: 'mantik', zorunlu: false }),
+    }),
+    tetikleyiciler: Object.freeze(['manuel', 'olay']),
+    veriKapsami: Object.freeze(['marka', 'sss']),
+    /* Gemini birincil, OpenAI yedek. ⚠️ Yedek AYRI bir çağrı ve AYRI para;
+       `enFazlaCagri: 2` tam bu yüzden. */
+    saglayiciPolitikasi: Object.freeze({ birincil: 'gemini', yedek: Object.freeze(['openai']) }),
+    /* ⚠️ Sağlayıcı retry'ı `services/withRetry.js`de ve ajan seviyesinde
+       TEKRAR denenmiyor: iki katman üst üste binerse 2x2 çağrı olur ve fatura
+       sessizce dörde katlanır. */
+    yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'sağlayıcı katmanı zaten backoff ile deniyor' }),
   }),
 
   /* ⚠️⚠️ BU AJANIN ÜRETİMDE ÇAĞIRANI HENÜZ YOK ve bu bilerek. Manifest, onay
@@ -96,6 +144,22 @@ export const AJANLAR = Object.freeze({
     onayGerekir: true,
     disIslem: true,
     promptlar: Object.freeze([]),
+    girdiSemasi: Object.freeze({
+      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+      revisionId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+    }),
+    ciktiSemasi: Object.freeze({
+      deploymentId: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 64 }),
+      durum: Object.freeze({ tur: 'metin', zorunlu: false, secenekler: Object.freeze(['PENDING', 'DELIVERED', 'FAILED']) }),
+    }),
+    /* ⚠️ `manuel` YOK: dış dünyaya yazan bir ajan yalnız ONAY SONRASI koşar.
+       Manuel tetiklemeye izin vermek, onay kapısının yanından geçen bir yol
+       açmak olurdu. */
+    tetikleyiciler: Object.freeze(['onaySonrasi']),
+    veriKapsami: Object.freeze(['icerik']),
+    /* LLM çağırmıyor; yayın işi. */
+    saglayiciPolitikasi: Object.freeze({ birincil: null, yedek: Object.freeze([]) }),
+    yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'yayın idempotent değil; tekrar denemek çift yayın riski' }),
   }),
 });
 
@@ -121,6 +185,58 @@ export function manifestDogrula(m) {
   if (m.disIslem === true && m.onayGerekir !== true) {
     throw new Error(`${m.ad}: dış dünyaya çıkan ajan onaysız olamaz (disIslem: true -> onayGerekir: true)`);
   }
+
+  /* ⚠️ ŞEMALAR AÇILIŞTA DOĞRULANIYOR: tanınmayan bir kural ("pattern" gibi)
+     yazan kişi doğrulama olduğunu sanır, oysa sessizce hiçbir şey olmaz. */
+  semayiDogrula(m.girdiSemasi, `${m.ad}.girdiSemasi`);
+  semayiDogrula(m.ciktiSemasi, `${m.ad}.ciktiSemasi`);
+
+  if (!Array.isArray(m.tetikleyiciler) || !m.tetikleyiciler.length) {
+    throw new Error(`${m.ad}: tetikleyiciler boş olamaz (hiç çalıştırılamayan ajan)`);
+  }
+  for (const tg of m.tetikleyiciler) {
+    if (!TETIKLEYICILER.includes(tg)) throw new Error(`${m.ad}: bilinmeyen tetikleyici "${tg}"`);
+  }
+  /* ⚠️⚠️ DIŞ İŞLEM AJANI OTOMATİK TETİKLENEMEZ. `gunluk`/`haftalik`/`olay`
+     tetikleyicileri insanı devre dışı bırakır; onay kapısı varken bile
+     zamanlayıcının onayı "beklemesi" gereken bir yol açmak, kapının yanından
+     geçen ikinci bir yol demektir. Yalnız `onaySonrasi` ve `zamanli` kalır
+     (ikisi de bir insan kararının ARDINDAN gelir). */
+  if (m.disIslem === true) {
+    const otomatik = m.tetikleyiciler.filter((tg) => ['gunluk', 'haftalik', 'olay', 'manuel'].includes(tg));
+    if (otomatik.length) {
+      throw new Error(`${m.ad}: dış işlem ajanı otomatik tetiklenemez (${otomatik.join(', ')})`);
+    }
+  }
+
+  if (!Array.isArray(m.veriKapsami)) throw new Error(`${m.ad}: veriKapsami dizi olmalı`);
+  for (const vk of m.veriKapsami) {
+    if (!VERI_KAPSAMLARI.includes(vk)) throw new Error(`${m.ad}: bilinmeyen veri kapsamı "${vk}"`);
+  }
+
+  const sp = m.saglayiciPolitikasi;
+  if (!sp || typeof sp !== 'object') throw new Error(`${m.ad}: saglayiciPolitikasi nesne olmalı`);
+  for (const s of [sp.birincil, ...(Array.isArray(sp.yedek) ? sp.yedek : [])]) {
+    if (s !== null && s !== undefined && !SAGLAYICILAR.includes(s)) {
+      throw new Error(`${m.ad}: bilinmeyen sağlayıcı "${s}"`);
+    }
+  }
+  /* ⚠️ LLM ARACI OLMAYAN AJANIN SAĞLAYICISI DA OLAMAZ ve tersi: beyan ile
+     gerçek ayrışırsa manifest okunarak alınan maliyet kararı yanlış olur. */
+  const llmKullaniyor = m.izinliAraclar.includes('llm.uret');
+  if (llmKullaniyor && !sp.birincil) throw new Error(`${m.ad}: llm.uret var ama birincil sağlayıcı yok`);
+  if (!llmKullaniyor && sp.birincil) throw new Error(`${m.ad}: sağlayıcı beyan edilmiş ama llm.uret aracı yok`);
+
+  const yd = m.yenidenDeneme;
+  if (!yd || !Number.isInteger(yd.enFazla) || yd.enFazla < 0 || yd.enFazla > 3) {
+    throw new Error(`${m.ad}: yenidenDeneme.enFazla 0-3 arası tam sayı olmalı`);
+  }
+  /* ⚠️ GEREKÇE ZORUNLU: "neden 0" ya da "neden 2" sorusunun cevabı manifestte
+     durmazsa, bir sonraki kişi sayıyı sebepsiz büyütür ve fatura katlanır. */
+  if (yd.enFazla >= 0 && (typeof yd.gerekce !== 'string' || !yd.gerekce.trim())) {
+    throw new Error(`${m.ad}: yenidenDeneme.gerekce yazılmalı`);
+  }
+
   return m;
 }
 

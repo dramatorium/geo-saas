@@ -56,6 +56,45 @@ export async function harcamaOzeti({ workspaceId, baslangic, db = prisma }) {
   return { mikroUsd, cagri: satirlar.length, olculemeyenCagri };
 }
 
+/** Sağlık bilgisinin bayatlama eşiği. Bundan eskisi "bilinmiyor" sayılıyor. */
+export const SAGLIK_TAZELIK_SAAT = 48;
+
+/**
+ * Kurulu bağlantıların sağlık durumu.
+ *
+ * ⚠️⚠️ CANLI KONTROL YAPILMIYOR, SON BİLİNEN DURUM OKUNUYOR. Ekran her
+ *    açılışında her bağlantıya istek atmak, müşterinin sitesine bizim
+ *    ürettiğimiz trafik ve saniyelerce bekleme demek olurdu.
+ *
+ * ⚠️⚠️ "KONTROL EDİLMEDİ" İLE "SAĞLIKLI" AYRI. Hiç sağlık kaydı yoksa ya da
+ *    kayıt bayatsa durum `BILINMIYOR`; bunu `SAGLIKLI` saymak, kopuk bir
+ *    bağlantıyı çalışıyor göstermek olurdu ve kullanıcı ilk yayın denemesinde
+ *    öğrenirdi. Bu depoda tekrar tekrar düzeltilen sınıfın aynısı.
+ */
+export function entegrasyonSagligi(kurulumlar = [], kiraciAdi = new Map(), simdi = Date.now()) {
+  const bayatSinir = simdi - SAGLIK_TAZELIK_SAAT * 3600 * 1000;
+  return kurulumlar.slice(0, LISTE_TAVANI).map((k) => {
+    const kontrolAni = k.lastHealth?.checkedAt ? new Date(k.lastHealth.checkedAt).getTime() : null;
+    let durum = 'BILINMIYOR';
+    if (k.revokedAt) durum = 'IPTAL';
+    else if (k.status && k.status !== 'ACTIVE') durum = 'PASIF';
+    else if (kontrolAni && kontrolAni >= bayatSinir) durum = k.lastHealth?.ok === true ? 'SAGLIKLI' : 'SORUNLU';
+
+    return {
+      id: k.id,
+      kiraci: kiraciAdi.get(k.tenantId) || null,
+      tur: k.connectorType,
+      surum: k.version || null,
+      durum,
+      sonGorulme: k.lastSeenAt || null,
+      sonKontrol: kontrolAni ? new Date(kontrolAni).toISOString() : null,
+      /* ⚠️ Bayatlık AÇIKÇA söyleniyor: kullanıcı yeşil bir rozeti "az önce
+         kontrol edildi" diye okumasın. */
+      bayat: Boolean(kontrolAni && kontrolAni < bayatSinir),
+    };
+  });
+}
+
 /**
  * Komuta merkezi özeti.
  *
@@ -70,7 +109,15 @@ export async function komutaOzeti({ workspaceId, simdi = Date.now(), db = prisma
     throw new Error('komutaOzeti: workspaceId zorunlu');
   }
 
-  const [bekleyenOnaylar, sonKosumlar, bugun, buAy] = await Promise.all([
+  /* ⚠️ Kiracı listesi ÖNCE: planlanmış yayın ve entegrasyon sağlığı kiracı
+     kapsamlı tablolardan okunuyor, çalışma alanı kapsamı oradan türetiliyor.
+     Kiracı süzgeci olmadan sorgu atmak, başka hesabın hedeflerini bu ekrana
+     getirirdi. */
+  const kiracilar = await db.tenant.findMany({ where: { workspaceId } });
+  const kiraciIdler = kiracilar.map((k) => k.id);
+  const kiraciAdi = new Map(kiracilar.map((k) => [k.id, k.name]));
+
+  const [bekleyenOnaylar, sonKosumlar, bugun, buAy, planlananlar, kurulumlar] = await Promise.all([
     db.ajanOnayi.findMany({
       where: { workspaceId, durum: ONAY.BEKLIYOR },
       orderBy: { createdAt: 'desc' },
@@ -83,6 +130,18 @@ export async function komutaOzeti({ workspaceId, simdi = Date.now(), db = prisma
     }),
     harcamaOzeti({ workspaceId, baslangic: gunBasi(simdi), db }),
     harcamaOzeti({ workspaceId, baslangic: ayBasi(simdi), db }),
+    /* PLANLANMIŞ YAYIN = onaylanmış ama saati GELMEMİŞ iş.
+       ⚠️ Bekleyen onaylarla KARIŞTIRILMIYOR: biri "karar bekliyor", diğeri
+          "karar verildi, saati bekliyor". Tek listede göstermek, kullanıcının
+          yapacak işi olduğunu sanmasına yol açardı. */
+    db.ajanOnayi.findMany({
+      where: { workspaceId, durum: ONAY.ONAYLANDI, planlananAn: { gt: new Date(simdi) } },
+      orderBy: { planlananAn: 'asc' },
+      take: LISTE_TAVANI,
+    }),
+    kiraciIdler.length
+      ? db.connectorInstallation.findMany({ where: { tenantId: { in: kiraciIdler } } })
+      : Promise.resolve([]),
   ]);
 
   return {
@@ -106,6 +165,15 @@ export async function komutaOzeti({ workspaceId, simdi = Date.now(), db = prisma
       sonKullanma: o.sonKullanma,
       olusturuldu: o.createdAt,
     })),
+    /* ⚠️ "Karar bekliyor" DEĞİL "saati bekliyor". Ayrı liste, ayrı kart. */
+    planlananIsler: planlananlar.map((o) => ({
+      id: o.id,
+      ajanAdi: o.ajanAdi,
+      ozet: o.ozet,
+      planlananAn: o.planlananAn,
+      sonKullanma: o.sonKullanma,
+    })),
+    entegrasyonlar: entegrasyonSagligi(kurulumlar, kiraciAdi, simdi),
     sonKosumlar: sonKosumlar.map((k) => ({
       id: k.id,
       ajanAdi: k.ajanAdi,

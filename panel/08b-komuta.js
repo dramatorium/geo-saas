@@ -55,6 +55,16 @@ function komutaScreenHtml(){
       <div id="komutaKosumGovde" class="muted">Yükleniyor…</div>
     </div>
 
+    <div class="card" id="komutaPlanli">
+      <div class="card-h"><h3>Saati bekleyenler</h3><span class="muted" id="komutaPlanliSayi"></span></div>
+      <div id="komutaPlanliGovde" class="muted">Yükleniyor…</div>
+    </div>
+
+    <div class="card" id="komutaBaglanti">
+      <div class="card-h"><h3>Bağlantı durumu</h3><span class="muted" id="komutaBaglantiSayi"></span></div>
+      <div id="komutaBaglantiGovde" class="muted">Yükleniyor…</div>
+    </div>
+
     <div class="card" id="komutaOnarim">
       <div class="card-h">
         <h3>Otomatik arıza taraması</h3>
@@ -119,6 +129,17 @@ function komutaOnayKarti(o){
     + '</div></div>';
 }
 
+/* Baglanti satiri. Durum metinleri BILEREK ayri: BILINMIYOR yesil degil. */
+function komutaBaglantiSatiri(b){
+  var etiket = { SAGLIKLI: 'Calisiyor', SORUNLU: 'Sorun var', PASIF: 'Pasif', IPTAL: 'Iptal edildi' }[b.durum]
+    || 'Kontrol edilmedi';
+  var sinif = { SAGLIKLI: 'ok', SORUNLU: 'bad', PASIF: 'muted', IPTAL: 'muted' }[b.durum] || 'muted';
+  var not = b.bayat ? ' (bilgi eski)' : '';
+  return '<div class="komuta-satir"><strong>' + esc(b.kiraci || b.tur) + '</strong>'
+    + ' <span class="muted">' + esc(b.tur) + (b.surum ? ' ' + esc(b.surum) : '') + '</span>'
+    + ' <span class="chip ' + sinif + '">' + esc(etiket + not) + '</span></div>';
+}
+
 function komutaCiz(ozet){
   komutaOzetiSon = ozet;
   var onaylar = (ozet && ozet.bekleyenOnaylar) || [];
@@ -134,6 +155,39 @@ function komutaCiz(ozet){
     onayGovde.innerHTML = onaylar.length
       ? onaylar.map(komutaOnayKarti).join('')
       : 'Onay bekleyen iş yok. Sitenize bir şey yayınlanacağı zaman burada sorulur.';
+  }
+
+  /* SAATI BEKLEYENLER: karar verilmis ama zamani gelmemis isler.
+     UYARI: onay listesiyle KARISTIRILMIYOR. Biri "karar bekliyor", digeri
+       "karar verildi, saati bekliyor"; tek listede gostermek kullaniciya
+       yapacak isi varmis gibi gosterirdi. */
+  var planli = (ozet && ozet.planlananIsler) || [];
+  var ps = document.getElementById('komutaPlanliSayi');
+  if (ps) ps.textContent = planli.length ? String(planli.length) : '';
+  var pg = document.getElementById('komutaPlanliGovde');
+  if (pg) {
+    pg.className = planli.length ? '' : 'muted';
+    pg.innerHTML = planli.length
+      ? planli.map(function(i){
+          return '<div class="komuta-satir"><strong>' + esc(i.ozet || i.ajanAdi) + '</strong>'
+            + '<span class="muted"> · ' + esc(komutaTarih(i.planlananAn)) + '</span></div>';
+        }).join('')
+      : 'Zamanlanmis is yok.';
+  }
+
+  /* BAGLANTI DURUMU: SON BILINEN durum, canli kontrol DEGIL.
+     UYARI: "kontrol edilmedi" ile "saglikli" AYRI gosteriliyor. Bilinmeyeni
+       yesil gostermek, kopuk bir baglantiyi calisiyor gibi okutur ve kullanici
+       bunu ilk yayin denemesinde ogrenir. */
+  var baglar = (ozet && ozet.entegrasyonlar) || [];
+  var bs = document.getElementById('komutaBaglantiSayi');
+  if (bs) bs.textContent = baglar.length ? String(baglar.length) : '';
+  var bg = document.getElementById('komutaBaglantiGovde');
+  if (bg) {
+    bg.className = baglar.length ? '' : 'muted';
+    bg.innerHTML = baglar.length
+      ? baglar.map(komutaBaglantiSatiri).join('')
+      : 'Bagli bir site yok.';
   }
 
   var mg = document.getElementById('komutaMaliyetGovde');

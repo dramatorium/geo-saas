@@ -252,7 +252,7 @@ test('⚠️⚠️ DURDURULMUŞ CÜZDANDA AJAN HİÇ KOŞMUYOR ve KAYIT DA AÇIL
   const sonuc = await ajaniKosur('sss-tazeleme', {
     workspaceId: W,
     tenantId: 't1',
-    calistir: async () => { calisti = true; return { ok: true }; },
+    calistir: async () => { calisti = true; return { sssSayisi: 1 }; },
   });
 
   assert.equal(calisti, false, 'durdurulmuş cüzdanda ajan işi ÇALIŞTI');
@@ -281,7 +281,7 @@ test('cüzdanı olmayan çalışma alanında ajan normal koşuyor (tavansız)', 
   await kur();
   let calisti = false;
   const sonuc = await ajaniKosur('sss-tazeleme', {
-    workspaceId: W, tenantId: 't1', calistir: async () => { calisti = true; return { ok: true }; },
+    workspaceId: W, tenantId: 't1', calistir: async () => { calisti = true; return { sssSayisi: 1 }; },
   });
   assert.equal(calisti, true, 'cüzdansız çalışma alanında ajan engellendi');
   assert.equal(sonuc.durum, DURUMLAR.COMPLETED);

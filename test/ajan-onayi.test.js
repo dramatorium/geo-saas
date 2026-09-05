@@ -162,7 +162,8 @@ test('planlanan an gelmemişse koşum reddediliyor AMA onay YANMIYOR', async () 
   await onayla(o.id, { karariVerenId: 'u1', tenantId: 't1' });
 
   const r = await ajaniKosur('icerik-yayini', {
-    tenantId: 't1', onayId: o.id, calistir: () => 'yayinlandi',
+    tenantId: 't1', girdi: { revisionId: 'r1' }, onayId: o.id,
+    calistir: () => ({ deploymentId: 'd1', durum: 'DELIVERED' }),
   });
   assert.equal(r.durum, DURUMLAR.FAILED);
   assert.equal(r.onaySebebi, RET_SEBEPLERI.ERKEN);
@@ -195,7 +196,8 @@ test('⚠️⚠️ ONAY GEREKTİREN AJAN ONAYSIZ KOŞMUYOR', async () => {
   let calisti = false;
   const r = await ajaniKosur('icerik-yayini', {
     tenantId: 't1',
-    calistir: () => { calisti = true; return 'yayinlandi'; },
+    girdi: { revisionId: 'r1' },
+    calistir: () => { calisti = true; return { durum: 'DELIVERED' }; },
   });
   assert.equal(calisti, false, 'iş onaysız çalıştı: değişmez ihlal edildi');
   assert.equal(r.durum, DURUMLAR.FAILED);
@@ -204,7 +206,7 @@ test('⚠️⚠️ ONAY GEREKTİREN AJAN ONAYSIZ KOŞMUYOR', async () => {
 
 test('⚠️ ENGELLENEN DENEME KAYDEDİLİYOR (denetim izi sessiz kalmasın)', async () => {
   prisma.__reset();
-  await ajaniKosur('icerik-yayini', { tenantId: 't1', calistir: () => 'x' });
+  await ajaniKosur('icerik-yayini', { tenantId: 't1', girdi: { revisionId: 'r1' }, calistir: () => ({ durum: 'DELIVERED' }) });
   const [k] = await prisma.agentRun.findMany({});
   assert.equal(k.durum, 'FAILED');
   assert.equal(k.hataKodu, 'AGENT_APPROVAL_REQUIRED');
@@ -219,7 +221,8 @@ test('geçerli onayla koşum çalışıyor ve onayı tüketiyor', async () => {
   let calisti = false;
   const r = await ajaniKosur('icerik-yayini', {
     tenantId: 't1', onayId: o.id,
-    calistir: () => { calisti = true; return 'yayinlandi'; },
+    girdi: { revisionId: 'r1' },
+    calistir: () => { calisti = true; return { durum: 'DELIVERED' }; },
   });
   assert.equal(calisti, true);
   assert.equal(r.durum, DURUMLAR.COMPLETED);
@@ -233,12 +236,13 @@ test('⚠️ aynı onayla İKİNCİ koşum çalışmıyor', async () => {
   prisma.__reset();
   const o = await talep();
   await onayla(o.id, { karariVerenId: 'u1', tenantId: 't1' });
-  await ajaniKosur('icerik-yayini', { tenantId: 't1', onayId: o.id, calistir: () => 'bir' });
+  await ajaniKosur('icerik-yayini', { tenantId: 't1', girdi: { revisionId: 'r1' }, onayId: o.id, calistir: () => ({ durum: 'DELIVERED' }) });
 
   let ikinciCalisti = false;
   const r2 = await ajaniKosur('icerik-yayini', {
     tenantId: 't1', onayId: o.id,
-    calistir: () => { ikinciCalisti = true; return 'iki'; },
+    girdi: { revisionId: 'r1' },
+    calistir: () => { ikinciCalisti = true; return { durum: 'DELIVERED' }; },
   });
   assert.equal(ikinciCalisti, false, '"bir kez yayınla" dedin, ajan her hafta yayınlardı');
   assert.equal(r2.onaySebebi, RET_SEBEPLERI.KULLANILMIS);
@@ -246,7 +250,7 @@ test('⚠️ aynı onayla İKİNCİ koşum çalışmıyor', async () => {
 
 test('onay gerektirmeyen ajan onaysız çalışmaya devam ediyor (aşırı düzeltme yok)', async () => {
   prisma.__reset();
-  const r = await ajaniKosur('sss-tazeleme', { tenantId: 't1', calistir: () => 'ok' });
+  const r = await ajaniKosur('sss-tazeleme', { tenantId: 't1', calistir: () => ({ sssSayisi: 1 }) });
   assert.equal(r.durum, DURUMLAR.COMPLETED);
 });
 

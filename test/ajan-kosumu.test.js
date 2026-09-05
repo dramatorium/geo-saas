@@ -34,8 +34,27 @@ test('kayıtlı her manifest şekil denetiminden geçiyor', () => {
 test('⚠️⚠️ DIŞ İŞLEM ONAYSIZ OLAMAZ (şekil denetimi reddediyor)', () => {
   const kotu = { ...AJANLAR['sss-tazeleme'], ad: 'kotu', disIslem: true, onayGerekir: false };
   assert.throws(() => manifestDogrula(kotu), /onaysız olamaz/);
-  // Onaylı hâli geçmeli.
-  assert.doesNotThrow(() => manifestDogrula({ ...kotu, onayGerekir: true }));
+  /* ⚠️ Onaylı hâlin geçebilmesi için TETİKLEYİCİLER de düzeltilmeli: dış işlem
+     ajanı otomatik/manuel tetiklenemiyor (aşağıdaki ayrı test). Fikstürü
+     düzeltmek, kuralı gevşetmek DEĞİL: iki kural da doğru ve ikisi de geçerli
+     bir manifestte aynı anda sağlanmalı. */
+  assert.doesNotThrow(() => manifestDogrula({ ...kotu, onayGerekir: true, tetikleyiciler: ['onaySonrasi'] }));
+});
+
+test('⚠️⚠️ DIŞ İŞLEM AJANI OTOMATİK YA DA MANUEL TETİKLENEMEZ', () => {
+  /* Zamanlayıcı ya da elle tetikleme, onay kapısının YANINDAN geçen ikinci bir
+     yol açar: iş başlar, onay ancak sonra sorulur. Yalnız bir insan kararının
+     ARDINDAN gelen tetikleyiciler kalıyor. */
+  const temel = { ...AJANLAR['icerik-yayini'], ad: 'yayinci' };
+  for (const tg of ['gunluk', 'haftalik', 'olay', 'manuel']) {
+    assert.throws(
+      () => manifestDogrula({ ...temel, tetikleyiciler: [tg] }),
+      /otomatik tetiklenemez/,
+      `${tg} tetikleyicisi dış işlem ajanında kabul edildi`
+    );
+  }
+  assert.doesNotThrow(() => manifestDogrula({ ...temel, tetikleyiciler: ['onaySonrasi'] }));
+  assert.doesNotThrow(() => manifestDogrula({ ...temel, tetikleyiciler: ['zamanli'] }));
 });
 
 test('bilinmeyen araç reddediliyor (beyan edilmeyen yetenek kullanılamaz)', () => {
@@ -75,11 +94,11 @@ test('başarılı koşum COMPLETED yazıyor ve bağlamı kuruyor', async () => {
   const r = await ajaniKosur('sss-tazeleme', {
     tenantId: 't1',
     workspaceId: 'w1',
-    calistir: () => { gorulenIzlem = izlem(); return ['sss1', 'sss2']; },
+    calistir: () => { gorulenIzlem = izlem(); return { sssSayisi: 2, degisti: true }; },
   });
 
   assert.equal(r.durum, DURUMLAR.COMPLETED);
-  assert.deepEqual(r.sonuc, ['sss1', 'sss2']);
+  assert.deepEqual(r.sonuc, { sssSayisi: 2, degisti: true });
   // ⚠️ Bağlam koşumun İÇİNDE kurulu olmalı: LLM kaydı buradan izlemId alıyor.
   assert.equal(gorulenIzlem.izlemId, r.izlemId);
   assert.equal(gorulenIzlem.tenantId, 't1');
@@ -163,6 +182,7 @@ test('⚠️⚠️ fiyat tablosu yoksa "geçti" DEĞİL "ölçülemedi" yazılı
   prisma.__reset();
   const yazimlar = [];
   const r = await ajaniKosur('sss-tazeleme', {
+    tenantId: 't1',
     calistir: async () => {
       llmCagrisiKaydet({
         saglayici: 'gemini',
@@ -185,6 +205,7 @@ test('⚠️ ÇAĞRI TAVANI aşılırsa COMPLETED değil DEGRADED', async () => 
   const tavan = AJANLAR['sss-tazeleme'].enFazlaCagri;
   const yazimlar = [];
   const r = await ajaniKosur('sss-tazeleme', {
+    tenantId: 't1',
     calistir: async () => {
       for (let i = 0; i <= tavan; i += 1) {
         llmCagrisiKaydet({ saglayici: 'gemini', raw: null, yazimlar });

@@ -17,16 +17,46 @@
  *    yapmıyor.
  */
 
+import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 
 /**
- * Ad -> iş. Her iş `({ tenantId, girdi })` alıyor ve sonucu döndürüyor.
+ * Ad -> iş. Her iş DÜZ bir girdi nesnesi alıyor (`{ tenantId, ...girdi }`) ve
+ * manifestin `ciktiSemasi`na uyan bir sonuç döndürüyor.
  * Kota/plan kapıları işin KENDİ içinde (bu depoda kural: kapı üretenin içinde).
  */
 export const ISLER = Object.freeze({
-  'sss-tazeleme': async ({ tenantId }) => refreshTenantFaqs(tenantId),
+  /**
+   * ⚠️⚠️ İŞ, MANİFESTİN BEYAN ETTİĞİ ŞEKLE UYARLIYOR. `refreshTenantFaqs` bir
+   *    DİZİ döndürüyor; manifest ise `{ sssSayisi, degisti }` beyan ediyor ve
+   *    koşum çıktıyı o şemaya göre doğruluyor. Uyarlamayı burada yapmak,
+   *    servisin imzasını ajan sözleşmesine göre eğip bükmekten iyi: aynı servisi
+   *    boost akışı da çağırıyor.
+   *
+   * ⚠️⚠️ `null` DÖNÜŞÜ "0 SSS" DEĞİL. `refreshTenantFaqs` hatayı yutup `null`
+   *    dönüyor (bilinçli degrade). Bunu `sssSayisi: 0`a çevirmek "tazeledik,
+   *    hiç soru çıkmadı" demek olurdu; oysa gerçek "ölçemedik". Bu yüzden
+   *    degrade işaretli bir hata fırlatılıyor ve koşum DEGRADED oluyor.
+   */
+  'sss-tazeleme': async ({ tenantId }) => {
+    const oncekiSayi = await sssSayisiniOku(tenantId);
+    const faqs = await refreshTenantFaqs(tenantId);
+    if (faqs === null) {
+      const e = new Error('SSS tazelenemedi (site metni ya da model erişilemedi)');
+      e.kod = 'FAQ_DEGRADED';
+      e.degrade = true;
+      throw e;
+    }
+    return { sssSayisi: faqs.length, degisti: faqs.length !== oncekiSayi };
+  },
 });
+
+/** Tazeleme öncesi SSS sayısı; `degisti` iddiası bunun üzerine kuruluyor. */
+async function sssSayisiniOku(tenantId) {
+  const t = await prisma.tenant.findUnique({ where: { id: tenantId } });
+  return Array.isArray(t?.faqItems) ? t.faqItems.length : 0;
+}
 
 /** İşi getirir; olmayan ad sessizce geçmez. */
 export function isAl(ajanAdi) {

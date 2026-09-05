@@ -24,7 +24,10 @@ export async function processAgentRun(job) {
     workspaceId,
     onayId,
     girdi,
-    calistir: () => is({ tenantId, girdi }),
+    /* ⚠️ DÜZ NESNE: ajanın girdisi `{ tenantId, ...girdi }` ve manifest şeması
+       tam bunu tarif ediyor. İç içe geçirmek, şemanın doğruladığı nesne ile
+       işin aldığı nesnenin ayrışması demekti. */
+    calistir: ({ girdi: ajanGirdisi }) => is(ajanGirdisi),
   });
 
   /* ⚠️ KOŞUM BAŞARISIZSA İŞ DE BAŞARISIZ SAYILIYOR. `ajaniKosur` fırlatmıyor
