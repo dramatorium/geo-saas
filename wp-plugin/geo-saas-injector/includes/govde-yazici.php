@@ -27,8 +27,24 @@
 
 defined('ABSPATH') || exit;
 
-/** Değişiklik listesinin önbellek anahtarı. */
-define('OKAMI_GOVDE_CACHE', 'okami_govde_degisiklikleri');
+/**
+ * Değişiklik listesinin önbellek anahtarı ÖNEKİ.
+ *
+ * ⚠️⚠️ SAYFA BAŞINA AYRI ANAHTAR. Tek bir liste tutup her sayfaya uygulamak,
+ *    ana sayfada ölçülmüş bir değişikliği hiç bakmadığımız bir ürün sayfasına
+ *    da basmak demekti; ortak başlık/altbilgi işaretlemesi tam metin
+ *    eşleşmesinden GEÇER, yani sessizce olur.
+ */
+define('OKAMI_GOVDE_CACHE_ONEK', 'okami_govde_');
+
+/**
+ * Önbellek nesli. Ayar değişince artıyor, eski anahtarlar kendiliğinden ölüyor.
+ *
+ * ⚠️⚠️ `delete_transient` TEK ANAHTAR SİLER. Sayfa başına anahtar tuttuğumuz
+ *    için tek tek silmek imkânsız (hangi sayfaların önbellekte olduğunu
+ *    bilmiyoruz). Nesil numarasını artırmak hepsini bir anda geçersiz kılıyor.
+ */
+define('OKAMI_GOVDE_NESIL', 'okami_govde_nesil');
 
 /**
  * Gövde yazımı açık mı.
@@ -88,7 +104,33 @@ function okami_govde_tamponlanabilir() {
 }
 
 /**
- * Sunucudan gelen değişiklik listesini okur.
+ * Bu isteğin karşılık geldiği sayfa adresi.
+ *
+ * ⚠️ SORGU DİZESİ ATILIYOR. Sunucu değişiklikleri kanonik sayfa adresine göre
+ *    tutuyor; `?utm_source=...` gibi parametreler aynı sayfanın kopyaları ve
+ *    her biri için ayrı önbellek girdisi açmak, önbelleği anlamsızca şişirirdi.
+ */
+function okami_govde_gecerli_url() {
+    $yol = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '/';
+    $yol = strtok((string) $yol, '?');
+    if ($yol === false || $yol === '') {
+        $yol = '/';
+    }
+    return home_url($yol);
+}
+
+/**
+ * Sunucudan BU SAYFANIN değişiklik listesini okur.
+ *
+ * ⚠️⚠️ SAYFA KAPSAMLI. Sunucuya hangi sayfada olduğumuz söyleniyor ve yalnız
+ *    o sayfa için ÖLÇÜLMÜŞ değişiklikler dönüyor. Site geneli tek liste
+ *    çekmek, ölçmediğimiz sayfaları değiştirmek olurdu.
+ *
+ * ⚠️⚠️ KİMLİK BAŞLIĞI `x-edge-key`. Eklentinin diğer bütün uçları bunu
+ *    kullanıyor ve sunucudaki `assertEdgeAccess` de bunu okuyor. Başka bir ad
+ *    göndermek her isteği 401'e düşürürdü ve bu SESSİZ bir arıza olurdu:
+ *    aşağıdaki hata yolu boş liste döndürdüğü için sayfa "değişiklik yok" gibi
+ *    görünür, hiç kimse yanlış bir şey olduğunu fark etmezdi.
  *
  * ⚠️ ÖNBELLEKLİ: her sayfa görüntülemede sunucuya gitmek, müşterinin sitesini
  *    bizim gecikmemize bağlamak olurdu.
@@ -96,23 +138,27 @@ function okami_govde_tamponlanabilir() {
  *    uygulanmaz ve sayfa aynen kalır. Eski/bayat bir listeyi körü körüne
  *    uygulamaktansa hiç uygulamamak doğru taraf.
  */
-function okami_govde_degisiklikleri() {
-    $onbellek = get_transient(OKAMI_GOVDE_CACHE);
+function okami_govde_degisiklikleri($url) {
+    $nesil = (int) get_option(OKAMI_GOVDE_NESIL, 1);
+    $anahtar = OKAMI_GOVDE_CACHE_ONEK . $nesil . '_' . md5((string) $url);
+
+    $onbellek = get_transient($anahtar);
     if (is_array($onbellek)) {
         return $onbellek;
     }
 
     $s = geo_saas_get_settings();
     $adres = rtrim($s['api_base'], '/') . '/api/v1/edge/govde/' . rawurlencode($s['tenant_id']);
+    $adres = add_query_arg('sayfa', rawurlencode((string) $url), $adres);
     $yanit = wp_remote_get($adres, array(
         'timeout' => 5,
-        'headers' => array('X-Api-Key' => $s['api_key']),
+        'headers' => array('x-edge-key' => $s['api_key']),
     ));
 
     if (is_wp_error($yanit) || (int) wp_remote_retrieve_response_code($yanit) !== 200) {
         /* ⚠️ Başarısızlık da önbelleklenıyor (kısa süre): her istekte yeniden
            denemek, sunucu düşükken müşterinin sitesini yavaşlatırdı. */
-        set_transient(OKAMI_GOVDE_CACHE, array(), MINUTE_IN_SECONDS);
+        set_transient($anahtar, array(), MINUTE_IN_SECONDS);
         return array();
     }
 
@@ -121,7 +167,7 @@ function okami_govde_degisiklikleri() {
         ? $govde['degisiklikler']
         : array();
 
-    set_transient(OKAMI_GOVDE_CACHE, $liste, GEO_SAAS_CACHE_TTL);
+    set_transient($anahtar, $liste, GEO_SAAS_CACHE_TTL);
     return $liste;
 }
 
@@ -186,7 +232,7 @@ function okami_govde_donustur($tampon) {
             return $tampon;
         }
 
-        $degisiklikler = okami_govde_degisiklikleri();
+        $degisiklikler = okami_govde_degisiklikleri(okami_govde_gecerli_url());
         if (empty($degisiklikler)) {
             return $tampon;
         }
@@ -246,9 +292,15 @@ add_action('template_redirect', function () {
 /**
  * Ayar değişince önbelleği düşür.
  *
- * ⚠️ Yoksa müşteri gövde yazımını kapattığında değişiklikler önbellek
- *    süresince uygulanmaya devam ederdi.
+ * ⚠️⚠️ NESİL ARTIRILIYOR, TEK ANAHTAR SİLİNMİYOR. Önbellek sayfa başına
+ *    tutuluyor ve hangi sayfaların önbellekte olduğunu bilmiyoruz; tek bir
+ *    `delete_transient` çağrısı yalnız bir sayfayı temizler, geri kalan her
+ *    sayfa eski listeyi uygulamaya DEVAM ederdi. Müşteri gövde yazımını
+ *    kapattığında bu, kapattığını sandığı şeyin çalışmaya devam etmesi
+ *    demekti. Nesil numarası bütün anahtarları bir anda geçersiz kılıyor;
+ *    eskiler süresi dolunca kendiliğinden ölüyor.
  */
 add_action('update_option_' . GEO_SAAS_OPTION, function () {
-    delete_transient(OKAMI_GOVDE_CACHE);
+    $nesil = (int) get_option(OKAMI_GOVDE_NESIL, 1);
+    update_option(OKAMI_GOVDE_NESIL, $nesil + 1, false);
 });

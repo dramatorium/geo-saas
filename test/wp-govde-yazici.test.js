@@ -150,12 +150,58 @@ test('⚠️ istek zaman aşımlı (müşterinin sitesi bizim gecikmemize bağla
   assert.match(kod, /'timeout'\s*=>\s*\d+/, 'zaman aşımı yok');
 });
 
-test('⚠️ ayar değişince önbellek düşüyor', () => {
-  /* Yoksa müşteri gövde yazımını kapattığında değişiklikler önbellek süresince
-     uygulanmaya devam ederdi. */
+test('⚠️⚠️ AYAR DEĞİŞİNCE BÜTÜN SAYFALARIN ÖNBELLEĞİ DÜŞÜYOR', () => {
+  /* Önbellek sayfa başına tutuluyor. Tek bir `delete_transient` yalnız bir
+     sayfayı temizler; müşteri gövde yazımını kapattığında geri kalan her sayfa
+     eski listeyi uygulamaya devam ederdi, yani kapattığını sandığı şey
+     çalışmayı sürdürürdü. */
   const kod = yorumsuz(kaynak());
   assert.match(kod, /update_option_' \. GEO_SAAS_OPTION/, 'ayar değişimi dinlenmiyor');
-  assert.match(kod, /delete_transient\(OKAMI_GOVDE_CACHE\)/, 'önbellek düşürülmüyor');
+  assert.match(kod, /update_option\(OKAMI_GOVDE_NESIL, \$nesil \+ 1/, 'nesil artırılmıyor');
+  assert.ok(!/delete_transient\(/.test(kod),
+    'tek anahtar siliniyor; sayfa başına önbellekte bu geri kalan sayfaları temizlemez');
+});
+
+/* ───────────────── sayfa kapsamı ───────────────── */
+
+test('⚠️⚠️ DEĞİŞİKLİKLER SAYFA BAŞINA ÇEKİLİYOR (site geneli değil)', () => {
+  /* Site geneli tek liste çekip her sayfaya uygulamak, ana sayfada ölçülmüş
+     bir değişikliği hiç bakmadığımız bir ürün sayfasına da basmak demekti;
+     ortak başlık/altbilgi işaretlemesi tam metin eşleşmesinden GEÇER. */
+  const kod = yorumsuz(kaynak());
+  assert.match(kod, /function okami_govde_degisiklikleri\(\$url\)/, 'liste sayfa almıyor');
+  assert.match(kod, /add_query_arg\('sayfa'/, 'sunucuya hangi sayfada olduğumuz söylenmiyor');
+  assert.match(kod, /okami_govde_degisiklikleri\(okami_govde_gecerli_url\(\)\)/,
+    'dönüştürücü sayfa adresini geçirmiyor');
+});
+
+test('⚠️⚠️ ÖNBELLEK ANAHTARI SAYFAYA GÖRE AYRIŞIYOR', () => {
+  const kod = yorumsuz(kaynak());
+  assert.match(kod, /md5\(\(string\) \$url\)/, 'anahtar sayfaya göre ayrışmıyor');
+  assert.match(kod, /OKAMI_GOVDE_CACHE_ONEK \. \$nesil/, 'anahtar nesil taşımıyor');
+});
+
+test('⚠️ sorgu dizesi önbelleği parçalamıyor', () => {
+  /* `?utm_source=...` aynı sayfanın kopyası; her biri için ayrı girdi açmak
+     önbelleği anlamsızca şişirirdi. */
+  const kod = yorumsuz(kaynak());
+  assert.match(kod, /strtok\(\(string\) \$yol, '\?'\)/, 'sorgu dizesi atılmıyor');
+});
+
+test('⚠️⚠️ KİMLİK BAŞLIĞI `x-edge-key` (sessiz 401 tuzağı)', () => {
+  /* Sunucudaki `assertEdgeAccess` bunu okuyor ve eklentinin diğer bütün
+     uçları bunu gönderiyor. Başka bir ad her isteği 401'e düşürürdü ve hata
+     yolu boş liste döndürdüğü için sayfa "değişiklik yok" gibi görünürdü:
+     kimse yanlış bir şey olduğunu fark etmezdi. */
+  const kod = yorumsuz(kaynak());
+  assert.match(kod, /'x-edge-key' => \$s\['api_key'\]/, 'edge anahtarı gönderilmiyor');
+  assert.ok(!/X-Api-Key/i.test(kod), 'sunucunun okumadığı bir başlık gönderiliyor');
+});
+
+test('⚠️ eklentinin tamamı aynı kimlik başlığını kullanıyor', () => {
+  /* İki farklı başlık adı, birinin sessizce çalışmaması demek. */
+  const ana = readFileSync(ANA, 'utf8');
+  assert.ok(ana.includes("'x-edge-key'"), 'ana eklenti başka bir başlık kullanıyor');
 });
 
 /* ───────────────── paket bütünlüğü ───────────────── */
