@@ -145,6 +145,17 @@ test('kayıtlı her prompt adı gerçekten kullanılıyor (ölü kayıt kalması
     const m = n.metin.match(/kunye:\s*promptKunyesi\('([^']+)'\)/);
     if (m) kullanilan.add(m[1]);
   }
+  /* ⚠️⚠️ İKİNCİ KULLANIM BİÇİMİ (09-05): skill kaydı prompt adını ORTAK
+     ÜRETİM ÇEKİRDEĞİNE değişken olarak geçiriyor (`promptAdi: 'x'`), yani
+     `generate()` çağrısında literal bir künye YOK ve bu tarayıcı onları
+     göremiyor. Adlar ölü DEĞİL; kullanım biçimi farklı.
+     ⚠️ Yazım hatası koruması KAYBOLMADI: `services/skills/sozlesme.js`
+        her skill'in `promptAdi`sını AÇILIŞTA `promptKunyesi` ile doğruluyor ve
+        bilinmeyen ad orada fırlatıyor. `test/skill-kutuphanesi.test.js` bunu
+        ayrıca sınıyor. */
+  for (const { kod } of JS_DOSYALARI.filter((d) => d.gorece.startsWith('services/skills/'))) {
+    for (const m of kod.matchAll(/promptAdi:\s*'([^']+)'/g)) kullanilan.add(m[1]);
+  }
   const olu = Object.keys(PROMPTLAR).filter((ad) => !kullanilan.has(ad));
   assert.deepEqual(olu, [], `PROMPTLAR içinde artık kullanılmayan ad(lar): ${olu.join(', ')}`);
 });

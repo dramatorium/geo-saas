@@ -83,6 +83,21 @@ export const PROMPTLAR = Object.freeze({
   'sentetik-kitle': Object.freeze({
     surum: 1, dosya: 'services/agents/isler.js',
   }),
+  'icerik-uyarlama': Object.freeze({
+    surum: 1, dosya: 'services/skills/uretim.js',
+  }),
+  'metin-insanlastirma': Object.freeze({
+    surum: 1, dosya: 'services/skills/uretim.js',
+  }),
+  'kisisel-marka-yazimi': Object.freeze({
+    surum: 1, dosya: 'services/skills/uretim.js',
+  }),
+  'lansman-taslagi': Object.freeze({
+    surum: 1, dosya: 'services/skills/uretim.js',
+  }),
+  'yorum-yaniti': Object.freeze({
+    surum: 1, dosya: 'services/skills/uretim.js',
+  }),
   'sektor-tespiti': Object.freeze({
     surum: 1, dosya: 'controllers/tenantController.js',
   }),

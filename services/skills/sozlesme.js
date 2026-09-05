@@ -22,6 +22,7 @@
  */
 
 import { semayiDogrula } from '../agents/sema.js';
+import { promptKunyesi } from '../llm/promptKaydi.js';
 
 /** Skill'in bağlı olduğu alan (arama ve gruplama için). */
 export const ALANLAR = Object.freeze([
@@ -80,6 +81,22 @@ export function skillDogrula(s) {
      şema doğrulayıcıyla ayrıca yapılıyor. */
   if (!Array.isArray(s.ornekler) || !s.ornekler.length) {
     throw new Error(`${s.ad}: en az bir örnek yazılmalı`);
+  }
+
+  /* ⚠️⚠️ PROMPT ADI AÇILIŞTA DOĞRULANIYOR. `services/llm/promptKaydi.js`
+     nöbetçisi çağrı noktasında LİTERAL bir `promptKunyesi('x')` arıyor ve bu
+     skill'ler adı ortak çekirdeğe DEĞİŞKEN olarak geçiriyor, yani nöbetçi
+     onları göremiyor. Korumanın kendisi (yazım hatası CI'da düşsün) burada
+     yeniden kuruluyor: bilinmeyen ad `promptKunyesi` içinde FIRLATIYOR ve bu
+     modül yüklenirken oluyor.
+     ⚠️ Aynı ders bu turda bir kez daha çıktı: açılışta koşan bir kontrol
+        gözlemlenemez; bu yüzden doğrulama `kayitlariDogrula` üzerinden dışa
+        açık ve testte doğrudan çağrılabiliyor. */
+  if (s.promptAdi !== undefined) {
+    if (typeof s.promptAdi !== 'string' || !s.promptAdi) {
+      throw new Error(`${s.ad}: promptAdi metin olmalı`);
+    }
+    promptKunyesi(s.promptAdi);
   }
 
   /* ⚠️⚠️ UYGULAMASI OLMAYAN SKILL, EKSİĞİNİ YAZMAK ZORUNDA. "Yakında" bilgi

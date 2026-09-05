@@ -19,9 +19,10 @@ import { semaDogrula } from '../agents/sema.js';
 import { SEO_SKILLERI } from './seo.js';
 import { ICERIK_SKILLERI } from './icerik.js';
 import { SOSYAL_SKILLERI } from './sosyal.js';
+import { URETIM_SKILLERI } from './uretim.js';
 import { AppError } from '../../middleware/errorHandler.js';
 
-const TUMU = [...SEO_SKILLERI, ...ICERIK_SKILLERI, ...SOSYAL_SKILLERI];
+const TUMU = [...SEO_SKILLERI, ...ICERIK_SKILLERI, ...SOSYAL_SKILLERI, ...URETIM_SKILLERI];
 
 /**
  * Bir skill listesini doğrular.

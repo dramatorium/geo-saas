@@ -136,7 +136,7 @@ test('⚠️⚠️ UYGULANMAMIŞ SKILL SESSİZCE BOŞ DÖNMÜYOR (501 + sebep)',
   await assert.rejects(
     /* ⚠️ Uygulanmamış bir skill seçiliyor; `topical-map` bu turda GERÇEKTEN
        yazıldı ve artık çalışıyor. Testin uygulanmamış bir örneğe ihtiyacı var. */
-    () => skillCalistir('ghostwriting', { tenantId: 'x', konu: 'deneme konusu' }),
+    () => skillCalistir('personal-brand', { tenantId: 'x' }),
     (e) => {
       assert.equal(e.statusCode ?? e.status, 501);
       assert.equal(e.details?.code ?? e.code, 'SKILL_NOT_IMPLEMENTED');
