@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.14.2
+ * Version:     1.15.0
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -19,7 +19,7 @@ define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
    2026-08-19'da ayrışık ölçüldü (başlık 1.14.1, sabit 1.14.0): sunucu her
    müşterinin bir eski sürüm çalıştırdığını sanıyordu. Mevcut nöbetçi
    başlık ile readme'yi karşılaştırıyordu, üçüncü kopyayı görmüyordu. */
-define('GEO_SAAS_VERSION', '1.14.2');
+define('GEO_SAAS_VERSION', '1.15.0');
 
 /* ── Okami Content Studio connector yüzeyi (1.14.0) ────────────────────────
    Sayfa seviyesinde SEO alanları, imzalı REST uçları (okami/v1/*), editör
@@ -34,6 +34,14 @@ define('GEO_SAAS_VERSION', '1.14.2');
       eksik dosyayı sessiz bir "özellik yok" hâline çevirirdi; oysa doğru
       belirti açık bir hata. */
 require_once plugin_dir_path(__FILE__) . 'includes/okami-studio.php';
+
+/* ── Gövde yazıcı (1.15.0) ─────────────────────────────────────────────────
+   ⚠️⚠️ Eklenti bugüne kadar YALNIZ `wp_head` ve başlık üzerinden yazabiliyordu;
+      gövdeye dokunmak için tüm belgeyi tamponlamak şart. Ayrı dosyada, çünkü
+      `ob_start` bu eklentideki EN RİSKLİ yüzey: geri çağrısı patlarsa müşteri
+      beyaz sayfa görür. Gerekçeler ve savunmalar o dosyada.
+   ⚠️ Varsayılan KAPALI (`apply_body`), müşteri açıkça açmadan çalışmaz. */
+require_once plugin_dir_path(__FILE__) . 'includes/govde-yazici.php';
 
 /** Sayfa/CDN cache'lerini temizlemeyi dener ve sonucu tanı paneli için saklar. */
 function geo_saas_purge_page_cache() {
@@ -150,6 +158,9 @@ function geo_saas_get_settings() {
         'cloudflare_zone_id'   => '',
         'cloudflare_api_token' => '',
         'apply_meta'           => '0',
+        /* ⚠️ GÖVDE YAZIMI VARSAYILAN KAPALI: tüm belgeyi tamponlamak gerçek
+           bir maliyet ve gerçek bir risk (bkz. includes/govde-yazici.php). */
+        'apply_body'           => '0',
     ));
 }
 

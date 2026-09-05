@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.14.2
+Stable tag: 1.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,12 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.15.0 =
+* Eklenti artık sayfa GÖVDESİNE de yazabiliyor. Bugüne kadar yalnız `<head>` ve sayfa başlığına dokunabiliyordu; gövdeye yazmak için tüm belgenin tamponlanması (`ob_start`) gerekiyordu ve o yol hiç yoktu. Yeni ayar "Gövde değişikliklerini uygula" VARSAYILAN KAPALI: tüm belgeyi tamponlamak gerçek bir maliyet ve gerçek bir risk.
+* Dönüşüm eklentide YAPILMIYOR. HTML dönüşümünün tek uygulaması sunucuda; eklenti yalnız sunucunun hesapladığı, tam metin eşleşmeli değişiklikleri uyguluyor. İkinci bir dönüştürücü yazmak, iki uygulamanın zamanla ayrışması ve müşterinin sayfasının sunucunun sandığından farklı görünmesi demek olurdu.
+* Tampon geri çağrısı tamamen savunmalı: her yol bir dize döndürüyor, hata durumunda orijinal çıktı aynen geri veriliyor. Bir `ob_start` geri çağrısı patlarsa WordPress hiçbir şey basmaz ve ziyaretçi beyaz sayfa görür; "değişikliği uygulayamadık" kabul edilebilir, "sayfa açılmıyor" değil.
+* Yönetim paneli, REST, AJAX, besleme, robots ve GET olmayan istekler tamponlanmıyor. Sonuç akla yatkın değilse (belge kısaldıysa ya da kapanış etiketi kaybolduysa) değişiklikler atılıp orijinal sayfa basılıyor.
 
 = 1.14.2 =
 * Studio SEO alanları veritabanına BOZULARAK yazılıyordu. WordPress meta API'si yazarken `wp_unslash()` uyguluyor, `wp_json_encode` ise ters bölülü kaçışlar üretiyor; ikisi arka arkaya gelince Türkçe karakterler `u00d6` biçimine dönüşüyor, bir alan çift tırnak içeriyorsa JSON tamamen bozuluyordu. Sonuç: schema bloğu sayfaya SESSİZCE hiç basılmıyor ve eklentinin çevrimdışı geri dönüş noktası (`_okami_last_known_good`) kalıcı olarak ölüyordu. Dört yazma yolu da `wp_slash` ile düzeltildi.
