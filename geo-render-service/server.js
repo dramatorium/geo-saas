@@ -23,6 +23,9 @@ const IDLE_TIMEOUT_MS = Number(process.env.RENDER_IDLE_TIMEOUT_MS) || 5_000;
 const MAX_BODY = 64 * 1024;
 const MAX_HTML_BYTES = resolveMaxHtmlBytes(process.env.RENDER_MAX_HTML_BYTES);
 const MAX_QUEUE = 8;
+/* Bir render'dan taşınan en fazla JS hata metni. Gerisi sayılıyor ama metni
+   atılıyor: hatalı bir sayfa saniyede yüzlerce hata basabiliyor. */
+const MAX_JS_ERRORS = 20;
 const BLOCKED_TYPES = new Set(['image', 'media', 'font']);
 const { proxy: safeProxy, url: safeProxyUrl } = await startSafeProxy();
 
@@ -75,6 +78,39 @@ async function renderOnce(url) {
     serviceWorkers: 'block',
   });
   const page = await context.newPage();
+
+  /* ⚠️⚠️ JS HATALARI TOPLANIYOR ve bunun tek müşterisi KADEME 2 DOĞRULAMASI.
+     `services/coding/sayfaSagligi.js` bir kod değişikliğinden sonra "sayfa
+     hâlâ çalışıyor mu" sorusunu soruyor ve betik yürütmesine dokunan bir
+     değişiklikte (`defer`, öğe taşıma) "etiket yerinde" cevabı YETMİYOR:
+     etiketi yerinde duran bir sayfa konsolda hata basıp çalışmıyor olabilir.
+     Bu toplayıcı olmadan o boyut hep `OLCULEMEDI` dönüyordu, yani kademe 2
+     hiçbir zaman `SAGLIKLI` olamıyordu.
+
+     ⚠️⚠️ ÖLÇÜLEMEDİ İLE HATA YOK AYNI ŞEY DEĞİL. Dizi HER ZAMAN dönüyor (boş
+        olsa bile), böylece tüketici "toplandı ve boştu" ile "hiç toplanmadı"
+        arasındaki farkı alanın varlığından anlıyor. Alanı yalnız hata varken
+        göndermek, hatasız bir sayfayı ölçülmemiş sayfadan ayırt edilemez
+        kılardı.
+
+     ⚠️ TAVAN VAR: hatalı bir sayfa saniyede yüzlerce hata basabiliyor ve
+        hepsini taşımak yanıtı şişirirdi. İlk `MAX_JS_ERRORS` tanesi tutuluyor,
+        gerisi sayılıyor ama metni atılıyor.
+
+     ⚠️ `pageerror` YAKALANIYOR, `console` DEĞİL. `console.error` çoğu sitede
+        gürültü (analitik, üçüncü taraf uyarıları) ve onu hata saymak sağlam
+        sayfaları bozuk göstererek doğru çalışan bir değişikliği geri
+        aldırırdı. `pageerror` yakalanmamış bir istisna demek. */
+  const jsHatalari = [];
+  let jsHataSayisi = 0;
+  page.on('pageerror', (hata) => {
+    jsHataSayisi += 1;
+    if (jsHatalari.length < MAX_JS_ERRORS) {
+      const metin = String(hata && hata.message ? hata.message : hata);
+      jsHatalari.push(metin.slice(0, 300));
+    }
+  });
+
   try {
     await page.route('**', async (route) => {
       const req = route.request();
@@ -98,7 +134,13 @@ async function renderOnce(url) {
     await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {});
     const html = await page.content();
     assertHtmlWithinLimit(html, MAX_HTML_BYTES);
-    return { html, status: resp ? resp.status() : 0, finalUrl: page.url() };
+    return {
+      html,
+      status: resp ? resp.status() : 0,
+      finalUrl: page.url(),
+      jsHatalari,
+      jsHataSayisi,
+    };
   } finally {
     await context.close().catch(() => {});
   }
