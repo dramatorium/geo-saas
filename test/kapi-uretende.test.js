@@ -498,7 +498,23 @@ function yorumsuz(kaynak) {
 const SERP_IZIN_LISTESI = new Set([
   'services/seo/serpRank.js',
   'controllers/insightsController.js',
+  /* ⚠️ Skill kaydı 09-05'te eklendi ve nöbetçi onu HAKLI OLARAK yakaladı.
+     İzin listesine alınmasının sebebi çağrının `aktor: SERP_AKTORLERI.MANUEL`
+     BİLDİRMESİ; yani kapı atlanmıyor, doğru aktörle geçiliyor. Aşağıdaki ayrı
+     test bu bildirimi kilitliyor, yoksa istisna kapıyı gerçekten açardı. */
+  'services/skills/seo.js',
 ]);
+
+test('⚠️⚠️ SKILL KAYDI SERP ÇAĞRISINDA AKTÖR BİLDİRİYOR (istisna boş çek değil)', () => {
+  /* İzin listesine bir dosya eklemek, o dosyada kapının atlanabileceği anlamına
+     GELMEZ. Bu test istisnanın bedelini ödüyor: çağrı aktörsüzse kırmızı. */
+  const kod = yorumsuz(readFileSync(path.join(ROOT, 'services/skills/seo.js'), 'utf8'));
+  const i = kod.indexOf('trackTenantSerpRank(');
+  assert.ok(i > -1, 'skill kaydı SERP çağrısı yapmıyor; istisna gereksiz, listeden çıkar');
+  const cagri = kod.slice(i, kod.indexOf(')', i) + 1);
+  assert.match(cagri, /aktor:\s*SERP_AKTORLERI\.MANUEL/,
+    'skill ucu ELLE tetikleniyor; otonom aktör nöbet kotasından yerdi');
+});
 
 test('nöbetçi: `trackTenantSerpRank` izin listesi dışında ham çağrılmıyor', () => {
   const bulgular = [];
