@@ -93,3 +93,41 @@ def compare_gap(req: CompareGapRequest):
         "competitor_count": len(comps_clean),
         "degraded": degraded,  # boş = tüm modeller çalıştı
     }
+
+
+class EmbedRequest(BaseModel):
+    texts: List[str]
+    clean_html: bool = True
+
+
+@router.post("/embed")
+def embed(req: EmbedRequest):
+    """Metinleri vektöre çevirir ve VEKTÖRLERİ DÖNDÜRÜR.
+
+    ⚠️⚠️ NEDEN AYRI BİR UÇ: `compare-gap` gömmeyi HESAPLAYIP ATIYOR, yalnız
+        skaler benzerliği döndürüyor. Kalıcı bir bilgi katmanı için vektörün
+        kendisi gerekiyor. Model, yükleyici ve normalleştirme AYNI
+        (`nlp._load_embedder`); ikinci bir gömme kaynağı açılmıyor, çünkü iki
+        farklı uzayda saklanan vektörlerin benzerliği sessizce anlamsız olur.
+
+    ⚠️ DEGRADE, BOŞ SONUÇ DEĞİL: model yüklenemezse `vectors: null` +
+        `degraded: true` dönüyor. Boş liste dönmek, "hiç sonuç yok" ile
+        "ölçemedik"i karıştırırdı ve tüketici indeksi eksik sanmaz, BOŞ sanırdı.
+    """
+    texts = [_maybe_clean(t) if req.clean_html else (t or "") for t in (req.texts or [])]
+    try:
+        sonuc = nlp.embed(texts)
+    except ValueError as exc:
+        # Sınır aşımı: sessizce kırpmak yerine açık hata. Kırpılmış bir toplu
+        # istek, indekste sebebi görünmeyen eksik satır bırakırdı.
+        return {"vectors": None, "degraded": True, "error": str(exc)}
+
+    if sonuc is None:
+        return {"vectors": None, "degraded": True, "error": "gömme modeli hazır değil"}
+
+    return {
+        "model": sonuc["model"],
+        "dim": sonuc["dim"],
+        "vectors": sonuc["vectors"],
+        "degraded": False,
+    }

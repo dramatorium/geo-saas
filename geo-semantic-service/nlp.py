@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 # HF telemetri/uyarılarını kıs
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -139,6 +139,46 @@ def semantic_similarity(client_text: str, competitor_texts: List[str]) -> Option
         return round(max(0.0, min(1.0, mean_sim)), 4)
     except Exception as exc:
         logger.error("[nlp] semantic_similarity hesaplanamadı: %s", exc)
+        return None
+
+
+# Gömme çıkarımının sınırları. Node tarafı da aynı sayıyı biliyor; ikisi
+# ayrışırsa istek reddedilir, sessizce kırpılmaz (bkz. embed()).
+MAX_EMBED_BATCH = 64
+MAX_EMBED_CHARS = 8000
+
+
+def embed(texts: List[str]) -> Optional[Dict[str, Any]]:
+    """Metinleri vektöre çevirir ve VEKTÖRLERİ DÖNDÜRÜR.
+
+    ⚠️⚠️ `semantic_similarity` ile AYNI MODELİ kullanır (`_load_embedder`).
+        İkinci bir gömme kaynağı açmak, aynı metnin iki farklı uzayda iki
+        farklı vektörü demek olurdu; saklanan vektörle sorgu vektörü aynı
+        uzayda olmazsa benzerlik sayısı ANLAMSIZ çıkar ve bu sessiz bir hata.
+
+    ⚠️ `normalize_embeddings=True`: vektörler birim uzunlukta dönüyor, yani
+        tüketici tarafta kosinüs benzerliği düz nokta çarpımına iniyor.
+        Normalleştirmeyi burada yapmak, saklanan her vektörün aynı sözleşmeyi
+        taşımasını garanti ediyor.
+
+    Model degrade ise None döner; çağıran bunu "sonuç yok" ile karıştırmamalı.
+    """
+    items = [t for t in (texts or []) if isinstance(t, str) and t.strip()]
+    if not items:
+        return None
+    if len(items) > MAX_EMBED_BATCH:
+        raise ValueError(f"en fazla {MAX_EMBED_BATCH} metin gömülebilir, {len(items)} geldi")
+    items = [t[:MAX_EMBED_CHARS] for t in items]
+
+    model = _load_embedder()
+    if model is None:
+        return None
+    try:
+        emb = model.encode(items, normalize_embeddings=True)
+        vectors = [[round(float(x), 6) for x in row] for row in emb]
+        return {"model": EMBED_MODEL, "dim": len(vectors[0]) if vectors else 0, "vectors": vectors}
+    except Exception as exc:
+        logger.error("[nlp] embed hesaplanamadı: %s", exc)
         return None
 
 

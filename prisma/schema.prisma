@@ -247,6 +247,7 @@ model Tenant {
   /// Strateji hafızası (Faz 1): markanın kararları.
   strategyDocuments StrategyDocument[]
   strategyLinks     StrategyLink[]
+  knowledgeChunks   KnowledgeChunk[]
   strategyRevisions StrategyRevision[]
 }
 
@@ -2183,6 +2184,62 @@ enum StratejiDogrulama {
   CIKARIM
   DOGRULANMADI
   BILINMIYOR
+}
+
+/// Vektörel bilgi katmanının tek satırı: bir metin parçası + gömmesi.
+///
+/// ⚠️⚠️ NEDEN `pgvector` DEĞİL, NEDEN `Float[]`. Ölçüldü: kiracı başına
+///    beklenen satır sayısı birkaç yüz (SSS ~20, içerik ~50-200, strateji ~20,
+///    izlenen sorgu ~50). `pgvector`ın asıl getirisi yüz binlerce vektörde
+///    YAKLAŞIK komşu araması (HNSW/IVFFlat); bu ölçekte kaba kuvvet kosinüs
+///    zaten milisaniyeler sürüyor ve TAM sonuç veriyor. Buna karşılık maliyeti
+///    somut: üretimdeki `postgres:16` imajı eklentiyi taşımıyor, yani CANLI
+///    veritabanı konteynerinin imajını değiştirip yeniden oluşturmak gerekirdi.
+///    Gerçek müşteri verisi taşıyan bir veritabanında, henüz ölçülmemiş bir
+///    hız sorunu için yapılacak iş değil.
+///    ⚠️ GEÇİŞ EŞİĞİ YAZILI OLSUN: kiracı başına ~50.000 satırı ya da arama
+///       gecikmesi p95 > 200 ms'yi geçerse `pgvector`a geçiş gerekçelenir.
+///       O gün `gomme Float[]` -> `vector(384)` tek migration; sözleşme
+///       (`gommeModeli`, `gommeBoyutu`) zaten hazır duruyor.
+///
+/// ⚠️ `gommeModeli` ve `gommeBoyutu` SATIRDA TUTULUYOR: model değişirse eski
+///    vektörler yeni sorgu vektörüyle AYNI UZAYDA olmaz ve benzerlik sayısı
+///    sessizce anlamsızlaşır. Arama, uzayı uymayan satırı dışarıda bırakıyor.
+model KnowledgeChunk {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  kaynak   BilgiKaynagi
+  /// Kaynak kaydın kimliği (SSS'de index, içerikte ContentDocument.id, ...).
+  /// ⚠️ FK DEĞİL: kaynaklar farklı tablolarda ve bir kısmı (SSS) hiç tablo
+  ///    değil, JSON alan. Tekillik `(tenantId, kaynak, kaynakId)` ile kuruluyor.
+  kaynakId String
+  baslik   String?
+  metin    String @db.Text
+
+  /// Metnin sha256'sı. ⚠️ DEĞİŞMEYEN METİN YENİDEN GÖMÜLMÜYOR: gömme ücretsiz
+  /// değil (CPU + gecikme) ve indeks tazelemesi sık çalışan bir iş.
+  metinOzeti String
+
+  gomme        Float[]
+  gommeModeli  String
+  gommeBoyutu  Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, kaynak, kaynakId])
+  @@index([tenantId, gommeModeli])
+}
+
+/// Bilgi parçasının nereden geldiği.
+enum BilgiKaynagi {
+  SSS
+  ICERIK
+  STRATEJI
+  MARKA_OLGUSU
+  IZLENEN_SORGU
 }
 
 enum StratejiBagDurumu {

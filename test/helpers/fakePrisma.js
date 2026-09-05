@@ -641,6 +641,14 @@ const TABLES = {
     composite: [['kaynakId', 'hedefId', 'tur']],
     defaults: { durum: 'ONERILEN', kaynakKosumId: null, onaylayanId: null, onaylandiAn: null },
   },
+  /* ⚠️ `@@unique([tenantId, kaynak, kaynakId])` şemada var: aynı kaynak iki kez
+     indekslenemez. Bileşik kısıt sahtede kayıtlı olmasaydı, indeks tazeleme
+     yarışı süitte hiç sınanamazdı. */
+  knowledgeChunk: {
+    unique: ['id'],
+    composite: [['tenantId', 'kaynak', 'kaynakId']],
+    defaults: { baslik: null },
+  },
   strategyRevision: {
     unique: ['id'],
     composite: [['belgeId', 'surum']],

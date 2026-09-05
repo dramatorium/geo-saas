@@ -62,6 +62,65 @@ export async function compareGap(clientText, competitorTexts = []) {
 }
 
 /**
+ * Gömme sınırları — Python tarafındaki `MAX_EMBED_BATCH`/`MAX_EMBED_CHARS` ile
+ * AYNI sayılar.
+ *
+ * ⚠️ İki taraf ayrışırsa: Node fazlasını gönderir, Python 400 benzeri bir hata
+ *    döndürür ve TÜM toplu istek düşer. Sınırı burada da bilmek, isteği daha
+ *    ucuza ve daha okunur biçimde bölmemizi sağlıyor. Nöbetçi ikisini kilitler.
+ */
+export const GOMME_TOPLU_TAVANI = 64;
+export const GOMME_KARAKTER_TAVANI = 8000;
+
+/**
+ * POST /embed — metinleri VEKTÖRE çevirir.
+ *
+ * ⚠️⚠️ DEGRADE İLE BOŞ SONUÇ AYRI DÖNÜYOR. Servis kapalıysa ya da model
+ *    yüklenemediyse `{ vektorler: null, degrade: true }`; bu, "benzer bir şey
+ *    yok" DEĞİL "ölçemedik" demek. İkisini `[]` altında birleştirmek, bu
+ *    depoda tekrar tekrar düzeltilen sınıfın aynısı olurdu: eksik ölçümü tam
+ *    sonuç gibi göstermek.
+ *
+ * ⚠️ Model adı ve boyut da dönüyor: saklanan vektörün hangi uzayda üretildiği
+ *    bilinmezse, model değiştiğinde eski vektörler sessizce anlamsızlaşır.
+ *
+ * @returns {Promise<{vektorler: number[][]|null, model: string|null, boyut: number|null, degrade: boolean, hata: string|null}>}
+ */
+export async function gommeUret(texts = [], { temizleHtml = true } = {}) {
+  const liste = (Array.isArray(texts) ? texts : []).filter((s) => typeof s === 'string' && s.trim());
+  if (!liste.length) return { vektorler: [], model: null, boyut: null, degrade: false, hata: null };
+  if (liste.length > GOMME_TOPLU_TAVANI) {
+    /* Sessiz kırpma YOK: kırpılan metinler indekste sebebi görünmeyen boşluk
+       bırakırdı. Çağıran parçalamak zorunda ve bunu bilerek yapıyor. */
+    return {
+      vektorler: null, model: null, boyut: null, degrade: true,
+      hata: `en fazla ${GOMME_TOPLU_TAVANI} metin gömülebilir, ${liste.length} verildi`,
+    };
+  }
+
+  try {
+    const { data } = await axios.post(
+      `${PY_URL}/api/v1/semantic/embed`,
+      { texts: liste, clean_html: temizleHtml },
+      { timeout: TIMEOUT_MS }
+    );
+    if (!Array.isArray(data?.vectors)) {
+      return { vektorler: null, model: null, boyut: null, degrade: true, hata: data?.error || 'vektör gelmedi' };
+    }
+    return {
+      vektorler: data.vectors,
+      model: typeof data.model === 'string' ? data.model : null,
+      boyut: typeof data.dim === 'number' ? data.dim : null,
+      degrade: false,
+      hata: null,
+    };
+  } catch (err) {
+    logger.warn('[pythonBridge] embed başarısız (servis kapalı olabilir)', { error: err.message });
+    return { vektorler: null, model: null, boyut: null, degrade: true, hata: err.message };
+  }
+}
+
+/**
  * Tenant için semantik skorları hesaplatıp Postgres'e yazar.
  * Python kapalıysa fallback (null) ile devam eder; ASLA fırlatmaz.
  */
@@ -138,4 +197,4 @@ export async function refreshTenantSemantics(tenantId) {
   }
 }
 
-export default { analyzeText, compareGap, computeAndSaveSemantics, refreshTenantSemantics };
+export default { analyzeText, compareGap, gommeUret, computeAndSaveSemantics, refreshTenantSemantics };
