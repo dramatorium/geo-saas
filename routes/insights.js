@@ -50,6 +50,7 @@ import {
   trackSerpRank,
   updateActionProgress,
   firsatBaslatHandler,
+  firsatTahminHandler,
 } from '../controllers/insightsController.js';
 
 const router = Router();
@@ -151,6 +152,19 @@ router.post(
   requireTenantAccess((req) => req.params.tenantId),
   dashboardLimiter,
   asyncHandler(createCaseStudyHandler)
+);
+
+/* ⚠️ SALT OKUNUR TAHMİN. Kullanıcı maliyeti TIKLAMADAN ÖNCE görsün diye ayrı
+   uç: başlatma yanıtında döndürmek, işi başlattıktan sonra göstermek olurdu ve
+   o noktada para zaten harcanıyor. Yan etkisi olmadığı için okuma
+   sınırlayıcısında ve GET. */
+router.get(
+  '/:tenantId/firsat/:actionCode/tahmin',
+  authenticate,
+  checkRole(['ADMIN', 'CLIENT']),
+  requireTenantAccess((req) => req.params.tenantId),
+  dashboardLimiter,
+  asyncHandler(firsatTahminHandler)
 );
 
 /* Fırsatı çalıştırılabilir işe çevirir (fırsat -> onay/kuyruk -> koşum).

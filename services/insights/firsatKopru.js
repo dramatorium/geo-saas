@@ -21,6 +21,8 @@
 
 import { AppError } from '../../middleware/errorHandler.js';
 import { manifestAl } from '../agents/manifest.js';
+import { maliyetTahmini } from '../agents/maliyetTahmini.js';
+import env from '../../config/env.js';
 import { calistirilabilir } from '../agents/isler.js';
 import { onayTalebiAc } from '../agents/onay.js';
 /* ⚠️⚠️ KUYRUK TEMBEL YÜKLENİYOR (import satırı YOK, bilerek). `services/queue/
@@ -66,6 +68,7 @@ export async function firsatiBaslat({
   gerekce = null,
   tahminiMaliyetMikroUsd = null,
   enqueueFn = varsayilanKuyruk,
+  tahminFn = maliyetTahmini,
   onayAcFn = onayTalebiAc,
   db = undefined,
 } = {}) {
@@ -79,7 +82,30 @@ export async function firsatiBaslat({
 
   const manifest = manifestAl(ajanAdi);
 
-  if (manifest.onayGerekir) {
+  /* ⚠️⚠️ MALİYET TAHMİNİ KOŞUMDAN ÖNCE, HER İŞ İÇİN. Görev tanımının maliyet
+     maddesi: "Her çalışmadan önce maliyet tahmini göster." Tahmin geçmiş
+     koşumlardan geliyor; geçmiş yoksa `null` dönüyor ve bu SIFIR DEĞİL,
+     "bilinmiyor" demek. */
+  const tahmin = tahminFn
+    ? await tahminFn({ ajanAdi, workspaceId, ...(db ? { db } : {}) })
+    : { tahminMikroUsd: null, ustSinirMikroUsd: null, kaynak: 'BILINMIYOR', tavanMikroUsd: manifest.enFazlaMaliyetMikroUsd, not: null };
+  const tahminiMaliyet = Number.isFinite(tahminiMaliyetMikroUsd)
+    ? tahminiMaliyetMikroUsd
+    : tahmin.tahminMikroUsd;
+
+  /* ⚠️⚠️ PAHALI İŞ ONAY İSTER, MANİFEST "GEREKMEZ" DESE BİLE. Manifest bir işin
+     TÜRÜ hakkında karar veriyor ("kendi veritabanımıza yazıyor, onaysız
+     koşabilir"); eşik ise o işin BUGÜNKÜ FİYATI hakkında. İkisi ayrı soru ve
+     pahalı bir iş, ucuz bir işle aynı sessizlikte başlatılamaz.
+     ⚠️ Karar ÜST SINIRA (p80) göre veriliyor, ortancaya göre değil: "genelde
+        ucuz ama bazen pahalı" bir iş, o bazen için sorulmalı.
+     ⚠️ Tahmin YOKSA eşik devreye GİRMİYOR ve bu bilinçli: bilinmeyeni pahalı
+        sayıp her yeni ajanı onay kuyruğuna tıkamak, kuyruğu kullanılmaz yapardı.
+        Kullanıcı tavanı görüyor ve bunun tahmin olmadığı söyleniyor. */
+  const esik = Number(env.PAHALI_IS_ESIGI_MIKRO_USD) || 0;
+  const pahali = esik > 0 && Number.isFinite(tahmin.ustSinirMikroUsd) && tahmin.ustSinirMikroUsd > esik;
+
+  if (manifest.onayGerekir || pahali) {
     const onay = await onayAcFn({
       ajanAdi,
       ajanSurumu: manifest.surum,
@@ -88,18 +114,49 @@ export async function firsatiBaslat({
       ozet: ozet || manifest.amac,
       gerekce,
       /* ⚠️ TAHMİN, ölçüm değil. Gerçek harcama koşum bitince `AgentRun`da. */
-      tahminiMaliyetMikroUsd,
-      riskNotu: manifest.disIslem ? 'Bu iş sitenize yazar.' : null,
+      tahminiMaliyetMikroUsd: tahminiMaliyet,
+      riskNotu: [
+        manifest.disIslem ? 'Bu iş sitenize yazar.' : null,
+        pahali ? 'Bu işin maliyeti alışılmışın üzerinde; onay bu yüzden isteniyor.' : null,
+      ].filter(Boolean).join(' ') || null,
       ...(db ? { db } : {}),
     });
     /* ⚠️⚠️ ONAY GEREKEN İŞ KUYRUĞA ALINMIYOR. Önce insan karar verecek;
        kuyruğa şimdi atmak, onaysız koşum denemesi üretir ve koşum kapısı onu
        FAILED yazar. Kuyruğa alma işi onay ekranının. */
-    return { elle: false, onayId: onay.id, ajanAdi };
+    return { elle: false, onayId: onay.id, ajanAdi, tahmin, pahaliOldugundanOnay: pahali && !manifest.onayGerekir };
   }
 
   const job = await enqueueFn({ ajanAdi, tenantId, workspaceId, onayId: null });
-  return { elle: false, jobId: String(job?.id || ''), ajanAdi };
+  return { elle: false, jobId: String(job?.id || ''), ajanAdi, tahmin };
 }
 
-export default { AJAN_ESLEMESI, otomatiklestirilebilir, firsatiBaslat };
+/**
+ * Bir fırsatın maliyetini BAŞLATMADAN tahmin eder.
+ *
+ * ⚠️⚠️ AYRI VE SALT OKUNUR UÇ ŞART. Görev tanımı "her çalışmadan ÖNCE maliyet
+ *    tahmini göster" diyor; tahmini yalnız başlatma yanıtında döndürmek, işi
+ *    başlattıktan SONRA göstermek olurdu ve o noktada para zaten harcanıyor.
+ *
+ * ⚠️ Hiçbir yan etkisi yok: kuyruğa iş atmıyor, onay açmıyor.
+ */
+export async function firsatTahmini({ actionCode, workspaceId = null, db = undefined } = {}) {
+  const ajanAdi = AJAN_ESLEMESI[actionCode];
+  if (!ajanAdi || !calistirilabilir(ajanAdi)) return { elle: true, ajanAdi: null, tahmin: null };
+
+  const manifest = manifestAl(ajanAdi);
+  const tahmin = await maliyetTahmini({ ajanAdi, workspaceId, ...(db ? { db } : {}) });
+  const esik = Number(env.PAHALI_IS_ESIGI_MIKRO_USD) || 0;
+  const pahali = esik > 0 && Number.isFinite(tahmin.ustSinirMikroUsd) && tahmin.ustSinirMikroUsd > esik;
+
+  return {
+    elle: false,
+    ajanAdi,
+    tahmin,
+    /* Kullanıcı "onay isteyecek mi" sorusunun cevabını TIKLAMADAN ÖNCE görsün. */
+    onayGerekecek: Boolean(manifest.onayGerekir || pahali),
+    pahali,
+  };
+}
+
+export default { AJAN_ESLEMESI, otomatiklestirilebilir, firsatiBaslat, firsatTahmini };

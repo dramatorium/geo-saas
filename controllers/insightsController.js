@@ -14,7 +14,7 @@ import { runQuery } from '../services/citation/gemini.js';
 import logger from '../services/logger.js';
 import { buildCitationCoaching } from '../services/insights/coaching.js';
 import { firsatPuanla, firsatlariSirala } from '../services/insights/firsatPuani.js';
-import { firsatiBaslat, otomatiklestirilebilir } from '../services/insights/firsatKopru.js';
+import { firsatiBaslat, otomatiklestirilebilir, firsatTahmini } from '../services/insights/firsatKopru.js';
 import { dinamikAksiyonlar, olgulariTopla, olguOzeti } from '../services/insights/actionWriter.js';
 import { assemblePilotReport, sendPilotWeeklyEmail } from '../services/growth/pilotEmail.js';
 import { createSharedReport } from '../services/growth/sharedReport.js';
@@ -2020,6 +2020,20 @@ export default {
  *
  * ⚠️ KAPSAM ROTADAN (`requireTenantAccess`); gövdeden tenant okunmuyor.
  */
+/**
+ * GET /api/v1/insights/:tenantId/firsat/:actionCode/tahmin
+ *
+ * ⚠️ SALT OKUNUR: kuyruğa iş atmıyor, onay açmıyor. Kullanıcı maliyeti
+ *    TIKLAMADAN ÖNCE görsün diye var.
+ */
+export async function firsatTahminHandler(req, res) {
+  const sonuc = await firsatTahmini({
+    actionCode: String(req.params.actionCode || ''),
+    workspaceId: req.user?.workspaceId || null,
+  });
+  return res.status(200).json({ ok: true, ...sonuc });
+}
+
 export async function firsatBaslatHandler(req, res) {
   const sonuc = await firsatiBaslat({
     tenantId: req.params.tenantId,

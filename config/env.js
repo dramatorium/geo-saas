@@ -988,6 +988,19 @@ const SCHEMA = {
      gerekiyor). Bir durdurma anahtarının tek işlevi koşulsuz olmasıdır;
      "şu durumda geçerli" bir istisna, onu ihtiyaç anında işe yaramaz yapar.
      ⚠️ Çalışma alanı bazlı durdurma AYRI ve veritabanında (`AgentWallet`). */
+  /* ⚠️⚠️ PAHALI İŞ EŞİĞİ (mikro-USD). Tahmini bu değeri aşan bir iş, manifesti
+     "onay gerekmez" dese bile AÇIK KULLANICI ONAYI istiyor.
+     ⚠️ Eşiğin işe yaraması TAHMİNİN VAR OLMASINA bağlı: geçmişi olmayan bir
+        ajanda tahmin `null` ve eşik devreye giremez. O durumda kullanıcıya
+        tavan gösteriliyor ve bunun tahmin OLMADIĞI söyleniyor; sessizce
+        "ucuz" varsayılmıyor.
+     Varsayılan 20000 = 0,02 USD. */
+  PAHALI_IS_ESIGI_MIKRO_USD: {
+    type: 'number',
+    required: false,
+    default: 20000,
+  },
+
   AJANLAR_DURDURULDU: {
     type: 'string',
     required: false,

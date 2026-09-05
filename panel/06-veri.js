@@ -1484,6 +1484,37 @@ function actionItemHtml(a){
      o fonksiyon da dogrudan bagliyor; iki farkli desen ayni listede
      kafa karistirici olurdu. Yeniden cizim `onclick` uzerine yazdigi icin
      dinleyici birikmiyor. */
+/* Mikro-dolari okunur paraya cevirir. `null` "0" DEGIL. */
+function firsatPara(mikroUsd){
+  if (mikroUsd === null || mikroUsd === undefined) return null;
+  var usd = mikroUsd / 1000000;
+  if (usd > 0 && usd < 0.01) return '0,01 $ altı';
+  return usd.toFixed(2).replace('.', ',') + ' $';
+}
+
+/* Onay metni. UYARI: BILINMEYEN MALIYET "ucuz" diye sunulmuyor. */
+function firsatMaliyetMetni(on){
+  var t = on && on.tahmin ? on.tahmin : null;
+  var satir = [];
+  if (t && t.tahminMikroUsd !== null && t.tahminMikroUsd !== undefined) {
+    satir.push('Tahmini maliyet: ' + firsatPara(t.tahminMikroUsd)
+      + (t.ustSinirMikroUsd ? ' (bazen ' + firsatPara(t.ustSinirMikroUsd) + ' kadar)' : ''));
+    satir.push('Bu tahmin son ' + t.ornekSayisi + ' çalışmanın ölçülen maliyetinden.');
+  } else {
+    satir.push('Bu işin maliyeti henüz ölçülemedi, yani bir tahmin veremiyoruz.');
+    if (t && t.tavanMikroUsd) satir.push('Üst sınır ' + firsatPara(t.tavanMikroUsd) + '; bu bir tavan, tahmin değil.');
+  }
+  if (t && t.olculemeyenKosum) {
+    satir.push(t.olculemeyenKosum + ' çalışmanın maliyeti ölçülemedi; gerçek tutar daha yüksek olabilir.');
+  }
+  satir.push('');
+  satir.push(on && on.onayGerekecek
+    ? (on.pahali ? 'Bu iş alışılmışın üzerinde tuttuğu için ayrıca onayınız istenecek.'
+                 : 'Bu iş sitenize yazdığı için ayrıca onayınız istenecek.')
+    : 'Başlatılsın mı?');
+  return satir.join('\n');
+}
+
 function firsatBaslatDugmeleriniBagla(root, tid){
   root.querySelectorAll('[data-firsat-baslat]').forEach(function(btn){
     btn.onclick = async function(){
@@ -1491,6 +1522,16 @@ function firsatBaslatDugmeleriniBagla(root, tid){
       if (!tid){ toast('Önce bir site seçin.', 'info'); return; }
       btn.disabled = true;
       try {
+        /* UYARI 1: MALIYET ONCE GOSTERILIYOR. Is baslatildiktan SONRA maliyet
+             gostermek, para harcandiktan sonra haber vermek olurdu.
+           UYARI 2: TAHMIN YOKSA "0" ya da "ucuz" DENMIYOR; bilinmedigi
+             soyleniyor ve yerine TAVAN gosteriliyor, tavan oldugu da yaziliyor.
+             Bu ayrim urunun kendisi: olcemedigimiz seyi sifir gostermek olmayan
+             bir guvence verir. */
+        const on = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/firsat/'+encodeURIComponent(kod)+'/tahmin');
+        if (on && on.elle) { toast('Bu iş sizde: otomatik yapılabilen bir karşılığı yok.', 'info'); btn.disabled = false; return; }
+        if (!confirm(firsatMaliyetMetni(on))) { btn.disabled = false; return; }
+
         const r = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/firsat/'+encodeURIComponent(kod)+'/baslat',
           { method:'POST', body:{} });
         /* UYARI: UC ELLE YAPILAN ISE DE 200 DONUYOR; "hata" gibi gostermiyoruz. */
