@@ -1442,6 +1442,16 @@ model ContentRevision {
   /// seo + bodyHtml üzerinden deterministik sha256 — idempotency ve manifest
   /// bütünlüğü buna dayanır.
   contentHash        String
+  /// Kırmızı takım münazarasının raporu: { sonuc, supheler[], turlar[], an }.
+  ///
+  /// ⚠️⚠️ `validationReport` İLE BİRLEŞTİRİLMEDİ, BİLEREK. O rapor
+  ///    DETERMİNİSTİK doğrulayıcının çıktısı ve BAĞLAYICI; bu ise bir LLM'in
+  ///    ŞÜPHE listesi. İkisini aynı kolona koymak, "makine ölçtü" ile "model
+  ///    sezdi"yi tek kaba atmak olurdu ve okuyan taraf hangisine baktığını
+  ///    ayırt edemezdi. Bu depoda o ayrım ürünün kendisi.
+  /// ⚠️ Şüphe onayı BLOKLAMIYOR ama SESSİZ DE GEÇMİYOR: onaylayan kişi
+  ///    şüpheleri gördüğünü açıkça beyan etmek zorunda (bkz. revisionService).
+  munazaraRaporu     Json?
   validationState    ValidationState @default(PENDING)
   /// Denetlenebilir doğrulama raporu:
   /// { issues:[{code,field,severity,message}], checkedAt, validatorVersion }

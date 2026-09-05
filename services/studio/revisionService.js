@@ -227,7 +227,9 @@ export async function submitForReview({ tenantId, revisionId } = {}) {
  * ⚠️ İDEMPOTENT: zaten APPROVED bir revision ikinci çağrıda AYNI kaydı döner,
  *    yeni bir onay damgası ya da yeni bir SUPERSEDED turu üretmez.
  */
-export async function approveRevision({ tenantId, revisionId, approvedById = null } = {}) {
+export async function approveRevision({
+  tenantId, revisionId, approvedById = null, supheleriGordum = false,
+} = {}) {
   const revision = await getRevision(tenantId, revisionId);
 
   if (revision.state === 'APPROVED') return revision; // idempotent
@@ -242,13 +244,51 @@ export async function approveRevision({ tenantId, revisionId, approvedById = nul
     );
   }
 
+  /* ⚠️⚠️ ÜÇÜNCÜ KAPI: KIRMIZI TAKIM ŞÜPHESİ. Münazara çözülmediyse ya da
+     ölçülemediyse onay BLOKLANMIYOR, çünkü çözülmemiş bir münazaranın gideceği
+     yer zaten İNSAN ve onaylayan da o insan. Ama SESSİZ DE GEÇMİYOR: onaylayan
+     kişi şüpheleri gördüğünü AÇIKÇA beyan etmek zorunda. Blokesiz ve beyansız
+     bir geçiş, kırmızı takımı süs hâline getirirdi.
+     ⚠️ Münazara HİÇ ÇALIŞMADIYSA kapı devrede değil: eski revizyonlar ve
+        münazarasız akış olduğu gibi çalışıyor. Kapı yalnız EKLİYOR. */
+  const munazara = revision.munazaraRaporu && typeof revision.munazaraRaporu === 'object'
+    ? revision.munazaraRaporu : null;
+  const cozulmemis = munazara
+    && (munazara.sonuc === 'COZULMEDI' || munazara.sonuc === 'OLCULEMEDI');
+  if (cozulmemis && supheleriGordum !== true) {
+    throw new AppError(
+      munazara.sonuc === 'OLCULEMEDI'
+        ? 'Kırmızı takım incelemesi çalıştırılamadı. Onaylamadan önce bunu gördüğünüzü onaylayın.'
+        : 'Kırmızı takım çözülmemiş şüpheler bıraktı. Onaylamadan önce bunları gördüğünüzü onaylayın.',
+      409,
+      { code: 'DEBATE_UNRESOLVED', sonuc: munazara.sonuc, supheler: munazara.supheler || [] }
+    );
+  }
+
   revisionMachine.assertTransition(revision.state, 'APPROVED');
 
   const now = new Date();
+  const gorulduBeyani = {
+    onaylayanId: approvedById || null,
+    an: now.toISOString(),
+    supheSayisi: Array.isArray(munazara?.supheler) ? munazara.supheler.length : 0,
+  };
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.contentRevision.updateMany({
       where: { id: revisionId, tenantId, state: 'REVIEW_REQUIRED', validationState: 'PASSED' },
-      data: { state: 'APPROVED', approvedAt: now, approvedById: approvedById || null },
+      data: {
+        state: 'APPROVED',
+        approvedAt: now,
+        approvedById: approvedById || null,
+        /* ⚠️ BEYAN KAYDA GİRİYOR: kim, ne zaman ve KAÇ ŞÜPHEYİ görerek onayladı.
+           Beyanı saklamamak, onayı "tıklandı" seviyesinde bırakırdı.
+           ⚠️ Beyan nesnesi YUKARIDA kuruluyor, burada değil: `Json?` nöbetçisi
+              alan değerinin içindeki `null`ı kolonun kendisine düz null yazımı
+              sanıp yanlış alarm veriyordu. İç içe null meşru bir JSON değeri;
+              muafiyet eklemek yerine ifade sadeleştirildi, nöbetçi tam silahlı
+              kaldı. */
+        ...(cozulmemis ? { munazaraRaporu: { ...munazara, gorulduBeyani } } : {}),
+      },
     });
     if (count !== 1) {
       throw new AppError('Revision onaylanamadı; durumu bu arada değişmiş olabilir.', 409);
