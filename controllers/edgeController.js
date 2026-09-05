@@ -375,3 +375,102 @@ export default {
   edgeCrawlHandler,
   edgeConversionHandler,
 };
+
+/* ═══════════════════ GÖVDE DEĞİŞİKLİKLERİ (WordPress çekiyor) ═══════════════════ */
+
+/**
+ * `GET /api/v1/edge/govde/:tenantId?sayfa=<url>`
+ *
+ * ⚠️⚠️ BU UÇ MÜŞTERİNİN SAYFASININ GÖVDESİNİ DEĞİŞTİREN LİSTEYİ VERİYOR ve
+ *    bugüne kadarki edge uçlarından farklı bir sınıfta: `assets`, `llms-txt`,
+ *    `page` hep EKLENEN malzeme veriyordu (JSON-LD, meta, içerik bloğu) ve
+ *    yanlış olsalar bile sayfayı bozmuyordu. Buradan dönen her satır var olan
+ *    işaretlemenin BİR PARÇASINI DEĞİŞTİRİYOR.
+ *
+ * ⚠️⚠️ ÇEKME KANALI, İTME DEĞİL. Sunucu yazmıyor; eklenti kendi sayfasını
+ *    üretirken bu listeyi çekip uyguluyor. Bunun iki sonucu var:
+ *      1. Bir satırı listeden çıkarmak, onu sayfadan KALDIRMAK demek. Yani
+ *         hâlâ istenen değişiklikler her istekte geri verilmek zorunda;
+ *         yalnız "yeni olanları" vermek, önceki değişikliklerin bir sonraki
+ *         sayfa üretiminde sessizce kaybolması demekti.
+ *      2. Sunucu bir satırı "uygulandı" ilan EDEMEZ. Uygulayan eklenti ve
+ *         uyguladığını sayfaya bıraktığı `<!-- okami: ... -->` işaretiyle
+ *         söylüyor; durumu ilerleten şey o işaretin canlıda görülmesi.
+ *
+ * ⚠️⚠️ ÖNERİ SERVİS EDİLMİYOR. Yalnız ONAYLI/UYGULANDI/DOGRULANDI dönüyor.
+ *    `ONERILDI` bir teklif; teklifi servis etmek, hiç kimsenin karar
+ *    vermediği bir değişikliği müşterinin canlı sayfasına basmak olurdu.
+ *    Kademe 0 ve 1 insan onayı istemiyor ama bu "karar verilmedi" demek
+ *    değil: o kademelerde kararı ürün otomatik veriyor ve satırı ONAYLI'ya
+ *    taşıyor. Kapı burada değil, `services/coding/degisiklik.js` içinde.
+ *
+ * ⚠️ YALNIZ `govde` HEDEFİ ve YALNIZ `WORDPRESS` KANALI. `head` yazımı
+ *    eklentinin kendi `wp_head` yolundan gidiyor ve iki yoldan birden yazmak
+ *    aynı etiketi iki kez basardı. EDGE için üretilmiş bir satırı WordPress'e
+ *    vermek de yanlış olurdu: iki kanalın yeniden yazma mekaniği farklı ve
+ *    EDGE satırının `oncesi` alanı Worker'ın gördüğü ham HTML'e göre çıkarıldı.
+ */
+export async function edgeGovdeHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+
+  const ham = typeof req.query.sayfa === 'string' ? req.query.sayfa : '';
+  const sayfa = ham.trim();
+  if (!sayfa) {
+    /* ⚠️ SAYFA ZORUNLU. Sayfasız bir istek "sitenin tamamı" anlamına gelirdi ve
+       ana sayfada ölçülmüş bir değişikliği hiç bakmadığımız bir sayfaya basmak
+       demekti; ortak başlık/altbilgi işaretlemesi tam metin eşleşmesinden geçer. */
+    throw new AppError('Sayfa adresi zorunlu (`sayfa` parametresi).', 400);
+  }
+  if (sayfa.length > 2048) throw new AppError('Sayfa adresi çok uzun.', 400);
+
+  const anahtar = `edge:govde:${tenantId}:${canonicalUrlKey(sayfa)}`;
+  const onbellekten = await cacheGet(anahtar);
+  if (onbellekten) {
+    res.setHeader('X-Cache', 'HIT');
+    return res.status(200).json(onbellekten);
+  }
+
+  const satirlar = await prisma.sayfaDegisikligi.findMany({
+    where: {
+      tenantId,
+      sayfaUrl: sayfa,
+      hedef: 'govde',
+      kanal: 'WORDPRESS',
+      durum: { in: ['ONAYLI', 'UYGULANDI', 'DOGRULANDI'] },
+    },
+    /* ⚠️ SIRA SABİT (eskiden yeniye). Değişiklikler birbirinin üstüne
+       binebiliyor: ikinci bir değişikliğin `oncesi` alanı, birincisi
+       uygulandıktan SONRAKİ metne göre çıkarılmış olabilir. Ters sırada
+       uygulamak ikincisini eşleşmez hâle getirirdi. */
+    orderBy: { createdAt: 'asc' },
+    take: 200,
+    select: { id: true, tur: true, kademe: true, oncesi: true, sonrasi: true },
+  });
+
+  /* ⚠️⚠️ EKSİK ALANLI SATIR GÖNDERİLMİYOR. `oncesi` ya da `sonrasi` boş olan
+     bir satır eklentide zaten uygulanamaz (`eksik_alan` diye elenir); onu
+     listeye koymak, eklentinin sessizce atladığı bir satırı bizim "gönderdik"
+     saymamız olurdu. */
+  const degisiklikler = satirlar
+    .filter((s) => s.oncesi && s.sonrasi)
+    .map((s) => ({ id: s.id, tur: s.tur, kademe: s.kademe, oncesi: s.oncesi, sonrasi: s.sonrasi }));
+
+  const govde = {
+    tenantId,
+    sayfa,
+    degisiklikSayisi: degisiklikler.length,
+    /* ⚠️ ELENEN SAYISI GİZLENMİYOR: sıfır değilse defterdeki bir satır canlıya
+       hiç çıkmıyor demektir ve bunu görebilmemiz gerekiyor. */
+    elenen: satirlar.length - degisiklikler.length,
+    degisiklikler,
+  };
+
+  /* ⚠️ BOŞ LİSTE DE ÖNBELLEKLENİYOR ama KISA ÖMÜRLE: sitedeki sayfaların
+     çoğunda hiç değişiklik yok ve her sayfa görüntülemesinde Postgres'e
+     gitmek sıcak yolu bize bağlardı. Uzun ömür ise yeni onaylanan bir
+     değişikliğin görünmesini geciktirirdi. */
+  await cacheSet(anahtar, govde, degisiklikler.length ? EDGE_CACHE_TTL : EDGE_BULUNAMADI_TTL);
+  res.setHeader('X-Cache', 'MISS');
+  return res.status(200).json(govde);
+}

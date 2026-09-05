@@ -209,6 +209,16 @@ const GENEL_ROTALAR = Object.freeze({
   'edge.js': [
     'GET /assets/:tenantId', 'GET /llms-txt/:tenantId', 'GET /page/:tenantId',
     'GET /coaching/:tenantId', 'GET /content-drafts/:tenantId',
+    /* ⚠️⚠️ `govde` KARDEŞLERİNDEN DAHA TEHLİKELİ ve listeye girmesinin sebebi
+       aynı: bu yüzey JWT değil tenant-scoped `x-edge-key` ile korunuyor ve
+       kapı handler'ın İLK satırında (`assertEdgeAccess`). Fark şu: kardeşleri
+       müşterinin sayfasına EKLENEN malzeme veriyor (JSON-LD, meta, içerik);
+       bu uç var olan işaretlemenin bir PARÇASINI DEĞİŞTİREN liste veriyor.
+       Yani buradaki bir yetki hatasının bedeli "fazladan bir etiket" değil,
+       "müşterinin sayfası bozuldu". Uçun kendi nöbetçileri anahtarsız ve
+       başka kiracının anahtarıyla erişimi ayrıca kapatıyor
+       (`test/edge-govde-ucu.test.js`). */
+    'GET /govde/:tenantId',
     'POST /content-drafts/:tenantId/:draftId/published', 'POST /visit/:tenantId',
     'POST /crawl/:tenantId', 'POST /conversion/:tenantId',
     'GET /connector/:tenantId/manifest',

@@ -680,6 +680,20 @@ const TABLES = {
       elleYayinAni: null, beyanEdenId: null, onaylayanId: null, onaylandiAn: null,
     },
   },
+  /* ⚠️ Sayfa değişikliği defteri (kod ajanı, 09-06). VARSAYILANLAR EKSİKSİZ ve
+     bu şart: özet sorgusu `OR: [{ oncesi: null }, { oncesi: '' }]`, tekilleştirme
+     ise `secici: null` ile süzüyor. Bu sahte istemcide tanımsız alan `null` ile
+     ham karşılaştırılıyor (`undefined !== null` = TRUE), yani varsayılansız her
+     satır "önceki hâli var" görünür ve geri alınamayan değişiklik sayacı
+     sessizce 0 kalırdı. */
+  sayfaDegisikligi: {
+    unique: ['id'],
+    defaults: {
+      durum: 'ONERILDI', secici: null, oncesi: null, sonrasi: null, gerekce: null,
+      uygulananAn: null, dogrulananAn: null, geriAlinanAn: null,
+      onaylayanId: null, hataMesaji: null,
+    },
+  },
   agentWallet: {
     unique: ['id', 'workspaceId'],
     defaults: {

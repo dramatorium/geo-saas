@@ -20,6 +20,7 @@ import {
   edgeVisitHandler,
   edgeCrawlHandler,
   edgeConversionHandler,
+  edgeGovdeHandler,
 } from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
@@ -67,6 +68,12 @@ router.get('/llms-txt/:tenantId', edgeLimiter, asyncHandler(edgeLlmsTxtHandler))
       kalıp: bu yüzey JWT değil tenant-scoped x-edge-key ile korunuyor. */
 router.get('/page/:tenantId', edgeLimiter, asyncHandler(edgePageHandler));
 router.get('/coaching/:tenantId', edgeLimiter, asyncHandler(edgeCoachingHandler));
+/* SAYFA GÖVDESİNE uygulanacak kod değişiklikleri (WordPress eklentisi çekiyor).
+   ⚠️ Koruma handler İÇİNDE (`assertEdgeAccess`), kardeş edge uçlarıyla aynı
+      kalıp: bu yüzey JWT değil tenant-scoped x-edge-key ile korunuyor.
+   ⚠️⚠️ Bu uç, kardeşlerinden farklı olarak EKLEME değil DEĞİŞTİRME listesi
+      veriyor; ayrıntı ve kapılar `edgeGovdeHandler` başlığında. */
+router.get('/govde/:tenantId', edgeLimiter, asyncHandler(edgeGovdeHandler));
 router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDraftsHandler));
 router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));
 

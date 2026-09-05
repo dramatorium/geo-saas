@@ -253,6 +253,8 @@ model Tenant {
   kampanyalar       InfluencerKampanyasi[]
   kampanyaCreatorlari InfluencerCreator[]
   strategyRevisions StrategyRevision[]
+  /// Müşterinin sitesindeki kod değişikliklerinin defteri (bkz. SayfaDegisikligi).
+  sayfaDegisiklikleri SayfaDegisikligi[]
 }
 
 /// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
@@ -2462,4 +2464,95 @@ enum StratejiBagDurumu {
   ONERILEN
   ONAYLI
   REDDEDILEN
+}
+
+/// KOD DEĞİŞİKLİĞİ DEFTERİ (2026-09-06): müşterinin sitesinde yapılan değişiklikler.
+///
+/// ⚠️⚠️ BU TABLONUN VAROLUŞ SEBEBİ GERİ ALMAK. Bugüne kadar müşterinin sitesine
+///    yazdığımız her şey ETKİSİZ malzemeydi (JSON-LD, meta etiketi, llms.txt);
+///    yanlış olsa bile sayfayı bozmuyordu. Kod değişikliği bozar. Bir değişikliği
+///    tek tek geri alabilmek için üç şeyin KALICI olması gerekiyor: neyin
+///    değiştiği (`secici`), önceki hâli (`oncesi`) ve hangi kanaldan yazıldığı
+///    (`kanal`). Bunlardan biri kayıtta yoksa geri alma bir tahmine dönüşür.
+///
+/// ⚠️⚠️ `oncesi` BOŞ OLAN SATIR GERİ ALINAMAZ ve ürün bunu açıkça söylüyor.
+///    Alternatif (boş `oncesi`de "geri aldık" deyip hiçbir şey yapmamak) bu
+///    depoda tekrar tekrar düzeltilen hata sınıfının kendisi: yapılmamış bir işi
+///    yapılmış göstermek. Kayıt yine de açılıyor, çünkü geri alınamayan bir
+///    değişikliği HİÇ kaydetmemek daha kötü olurdu (o zaman müşterinin
+///    sitesinde izi olmayan bir değişiklik kalırdı).
+///
+/// ⚠️ `kademe` KOLONU `tur`DAN TÜRETİLİYOR ama yine de satırda TUTULUYOR:
+///    `services/coding/risk.js` bir türün kademesini yarın değiştirirse, dün
+///    hangi risk kademesiyle uygulandığı kayıtta kalsın. Okuma tarafında ikisinin
+///    BÜYÜĞÜ alınıyor, yani ne kolon ne sözlük tek başına kapıyı gevşetebiliyor.
+///
+/// ⚠️ KANALIN YAZMA GÜCÜ BURADA SAKLANMIYOR (bilerek). "WordPress gövdeye
+///    yazamıyor" bugünün kodunun bir özelliği; satıra yazılsaydı, eklentiye
+///    gövde desteği eklendiği gün kayıt yalan söylemeye başlardı. Okuma anında
+///    `kanaldaUygulanabilir` ile hesaplanıyor.
+model SayfaDegisikligi {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  /// Değişikliğin uygulandığı sayfanın adresi.
+  sayfaUrl String
+  /// `services/coding/risk.js` TURLER kodu (SCRIPT_DEFER, GORSEL_LAZY, ...).
+  /// ⚠️ Enum DEĞİL: tür sözlüğü koda ait ve sık genişliyor; her yeni tür için
+  ///    migration yazmak, sözlüğü şemaya kilitlemek olurdu.
+  tur      String
+  /// 0 EKLEYEN · 1 OGE · 2 YURUTME (risk.js KADEME).
+  kademe   Int
+  /// 'head' | 'govde'. Kanalın yazma gücü bu ayrıma bağlı.
+  hedef    String
+  /// CSS seçici ya da çapa metni: değişikliğin sayfada NEREDE olduğu.
+  secici   String?
+
+  /// ⚠️⚠️ GERİ ALMANIN TEK KAYNAĞI. Boşsa bu satır geri alınamaz.
+  oncesi   String? @db.Text
+  /// Yazılan/yazılacak hâl.
+  sonrasi  String? @db.Text
+  /// Neden yapıldığı (kullanıcıya gösteriliyor).
+  gerekce  String? @db.Text
+
+  durum    DegisiklikDurumu @default(ONERILDI)
+
+  uygulananAn  DateTime?
+  dogrulananAn DateTime?
+  geriAlinanAn DateTime?
+  /// ⚠️⚠️ KADEME 2'NİN KAPISI BU ALANA BAKIYOR. Reddeden kişi buraya
+  ///    YAZILMIYOR: reddedilmiş bir satır "onaylayanı var" görünürse, kapı
+  ///    ileride açılan bir geçişte yanlış tarafa düşer.
+  onaylayanId  String?
+
+  /// 'EDGE' | 'WORDPRESS' | 'MANUAL' (risk.js KANAL_GUCU).
+  kanal      String
+  /// Son olumsuz sonucun insan-okur sebebi: başarısız yazım, kanalın
+  /// yazamaması ya da red gerekçesi. ⚠️ Sağlayıcı/kanal sebebi YUTULMUYOR.
+  hataMesaji String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, durum])
+  @@index([tenantId, sayfaUrl])
+}
+
+/// Değişikliğin yaşam döngüsü.
+///
+/// ⚠️ `GERI_ALINDI` ve `REDDEDILDI` TERMİNAL: çıkışı yok. Terminal durumdan
+///    geri dönüş, "geri aldık" dedikten sonra sessizce yeniden uygulamak
+///    demek olurdu.
+/// ⚠️ `UYGULANDI` ile `DOGRULANDI` AYRI: birincisi "yazdık", ikincisi
+///    "canlıda ölçtük". Bu depoda ikisini tek duruma indirmek daha önce
+///    yapılmamış işi yapılmış göstermişti.
+enum DegisiklikDurumu {
+  ONERILDI
+  ONAYLI
+  UYGULANDI
+  DOGRULANDI
+  GERI_ALINDI
+  BASARISIZ
+  REDDEDILDI
 }
