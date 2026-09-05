@@ -64,7 +64,7 @@ export function ekle(liste, alan, deger, koken = {}) {
  *
  * @returns {{surum, tenant, olgular, olguSayisi, muhurlu, uretildi, not}}
  */
-export async function ragBeslemesi({ tenantId, db = prisma } = {}) {
+export async function ragBeslemesi({ tenantId, db = prisma, rizaKapisi = true } = {}) {
   if (!tenantId) throw new Error('ragBeslemesi: tenantId zorunlu');
 
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
@@ -83,7 +83,7 @@ export async function ragBeslemesi({ tenantId, db = prisma } = {}) {
         403 dönmek, dışarıdan kimlik denemesiyle MÜŞTERİ LİSTEMİZİN sayılmasına
         izin verirdi; hangi markanın Okami kullandığı rakip istihbaratıdır.
         Müşteri zaten kendi panelinden açık mı kapalı mı olduğunu görüyor. */
-  if (profil?.aiFeedEnabled !== true) return null;
+  if (rizaKapisi && profil?.aiFeedEnabled !== true) return null;
 
   /* ⚠️ MARKA GERÇEKLERİ `BrandProfile`tan, KULLANICI GİRDİSİ sayılıyor: o tablo
      zaten kullanıcının doğruladığı/kilitlediği alanları tutuyor ve üretimde
@@ -130,4 +130,39 @@ export async function ragBeslemesi({ tenantId, db = prisma } = {}) {
   };
 }
 
-export default { ragBeslemesi, BESLEME_SURUMU, IZINLI_ALANLAR, ekle };
+/**
+ * Kiracının KENDİ beslemesi (kimlik doğrulamalı).
+ *
+ * ⚠️⚠️ RIZA KAPISI BURADA UYGULANMIYOR ve bu doğru. Rıza kapısının koruduğu şey
+ *    "bu bilgiyi HERKESE açalım mı" sorusuydu; müşterinin KENDİ verisini kendi
+ *    hesabından okuması o soruyla ilgisiz. Kapıyı buraya da koymak, müşterinin
+ *    yayınlamadan önce ne yayınlanacağını GÖREMEMESİ demekti — yani rıza
+ *    kararını bilgisiz vermesi.
+ *
+ * ⚠️⚠️ AYNI DERLEYİCİ KULLANILIYOR, İKİNCİ BİR BESLEME KURULMADI. Önizleme ile
+ *    yayınlanan içerik ayrışırsa, müşteri gördüğünden başka bir şeye rıza
+ *    vermiş olur. `ragBeslemesi` tek kaynak; buradaki tek fark rıza kapısı.
+ *
+ * ⚠️ Kapsam çağırana bırakılmıyor: rota `requireTenantAccess` ile korunuyor ve
+ *    bu fonksiyon da `tenantId` olmadan çalışmıyor.
+ */
+export async function ozelBesleme({ tenantId, db = prisma } = {}) {
+  if (!tenantId) throw new Error('ozelBesleme: tenantId zorunlu');
+  const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
+  if (!tenant) return null;
+  const profil = await db.brandProfile.findUnique({ where: { tenantId } });
+
+  const besleme = await ragBeslemesi({ tenantId, db, rizaKapisi: false });
+  return besleme && {
+    ...besleme,
+    /* ⚠️ ÖNİZLEME OLDUĞU ve DIŞARIYA AÇIK OLMADIĞI açıkça söyleniyor: müşteri
+       bu ekrana bakıp "zaten yayında" sanmasın. */
+    onizleme: true,
+    disariyaAcik: profil?.aiFeedEnabled === true,
+    not: profil?.aiFeedEnabled === true
+      ? besleme.not
+      : 'Bu bir ÖNİZLEME. Besleme şu anda dışarıya KAPALI; açmadıkça hiçbir AI ajanı bu bilgiyi göremez.',
+  };
+}
+
+export default { ragBeslemesi, ozelBesleme, BESLEME_SURUMU, IZINLI_ALANLAR, ekle };

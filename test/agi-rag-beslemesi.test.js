@@ -228,12 +228,34 @@ test('besleme sürüm ve açıklama taşıyor', async () => {
 });
 
 test('⚠️ uç KAMUYA AÇIK ve yalnız GET (dışarıya okutuyor, yazdırmıyor)', () => {
+  /* ⚠️ NÖBETÇİ DARALTILDI (09-05): önce DOSYADA `authenticate` geçmesin diye
+     bakıyordu ve aynı dosyaya kimlik doğrulamalı bir ÖNİZLEME ucu eklenince
+     doğru biçimde kırmızıya döndü. Ama iddia hiçbir zaman "bu dosyada kimlik
+     kapısı olmasın" değildi; iddia "KAMUYA AÇIK BESLEME ucu kapı ARKASINA
+     GEÇMESİN"di. Nöbetçi artık rotanın KENDİ satırına bakıyor, yani hem
+     gevşemedi hem de yanlış yeri kollamıyor. */
   const rota = readFileSync(path.join(KOK, 'routes/agi.js'), 'utf8');
   const kod = rota.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(kod, /router\.get\('\/rag-feed\/:tenantId'/);
+
+  const acikRota = kod.slice(kod.indexOf("router.get('/rag-feed/:tenantId'"));
+  const acikSatir = acikRota.slice(0, acikRota.indexOf(';') + 1);
+  assert.ok(acikSatir.includes("router.get('/rag-feed/:tenantId'"), 'kamuya açık rota bulunamadı');
+  assert.ok(!/authenticate|requireTenantAccess|checkRole/.test(acikSatir),
+    'kamuya açık besleme kimlik kapısı arkasına geçmiş; gerekçe de güncellenmeli');
+  assert.match(acikSatir, /edgeLimiter/, 'kamuya açık uç sınırlayıcısız');
+
   assert.ok(!/router\.(post|put|patch|delete)/.test(kod), 'köprü dışarıdan yazma kabul ediyor');
-  assert.ok(!/authenticate/.test(kod), 'kamuya açıklık gerekçesi controller\'da; kapı eklendiyse gerekçe de güncellenmeli');
-  assert.match(kod, /edgeLimiter/, 'kamuya açık uç sınırlayıcısız');
+});
+
+test('⚠️⚠️ ÖNİZLEME UCU KİMLİK VE KAPSAM KAPISI ARKASINDA', () => {
+  /* Önizleme rıza kapısını atlıyor; atlarken kimlik kapısını da atlasaydı,
+     kapalı bir beslemeyi HERKES okuyabilirdi. */
+  const kod = readFileSync(path.join(KOK, 'routes/agi.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const i = kod.indexOf("'/agi/:tenantId/onizleme'");
+  assert.ok(i > -1, 'önizleme ucu yok');
+  const blok = kod.slice(i, kod.indexOf(');', i));
+  assert.match(blok, /authenticate/, 'önizleme kimlik doğrulaması olmadan açık');
+  assert.match(blok, /requireTenantAccess/, 'önizlemede kapsam kapısı yok');
 });
 
 test('⚠️ olmayan kiracıda 404 (boş besleme değil)', () => {

@@ -17,7 +17,7 @@
  *    gibi göstermek olurdu.
  */
 
-import { ragBeslemesi } from '../services/agi/ragBesleme.js';
+import { ragBeslemesi, ozelBesleme } from '../services/agi/ragBesleme.js';
 
 /** GET /api/v1/rag-feed/:tenantId */
 export async function ragFeedHandler(req, res) {
@@ -33,3 +33,20 @@ export async function ragFeedHandler(req, res) {
 }
 
 export default { ragFeedHandler };
+
+/**
+ * GET /api/v1/agi/:tenantId/onizleme
+ *
+ * ⚠️⚠️ KİMLİK DOĞRULAMALI ÖNİZLEME. Rıza kapısı burada uygulanmıyor: müşteri,
+ *    beslemeyi AÇMADAN ÖNCE ne yayınlanacağını görebilmeli; göremezse rıza
+ *    kararını bilgisiz verir.
+ * ⚠️ Yanıt `onizleme: true` ve `disariyaAcik` taşıyor; ekran "zaten yayında"
+ *    sanılmasın.
+ * ⚠️ ÖNBELLEKLENMİYOR: bu yanıt hesaba özel.
+ */
+export async function agiOnizlemeHandler(req, res) {
+  const besleme = await ozelBesleme({ tenantId: req.params.tenantId });
+  if (!besleme) return res.status(404).json({ error: true, message: 'Marka bulunamadı.' });
+  res.set('Cache-Control', 'no-store');
+  return res.status(200).json({ error: false, ...besleme });
+}
