@@ -50,8 +50,18 @@ export const TONLAR = Object.freeze(['notr', 'iyi', 'uyari', 'kotu']);
  *    eylem. Nöbetçi ikisini karşılaştırıyor.
  */
 export const EYLEMLER = Object.freeze([
-  'komutaAc', 'cuzdanAc', 'onaylariAc', 'ozOnarimTara',
+  'onaylariAc', 'ozOnarimTara',
 ]);
+/* ⚠️⚠️ BU LİSTE KISA ve KISA KALMALI. İlk yazımda `komutaAc` ve `cuzdanAc` da
+   vardı; ikisi de GERÇEKTE HİÇBİR ŞEY YAPMIYORDU:
+     · `cuzdanAc` — cüzdanın ayrı bir ekranı yok, kullanıcıyı komuta ekranına
+       yollamak olmayan bir ekranı varmış gibi göstermekti.
+     · `komutaAc` — üretken görünüm zaten komuta ekranında çiziliyor; bulunduğun
+       ekrana götüren düğme anlamsız. (Ayrıca panelin yönlendirmesi `ovSwitch`
+       iç içe tanımlı, yani dışarıdan çağrılamıyor; ilk yazımda var olmayan bir
+       `go()` fonksiyonuna dayanmıştım ve nöbetçi bunu yakaladı.)
+   ⚠️ Yeni eylem, ancak panelde gerçekten çalışan bir karşılığı yazıldıktan
+      SONRA buraya eklenir; nöbetçi ikisinin ayrışmasına izin vermiyor. */
 
 export const TAVANLAR = Object.freeze({ derinlik: 3, dugum: 60, metin: 400, madde: 12 });
 

@@ -11,7 +11,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +50,47 @@ test('⚠️⚠️ EYLEM ADLARI SUNUCU VE PANELDE BİREBİR AYNI', () => {
   const panelAdlari = [...blok.matchAll(/^\s{2}(\w+):\s*function/gm)].map((m) => m[1]).sort();
   assert.ok(panelAdlari.length, 'panel eylem listesi ayrıştırılamadı');
   assert.deepEqual(panelAdlari, [...EYLEMLER].sort(), 'sunucu ve panel eylem listeleri ayrışmış');
+});
+
+test('⚠️⚠️ HER EYLEM GERÇEKTEN BİR ŞEY YAPIYOR (ad eşleşmesi YETMEZ)', () => {
+  /* ⚠️ İLK NÖBETÇİM ZAYIFTI: yalnız sunucu ve panel eylem ADLARININ eşleştiğine
+     bakıyordu. `ozOnarimTara` iki listede de vardı ama panelde o adda bir
+     fonksiyon HİÇ TANIMLI DEĞİLDİ; düğme tıklanınca sessizce hiçbir şey
+     yapıyordu. Bu depoda daha önce de yakalanan sınıf: "kod pakette var" ile
+     "kod çağrılıyor" ayrı şeyler. Artık her eylemin gövdesindeki çağrının
+     panelde GERÇEKTEN tanımlı olduğu doğrulanıyor. */
+  const src = readFileSync(CIZICI, 'utf8');
+  const blok = src.slice(src.indexOf('var UGEylemler = {'), src.indexOf('function ugMetin'));
+  const govdeler = [...blok.matchAll(/^\s{2}(\w+):\s*function\s*\(\)\s*\{([^}]*(?:\}[^}]*)*?)\},$/gm)];
+  assert.equal(govdeler.length, EYLEMLER.length, 'eylem gövdeleri ayrıştırılamadı');
+
+  /* Panelin TÜM parçalarında tanımlı üst düzey fonksiyon adları. */
+  const parcalar = readdirSync(path.join(KOK, 'panel')).filter((f) => f.endsWith('.js'));
+  const tanimli = new Set();
+  for (const f of parcalar) {
+    const kaynak = readFileSync(path.join(KOK, 'panel', f), 'utf8');
+    for (const m of kaynak.matchAll(/^(?:async\s+)?function\s+(\w+)\s*\(/gm)) tanimli.add(m[1]);
+  }
+
+  for (const [, ad, govde] of govdeler) {
+    /* ⚠️ YALNIZ ÇIPLAK ÇAĞRILAR: `document.getElementById(...)` bir metot
+       çağrısı ve tarayıcının işi; `ozOnarimTara()` ise panelin kendi
+       fonksiyonu ve TANIMLI OLMAK ZORUNDA. */
+    const cagrilar = [...govde.matchAll(/(?<![.\w$])(\w+)\s*\(/g)].map((m) => m[1])
+      .filter((c) => !['if', 'typeof', 'return', 'function', 'while', 'for', 'switch'].includes(c));
+    assert.ok(cagrilar.length, `${ad}: gövdesinde hiçbir çağrı yok (hiçbir şey yapmayan düğme)`);
+    for (const c of cagrilar) {
+      assert.ok(tanimli.has(c), `${ad}: "${c}" panelde hiçbir yerde tanımlı değil (sessizce hiçbir şey yapan düğme)`);
+    }
+  }
+});
+
+test('⚠️⚠️ ÇİZİCİ GERÇEKTEN ÇAĞRILIYOR (tanımlı olmak yetmez)', () => {
+  /* Aynı ders: `uretkenCiz` yalnız tanımlanmış olsaydı, üretken arayüz canlı
+     pakette DURUYOR ama hiçbir ekranda ÇİZİLMİYOR olurdu. */
+  const parcalar = readdirSync(path.join(KOK, 'panel')).filter((f) => f.endsWith('.js') && f !== '08d-uretken.js');
+  const cagiran = parcalar.filter((f) => readFileSync(path.join(KOK, 'panel', f), 'utf8').includes('uretkenCiz('));
+  assert.ok(cagiran.length, 'üretken çizici hiçbir ekranda çağrılmıyor');
 });
 
 /* ───────────────── beyaz liste ───────────────── */

@@ -55,6 +55,14 @@ function komutaScreenHtml(){
       <div id="komutaKosumGovde" class="muted">Yükleniyor…</div>
     </div>
 
+    <div class="card" id="komutaOnarim">
+      <div class="card-h">
+        <h3>Otomatik arıza taraması</h3>
+        <button class="btn btn-ghost" id="komutaOnarimBtn" type="button">Şimdi tara</button>
+      </div>
+      <div id="komutaOnarimGovde" class="muted">Taramayı başlatmak için "Şimdi tara" düğmesine basın.</div>
+    </div>
+
     <div class="card" id="komutaAjanlar">
       <div class="card-h"><h3>Otomasyonlar</h3><span class="muted" id="komutaAjanSayi"></span></div>
       <div id="komutaAjanGovde" class="muted">Yükleniyor…</div>
@@ -214,6 +222,37 @@ async function komutaYukle(){
   }
 }
 
+/* ARIZA TARAMASI: sonucu SUNUCUNUN URETTIGI duzen tarifiyle cizer.
+   UYARI 1: Cizim `uretkenCiz` ile yapiliyor (panel/08d-uretken.js), yani bu
+     kartin icerigi elle yazilmis HTML degil, sunucudan gelen ve SUNUCUDA
+     dogrulanmis bir bilesen agaci. Boylece yeni bir bulgu turu eklendiginde
+     panel dosyasina dokunmak gerekmiyor.
+   UYARI 2: Tarama onay kuyruguna satir YAZIYOR, o yuzden POST ve kullanici
+     tiklamasiyla; ekran acilisinda kendiliginden calismiyor.
+   UYARI 3: YUKLENIYOR / HATA / BOS ayri yaziliyor; veri gelmeden "sorun yok"
+     yazmak, gelmeyen veriyi "temiz" diye okutur. */
+async function ozOnarimTara(){
+  var kart = document.getElementById('komutaOnarimGovde');
+  var btn = document.getElementById('komutaOnarimBtn');
+  if (!kart) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Taranıyor…'; }
+  kart.textContent = 'Taranıyor…';
+  try {
+    var y = await api('/api/v1/agents/oz-onarim/tara', { method: 'POST' });
+    kart.classList.remove('muted');
+    uretkenCiz(kart, y.gorunum, { atilan: y.gorunumAtilan, kirpildi: y.gorunumKirpildi });
+    /* Yeni oneri acildiysa onay listesi bayatladi; tek cagriyla tazeleniyor. */
+    if (y.acilanOneri && y.acilanOneri.length) komutaYukle();
+  } catch (e) {
+    kart.classList.add('muted');
+    kart.textContent = (e && e.code === 'WORKSPACE_REQUIRED')
+      ? 'Bu hesap henüz bir ekibe bağlı değil.'
+      : 'Tarama yapılamadı. Biraz sonra tekrar deneyin.';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Şimdi tara'; }
+  }
+}
+
 /* Onay/ret tiklamalari.
    UYARI: DELEGASYON kullaniliyor, kart basina dinleyici DEGIL. Liste her
      yenilemede yeniden ciziliyor; kart basina baglanan dinleyiciler her
@@ -223,6 +262,7 @@ function komutaDinleyicileriTak(){
   if (!kap || kap.__komutaBagli) return;
   kap.__komutaBagli = true;
   kap.addEventListener('click', async function(ev){
+    if (ev.target.closest('#komutaOnarimBtn')) { ev.preventDefault(); ozOnarimTara(); return; }
     const onaylaBtn = ev.target.closest('[data-komuta-onayla]');
     const reddetBtn = ev.target.closest('[data-komuta-reddet]');
     if (!onaylaBtn && !reddetBtn) return;

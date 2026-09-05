@@ -29,11 +29,21 @@
    ayni olmali; nobetci ikisini karsilastiriyor. Listede olup burada olmayan bir
    ad, tiklaninca hicbir sey yapmayan bir dugme demek. */
 var UGEylemler = {
-  komutaAc: function () { if (typeof go === 'function') go('komuta'); },
-  cuzdanAc: function () { if (typeof go === 'function') go('komuta'); },
-  onaylariAc: function () { if (typeof go === 'function') go('komuta'); },
-  ozOnarimTara: function () { if (typeof ozOnarimTara === 'function') ozOnarimTara(); },
+  onaylariAc: function () { uretkenKarteGit('komutaOnaylar'); },
+  ozOnarimTara: function () { ozOnarimTara(); },
 };
+
+/* Ayni ekrandaki bir karta goturur.
+   UYARI: EKRAN DEGISTIRMIYOR. Panelin yonlendirmesi (`ovSwitch`) ic ice
+     tanimli, yani bu dosyadan cagrilamiyor. Uretken gorunum zaten komuta
+     ekraninda ciziliyor, dolayisiyla dogru davranis ayni ekranda ilgili karta
+     goturmek. Kart yoksa hicbir sey yapilmiyor; sahte bir hareket uretmek,
+     kullaniciya olmayan bir yer varmis gibi gosterirdi. */
+function uretkenKarteGit(kartId) {
+  var kart = document.getElementById(kartId);
+  if (!kart) return;
+  kart.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 function ugMetin(etiket, sinif, deger) {
   var el = document.createElement(etiket);
