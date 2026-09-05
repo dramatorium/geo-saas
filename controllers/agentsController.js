@@ -13,6 +13,7 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import { komutaOzeti } from '../services/agents/komutaOzeti.js';
+import { cuzdanOzeti, cuzdanAyarla } from '../services/agents/cuzdan.js';
 import { onayla, reddet } from '../services/agents/onay.js';
 
 function kapsam(req) {
@@ -30,6 +31,36 @@ export async function ozetHandler(req, res) {
   const workspaceId = kapsam(req);
   const ozet = await komutaOzeti({ workspaceId });
   return res.status(200).json(ozet);
+}
+
+/** GET /api/v1/agents/cuzdan */
+export async function cuzdanOzetiHandler(req, res) {
+  const workspaceId = kapsam(req);
+  const cuzdan = await cuzdanOzeti({ workspaceId });
+  return res.status(200).json({ error: false, cuzdan });
+}
+
+/**
+ * PUT /api/v1/agents/cuzdan
+ *
+ * ⚠️⚠️ DURDURMA ANAHTARINI HERKES ÇEVİREBİLİR, AÇMAYI YALNIZ ADMIN. Kaçak bir
+ *    döngüyü gören ilk kişinin rol beklemesi anlamsız; para o sırada yanıyor.
+ *    Tersi doğru değil: durdurmayı KALDIRMAK, harcamayı yeniden serbest bırakan
+ *    bir karar ve rol kapısı orada duruyor (rota katmanında).
+ */
+export async function cuzdanAyarHandler(req, res) {
+  const workspaceId = kapsam(req);
+  const g = req.body && typeof req.body === 'object' ? req.body : {};
+  const cuzdan = await cuzdanAyarla({
+    workspaceId,
+    gunlukTavanMikroUsd: g.gunlukTavanMikroUsd,
+    aylikTavanMikroUsd: g.aylikTavanMikroUsd,
+    durduruldu: g.durduruldu,
+    durdurmaGerekcesi: typeof g.durdurmaGerekcesi === 'string' ? g.durdurmaGerekcesi.slice(0, 300) : null,
+    durduranId: req.user?.id || null,
+    bilinmeyenMaliyet: g.bilinmeyenMaliyet,
+  });
+  return res.status(200).json({ error: false, cuzdan });
 }
 
 /** POST /api/v1/agents/onaylar/:onayId/onayla */

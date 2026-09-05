@@ -893,6 +893,7 @@ model Workspace {
   payments            Payment[]
   invoices            Invoice[]
   billingSubscription BillingSubscription?
+  agentWallet       AgentWallet?
   usageReservations   UsageReservation[]
   usageEvents         UsageEvent[]
   jobs                JobQueueTracker[]
@@ -2184,6 +2185,48 @@ enum StratejiDogrulama {
   CIKARIM
   DOGRULANMADI
   BILINMIYOR
+}
+
+/// AJAN CÜZDANI: bir çalışma alanının otonom harcama tavanı ve durdurma anahtarı.
+///
+/// ⚠️⚠️ İKİNCİ MUHASEBE DEFTERİ AÇILMADI. Harcamanın kendisi `LlmCall`da
+///    duruyor (`maliyetMikroUsd`, `workspaceId`, `izlemId`) ve toplama zaten
+///    `harcamaOzeti` ile yapılıyor. Burada TUTULAN tek şey POLİTİKA: tavanlar,
+///    durdurma anahtarı ve kimin ne zaman değiştirdiği. Harcamayı ikinci bir
+///    tabloya da yazmak, aynı parayı iki yerde saymak ve iki sayının er ya da
+///    geç ayrışması demek olurdu.
+///
+/// ⚠️⚠️ BU BİR ÖDEME SİSTEMİ DEĞİL. Gerçek para hareketi yok, kart yok, dış
+///    ödeme kanalı yok. Ölçtüğü ve sınırladığı şey BİZİM sağlayıcıya ödediğimiz
+///    LLM maliyeti. "Ajan cüzdanı" adı bu sınırla birlikte okunmalı; ürünün
+///    başka bir yerinde M2M ödeme varmış gibi sunulamaz.
+model AgentWallet {
+  id          String    @id @default(cuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  /// Günlük ve aylık tavan (mikro-USD). `null` = tavan yok.
+  gunlukTavanMikroUsd Int?
+  aylikTavanMikroUsd  Int?
+
+  /// ⚠️⚠️ DURDURMA ANAHTARI. Açıkken hiçbir ajan koşmuyor; tavan hesabına,
+  ///    ölçüm durumuna, manifeste BAKILMIYOR. Bir durdurma anahtarının tek
+  ///    işlevi koşulsuz olmasıdır; "şu durumda geçerli" bir istisna, onu
+  ///    ihtiyaç anında işe yaramaz yapar.
+  durduruldu       Boolean   @default(false)
+  durdurmaGerekcesi String?
+  durduranId       String?
+  durdurmaAni      DateTime?
+
+  /// ⚠️ ÖLÇÜLEMEYEN MALİYETTE NE YAPILACAĞI AÇIK BİR KARAR.
+  ///    'UYAR'   = koşum sürer, yanıt "bu rakam eksik" der (varsayılan).
+  ///    'DURDUR' = ölçülemeyen çağrı varken yeni koşum açılmaz.
+  ///    Varsayılan 'UYAR', çünkü tek bir fiyatsız model bütün otomasyonu
+  ///    kilitlemekten daha kötü bir sonuç doğurmaz; ama seçim kullanıcının.
+  bilinmeyenMaliyet String @default("UYAR")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 /// Vektörel bilgi katmanının tek satırı: bir metin parçası + gömmesi.

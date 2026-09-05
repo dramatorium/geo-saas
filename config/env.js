@@ -982,6 +982,18 @@ const SCHEMA = {
         imzasız olmaktan KÖTÜDÜR; tüketici doğrulanmış sanır.
      ⚠️ Mühür "bu bilgi DOĞRUDUR" demiyor, "bu bilgiyi BİZ VERDİK" diyor.
         Doğruluk bilgisi olgunun kendi `dogrulama` alanında. */
+  /* ⚠️⚠️ GENEL AJAN DURDURMA ANAHTARI. 'true' iken HİÇBİR ajan koşmuyor;
+     tavan hesabına, cüzdan ayarına, manifeste BAKILMIYOR ve veritabanı
+     okunmadan önce devreye giriyor (veritabanı erişilemezken de durdurabilmek
+     gerekiyor). Bir durdurma anahtarının tek işlevi koşulsuz olmasıdır;
+     "şu durumda geçerli" bir istisna, onu ihtiyaç anında işe yaramaz yapar.
+     ⚠️ Çalışma alanı bazlı durdurma AYRI ve veritabanında (`AgentWallet`). */
+  AJANLAR_DURDURULDU: {
+    type: 'string',
+    required: false,
+    default: 'false',
+  },
+
   AGI_MUHUR_ANAHTARI: {
     type: 'string',
     required: false,

@@ -27,6 +27,7 @@ import logger from '../logger.js';
 import { izlemIle, izlemKimligiUret } from '../observability/izlem.js';
 import { manifestAl } from './manifest.js';
 import { onayiTuket, planlananAnGeldi, RET_SEBEPLERI } from './onay.js';
+import { butceKapisi } from './cuzdan.js';
 
 /** Koşum durumları: `AnalysisState` ile AYNI sözlük (ikinci sözlük kurulmadı). */
 export const DURUMLAR = Object.freeze({
@@ -119,6 +120,29 @@ export async function ajaniKosur(ad, {
   const manifest = manifestAl(ad);
   if (typeof calistir !== 'function') {
     throw new Error(`ajaniKosur(${ad}): calistir bir fonksiyon olmalı`);
+  }
+
+  /* ⚠️⚠️ CÜZDAN KAPISI KAYIT AÇILMADAN ÖNCE. Durdurma anahtarı açıkken bir
+     `AgentRun` satırı bile yazmak istemiyoruz: "durduruldu" demek, hiçbir şey
+     başlamadı demek. Onay kapısından farkı bilinçli; orada reddedilen DENEMEyi
+     görmek denetim izinin işi, burada ise koşumun hiç başlamamış olması gerek.
+     ⚠️ Kapı ÖNCEDEN "bu koşum tavanı aşacak mı"yı cevaplamıyor (maliyet ancak
+        yanıt dönünce biliniyor); "bu çalışma alanı tavanı ZATEN doldurmuş mu"yu
+        cevaplıyor. Kaçak döngüyü ikinci koşumda durduruyor, ilkini değil. */
+  const kapi = await butceKapisi({ workspaceId, db });
+  if (!kapi.gecti) {
+    logger.warn('[ajan] koşum bütçe kapısında durduruldu', {
+      ajan: manifest.ad, workspaceId, sebep: kapi.sebep,
+    });
+    return {
+      kosumId: null,
+      izlemId: null,
+      durum: DURUMLAR.FAILED,
+      sonuc: null,
+      harcama: { mikroUsd: 0, cagri: 0, olculemeyen: 0 },
+      butceSebebi: kapi.sebep,
+      butceKesin: kapi.kesin,
+    };
   }
 
   const izlemId = izlemKimligiUret();

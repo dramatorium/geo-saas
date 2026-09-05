@@ -123,6 +123,22 @@ function nextSeq() {
   return seq;
 }
 
+/**
+ * Tarih alanı adı deseni.
+ *
+ * ⚠️⚠️ TÜRKÇE ADLI TARİH ALANLARI EKSİKTİ (09-05 ölçümü). Desen yalnız
+ *    `/(At|Until)$/` iken şemadaki ON BİR `DateTime` kolonu (`baslangic`,
+ *    `bitis`, `durdurmaAni`, `kararAni`, `kaynakAlindi`, `kullanildiAn`,
+ *    `onaylandiAn`, `planlananAn`, `sonKullanma`, `tarih`, `yayinTarihi`)
+ *    testte DİZE olarak dönüyordu. Ürün kodu doğruydu; kusur düzenekteydi.
+ * ⚠️ SESSİZ VE TEHLİKELİ: `planlananAn <= new Date()` gibi bir karşılaştırmada
+ *    sol taraf dize olunca ilişkisel karşılaştırma iki tarafı da sayıya
+ *    çeviriyor, dize `NaN` oluyor ve sonuç HER ZAMAN `false` çıkıyor. Yani
+ *    zamanlanmış onay kapısı testte hiç açılmıyor, üretimde açılıyordu.
+ * ⚠️ Yeni tarih alanı eklerken adı bu listeye/desene uymuyorsa BURAYI genişlet.
+ */
+const TARIH_ANAHTARI = /(At|Until|An|Ani|Alindi|Kullanma)$|^(baslangic|bitis|tarih|yayinTarihi)$/;
+
 function clone(row) {
   if (row === null || row === undefined) return row;
   return JSON.parse(JSON.stringify(row, (key, value) => value), (key, value) => {
@@ -133,7 +149,7 @@ function clone(row) {
           veriyordu. Ürün kodu doğruydu (gerçek Prisma Date döndürür); kusur
           düzenekteydi ve testi yanlış yere baktırıyordu. Yeni tarih alanı
           eklerken adı bu desene uymuyorsa BURAYI da genişlet. */
-    if (typeof value === 'string' && /(At|Until)$/.test(key) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    if (typeof value === 'string' && TARIH_ANAHTARI.test(key) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
       return new Date(value);
     }
     return value;
@@ -644,6 +660,14 @@ const TABLES = {
   /* ⚠️ `@@unique([tenantId, kaynak, kaynakId])` şemada var: aynı kaynak iki kez
      indekslenemez. Bileşik kısıt sahtede kayıtlı olmasaydı, indeks tazeleme
      yarışı süitte hiç sınanamazdı. */
+  agentWallet: {
+    unique: ['id', 'workspaceId'],
+    defaults: {
+      gunlukTavanMikroUsd: null, aylikTavanMikroUsd: null,
+      durduruldu: false, durdurmaGerekcesi: null, durduranId: null,
+      durdurmaAni: null, bilinmeyenMaliyet: 'UYAR',
+    },
+  },
   knowledgeChunk: {
     unique: ['id'],
     composite: [['tenantId', 'kaynak', 'kaynakId']],
