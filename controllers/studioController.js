@@ -10,6 +10,7 @@
  */
 
 import { AppError } from '../middleware/errorHandler.js';
+import { icerikTakvimi } from '../services/content/takvim.js';
 import prisma from '../services/db/prisma.js';
 import { cacheDel } from '../services/cache/redisCache.js';
 import { edgePageCacheKey } from '../services/studio/urlKey.js';
@@ -613,6 +614,22 @@ export async function updateStudioBrandProfile(req, res) {
   return res.status(200).json({ error: false, profile, completeness: profileCompleteness(profile) });
 }
 
+/**
+ * GET /api/v1/studio/:tenantId/takvim
+ *
+ * ⚠️ SALT OKUNUR OKUMA MODELİ: yeni bir takvim tablosu yok, mevcut üç kayıt
+ *    (taslak / zamanlanmış onay / dağıtım) birleştiriliyor.
+ */
+export async function takvimHandler(req, res) {
+  const tenantId = tenantIdOf(req);
+  const takvim = await icerikTakvimi({
+    tenantId,
+    baslangic: typeof req.query.baslangic === 'string' ? req.query.baslangic : null,
+    bitis: typeof req.query.bitis === 'string' ? req.query.bitis : null,
+  });
+  return res.status(200).json({ error: false, ...takvim });
+}
+
 /** PUT /api/v1/studio/:tenantId/brand-profile/locks */
 export async function updateStudioBrandLocks(req, res) {
   const tenantId = tenantIdOf(req);
@@ -841,4 +858,5 @@ export default {
   getStudioBrandProfile,
   updateStudioBrandProfile,
   updateStudioBrandLocks,
+  takvimHandler,
 };

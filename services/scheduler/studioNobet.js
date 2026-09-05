@@ -18,6 +18,7 @@
 
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
+import { zamanlananlariKuyrukla } from './zamanlanmisIsler.js';
 import { measureDeploymentImpact, findDeploymentsReadyForImpact } from '../studio/impactService.js';
 import { purgeExpiredNonces } from '../connectors/installations.js';
 
@@ -84,7 +85,16 @@ export async function runStudioHeartbeat(deps = {}) {
     logger.error('[studio-nobet] bakım düştü', { message: err?.message });
     return { removed: 0, error: true };
   });
-  return { impact, maintenance };
+  /* ⚠️⚠️ ZAMANLANMIŞ İŞLER MEVCUT NÖBETE BİNDİ, YENİ CRON AÇILMADI. Ayrı bir
+     zamanlayıcı, ikinci bir kilit anahtarı ve ikinci bir "hangi worker çalıştı"
+     sorusu demekti; bu nöbet zaten `withLock` altında ve tek instansta koşuyor.
+     ⚠️ Kendi hatasını YUTUYOR: zamanlanmış iş turu düşerse etki turu ve bakım
+        ETKİLENMEMELİ (aynı desen yukarıdaki ikisinde de var). */
+  const zamanlanmis = await zamanlananlariKuyrukla(deps).catch((err) => {
+    logger.error('[studio-nobet] zamanlanmış iş turu düştü', { message: err?.message });
+    return { bakilan: 0, kuyruklanan: 0, atlanan: 0, hata: 0, error: true };
+  });
+  return { impact, maintenance, zamanlanmis };
 }
 
 /** Panelin/operasyonun görebilmesi için son durum özeti. */

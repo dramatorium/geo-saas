@@ -68,6 +68,7 @@ import {
   validateStudioRevision,
   validateStudioSchema,
   verifyStudioDeployment,
+  takvimHandler,
 } from '../controllers/studioController.js';
 
 const router = Router();
@@ -194,6 +195,8 @@ router.post('/:tenantId/installations', authenticate, tenantAccess, tenantWriteL
 router.delete('/:tenantId/installations/:installationId', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(revokeStudioInstallation));
 
 // ── Marka Profili ──────────────────────────────────────────────────────
+/* İçerik takvimi: salt okunur, yeni tablo yok (bkz. services/content/takvim.js). */
+router.get('/:tenantId/takvim', authenticate, tenantAccess, apiReadLimiter, asyncHandler(takvimHandler));
 router.get('/:tenantId/brand-profile', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioBrandProfile));
 router.put('/:tenantId/brand-profile', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(updateStudioBrandProfile));
 router.put('/:tenantId/brand-profile/locks', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(updateStudioBrandLocks));
