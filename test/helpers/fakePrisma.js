@@ -660,6 +660,14 @@ const TABLES = {
   /* ⚠️ `@@unique([tenantId, kaynak, kaynakId])` şemada var: aynı kaynak iki kez
      indekslenemez. Bileşik kısıt sahtede kayıtlı olmasaydı, indeks tazeleme
      yarışı süitte hiç sınanamazdı. */
+  sosyalGonderi: {
+    unique: ['id'],
+    defaults: {
+      durum: 'TASLAK', hedef: null, baslik: null, aciklama: null,
+      kuralRaporu: null, kuralSurumu: null, yayinAdresi: null,
+      elleYayinAni: null, beyanEdenId: null, onaylayanId: null, onaylandiAn: null,
+    },
+  },
   agentWallet: {
     unique: ['id', 'workspaceId'],
     defaults: {

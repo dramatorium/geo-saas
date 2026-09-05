@@ -28,6 +28,7 @@ import studioRouter from './routes/studio.js';
 import agentsRouter from './routes/agents.js';
 import strategyRouter from './routes/strategy.js';
 import knowledgeRouter from './routes/knowledge.js';
+import socialRouter from './routes/social.js';
 import agiRouter from './routes/agi.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
@@ -526,6 +527,8 @@ app.use('/api/v1/agents', agentsRouter);
 app.use('/api/v1/strategy', strategyRouter);
 /* Vektörel bilgi katmanı: strateji hafızasının anlamsal arama yüzeyi. */
 app.use('/api/v1/knowledge', knowledgeRouter);
+/* Sosyal gönderi TASLAKLARI. ⚠️ Yayın yok: bkz. routes/social.js. */
+app.use('/api/v1/social', socialRouter);
 /* AGI veri köprüsü: kamuya açık salt-okunur besleme (gerekçe controller'da). */
 app.use('/api/v1', agiRouter);
 app.use('/api/v1/billing', billingRouter);

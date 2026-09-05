@@ -248,6 +248,7 @@ model Tenant {
   strategyDocuments StrategyDocument[]
   strategyLinks     StrategyLink[]
   knowledgeChunks   KnowledgeChunk[]
+  sosyalGonderiler  SosyalGonderi[]
   strategyRevisions StrategyRevision[]
 }
 
@@ -2195,6 +2196,64 @@ enum StratejiDogrulama {
   CIKARIM
   DOGRULANMADI
   BILINMIYOR
+}
+
+/// Sosyal gönderi TASLAĞI.
+///
+/// ⚠️⚠️ BU TABLO YAYIN YAPMIYOR ve bugün yayın yapan hiçbir kod yok. Reddit ve
+///    Hacker News'e KALICI OLARAK gönderim yapılmayacak (topluluk kuralları;
+///    kullanıcı kendi hesabından paylaşır). X ve LinkedIn teknik olarak
+///    mümkün ama OAuth uygulaması yok, yani bugün onlar da elle.
+///
+/// ⚠️⚠️ `ELLE_YAYINLANDI` bir İDDİA DEĞİL, KULLANICININ BEYANI. Biz o gönderiyi
+///    görmüyoruz; kullanıcı "paylaştım" diyor ve bağlantısını giriyor. Bunu
+///    "yayınlandı" diye ölçüm gibi sunmak, doğrulamadığımız bir şeyi
+///    doğrulanmış göstermek olurdu.
+///
+/// ⚠️ `kuralSurumu` SATIRDA: platform kuralları değişiyor ve altı ay önce
+///    "uygun" denmiş bir taslak bugünkü kurallarla uygun sanılmamalı.
+model SosyalGonderi {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  /// 'reddit' | 'hackernews' | 'x' | 'linkedin' (services/social/platformlar.js)
+  platform String
+  durum    SosyalDurum @default(TASLAK)
+
+  /// Nereye: subreddit adı, HN başlığı, hesap. Serbest metin.
+  hedef  String?
+  baslik String?
+  metin  String @db.Text
+  /// Markayla ilişkinin açık beyanı (Reddit/HN'de zorunlu).
+  aciklama String?
+
+  /// Son kural denetiminin çıktısı: { gecti, engeller[], uyarilar[], kuralSurumu }
+  kuralRaporu Json?
+  kuralSurumu Int?
+
+  /// Kullanıcının BEYANI: elle paylaştığı gönderinin adresi. Doğrulanmış değil.
+  yayinAdresi   String?
+  elleYayinAni  DateTime?
+  beyanEdenId   String?
+
+  onaylayanId String?
+  onaylandiAn DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId, durum])
+  @@index([tenantId, platform])
+}
+
+/// ⚠️ `YAYINLANDI` YOK, `ELLE_YAYINLANDI` var: ürün hiçbir sosyal gönderiyi
+///    kendi yayınlamıyor ve durum sözlüğü bu gerçeği saklamıyor.
+enum SosyalDurum {
+  TASLAK
+  INCELEME_BEKLIYOR
+  ONAYLI
+  ELLE_YAYINLANDI
+  REDDEDILDI
 }
 
 /// AJAN CÜZDANI: bir çalışma alanının otonom harcama tavanı ve durdurma anahtarı.
