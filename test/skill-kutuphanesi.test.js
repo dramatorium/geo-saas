@@ -242,21 +242,57 @@ test('seo-audit skill\'i mevcut denetleyiciye bağlı (yeniden yazılmamış)', 
 
 /* ───────────────── yeniden yazım yok ───────────────── */
 
+/**
+ * Skill klasöründeki ALTYAPI dosyaları: bunlar skill tanımlamıyor.
+ *
+ * ⚠️⚠️ MUAFİYET AÇIKÇA YAZILI ve gerekçeli. Nöbetçi eskiden `['seo.js',
+ *    'icerik.js', 'sosyal.js']` diye ELLE YAZILMIŞ bir listeyi geziyordu;
+ *    `uretim.js` (beş üretim skill'i, LLM çağıran en riskli grup) o listede
+ *    olmadığı için hiç DENETLENMİYORDU ve klasöre eklenecek her yeni skill
+ *    dosyası da sessizce denetim dışında kalırdı. Artık klasörün tamamı
+ *    geziliyor; muaf olan dosya BURAYA yazılmak zorunda, yani muafiyet bir
+ *    karar olarak görünür oluyor.
+ */
+const ALTYAPI = Object.freeze({
+  'sozlesme.js': 'Skill sözleşmesi ve doğrulayıcı; skill tanımlamıyor.',
+  'kayit.js': 'Kayıt defteri; skill tanımlamıyor.',
+  /* ⚠️ Veri katmanı BİLEREK muaf: skill dosyalarının veritabanına dokunmaması
+     kuralının ta kendisi bu dosyanın var olma sebebi. Okuma işi tek yerde
+     toplanıyor ki skill'ler sözleşme olarak kalabilsin. */
+  'veri.js': 'Skill katmanının TEK veri erişim noktası; kuralın istisnası değil, uygulayıcısı.',
+});
+
 test('⚠️⚠️ SKILL KATMANI MEVCUT MOTORLARI YENİDEN YAZMIYOR', () => {
   /* Yeniden yazmak, aynı işi yapan ikinci bir sistem üretirdi ve iki sürüm er
      ya da geç ayrışırdı. Skill dosyaları bağlanan fonksiyonu IMPORT etmeli. */
   const dosyalar = readdirSync(path.join(KOK, 'services/skills'))
-    .filter((f) => ['seo.js', 'icerik.js', 'sosyal.js'].includes(f));
+    .filter((f) => f.endsWith('.js') && !(f in ALTYAPI));
+
+  /* ⚠️ Klasörün boşalması ya da adların değişmesi nöbetçiyi SESSİZCE etkisiz
+     bırakırdı: sıfır dosya gezen bir döngü her zaman yeşil. */
+  assert.ok(dosyalar.length >= 4, `skill dosyası bulunamadı (${dosyalar.length}); nöbetçi boşa dönüyor`);
+  assert.ok(dosyalar.includes('uretim.js'), 'üretim skill\'leri denetim dışında kalmış');
+
   for (const f of dosyalar) {
     const kod = readFileSync(path.join(KOK, 'services/skills', f), 'utf8');
-    const importSayisi = [...kod.matchAll(/^import .* from '\.\.\//gm)].length;
+    const importSayisi = [...kod.matchAll(/^import .* from '\.\.?\//gm)].length;
     assert.ok(importSayisi >= 3, `${f}: mevcut motorlara bağlanmıyor (${importSayisi} import)`);
     /* Skill dosyasında ağ çağrısı ya da veritabanı erişimi OLMAMALI: o işler
        bağlandığı katmanın. */
     const govde = kod.replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const yasak of ['axios', 'prisma.', 'createHash(']) {
+    for (const yasak of ['axios', 'prisma', 'createHash(', 'fetch(']) {
       assert.ok(!govde.includes(yasak), `${f}: skill katmanı kendi başına iş yapıyor (${yasak})`);
     }
+  }
+});
+
+test('⚠️⚠️ MUAF DOSYALAR GERÇEKTEN VAR (ölü muafiyet yok)', () => {
+  /* Var olmayan bir dosya için yazılmış muafiyet, listeyi okuyanı yanıltır ve
+     dosya adı değişince muafiyet sessizce yanlış dosyayı kapsayabilir. */
+  const mevcut = new Set(readdirSync(path.join(KOK, 'services/skills')));
+  for (const [ad, gerekce] of Object.entries(ALTYAPI)) {
+    assert.ok(mevcut.has(ad), `muafiyet listesinde olmayan dosya: ${ad}`);
+    assert.ok(gerekce.length > 20, `${ad}: muafiyet gerekçesi yazılmamış`);
   }
 });
 
