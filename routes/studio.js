@@ -18,7 +18,7 @@
 import { Router } from 'express';
 
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { authenticateOnboarding as authenticate, requireTenantAccess } from '../middleware/auth.js';
+import { authenticateOnboarding as authenticate, requireTenantAccess, checkRole } from '../middleware/auth.js';
 /* ⚠️⚠️ OKUMALARDA `dashboardLimiter` (08-17 hata düzeltmesi). Eskiden
    `apiReadLimiter` kullanılıyordu: dakikada 60 ve anahtar JWT DEĞİL IP
    (`keyGenerator` verilmemiş, express-rate-limit varsayılanı `req.ip`).
@@ -70,6 +70,7 @@ import {
   verifyStudioDeployment,
   takvimHandler,
   entegrasyonKatalogHandler,
+  munazaraBaslatHandler,
 } from '../controllers/studioController.js';
 
 const router = Router();
@@ -200,6 +201,12 @@ router.delete('/:tenantId/installations/:installationId', authenticate, tenantAc
 router.get('/:tenantId/takvim', authenticate, tenantAccess, apiReadLimiter, asyncHandler(takvimHandler));
 /* Entegrasyon kataloğu: mevcut vs PLANLANAN ayrımı (bkz. services/connectors/katalog.js). */
 router.get('/:tenantId/entegrasyonlar', authenticate, tenantAccess, apiReadLimiter, asyncHandler(entegrasyonKatalogHandler));
+/* ⚠️ İçerik incelemesi PARA harcıyor: yazma sınırlayıcısı + ADMIN. */
+router.post(
+  '/:tenantId/revisions/:revisionId/munazara',
+  authenticate, tenantAccess, checkRole(['ADMIN']), tenantWriteLimiter,
+  asyncHandler(munazaraBaslatHandler)
+);
 router.get('/:tenantId/brand-profile', authenticate, tenantAccess, apiReadLimiter, asyncHandler(getStudioBrandProfile));
 router.put('/:tenantId/brand-profile', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(updateStudioBrandProfile));
 router.put('/:tenantId/brand-profile/locks', authenticate, tenantAccess, tenantWriteLimiter, asyncHandler(updateStudioBrandLocks));

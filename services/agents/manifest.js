@@ -121,6 +121,48 @@ export const AJANLAR = Object.freeze({
     yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'sağlayıcı katmanı zaten backoff ile deniyor' }),
   }),
 
+  /**
+   * İçerik münazarası: deterministik doğrulayıcı + kırmızı takım + sentetik kitle.
+   *
+   * ⚠️⚠️ AJAN KOŞUMU OLARAK TANIMLI, çünkü bütçe tavanı, durdurma anahtarı,
+   *    maliyet kaydı ve zaman aşımı oradan bedava geliyor. Ayrı bir
+   *    ajanlar-arası kuyruk açmak, aynı işi yapan ikinci bir sistem olurdu.
+   */
+  'icerik-munazarasi': Object.freeze({
+    ad: 'icerik-munazarasi',
+    surum: 1,
+    amac: 'Bir içerik taslağını deterministik doğrulayıcı ve iki eleştirmenle inceler.',
+    izinliAraclar: Object.freeze(['llm.uret', 'tenant.oku', 'tenant.yaz']),
+    /* Ölçüldü: kırmızı takım 1 + sentetik kitle 5 persona = 6; sağlayıcı
+       yedeğe düşerse ikiye katlanabilir. */
+    enFazlaCagri: 12,
+    /* ⚠️ Kırmızı takımdan pahalı: altı ayrı çağrı. Tavan kaçak döngüyü kesmek
+       için, tipik maliyeti temsil etmiyor. */
+    enFazlaMaliyetMikroUsd: 60000,
+    zamanAsimiMs: 180_000,
+    /* Kendi veritabanımıza rapor yazıyor, müşterinin sitesine DEĞİL. */
+    onayGerekir: false,
+    disIslem: false,
+    promptlar: Object.freeze(['kirmizi-takim', 'sentetik-kitle']),
+    girdiSemasi: Object.freeze({
+      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+      revisionId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+    }),
+    ciktiSemasi: Object.freeze({
+      calisti: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      sebep: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 64 }),
+      sonuc: Object.freeze({
+        tur: 'metin', zorunlu: false,
+        secenekler: Object.freeze(['DETERMINISTIK_RET', 'TEMIZ', 'COZULMEDI', 'OLCULEMEDI']),
+      }),
+      supheSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+    }),
+    tetikleyiciler: Object.freeze(['manuel', 'olay']),
+    veriKapsami: Object.freeze(['icerik', 'marka']),
+    saglayiciPolitikasi: Object.freeze({ birincil: 'gemini', yedek: Object.freeze(['openai']) }),
+    yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'sağlayıcı katmanı zaten backoff ile deniyor; ikinci katman faturayı katlar' }),
+  }),
+
   /* ⚠️⚠️ BU AJANIN ÜRETİMDE ÇAĞIRANI HENÜZ YOK ve bu bilerek. Manifest, onay
      kapısının GERÇEK bir dış-işlem ajanıyla sınanabilmesi için tanımlı;
      çağıran, otomatik yayının hangi kanalda kabul edilebilir olduğuna dair

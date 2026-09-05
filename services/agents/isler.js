@@ -50,7 +50,56 @@ export const ISLER = Object.freeze({
     }
     return { sssSayisi: faqs.length, degisti: faqs.length !== oncekiSayi };
   },
+
+  'icerik-munazarasi': munazaraIsi,
 });
+
+/**
+ * ⚠️⚠️ MÜNAZARA ARTIK GERÇEKTEN ÇAĞRILIYOR. `munazaraYurut` ve
+ *    `kitleElestirmeni` yazılmıştı ama kod tabanında hiçbir çağıranı yoktu;
+ *    bu depoda üç kez yakalanan sınıf ("kod pakette var" ≠ "kod çağrılıyor").
+ *
+ * ⚠️ Eleştirmenler `generate` üzerinden koşuyor ve her çağrı prompt künyesi
+ *    taşıyor, yani maliyet ve sürüm kaydı kendiliğinden düşüyor.
+ */
+async function munazaraIsi({ tenantId, revisionId }) {
+  const { revizyonMunazarasi } = await import('./munazaraKosumu.js');
+  const { generate } = await import('../llm/generate.js');
+  const { promptKunyesi } = await import('../llm/promptKaydi.js');
+  const { kirmiziTakimIstemi } = await import('./munazara.js');
+  const { personaIstemi } = await import('../audience/ikiz.js');
+
+  const jsonAyikla = (metin) => {
+    /* ⚠️ MODEL ÇIKTISI VERİ: yalnız ayrıştırılıyor, hiçbir yerde
+       çalıştırılmıyor. Bozuk JSON "şüphe yok" değil, boş liste + üst katmanda
+       ölçülemedi sayımı. */
+    try {
+      const m = String(metin || '').match(/\{[\s\S]*\}/);
+      return m ? JSON.parse(m[0]) : null;
+    } catch { return null; }
+  };
+
+  const sonuc = await revizyonMunazarasi({
+    tenantId,
+    revisionId,
+    kirmiziFn: async ({ metin, olgular }) => {
+      const { istem } = kirmiziTakimIstemi({ metin, olgular });
+      const { answer } = await generate(istem, { locale: 'tr', grounding: false, kunye: promptKunyesi('kirmizi-takim') });
+      return jsonAyikla(answer) || { supheler: [] };
+    },
+    kitleCagirFn: async ({ persona, istem }) => {
+      const { answer } = await generate(istem, { locale: 'tr', grounding: false, kunye: promptKunyesi('sentetik-kitle') });
+      return jsonAyikla(answer) || { endiseler: [] };
+    },
+  });
+
+  return {
+    calisti: sonuc.calisti,
+    sebep: sonuc.sebep || undefined,
+    sonuc: sonuc.rapor?.sonuc || undefined,
+    supheSayisi: sonuc.rapor ? (sonuc.rapor.supheler || []).length : undefined,
+  };
+}
 
 /** Tazeleme öncesi SSS sayısı; `degisti` iddiası bunun üzerine kuruluyor. */
 async function sssSayisiniOku(tenantId) {

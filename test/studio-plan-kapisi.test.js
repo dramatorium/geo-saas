@@ -29,14 +29,37 @@ import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KAYNAK = readFileSync(path.join(KOK, 'routes/studio.js'), 'utf8');
 
-/** `router.<fiil>('<yol>', ...)` satırlarını çıkarır (yorumlar hariç). */
+/**
+ * `router.<fiil>('<yol>', ...)` çağrılarını çıkarır (yorumlar hariç).
+ *
+ * ⚠️⚠️ ÇOK SATIRLI ROTA DESTEKLENİYOR (09-05 düzeltmesi). Önceki ayrıştırıcı
+ *    tek satır varsayıyordu ve çok satırlı bir rota eklenince `match` `null`
+ *    dönüp nöbetçi TypeError ile çöküyordu. Çökme en azından sesliydi ama
+ *    ayrıştırıcının kırılganlığı gerçek bir risk: uzun bir rota satırı
+ *    biçimlendirici tarafından bölünse aynı şey olurdu. Artık çağrının tamamı
+ *    dengeli parantezle kesiliyor (aynı desen `tenant-route-guard`da da var).
+ */
 function rotalar() {
-  return KAYNAK.split('\n')
-    .filter((l) => /^router\.(get|post|put|patch|delete)\(/.test(l.trim()))
-    .map((l) => {
-      const m = l.match(/^router\.(\w+)\(\s*'([^']+)'/);
-      return { fiil: m[1].toUpperCase(), yol: m[2], satir: l };
-    });
+  const bulgular = [];
+  const re = /\brouter\.(get|post|put|patch|delete)\s*\(/g;
+  let m;
+  while ((m = re.exec(KAYNAK))) {
+    let derinlik = 1;
+    let i = re.lastIndex;
+    while (i < KAYNAK.length && derinlik > 0) {
+      const c = KAYNAK[i];
+      if (c === '(') derinlik += 1;
+      else if (c === ')') derinlik -= 1;
+      i += 1;
+    }
+    const govde = KAYNAK.slice(re.lastIndex, i - 1);
+    const yol = govde.match(/^\s*'([^']+)'/);
+    /* ⚠️ Yolu okunamayan bir rota SESSİZCE ATLANMIYOR: atlamak, plan kapısı
+       taşımayan bir ucun nöbetçiden görünmez olması demek. */
+    assert.ok(yol, `rota yolu ayrıştırılamadı: ${govde.slice(0, 80)}`);
+    bulgular.push({ fiil: m[1].toUpperCase(), yol: yol[1], satir: govde.replace(/\s+/g, ' ') });
+  }
+  return bulgular;
 }
 
 /**

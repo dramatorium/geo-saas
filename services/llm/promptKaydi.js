@@ -77,6 +77,12 @@ export const PROMPTLAR = Object.freeze({
   'strateji': Object.freeze({
     surum: 1, dosya: 'services/analytics/aiStrategist.js',
   }),
+  'kirmizi-takim': Object.freeze({
+    surum: 1, dosya: 'services/agents/isler.js',
+  }),
+  'sentetik-kitle': Object.freeze({
+    surum: 1, dosya: 'services/agents/isler.js',
+  }),
   'sektor-tespiti': Object.freeze({
     surum: 1, dosya: 'controllers/tenantController.js',
   }),

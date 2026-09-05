@@ -12,6 +12,7 @@
 import { AppError } from '../middleware/errorHandler.js';
 import { icerikTakvimi } from '../services/content/takvim.js';
 import { entegrasyonKatalogu } from '../services/connectors/katalog.js';
+import { calistirilabilir } from '../services/agents/isler.js';
 import prisma from '../services/db/prisma.js';
 import { cacheDel } from '../services/cache/redisCache.js';
 import { edgePageCacheKey } from '../services/studio/urlKey.js';
@@ -642,6 +643,32 @@ export async function entegrasyonKatalogHandler(req, res) {
   return res.status(200).json({ error: false, ...entegrasyonKatalogu() });
 }
 
+/**
+ * POST /api/v1/studio/:tenantId/revisions/:revisionId/munazara
+ *
+ * ⚠️⚠️ KUYRUĞA ALIYOR, İSTEK İÇİNDE ÇALIŞTIRMIYOR. Münazara altı LLM çağrısı
+ *    yapıyor; HTTP isteğinin içinde koşturmak kullanıcıyı bekletir ve iki kez
+ *    gönderilen bir isteği iki kez ücretlendirirdi. Kuyruk ayrıca bütçe
+ *    tavanını, durdurma anahtarını ve maliyet kaydını bedava veriyor.
+ *
+ * ⚠️ Bayrak kapalıysa koşum yine de kuyruğa giriyor ve `calisti: false,
+ *    sebep: 'BAYRAK_KAPALI'` yazıyor: neden çalışmadığı görünür kalsın.
+ */
+export async function munazaraBaslatHandler(req, res) {
+  const tenantId = tenantIdOf(req);
+  if (!calistirilabilir('icerik-munazarasi')) {
+    throw new AppError('İçerik incelemesi bu kurulumda hazır değil.', 409);
+  }
+  const { enqueueAgentRun } = await import('../services/queue/index.js');
+  const job = await enqueueAgentRun({
+    ajanAdi: 'icerik-munazarasi',
+    tenantId,
+    workspaceId: req.user?.workspaceId || null,
+    girdi: { revisionId: req.params.revisionId },
+  });
+  return res.status(202).json({ error: false, jobId: String(job?.id || '') });
+}
+
 /** PUT /api/v1/studio/:tenantId/brand-profile/locks */
 export async function updateStudioBrandLocks(req, res) {
   const tenantId = tenantIdOf(req);
@@ -872,4 +899,5 @@ export default {
   updateStudioBrandLocks,
   takvimHandler,
   entegrasyonKatalogHandler,
+  munazaraBaslatHandler,
 };
