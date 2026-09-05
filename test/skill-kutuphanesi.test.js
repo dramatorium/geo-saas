@@ -134,7 +134,9 @@ test('⚠️ bilinmeyen alan girdide reddediliyor (beyaz liste)', async () => {
 test('⚠️⚠️ UYGULANMAMIŞ SKILL SESSİZCE BOŞ DÖNMÜYOR (501 + sebep)', async () => {
   /* Boş sonuç, çalışan ama sonuç bulamayan bir skill'le karışırdı. */
   await assert.rejects(
-    () => skillCalistir('topical-map', { tenantId: 'x' }),
+    /* ⚠️ Uygulanmamış bir skill seçiliyor; `topical-map` bu turda GERÇEKTEN
+       yazıldı ve artık çalışıyor. Testin uygulanmamış bir örneğe ihtiyacı var. */
+    () => skillCalistir('ghostwriting', { tenantId: 'x', konu: 'deneme konusu' }),
     (e) => {
       assert.equal(e.statusCode ?? e.status, 501);
       assert.equal(e.details?.code ?? e.code, 'SKILL_NOT_IMPLEMENTED');

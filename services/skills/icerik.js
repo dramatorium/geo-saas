@@ -13,6 +13,11 @@ import { buildFreshnessAlerts } from '../content/freshness.js';
 import { icerikTakvimi } from '../content/takvim.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { bilgiAra } from '../knowledge/arama.js';
+import { konuHaritasi } from '../knowledge/kumeleme.js';
+import { tenantNapTutarliligi } from '../seo/napTutarliligi.js';
+import { urunSayfasiDenetle } from '../seo/urunSayfasi.js';
+import { sablonRiski } from '../seo/sablonRiski.js';
+import { siteYapisi } from '../seo/siteYapisi.js';
 
 const METIN = (zorunlu = true, enFazla = 4000) => Object.freeze({ tur: 'metin', zorunlu, enFazla });
 const KIMLIK = Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 });
@@ -158,14 +163,23 @@ export const ICERIK_SKILLERI = Object.freeze([
     alan: 'seo',
     amac: 'Bir sektör için konu kümelerini ve aralarındaki bağları çıkarır.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK, sektor: METIN(false, 200) }),
-    ciktiSemasi: Object.freeze({ kumeler: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      kumeler: Object.freeze({ tur: 'dizi', zorunlu: false }),
+      indeksKuruldu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      tekBasina: Object.freeze({ tur: 'dizi', zorunlu: false }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['tenant.oku']),
     kaliteKurallari: Object.freeze([
-      Object.freeze({ kod: 'GERCEK_SORGUDAN', kural: 'Kümeler gerçek arama verisinden çıkar; modelin hayalinden değil.' }),
+      Object.freeze({ kod: 'GERCEK_ICERIKTEN', kural: 'Kümeler markanın kendi içeriğinin vektörlerinden çıkar; modelin hayalinden değil.' }),
+      Object.freeze({ kod: 'KONU_ADI_UYDURULMAZ', kural: 'Küme etiketi, kümenin merkezindeki içeriğin kendi başlığıdır.' }),
+      Object.freeze({ kod: 'INDEKS_YOK_KONU_YOK_DEGIL', kural: 'Bilgi katmanı kurulmadıysa "konunuz yok" denmez, ön koşul eksikliği bildirilir.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi', sektor: 'boya' } })]),
-    eksik: 'Konu kümeleme motoru yazılmadı. Vektörel bilgi katmanı (KnowledgeChunk) hazır; kümeleme onun üzerine kurulabilir.',
+    uygulama: async ({ tenantId }) => {
+      const r = await konuHaritasi({ tenantId });
+      return { kumeler: r.kumeler, indeksKuruldu: r.indeksKuruldu, tekBasina: r.tekBasina };
+    },
   }),
 
   Object.freeze({
@@ -174,46 +188,132 @@ export const ICERIK_SKILLERI = Object.freeze([
     alan: 'seo',
     amac: 'Google Business profili ve yerel dizin tutarlılığını denetler.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ bulgular: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      bulgular: Object.freeze({ tur: 'dizi', zorunlu: false }),
+      gbpDenetlendi: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      not: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 1000 }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['tenant.oku']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'NAP_TUTARLILIGI', kural: 'Ad-adres-telefon farkları uydurulmaz, kaynak kaynak gösterilir.' }),
+      Object.freeze({ kod: 'GBP_DENETLENMEDI', kural: 'Google Business Profile erişimi yok ve her yanıtta bu söyleniyor.' }),
+      Object.freeze({ kod: 'FARK_HATA_DEGIL', kural: 'İki kaynakta farklı bilgi olması hata olmayabilir; karar kullanıcınındır.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    eksik: 'Google Business Profile API erişimi yok. Dizin varlığı (directoryPresence) kısmen ölçülüyor ama GBP denetimi yazılmadı.',
+    /* ⚠️⚠️ GBP DENETLENMİYOR ve çıktı bunu HER SEFERİNDE söylüyor. Yerel SEO'nun
+       tamamı Google Business Profile erişimi gerektiriyor; elimizde olan,
+       markanın kendi sitesindeki ve bildirdiği profillerdeki bilgi. */
+    uygulama: async ({ tenantId }) => {
+      const r = await tenantNapTutarliligi(tenantId);
+      return { bulgular: r.alanlar, gbpDenetlendi: r.gbpDenetlendi, not: r.not };
+    },
   }),
 
   Object.freeze({
     ad: 'ecommerce-seo',
     surum: 1,
     alan: 'seo',
-    amac: 'Ürün sayfalarında şema, varyant ve stok sinyallerini denetler.',
-    girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ bulgular: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    amac: 'Ürün sayfasında şema, fiyat, para birimi, stok ve varyant sinyallerini denetler.',
+    /* ⚠️ HTML DIŞARIDAN VERİLİYOR: sayfayı bu skill çekmiyor, SSRF yüzeyi
+       açılmıyor (aynı karar `seo-audit`te de verildi). */
+    girdiSemasi: Object.freeze({ html: METIN(true, 400000) }),
+    ciktiSemasi: Object.freeze({
+      urunVar: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      bulgular: Object.freeze({ tur: 'dizi', zorunlu: true }),
+      urun: Object.freeze({ tur: 'nesne', zorunlu: false }),
+    }),
     sahip: 'elle',
-    izinliAraclar: Object.freeze(['site.oku', 'tenant.oku']),
+    izinliAraclar: Object.freeze(['site.oku']),
     kaliteKurallari: Object.freeze([
-      Object.freeze({ kod: 'FIYAT_OKUNUR_UYDURULMAZ', kural: 'Ürün fiyatı yalnız sayfadan okunur; çıkarım fiyat olarak sunulmaz.' }),
+      Object.freeze({ kod: 'FIYAT_YAPISALDAN', kural: 'Fiyat ve stok yalnız yapılandırılmış veriden okunur; metinden çıkarılan sayı fiyat sayılmaz.' }),
+      Object.freeze({ kod: 'URUN_YOKSA_SORUN_YOK_DEGIL', kural: 'Ürün şeması bulunamayan sayfa "eksiksiz" sayılmaz; okunamadığı söylenir.' }),
+      Object.freeze({ kod: 'PARA_BIRIMSIZ_FIYAT_ENGEL', kural: 'Para birimi olmayan fiyat anlamsızdır ve engel sayılır.' }),
     ]),
-    ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    eksik: 'Ürün sayfası çözümleyicisi yazılmadı (Product/Offer şeması, varyant ve stok okuma).',
+    ornekler: Object.freeze([
+      Object.freeze({ girdi: { html: '<script type="application/ld+json">{"@type":"Product","name":"Boya","offers":{"@type":"Offer","price":300,"priceCurrency":"TRY"}}</script>' } }),
+    ]),
+    uygulama: ({ html }) => {
+      const r = urunSayfasiDenetle(html);
+      return { urunVar: r.urunVar, bulgular: r.bulgular, urun: r.urun || undefined };
+    },
   }),
 
   Object.freeze({
     ad: 'programmatic-seo',
     surum: 1,
     alan: 'seo',
-    amac: 'Şablonla üretilen sayfalarda ince içerik ve kopya riskini denetler.',
-    girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ riskler: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    amac: 'Şablonla üretilecek sayfalarda ince içerik ve kalıp örtüşmesi riskini ölçer.',
+    girdiSemasi: Object.freeze({
+      sayfalar: Object.freeze({ tur: 'dizi', zorunlu: true, enAz: 1 }),
+    }),
+    ciktiSemasi: Object.freeze({
+      riskSeviyesi: Object.freeze({
+        tur: 'metin', zorunlu: true,
+        secenekler: Object.freeze(['DUSUK', 'ORTA', 'YUKSEK', 'OLCULEMEDI']),
+      }),
+      uretimeUygun: Object.freeze({ tur: 'mantik', zorunlu: false }),
+      inceSayfalar: Object.freeze({ tur: 'dizi', zorunlu: true }),
+      ortusenCiftler: Object.freeze({ tur: 'dizi', zorunlu: true }),
+    }),
     sahip: 'elle',
-    izinliAraclar: Object.freeze(['site.oku', 'tenant.oku']),
+    izinliAraclar: Object.freeze([]),
     kaliteKurallari: Object.freeze([
-      Object.freeze({ kod: 'INCE_ICERIK_ENGEL', kural: 'Şablon sayfa üretimi önerilmeden önce ince içerik riski ölçülür.' }),
+      Object.freeze({ kod: 'BU_BIR_FREN', kural: 'Risk yüksekken şablon sayfa üretimi ÖNERİLMEZ; yanlış yapılmış şablon sitenin tamamını cezalandırır.' }),
+      Object.freeze({ kod: 'ORTUSME_ANLAM_DEGIL', kural: 'Örtüşme kelime düzeyinde ölçülür; aynı kelimeleri kullanan iki sayfa farklı şey anlatıyor olabilir.' }),
+      Object.freeze({ kod: 'TEK_SAYFADAN_OLCULMEZ', kural: 'İki sayfadan azında risk "yok" değil "ölçülemedi" denir.' }),
     ]),
-    ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    eksik: 'Şablon-sayfa risk çözümleyicisi yazılmadı. Kopya içerik tespiti (findDuplicates) hazır; programatik risk kuralları onun üzerine kurulacak.',
+    ornekler: Object.freeze([
+      Object.freeze({ girdi: { sayfalar: [{ url: 'https://x.com/a', metin: 'kısa' }, { url: 'https://x.com/b', metin: 'kısa' }] } }),
+    ]),
+    uygulama: ({ sayfalar }) => {
+      const r = sablonRiski({ sayfalar });
+      return {
+        riskSeviyesi: r.riskSeviyesi,
+        uretimeUygun: r.uretimeUygun === null ? undefined : r.uretimeUygun,
+        inceSayfalar: r.inceSayfalar,
+        ortusenCiftler: r.ortusenCiftler,
+      };
+    },
+  }),
+
+  Object.freeze({
+    ad: 'site-structure',
+    surum: 1,
+    alan: 'seo',
+    amac: 'Öksüz sayfa, çıkmaz sayfa ve tıklama derinliğini çıkarır.',
+    girdiSemasi: Object.freeze({
+      sayfalar: Object.freeze({ tur: 'dizi', zorunlu: true, enAz: 1 }),
+      baslangic: METIN(false, 500),
+    }),
+    ciktiSemasi: Object.freeze({
+      oksuzler: Object.freeze({ tur: 'dizi', zorunlu: true, eleman: 'metin' }),
+      cikmazlar: Object.freeze({ tur: 'dizi', zorunlu: true, eleman: 'metin' }),
+      kapsamTam: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      not: METIN(false, 500),
+    }),
+    sahip: 'elle',
+    izinliAraclar: Object.freeze([]),
+    kaliteKurallari: Object.freeze([
+      Object.freeze({ kod: 'KAPSAM_SINIRI_ACIK', kural: '"Öksüz" iddiası yalnız taranan sayfalara dayanır ve bu her yanıtta söylenir.' }),
+      Object.freeze({ kod: 'KOK_OKSUZ_DEGIL', kural: 'Ana sayfaya iç bağlantı olmaması normaldir; bulgu üretilmez.' }),
+      Object.freeze({ kod: 'TARAMA_DISI_KENAR_SAYILMAZ', kural: 'Taranmamış bir sayfaya giden bağlantı grafiğin kenarı sayılmaz.' }),
+    ]),
+    ornekler: Object.freeze([
+      Object.freeze({
+        girdi: {
+          sayfalar: [
+            { url: 'https://x.com/', links: ['https://x.com/a'] },
+            { url: 'https://x.com/a', links: [] },
+          ],
+          baslangic: 'https://x.com/',
+        },
+      }),
+    ]),
+    uygulama: ({ sayfalar, baslangic }) => {
+      const r = siteYapisi({ sayfalar, baslangic: baslangic || null });
+      return { oksuzler: r.oksuzler, cikmazlar: r.cikmazlar, kapsamTam: r.kapsamTam, not: r.not };
+    },
   }),
 
   Object.freeze({
