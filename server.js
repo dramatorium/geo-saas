@@ -205,6 +205,7 @@ const PANEL_PARCALARI = [
      araya giriyor; yeniden numaralamak üçünü birden riske atardı. */
   '08b-komuta.js',
   '08c-strateji.js',
+  '08d-uretken.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI

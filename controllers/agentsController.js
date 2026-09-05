@@ -14,7 +14,7 @@
 import { AppError } from '../middleware/errorHandler.js';
 import { komutaOzeti } from '../services/agents/komutaOzeti.js';
 import { cuzdanOzeti, cuzdanAyarla } from '../services/agents/cuzdan.js';
-import { tarayipOner } from '../services/selfheal/tarama.js';
+import { tarayipOner, taramaGorunumu } from '../services/selfheal/tarama.js';
 import { onayla, reddet } from '../services/agents/onay.js';
 
 function kapsam(req) {
@@ -74,7 +74,10 @@ export async function cuzdanAyarHandler(req, res) {
 export async function ozOnarimHandler(req, res) {
   const workspaceId = kapsam(req);
   const sonuc = await tarayipOner({ workspaceId });
-  return res.status(200).json({ error: false, ...sonuc });
+  /* ⚠️ Görünüm ağacı SUNUCUDA doğrulanıyor; panel yalnız çiziyor. Doğrulamayı
+     istemciye bırakmak, kapıyı en kolay atlanacak yere koymak olurdu. */
+  const { gorunum, atilan, kirpildi } = taramaGorunumu(sonuc);
+  return res.status(200).json({ error: false, ...sonuc, gorunum, gorunumAtilan: atilan, gorunumKirpildi: kirpildi });
 }
 
 /** POST /api/v1/agents/onaylar/:onayId/onayla */

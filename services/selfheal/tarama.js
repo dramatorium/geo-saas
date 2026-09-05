@@ -18,6 +18,7 @@ import prisma from '../db/prisma.js';
 import { teshisEt, CARELER } from './teshis.js';
 import { onayTalebiAc } from '../agents/onay.js';
 import logger from '../logger.js';
+import { gorunumuDogrula } from '../ui/gorunumSemasi.js';
 
 /** Tarama penceresi. Kısa: arıza örüntüsü tazeyken görülmeli. */
 export const PENCERE_SAAT = 6;
@@ -136,4 +137,54 @@ export async function tarayipOner({ workspaceId, tenantId = null, simdi = Date.n
   };
 }
 
-export default { sinyalleriTopla, tarayipOner, PENCERE_SAAT, ONERI_TAVANI };
+/**
+ * Tarama sonucunu PANELİN ÇİZEBİLECEĞİ görünüm ağacına çevirir.
+ *
+ * ⚠️⚠️ BURADA HTML ÜRETİLMİYOR. Çıktı, `services/ui/gorunumSemasi.js`teki kapalı
+ *    sözlükten seçilmiş düğümler; panel onları `textContent` ile çiziyor.
+ *    Bulgu metinleri (`baslik`, `ayrinti`) sabit ve BİZİM yazdığımız cümleler,
+ *    ama yine de doğrulayıcıdan geçiyor: bir gün bu metinler kullanıcı ya da
+ *    model kaynaklı olursa kapı zaten yerinde olsun.
+ *
+ * ⚠️ ÖLÇÜM SAYILARI `olcum` bileşeninde ve YANINDA PENCERE YAZILI: "3 hata"
+ *    tek başına bir şey ifade etmiyor, "son 6 saatte 20 çağrının 15'i" ediyor.
+ */
+export function taramaGorunumu(sonuc) {
+  const dugumler = [{ tur: 'baslik', metin: 'Otomatik arıza taraması' }];
+
+  if (!sonuc?.bulgular?.length) {
+    dugumler.push({ tur: 'paragraf', metin: sonuc?.not || 'Bilinen bir arıza örüntüsü görülmedi.' });
+    return gorunumuDogrula(dugumler);
+  }
+
+  dugumler.push({
+    tur: 'paragraf',
+    metin: `Son ${sonuc.pencereSaat} saatte ${sonuc.bulgular.length} örüntü görüldü.`,
+  });
+
+  for (const b of sonuc.bulgular) {
+    const cocuklar = [
+      { tur: 'rozet', metin: b.care === 'IC_DUGME' ? 'Onayınızla düzeltilebilir' : 'Sizin bakmanız gerekiyor', ton: b.care === 'IC_DUGME' ? 'uyari' : 'notr' },
+      { tur: 'paragraf', metin: b.ayrinti },
+    ];
+    const o = b.olcum || {};
+    if (Number.isFinite(o.toplam)) {
+      cocuklar.push({
+        tur: 'olcum',
+        etiket: 'Ölçüm',
+        deger: `${o.toplam} çağrı`,
+        not: `son ${sonuc.pencereSaat} saat`,
+      });
+    }
+    dugumler.push({ tur: 'kart', baslik: b.baslik, cocuklar });
+  }
+
+  if (sonuc.acilanOneri?.length) {
+    dugumler.push({ tur: 'uyari', metin: `${sonuc.acilanOneri.length} düzeltme onayınızı bekliyor.`, ton: 'uyari' });
+    dugumler.push({ tur: 'dugme', metin: 'Onay bekleyenlere git', eylem: 'onaylariAc' });
+  }
+
+  return gorunumuDogrula(dugumler);
+}
+
+export default { sinyalleriTopla, tarayipOner, taramaGorunumu, PENCERE_SAAT, ONERI_TAVANI };
