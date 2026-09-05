@@ -14,7 +14,16 @@ function norm(value) {
   return String(value || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
 }
 
-const PERSONAS = [
+/**
+ * ALICI PERSONALARI — TEK TAKSONOMİ.
+ *
+ * ⚠️⚠️ DIŞA AÇIK, ÇÜNKÜ TEK KAYNAK OLMALI. Sentetik kitle simülasyonu
+ *    (`services/audience/ikiz.js`) aynı listeyi kullanıyor. İkinci bir persona
+ *    listesi açmak, "fiyat-odaklı alıcı" kavramının iki ayrı yerde tanımlanması
+ *    ve zamanla ayrışması demek olurdu; o gün sorgu kapsaması ile simülasyon
+ *    birbirini tutmayan iki tablo gösterirdi.
+ */
+export const PERSONAS = [
   { key: 'price', label: 'Fiyat-odaklı', desc: 'en uygun/hesaplı arayan', mods: ['uygun fiyat', 'ucuz', 'hesaplı', 'fiyat', 'ekonomik'], q: (c) => `uygun fiyatlı ${c}` },
   { key: 'quality', label: 'Kalite-odaklı', desc: 'en iyi/profesyonel arayan', mods: ['en iyi', 'kaliteli', 'profesyonel', 'lüks'], q: (c) => `en iyi ${c}` },
   { key: 'urgency', label: 'Aciliyet-odaklı', desc: 'acil/hemen/7-24 arayan', mods: ['acil', 'hemen', 'aynı gün', '7/24', 'nöbetçi', 'hızlı'], q: (c) => `acil ${c}` },
@@ -64,4 +73,4 @@ export function buildPersonaCoverage(sector, trackedQueries = [], { city = '' } 
   };
 }
 
-export default { buildPersonaQueries, buildPersonaCoverage };
+export default { PERSONAS, buildPersonaQueries, buildPersonaCoverage };

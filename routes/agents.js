@@ -20,6 +20,7 @@ import { authenticate, checkRole } from '../middleware/auth.js';
 import { apiWriteLimiter as writeLimiter, dashboardLimiter } from '../middleware/rateLimiters.js';
 import {
   ozetHandler, onaylaHandler, reddetHandler, cuzdanOzetiHandler, cuzdanAyarHandler,
+  ozOnarimHandler,
 } from '../controllers/agentsController.js';
 
 const router = Router();
@@ -42,6 +43,9 @@ router.put('/cuzdan', writeLimiter, (req, res, next) => {
   if (!serbestBirakiyor) return next();
   return checkRole(['ADMIN'])(req, res, next);
 }, asyncHandler(cuzdanAyarHandler));
+
+/* ⚠️ ADMIN: tarama onay kuyruğuna satır yazıyor ve kuyruk ortak. */
+router.post('/oz-onarim/tara', writeLimiter, checkRole(['ADMIN']), asyncHandler(ozOnarimHandler));
 
 router.post('/onaylar/:onayId/onayla', writeLimiter, asyncHandler(onaylaHandler));
 router.post('/onaylar/:onayId/reddet', writeLimiter, asyncHandler(reddetHandler));

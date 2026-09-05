@@ -14,6 +14,7 @@
 import { AppError } from '../middleware/errorHandler.js';
 import { komutaOzeti } from '../services/agents/komutaOzeti.js';
 import { cuzdanOzeti, cuzdanAyarla } from '../services/agents/cuzdan.js';
+import { tarayipOner } from '../services/selfheal/tarama.js';
 import { onayla, reddet } from '../services/agents/onay.js';
 
 function kapsam(req) {
@@ -61,6 +62,19 @@ export async function cuzdanAyarHandler(req, res) {
     bilinmeyenMaliyet: g.bilinmeyenMaliyet,
   });
   return res.status(200).json({ error: false, cuzdan });
+}
+
+/**
+ * POST /api/v1/agents/oz-onarim/tara
+ *
+ * ⚠️ POST, GET DEĞİL: tarama onay kuyruğuna satır YAZIYOR. GET olsaydı bir
+ *    tarayıcı ön-getirmesi ya da link önizlemesi onay talebi açabilirdi.
+ * ⚠️ Hiçbir çare buradan UYGULANMIYOR; yalnız teşhis edilip öneri açılıyor.
+ */
+export async function ozOnarimHandler(req, res) {
+  const workspaceId = kapsam(req);
+  const sonuc = await tarayipOner({ workspaceId });
+  return res.status(200).json({ error: false, ...sonuc });
 }
 
 /** POST /api/v1/agents/onaylar/:onayId/onayla */
