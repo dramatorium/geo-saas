@@ -15,6 +15,8 @@ import { AppError } from '../middleware/errorHandler.js';
 import { komutaOzeti } from '../services/agents/komutaOzeti.js';
 import { cuzdanOzeti, cuzdanAyarla } from '../services/agents/cuzdan.js';
 import { tarayipOner, taramaGorunumu } from '../services/selfheal/tarama.js';
+import { ajanPerformansi } from '../services/analytics/ajanPerformansi.js';
+import { bayrakDurumu } from '../services/ozellikBayragi.js';
 import { onayla, reddet } from '../services/agents/onay.js';
 
 function kapsam(req) {
@@ -78,6 +80,18 @@ export async function ozOnarimHandler(req, res) {
      istemciye bırakmak, kapıyı en kolay atlanacak yere koymak olurdu. */
   const { gorunum, atilan, kirpildi } = taramaGorunumu(sonuc);
   return res.status(200).json({ error: false, ...sonuc, gorunum, gorunumAtilan: atilan, gorunumKirpildi: kirpildi });
+}
+
+/**
+ * GET /api/v1/agents/performans
+ *
+ * ⚠️ Bu sayfa otomasyonun NE YAPTIĞINI sayar, ne işe yaradığını DEĞİL.
+ *    Görünürlük etkisi ayrı ölçülüyor ve baseline gerektiriyor.
+ */
+export async function performansHandler(req, res) {
+  const workspaceId = kapsam(req);
+  const performans = await ajanPerformansi({ workspaceId });
+  return res.status(200).json({ error: false, ...performans, bayraklar: bayrakDurumu() });
 }
 
 /** POST /api/v1/agents/onaylar/:onayId/onayla */

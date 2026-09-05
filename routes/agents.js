@@ -21,6 +21,7 @@ import { apiWriteLimiter as writeLimiter, dashboardLimiter } from '../middleware
 import {
   ozetHandler, onaylaHandler, reddetHandler, cuzdanOzetiHandler, cuzdanAyarHandler,
   ozOnarimHandler,
+  performansHandler,
 } from '../controllers/agentsController.js';
 
 const router = Router();
@@ -34,6 +35,7 @@ router.get('/ozet', dashboardLimiter, asyncHandler(ozetHandler));
    `checkRole(['ADMIN'])` yalnız o dalda uygulanıyor (controller değil, burada
    ayrıştırmak mümkün olmadığı için kapı handler'ın önünde koşullu duruyor). */
 router.get('/cuzdan', dashboardLimiter, asyncHandler(cuzdanOzetiHandler));
+router.get('/performans', dashboardLimiter, asyncHandler(performansHandler));
 router.put('/cuzdan', writeLimiter, (req, res, next) => {
   const g = req.body && typeof req.body === 'object' ? req.body : {};
   const serbestBirakiyor = g.durduruldu === false

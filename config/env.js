@@ -995,6 +995,16 @@ const SCHEMA = {
         tavan gösteriliyor ve bunun tahmin OLMADIĞI söyleniyor; sessizce
         "ucuz" varsayılmıyor.
      Varsayılan 20000 = 0,02 USD. */
+  /* ⚠️⚠️ KADEMELİ AÇILIŞ YÜZDELERİ. Biçim: `BAYRAK=yuzde,BAYRAK=yuzde`.
+     Örn. `KIRMIZI_TAKIM=10,BILGI_KATMANI=100`. Tanımsız bayrak = 0 (KAPALI).
+     ⚠️ Bozuk bir değer de 0 sayılıyor: yapılandırma hatasının güvenli tarafı
+        "özellik açılmadı", "herkese açıldı" değil. */
+  OZELLIK_YUZDELERI: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+
   PAHALI_IS_ESIGI_MIKRO_USD: {
     type: 'number',
     required: false,
