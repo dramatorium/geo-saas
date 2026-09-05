@@ -660,6 +660,18 @@ const TABLES = {
   /* ⚠️ `@@unique([tenantId, kaynak, kaynakId])` şemada var: aynı kaynak iki kez
      indekslenemez. Bileşik kısıt sahtede kayıtlı olmasaydı, indeks tazeleme
      yarışı süitte hiç sınanamazdı. */
+  ugcIstegi: {
+    unique: ['id'],
+    defaults: { saglayici: 'mock', gercekVideo: false, tarif: null, dosyaAdresi: null, durum: 'TASLAK', maliyetMikroUsd: null },
+  },
+  influencerKampanyasi: {
+    unique: ['id'],
+    defaults: { hedef: null, platform: null, butceMikroUsd: null, reklamAciklamasi: null, durum: 'TASLAK' },
+  },
+  influencerCreator: {
+    unique: ['id'],
+    defaults: { profilAdresi: null, notlar: null, kaynak: 'KULLANICI_GIRDI' },
+  },
   sosyalGonderi: {
     unique: ['id'],
     defaults: {

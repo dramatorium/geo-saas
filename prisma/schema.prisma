@@ -249,6 +249,9 @@ model Tenant {
   strategyLinks     StrategyLink[]
   knowledgeChunks   KnowledgeChunk[]
   sosyalGonderiler  SosyalGonderi[]
+  ugcIstekleri      UgcIstegi[]
+  kampanyalar       InfluencerKampanyasi[]
+  kampanyaCreatorlari InfluencerCreator[]
   strategyRevisions StrategyRevision[]
 }
 
@@ -2254,6 +2257,107 @@ enum SosyalDurum {
   ONAYLI
   ELLE_YAYINLANDI
   REDDEDILDI
+}
+
+/// UGC VİDEO İSTEĞİ.
+///
+/// ⚠️⚠️ GERÇEK VİDEO SAĞLAYICISI YOK. `gercekVideo` bu satırdaki çıktının bir
+///    dosya olup olmadığını söylüyor ve bugün HER SATIRDA `false`: üretilen şey
+///    bir ÜRETİM TARİFİ (senaryo, hook, sahneler). Sahte bir dosya yolu yazıp
+///    "videonuz hazır" demek, olmayan bir çıktıyı varmış gibi göstermek olurdu.
+model UgcIstegi {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  istek     String  @db.Text
+  oran      String
+  sureSn    Int
+  saglayici String  @default("mock")
+  /// ⚠️ Bu alan yalan söyleyemez: dosya üretildiyse true.
+  gercekVideo Boolean @default(false)
+
+  /// Üretim tarifi (senaryo/hook/sahne). Video değil.
+  tarif Json?
+  /// Üretilen dosyanın adresi. Bugün her satırda null.
+  dosyaAdresi String?
+
+  durum     UgcDurum @default(TASLAK)
+  /// Sağlayıcı seçilmediği için bugün null. ⚠️ 0 DEĞİL: 0 "bedava" demek olurdu.
+  maliyetMikroUsd Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, durum])
+}
+
+enum UgcDurum {
+  TASLAK
+  ONAYLI
+  URETILDI
+  IPTAL
+}
+
+/// INFLUENCER KAMPANYASI — TAKİP MODU.
+///
+/// ⚠️⚠️ BU TABLO KİMSEYE ULAŞMIYOR, SÖZLEŞME YAPMIYOR, ÖDEME YAPMIYOR. Erişim,
+///    sözleşme ve ödeme kullanıcının kendi kanallarından yürür; burada yalnız
+///    kaydı tutuluyor.
+model InfluencerKampanyasi {
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  ad       String
+  hedef    String? @db.Text
+  platform String?
+  butceMikroUsd Int?
+  /// ⚠️ YASAL: ücretli işbirliğinin nasıl belirtileceği. Kampanya yürütülmeden
+  /// önce ZORUNLU; unutulması müşteriye ceza getirir.
+  reklamAciklamasi String?
+
+  durum     KampanyaDurumu @default(TASLAK)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  creatorlar InfluencerCreator[]
+
+  @@index([tenantId, durum])
+}
+
+enum KampanyaDurumu {
+  TASLAK
+  KISA_LISTE
+  ONAYLI
+  YURUTULUYOR
+  TAMAMLANDI
+  IPTAL
+}
+
+/// Kampanyaya eklenen creator.
+///
+/// ⚠️⚠️ TAKİPÇİ SAYISI / ETKİLEŞİM ORANI KOLONU YOK, BİLEREK. O sayılar ancak
+///    bir veri sağlayıcısından gelebilir; sağlayıcı yokken tutmak, uydurma
+///    metrikle satın alma kararı verdirmek olurdu. `kaynak` her satırda
+///    kullanıcının girdisi olduğunu söylüyor.
+model InfluencerCreator {
+  id         String @id @default(cuid())
+  kampanyaId String
+  kampanya   InfluencerKampanyasi @relation(fields: [kampanyaId], references: [id], onDelete: Cascade)
+  tenantId   String
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  ad           String
+  profilAdresi String?
+  notlar       String? @db.Text
+  /// Sabit 'KULLANICI_GIRDI': bu satırdaki hiçbir bilgi bizim ölçümümüz değil.
+  kaynak       String  @default("KULLANICI_GIRDI")
+
+  createdAt DateTime @default(now())
+
+  @@index([kampanyaId])
+  @@index([tenantId])
 }
 
 /// AJAN CÜZDANI: bir çalışma alanının otonom harcama tavanı ve durdurma anahtarı.

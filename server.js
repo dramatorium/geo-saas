@@ -29,6 +29,7 @@ import agentsRouter from './routes/agents.js';
 import strategyRouter from './routes/strategy.js';
 import knowledgeRouter from './routes/knowledge.js';
 import socialRouter from './routes/social.js';
+import campaignsRouter from './routes/campaigns.js';
 import agiRouter from './routes/agi.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
@@ -529,6 +530,8 @@ app.use('/api/v1/strategy', strategyRouter);
 app.use('/api/v1/knowledge', knowledgeRouter);
 /* Sosyal gönderi TASLAKLARI. ⚠️ Yayın yok: bkz. routes/social.js. */
 app.use('/api/v1/social', socialRouter);
+/* UGC + influencer: ikisi de dış dünyaya gönderim YAPMIYOR (routes/campaigns.js). */
+app.use('/api/v1/campaigns', campaignsRouter);
 /* AGI veri köprüsü: kamuya açık salt-okunur besleme (gerekçe controller'da). */
 app.use('/api/v1', agiRouter);
 app.use('/api/v1/billing', billingRouter);
