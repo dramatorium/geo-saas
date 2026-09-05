@@ -1344,6 +1344,13 @@ model BrandProfile {
   disallowedClaims String[] @default([])
   /// Marka dili / ton notu — üretim promptuna girer, doğrulamaya girmez.
   toneOfVoice      String?  @db.Text
+  /// AGI veri köprüsü açık mı (`GET /api/v1/rag-feed/:tenantId`).
+  /// ⚠️⚠️ VARSAYILAN KAPALI ve bu bilinçli. Köprü KİMLİK DOĞRULAMASIZ; açıkken
+  ///    marka adı, adres, telefon, e-posta, fiyat ve şartlar herkese servis
+  ///    edilir. Veri müşterinin kendi sitesinde zaten yayınlanmış olsa bile,
+  ///    onu BİZİM alan adımızdan yeniden yayınlamak ayrı bir fiil ve müşterinin
+  ///    açık kararını gerektirir (KVKK aydınlatma + rıza yüzeyi).
+  aiFeedEnabled    Boolean  @default(false)
   /// Kilitli kritik alan adları: 'phone' | 'email' | 'address' | 'legalName'
   /// | 'foundingYear' | 'offerings' | 'warrantyTerms' | 'deliveryTerms' | 'certifications'
   lockedFields     String[] @default([])

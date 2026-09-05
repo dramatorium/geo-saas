@@ -186,6 +186,15 @@ const KORUMA = /\b(authenticate|authenticateOnboarding|checkRole|requireTenantAc
  *    o yüzeyi ayrıca kolluyor.
  */
 const GENEL_ROTALAR = Object.freeze({
+  /* ⚠️⚠️ AGI VERİ KÖPRÜSÜ (09-05). Kamuya açıklık BİLEREK ve gerekçesi dar:
+     beslemenin içeriği müşterinin KENDİ SİTESİNDE ZATEN YAYINLANMIŞ bilgi
+     (kimlik, hizmet, fiyat, şart, SSS). Dışarıdaki bir AI ajanının markayla iş
+     yapabilmesi için onu okuyabilmesi gerekiyor; anahtar arkasına koymak ucun
+     varlık sebebini ortadan kaldırırdı.
+     ⚠️ Aynı gerekçe STRATEJİ HAFIZASI için GEÇERLİ DEĞİL ve o veri beslemeye
+        hiç girmiyor (`services/agi/ragBesleme.js` beyaz listesi + nöbetçisi).
+     ⚠️ Yalnız GET: köprü dışarıya okutuyor, dışarıdan yazdırmıyor. */
+  'agi.js': ['GET /rag-feed/:tenantId'],
   'api.js': ['GET /health', 'POST /audit', 'POST /contact'],
   'auth.js': [
     'POST /register', 'POST /verify-email', 'POST /resend-verification',

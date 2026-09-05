@@ -975,6 +975,19 @@ const SCHEMA = {
      doları), böylece fiyat sayfasından kopyalanabiliyor:
        {"gemini-2.5-flash":{"girdi":0.30,"cikti":2.50}}
      Bozuk JSON çağrıyı DÜŞÜRMEZ, boş tabloya düşer (services/llm/maliyet.js). */
+  /* ⚠️⚠️ AGI BESLEME MÜHÜR ANAHTARI. Dışarıya verilen her olgunun "bunu Okami
+     sundu" beyanını HMAC ile imzalar (`services/agi/muhur.js`).
+     ⚠️ TANIMLI DEĞİLSE İMZA UYDURULMUYOR: besleme `muhurlu: false` diyor ve
+        olgular `muhur: null` taşıyor. Sahte ya da anahtarsız bir imza,
+        imzasız olmaktan KÖTÜDÜR; tüketici doğrulanmış sanır.
+     ⚠️ Mühür "bu bilgi DOĞRUDUR" demiyor, "bu bilgiyi BİZ VERDİK" diyor.
+        Doğruluk bilgisi olgunun kendi `dogrulama` alanında. */
+  AGI_MUHUR_ANAHTARI: {
+    type: 'string',
+    required: false,
+    default: '',
+  },
+
   LLM_FIYAT_TABLOSU: {
     type: 'string',
     required: false,

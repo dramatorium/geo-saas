@@ -137,9 +137,33 @@ test('routes/ klasörü okunabildi ve boş değil (test kendi kendini doğrular)
       kapatılması; canlı bir sızıntının düzeltilmesi değil. */
 const KIRACI_PARAM = /:(?:tenantId|id)\b/;
 
+/**
+ * BİLEREK kimlik doğrulamasız, kiracı parametresi alan rotalar.
+ *
+ * ⚠️⚠️ BU LİSTE UZAMAMALI. Her satır, çok-kiracılı üründe en yüksek etkili hata
+ *    sınıfının (IDOR) bilinçli olarak kapatılmadığı bir yer demek. Yeni satır
+ *    eklemek isteyen önce şu üçünü aynı anda gösterebilmeli:
+ *      1. Uç YALNIZ OKUYOR (yazma yüzeyi yok).
+ *      2. Servis ettiği veri sınıfı beyaz listeyle kapalı ve iç veri içermiyor.
+ *      3. Müşterinin AÇIK RIZASI olmadan hiçbir şey dönmüyor.
+ *
+ * `agi.js GET /rag-feed/:tenantId` — AGI veri köprüsü:
+ *    1. Yalnız GET; `agi-rag-beslemesi` nöbetçisi dosyada post/put/patch/delete
+ *       bulunursa kırmızıya döner.
+ *    2. `IZINLI_ALANLAR` beyaz listesi; STRATEJİ HAFIZASI bilerek DIŞARIDA.
+ *    3. `BrandProfile.aiFeedEnabled` varsayılan `false`; kapalıyken uç, kiracı
+ *       hiç yokmuş gibi 404 döner (müşteri listesi sayılamasın diye ayırt
+ *       edilemez yanıt).
+ *    ⚠️ Kimlik kapısı KONAMAZ: ucun varlık sebebi, dışarıdaki bir AI ajanının
+ *       markayı okuyabilmesi. Anahtar arkasına koymak özelliği ortadan kaldırır.
+ */
+const KAMUYA_ACIK_ROTALAR = Object.freeze({
+  'agi.js': ['GET /rag-feed/:tenantId'],
+});
+
 test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilidi)', () => {
   const unguarded = [];
-  const guardedCount = { direct: 0, alias: 0, edgeHandler: 0 };
+  const guardedCount = { direct: 0, alias: 0, edgeHandler: 0, kamuyaAcik: 0 };
 
   for (const file of routeFiles) {
     const raw = fs.readFileSync(path.join(ROUTES_DIR, file), 'utf8');
@@ -159,6 +183,14 @@ test(':tenantId ya da :id alan her rota sahiplik doğrulaması yapar (IDOR kilid
       // Kalan tek meşru yol: handler'ın KENDİSİ assertEdgeAccess çağırıyor olmalı.
       const handlerNames = [...call.body.matchAll(/\b(edge[A-Za-z]*Handler)\b/g)].map((h) => h[1]);
       if (handlerNames.length) { guardedCount.edgeHandler += 1; continue; }
+
+      /* ⚠️⚠️ TEK BİLİNÇLİ İSTİSNA: AGI veri köprüsü (09-05). Gerekçesi
+         `KAMUYA_ACIK_ROTALAR`da; ayrıca `agi-riza-kapisi` nöbetçisi rıza
+         kapısının yerinde durduğunu ayrıca kilitliyor. */
+      if ((KAMUYA_ACIK_ROTALAR[file] || []).includes(`${call.method.toUpperCase()} ${routePath}`)) {
+        guardedCount.kamuyaAcik += 1;
+        continue;
+      }
 
       unguarded.push(`${file}  ${call.method.toUpperCase()} ${routePath}`);
     }

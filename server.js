@@ -27,6 +27,7 @@ import supportRouter from './routes/support.js';
 import studioRouter from './routes/studio.js';
 import agentsRouter from './routes/agents.js';
 import strategyRouter from './routes/strategy.js';
+import agiRouter from './routes/agi.js';
 import billingRouter from './routes/billing.js';
 import adminRouter from './routes/admin.js';
 import blogRouter from './routes/blog.js';
@@ -521,6 +522,8 @@ app.use('/api/v1/studio', studioRouter);
 /* ⚠️ `/api` catch-all'undan ÖNCE (server.js'in mount sırası kritik). */
 app.use('/api/v1/agents', agentsRouter);
 app.use('/api/v1/strategy', strategyRouter);
+/* AGI veri köprüsü: kamuya açık salt-okunur besleme (gerekçe controller'da). */
+app.use('/api/v1', agiRouter);
 app.use('/api/v1/billing', billingRouter);
 /* ⚠️⚠️ `/api/billing` DE BAĞLI, `/api/edge` ile AYNI GEREKÇE: dış sistemlere
    verilmiş adresler yanlış sürüm ön ekiyle kaydedilmiş olabiliyor ve bunu

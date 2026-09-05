@@ -108,6 +108,19 @@ export async function upsertBrandProfile(tenantId, patch = {}) {
     data[field] = cleaner(patch[field]) || [];
   }
 
+  /* ⚠️⚠️ AÇIK RIZA, SESSİZ AÇILMA YOK. Köprü kimlik doğrulamasız yayın yapıyor;
+     bu yüzden yalnız GERÇEK `true` açar. `'true'`, `1`, `'evet'` gibi yumuşak
+     değerler bilerek REDDEDİLİYOR: bir istemcinin yanlış tipi, müşterinin
+     iletişim bilgilerini istemeden herkese açardı ve o, geri alınsa bile
+     dizinlenmiş olabilecek bir yayın. Kapatma tarafı yumuşak olabilirdi ama
+     simetri korunuyor; kapatmak zaten güvenli yön. */
+  if (patch.aiFeedEnabled !== undefined) {
+    if (typeof patch.aiFeedEnabled !== 'boolean') {
+      throw new AppError('aiFeedEnabled true ya da false olmalı.', 400);
+    }
+    data.aiFeedEnabled = patch.aiFeedEnabled;
+  }
+
   if (patch.offerings !== undefined) {
     // Json? kolonu: boşaltmak için düz null DEĞİL sentinel (gerçek Prisma 500 verir).
     data.offerings = patch.offerings === null ? Prisma.DbNull : (cleanOfferings(patch.offerings) || Prisma.DbNull);
