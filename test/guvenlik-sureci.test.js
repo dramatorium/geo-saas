@@ -240,7 +240,14 @@ function korumasizRotalar(dosya) {
 
 test('⚠️⚠️ YETKİ MATRİSİ: kimlik doğrulamasız rota yalnız açık listede olabilir', () => {
   const ihlaller = [];
-  for (const dosya of readdirSync(path.join(KOK, 'routes')).filter((f) => f.endsWith('.js'))) {
+  const rotaDosyalari = readdirSync(path.join(KOK, 'routes')).filter((f) => f.endsWith('.js'));
+  /* ⚠️⚠️ TABAN SAYI İDDİASI. Bu döngü sıfır dosya gezerse `ihlaller` boş kalır
+     ve nöbetçi HER ZAMAN YEŞİL döner: taranan hiçbir şey yokken "ihlal yok"
+     demek, güvenlik kontrolünün sessizce kapanması demektir. Klasör yolu
+     değişse, filtre bozulsa ya da dosyalar taşınsa bu satır fark eder. */
+  assert.ok(rotaDosyalari.length >= 20,
+    `rota dosyası bulunamadı (${rotaDosyalari.length}); yetki matrisi boşa dönüyor`);
+  for (const dosya of rotaDosyalari) {
     const izinli = new Set(GENEL_ROTALAR[dosya] || []);
     for (const rota of korumasizRotalar(dosya)) {
       if (!izinli.has(rota)) ihlaller.push(`${dosya}: ${rota}`);

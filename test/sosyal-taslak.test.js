@@ -58,7 +58,13 @@ test('⚠️⚠️ YAYINLANABİLİRLİK İKİ KOŞULA BAĞLI (tek koşula indiri
 test('⚠️⚠️ KOD TABANINDA SOSYAL YAYIN YOLU YOK', () => {
   /* "Yayın fonksiyonu var ama çağrılmıyor" bile kabul edilmiyor: yarın biri
      çağırır. Hiç olmamalı. */
-  const dosyalar = readdirSync(path.join(KOK, 'services/social')).map((f) => path.join(KOK, 'services/social', f));
+  const adlar = readdirSync(path.join(KOK, 'services/social')).filter((f) => f.endsWith('.js'));
+  /* ⚠️⚠️ TABAN SAYI İDDİASI. Sıfır dosya gezen döngü her zaman yeşil döner ve
+     "yayın yolu yok" iddiası o an hiç ölçülmemiş olur. Bu nöbetçi görev
+     tanımının değişmez maddesini tutuyor: gerçek sosyal gönderi açık insan
+     yetkisi ister, kod tabanında otomatik yayın yolu HİÇ olmamalı. */
+  assert.ok(adlar.length >= 3, `services/social boş görünüyor (${adlar.length}); nöbetçi boşa dönüyor`);
+  const dosyalar = adlar.map((f) => path.join(KOK, 'services/social', f));
   dosyalar.push(path.join(KOK, 'controllers/socialController.js'), path.join(KOK, 'routes/social.js'));
   for (const f of dosyalar) {
     const kod = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

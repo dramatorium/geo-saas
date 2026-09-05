@@ -67,8 +67,13 @@ test('⚠️ KAPSAM DIŞI dosya reddediliyor (beyaz liste, kara liste değil)', 
 });
 
 test('⚠️⚠️ KOD AJANI HİÇBİR YERE YAZMIYOR (dosya sistemi, git, GitHub)', () => {
-  const dosyalar = readdirSync(path.join(KOK, 'services/coding'))
-    .map((f) => path.join(KOK, 'services/coding', f));
+  const adlar = readdirSync(path.join(KOK, 'services/coding')).filter((f) => f.endsWith('.js'));
+  /* ⚠️⚠️ TABAN SAYI İDDİASI. Sıfır dosya gezen bir döngü her zaman yeşil
+     döner; "kod ajanı hiçbir yere yazmıyor" iddiası o an ölçülmemiş olur.
+     Bu nöbetçi görev tanımının değişmez maddelerinden birini (kod ajanı
+     secret okuyamaz, main'e yazamaz, deploy edemez) tutuyor. */
+  assert.ok(adlar.length >= 4, `services/coding boş görünüyor (${adlar.length}); nöbetçi boşa dönüyor`);
+  const dosyalar = adlar.map((f) => path.join(KOK, 'services/coding', f));
   for (const f of dosyalar) {
     const kod = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const yasak of ['writeFile', 'exec(', 'spawn(', 'octokit', 'pulls.create', 'simple-git', 'child_process', 'fetch(', 'axios']) {

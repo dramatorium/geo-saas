@@ -64,7 +64,10 @@ test('⚠️ sağlayıcı sözleşmesi `gercekVideo` beyanını ZORUNLU tutuyor'
 });
 
 test('⚠️⚠️ UGC KATMANINDA AĞ ÇAĞRISI YOK', () => {
-  const dosyalar = readdirSync(path.join(KOK, 'services/ugc')).map((f) => path.join(KOK, 'services/ugc', f));
+  const adlar = readdirSync(path.join(KOK, 'services/ugc')).filter((f) => f.endsWith('.js'));
+  /* ⚠️⚠️ TABAN SAYI İDDİASI: sıfır dosya gezen döngü her zaman yeşil döner. */
+  assert.ok(adlar.length >= 2, `services/ugc boş görünüyor (${adlar.length}); nöbetçi boşa dönüyor`);
+  const dosyalar = adlar.map((f) => path.join(KOK, 'services/ugc', f));
   for (const f of dosyalar) {
     const kod = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const yasak of ['axios', 'fetch(', 'https://', 'apiKey', 'API_KEY']) {
@@ -120,10 +123,18 @@ test('⚠️⚠️ BAŞKA KİRACININ İSTEĞİNE DOKUNULAMIYOR', async () => {
 /* ───────────────── Influencer: takip modu ───────────────── */
 
 test('⚠️⚠️ INFLUENCER KATMANI KİMSEYE ULAŞMIYOR / ÖDEME YAPMIYOR', () => {
-  const kod = readFileSync(path.join(KOK, 'services/influencer/kampanya.js'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  for (const yasak of ['axios', 'fetch(', 'sendMail', 'nodemailer', 'iyzico', 'payment', 'https://']) {
-    assert.ok(!kod.includes(yasak), `influencer katmanı dış işlem yapıyor (${yasak})`);
+  /* ⚠️⚠️ TEK DOSYA ADI DEĞİL, KLASÖRÜN TAMAMI. Eskiden yalnız `kampanya.js`
+     adı elle yazılıydı; klasöre eklenecek ikinci bir dosya (örneğin bir ödeme
+     ya da erişim modülü) nöbetçiden sessizce kaçardı. Aynı hata skill
+     katmanında ölçüldü ve orada `uretim.js` gerçekten denetim dışında kalmıştı. */
+  const adlar = readdirSync(path.join(KOK, 'services/influencer')).filter((f) => f.endsWith('.js'));
+  assert.ok(adlar.length >= 1, `services/influencer boş görünüyor (${adlar.length}); nöbetçi boşa dönüyor`);
+  for (const ad of adlar) {
+    const kod = readFileSync(path.join(KOK, 'services/influencer', ad), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const yasak of ['axios', 'fetch(', 'sendMail', 'nodemailer', 'iyzico', 'payment', 'https://']) {
+      assert.ok(!kod.includes(yasak), `${ad}: influencer katmanı dış işlem yapıyor (${yasak})`);
+    }
   }
 });
 
