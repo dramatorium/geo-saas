@@ -11,6 +11,7 @@
 
 import { AppError } from '../middleware/errorHandler.js';
 import { icerikTakvimi } from '../services/content/takvim.js';
+import { entegrasyonKatalogu } from '../services/connectors/katalog.js';
 import prisma from '../services/db/prisma.js';
 import { cacheDel } from '../services/cache/redisCache.js';
 import { edgePageCacheKey } from '../services/studio/urlKey.js';
@@ -630,6 +631,17 @@ export async function takvimHandler(req, res) {
   return res.status(200).json({ error: false, ...takvim });
 }
 
+/**
+ * GET /api/v1/studio/:tenantId/entegrasyonlar
+ *
+ * ⚠️ Katalog: neyin GERÇEKTEN çalıştığı, neyin sadece planlandığı. Planlanan
+ *    hedefler "aktif" görünmüyor ve her birinde NEYİN eksik olduğu yazılı.
+ */
+export async function entegrasyonKatalogHandler(req, res) {
+  tenantIdOf(req);
+  return res.status(200).json({ error: false, ...entegrasyonKatalogu() });
+}
+
 /** PUT /api/v1/studio/:tenantId/brand-profile/locks */
 export async function updateStudioBrandLocks(req, res) {
   const tenantId = tenantIdOf(req);
@@ -859,4 +871,5 @@ export default {
   updateStudioBrandProfile,
   updateStudioBrandLocks,
   takvimHandler,
+  entegrasyonKatalogHandler,
 };
