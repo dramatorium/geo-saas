@@ -2309,7 +2309,7 @@ function wireOverview(){
           yolu HİÇ yoktu. Ders: "kod bundle'da var" ile "kod çağrılıyor" ayrı
           sorular; ikincisi ancak çağrı zincirini izleyerek görülüyor. */
     if (key === 'komuta' && found && typeof komutaYukle === 'function'){
-      komutaYukle();
+      komutaYukle(selectedTenantId);
     }
     /* Strateji grafiği de ekran açılınca yükleniyor (aynı gerekçe) ve
        SEÇİLİ SİTEYE bağlı: hafıza kiracı başına. */

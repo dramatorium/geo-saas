@@ -71,6 +71,7 @@ function komutaScreenHtml(){
         <span class="muted" id="komutaYetenekSayi"></span>
       </div>
       <div id="komutaYetenekGovde" class="muted">Yükleniyor…</div>
+      <div id="komutaYetenekCalistir" hidden></div>
     </div>
 
     <div class="card" id="komutaPlanli">
@@ -354,6 +355,123 @@ function komutaPerfCiz(p){
   }).join('') + '<div class="muted">' + esc(p.not || '') + '</div>';
 }
 
+/* Son okunan yetenek listesi; calistirma formu bunun uzerinden kuruluyor. */
+var komutaYetenekListesi = [];
+/* Acik olan yetenegin adi. UYARI: DOM'dan geri okumak yerine burada tutuluyor;
+   DOM'a yazip geri okumak, iki gercek kaynagi olmasi demekti. */
+var komutaYetenekAcikAd = null;
+/* Secili site. UYARI: FORMDAN SORULMUYOR; kullaniciya baska bir kiracinin
+   kimligini yazdirmak IDOR yuzeyi acardi (sunucu reddeder ama form hic
+   sormamali). Ekran acilisinda `ovSwitch` veriyor. */
+var komutaSeciliTenant = null;
+
+/* Sema alanindan form girdisi uretir.
+   UYARI: 38 skill icin 38 form ELLE yazilmadi. Alan adi, tip, zorunluluk ve
+     sinir zaten SOZLESMEDE var; formu oradan uretmek, sema ile arayuzun ilk
+     degisiklikte ayrismasini engelliyor. */
+function komutaAlanGirdisi(ad, kural){
+  var zorunlu = kural && kural.zorunlu ? ' required' : '';
+  var etiket = '<label class="lbl">' + esc(ad) + (kural && kural.zorunlu ? ' *' : '') + '</label>';
+
+  if (kural && Array.isArray(kural.secenekler)) {
+    return etiket + '<select data-skill-alan="' + esc(ad) + '"' + zorunlu + '>'
+      + kural.secenekler.map(function(s){ return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('')
+      + '</select>';
+  }
+  if (kural && (kural.tur === 'tamsayi' || kural.tur === 'sayi')) {
+    return etiket + '<input type="number" data-skill-alan="' + esc(ad) + '" data-skill-tur="'
+      + esc(kural.tur) + '"' + zorunlu + '>';
+  }
+  if (kural && kural.tur === 'mantik') {
+    return etiket + '<input type="checkbox" data-skill-alan="' + esc(ad) + '" data-skill-tur="mantik">';
+  }
+  /* Uzun metin alanlari icin cok satirli kutu; sinir sozlesmeden. */
+  var uzun = kural && kural.enFazla && kural.enFazla > 400;
+  return etiket + (uzun
+    ? '<textarea rows="4" data-skill-alan="' + esc(ad) + '" maxlength="' + Number(kural.enFazla) + '"' + zorunlu + '></textarea>'
+    : '<input type="text" data-skill-alan="' + esc(ad) + '"' + (kural && kural.enFazla ? ' maxlength="' + Number(kural.enFazla) + '"' : '') + zorunlu + '>');
+}
+
+/* Calistirma formunu acar.
+   UYARI 1: MALIYET ONCE SOYLENIYOR. Bazi yetenekler model cagiriyor ve para
+     harciyor; kullanici tiklamadan once bunu bilmeli.
+   UYARI 2: HAZIR OLMAYAN YETENEK CALISTIRILAMIYOR ama gizlenmiyor de; sebebi
+     yaziliyor. */
+function komutaYetenekAc(ad){
+  var kap = document.getElementById('komutaYetenekCalistir');
+  var s = komutaYetenekListesi.filter(function(x){ return x.ad === ad; })[0];
+  if (!kap || !s) return;
+  komutaYetenekAcikAd = ad;
+
+  if (!s.uygulandi) {
+    kap.hidden = false;
+    kap.className = 'muted';
+    kap.textContent = 'Bu yetenek henüz hazır değil: ' + (s.eksik || 'sebep bildirilmedi');
+    return;
+  }
+
+  var sema = s.girdiSemasi || {};
+  var alanlar = Object.keys(sema).filter(function(a){ return a !== 'tenantId'; });
+  kap.hidden = false;
+  kap.className = '';
+  kap.innerHTML = '<div class="komuta-satir"><strong>' + esc(s.ad) + '</strong>'
+    + ' <span class="muted">' + esc(s.amac) + '</span></div>'
+    + (s.maliyetli
+        ? '<div class="komuta-satir warn">Bu yetenek yapay zekâ çağrısı yapar ve ücret doğurur.</div>'
+        : '')
+    + alanlar.map(function(a){ return '<div class="fld">' + komutaAlanGirdisi(a, sema[a]) + '</div>'; }).join('')
+    + '<div class="komuta-satir"><button class="btn btn-primary" id="komutaYetenekCalisBtn" type="button">Çalıştır</button>'
+    + ' <button class="btn btn-ghost" id="komutaYetenekKapatBtn" type="button">Kapat</button></div>'
+    + '<div id="komutaYetenekSonuc" class="muted"></div>';
+}
+
+/* Formu okuyup ucu cagirir.
+   UYARI: TENANT KIMLIGI FORMDAN DEGIL, SECILI SITEDEN geliyor; kullaniciya
+     baska bir kiracinin kimligini yazdirmak IDOR yuzeyi acardi (sunucu zaten
+     reddeder ama form onu hic sormamali). */
+async function komutaYetenekCalistir(ad, tenantId){
+  var s = komutaYetenekListesi.filter(function(x){ return x.ad === ad; })[0];
+  var sonucKap = document.getElementById('komutaYetenekSonuc');
+  if (!s || !sonucKap) return;
+
+  var sema = s.girdiSemasi || {};
+  var govde = {};
+  if (sema.tenantId) {
+    if (!tenantId) { sonucKap.className = 'muted'; sonucKap.textContent = 'Önce bir site seçin.'; return; }
+    govde.tenantId = tenantId;
+  }
+  document.querySelectorAll('[data-skill-alan]').forEach(function(el){
+    var a = el.getAttribute('data-skill-alan');
+    var tur = el.getAttribute('data-skill-tur');
+    if (tur === 'mantik') { if (el.checked) govde[a] = true; return; }
+    var v = (el.value || '').trim();
+    if (!v) return;
+    govde[a] = (tur === 'tamsayi' || tur === 'sayi') ? Number(v) : v;
+  });
+
+  if (s.maliyetli && !confirm('Bu yetenek yapay zekâ çağrısı yapar ve ücret doğurur. Çalıştırılsın mı?')) return;
+
+  sonucKap.className = 'muted';
+  sonucKap.textContent = 'Çalışıyor…';
+  try {
+    var y = await api('/api/v1/skills/' + encodeURIComponent(ad) + '/calistir', { method: 'POST', body: govde });
+    sonucKap.className = '';
+    sonucKap.textContent = '';
+    /* UYARI: SONUC HAM JSON OLARAK GOSTERILIYOR ve `textContent` ile basiliyor.
+       Bir yetenegin ciktisi model uretimi olabilir; `innerHTML` ile basmak onu
+       calisan HTML'e cevirirdi. */
+    var pre = document.createElement('pre');
+    pre.className = 'skill-sonuc';
+    pre.textContent = JSON.stringify(y.sonuc, null, 2);
+    sonucKap.appendChild(pre);
+  } catch (e) {
+    sonucKap.className = 'muted';
+    /* UYARI: HAZIR OLMAYAN YETENEK (501) HATA GIBI GOSTERILMIYOR; sunucu sebebi
+       zaten yaziyor. */
+    sonucKap.textContent = (e && e.message) ? e.message : 'Yetenek çalıştırılamadı.';
+  }
+}
+
 /* YETENEKLER: hazir olmayanlar GIZLENMIYOR.
    UYARI: katalogda adi gecen ama calismayan bir yetenegi gizlemek, urunun ne
      yapip ne yapamadigini gorunmez kilar. Sebebi de yaziliyor. */
@@ -362,6 +480,7 @@ function komutaYetenekCiz(y){
   var sayi = document.getElementById('komutaYetenekSayi');
   if (!govde) return;
   if (!y || !y.skiller) { govde.className = 'muted'; govde.textContent = 'Yetenek listesi gelmedi.'; return; }
+  komutaYetenekListesi = y.skiller;
   if (sayi) sayi.textContent = y.ozet.uygulanan + ' / ' + y.ozet.toplam + ' hazır';
 
   var hazir = y.skiller.filter(function(s){ return s.uygulandi; });
@@ -369,18 +488,24 @@ function komutaYetenekCiz(y){
   govde.className = '';
   govde.innerHTML =
     '<div class="komuta-satir"><strong>Hazır:</strong> '
-      + hazir.map(function(s){ return '<span class="chip ok">' + esc(s.ad) + '</span>'; }).join(' ')
+      + hazir.map(function(s){
+          return '<button type="button" class="chip ok" data-skill-ac="' + esc(s.ad) + '">' + esc(s.ad) + '</button>';
+        }).join(' ')
     + '</div>'
     + (bekleyen.length
       ? '<div class="komuta-satir"><strong>Henüz hazır değil:</strong> '
         + bekleyen.map(function(s){
-            return '<span class="chip" title="' + esc(s.eksik || '') + '">' + esc(s.ad) + '</span>';
+            return '<button type="button" class="chip" data-skill-ac="' + esc(s.ad)
+              + '" title="' + esc(s.eksik || '') + '">' + esc(s.ad) + '</button>';
           }).join(' ')
         + '<div class="muted">Üzerine gelince neyin eksik olduğunu görürsünüz.</div></div>'
       : '');
 }
 
-async function komutaYukle(){
+async function komutaYukle(tenantId){
+  /* UYARI: SITE KIMLIGI CAGIRANDAN. Panelde secili kiraci `selectedTenantId`
+     degiskeninde ve `ovSwitch` onu zaten biliyor. */
+  komutaSeciliTenant = tenantId || komutaSeciliTenant || null;
   try {
     /* UYARI: DORT AYRI UC, TEK EKRAN. Biri duserse digerleri cizilmeye devam
        ediyor; tek bir `Promise.all` hepsini birden karartirdi ve kullanici
@@ -446,6 +571,21 @@ function komutaDinleyicileriTak(){
   kap.__komutaBagli = true;
   kap.addEventListener('click', async function(ev){
     if (ev.target.closest('#komutaOnarimBtn')) { ev.preventDefault(); ozOnarimTara(); return; }
+
+    var acBtn = ev.target.closest('[data-skill-ac]');
+    if (acBtn) { ev.preventDefault(); komutaYetenekAc(acBtn.getAttribute('data-skill-ac')); return; }
+    if (ev.target.closest('#komutaYetenekKapatBtn')) {
+      ev.preventDefault();
+      var k = document.getElementById('komutaYetenekCalistir');
+      if (k) { k.hidden = true; k.innerHTML = ''; }
+      komutaYetenekAcikAd = null;
+      return;
+    }
+    if (ev.target.closest('#komutaYetenekCalisBtn')) {
+      ev.preventDefault();
+      if (komutaYetenekAcikAd) komutaYetenekCalistir(komutaYetenekAcikAd, komutaSeciliTenant);
+      return;
+    }
     const onaylaBtn = ev.target.closest('[data-komuta-onayla]');
     const reddetBtn = ev.target.closest('[data-komuta-reddet]');
     if (!onaylaBtn && !reddetBtn) return;

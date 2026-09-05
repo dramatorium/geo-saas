@@ -131,3 +131,66 @@ test('⚠️⚠️ BİR UÇ DÜŞERSE DİĞERLERİ ÇİZİLİYOR', () => {
     assert.ok(yakalar >= sayi, `${dosya}: uçlar tek tek korunmuyor (${yakalar} catch)`);
   }
 });
+
+/* ───────────────── yetenek çalıştırma yüzeyi ───────────────── */
+
+test('⚠️⚠️ YETENEKLER PANELDEN ÇALIŞTIRILABİLİYOR (liste yetmez)', () => {
+  /* 38 yetenek yazıldı; hiçbiri panelden çalıştırılamıyorsa kullanıcı için
+     yoklar. Bu depoda dördüncü kez yakalanan sınıf. */
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  assert.match(k, /\/api\/v1\/skills\/'\s*\+\s*encodeURIComponent\(ad\)\s*\+\s*'\/calistir/,
+    'yetenek çalıştırma ucu panelden çağrılmıyor');
+  assert.match(k, /data-skill-ac/, 'yetenekler tıklanabilir değil');
+});
+
+test('⚠️⚠️ FORM SÖZLEŞMEDEN ÜRETİLİYOR (38 form elle yazılmadı)', () => {
+  /* Elle yazmak, şema ile arayüzün ilk değişiklikte ayrışması demekti.
+     ⚠️ BU TESTİ MUTASYON DARALTTI: önce dosyanın TAMAMINDA `s.girdiSemasi`
+        arıyordu ve aynı ifade çalıştırma fonksiyonunda da geçtiği için, FORMU
+        kuran satırı silen mutasyon yeşil kalıyordu. Artık yalnız form kuran
+        fonksiyonun gövdesine bakılıyor. */
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  const acBas = k.indexOf('function komutaYetenekAc(');
+  const acSon = k.indexOf('async function komutaYetenekCalistir(');
+  assert.ok(acBas > -1 && acSon > acBas, 'form kuran fonksiyon bulunamadı');
+  const govde = k.slice(acBas, acSon);
+  assert.match(govde, /s\.girdiSemasi/, 'form giriş şemasından üretilmiyor');
+
+  const alanBas = k.indexOf('function komutaAlanGirdisi(');
+  const alanGovde = k.slice(alanBas, acBas);
+  assert.match(alanGovde, /kural\.secenekler/, 'seçenekli alanlar şemadan okunmuyor');
+  assert.match(alanGovde, /kural\.enFazla/, 'uzunluk sınırı şemadan okunmuyor');
+});
+
+test('⚠️⚠️ MALİYET ÇALIŞTIRMADAN ÖNCE SÖYLENİYOR', () => {
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  assert.match(k, /ücret doğurur/, 'para harcayan yetenek uyarısız çalıştırılıyor');
+  const i = k.indexOf('ücret doğurur. Çalıştırılsın mı?');
+  const j = k.indexOf("'/calistir'");
+  assert.ok(i > -1, 'çalıştırmadan önce onay sorulmuyor');
+  assert.ok(k.slice(0, k.indexOf('api(')).length > 0);
+  assert.ok(i < k.indexOf('await api(') || j === -1, 'onay çağrıdan sonra soruluyor');
+});
+
+test('⚠️⚠️ SİTE KİMLİĞİ FORMDAN SORULMUYOR (IDOR yüzeyi)', () => {
+  /* Kullanıcıya başka bir kiracının kimliğini yazdırmak, sunucu reddetse bile
+     açılmaması gereken bir yüzey. */
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  assert.match(k, /alanlar = Object\.keys\(sema\)\.filter\(function\(a\)\{ return a !== 'tenantId'; \}\)/,
+    'tenantId form alanı olarak gösteriliyor');
+  assert.match(k, /govde\.tenantId = tenantId/, 'site kimliği seçili siteden alınmıyor');
+});
+
+test('⚠️⚠️ YETENEK ÇIKTISI `innerHTML` İLE BASILMIYOR', () => {
+  /* Bir yeteneğin çıktısı model üretimi olabilir; innerHTML onu çalışan HTML'e
+     çevirirdi. */
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  const blok = k.slice(k.indexOf('async function komutaYetenekCalistir'), k.indexOf('/* YETENEKLER'));
+  assert.ok(!blok.includes('innerHTML ='), 'model çıktısı innerHTML ile basılıyor');
+  assert.match(blok, /pre\.textContent = JSON\.stringify/, 'sonuç textContent ile yazılmıyor');
+});
+
+test('⚠️ hazır olmayan yetenek çalıştırılamıyor ama sebebi gösteriliyor', () => {
+  const k = readFileSync(path.join(PANEL, '08b-komuta.js'), 'utf8');
+  assert.match(k, /henüz hazır değil: '/, 'hazır olmayan yetenekte sebep gösterilmiyor');
+});

@@ -124,6 +124,16 @@ export function skillGorunumu(s) {
     sahip: s.sahip,
     girdiAlanlari: Object.keys(s.girdiSemasi),
     ciktiAlanlari: Object.keys(s.ciktiSemasi),
+    /* ⚠️⚠️ GİRDİ ŞEMASI DIŞARI VERİLİYOR, BİLEREK. Panel formu bu sözleşmeden
+       üretiyor; 38 skill için 38 form elle yazmak, şemayla arayüzün ilk
+       değişiklikte ayrışması demekti. Şemada sır yok: yalnız alan adı, tip,
+       zorunluluk ve sınır. `izinliAraclar` ve `uygulama` HÂLÂ dışarı çıkmıyor. */
+    girdiSemasi: s.girdiSemasi,
+    /* ⚠️⚠️ TÜRETİLMİŞ VE GÜVENLİ: "bu skill para harcar mı". Araç listesinin
+       kendisi dışarı çıkmıyor (hangi skill'in hangi iç aracı çağırdığı bir
+       güvenlik ayrıntısı) ama kullanıcı çalıştırmadan ÖNCE maliyeti olduğunu
+       bilmek zorunda. */
+    maliyetli: s.izinliAraclar.includes('llm.uret'),
     kaliteKurallari: s.kaliteKurallari.map((k) => ({ kod: k.kod, kural: k.kural })),
     ornekSayisi: s.ornekler.length,
     /* ⚠️ `izinliAraclar` DIŞARI VERİLMİYOR: hangi skill'in hangi iç aracı
