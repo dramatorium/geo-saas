@@ -219,6 +219,12 @@ const GENEL_ROTALAR = Object.freeze({
        başka kiracının anahtarıyla erişimi ayrıca kapatıyor
        (`test/edge-govde-ucu.test.js`). */
     'GET /govde/:tenantId',
+    /* ⚠️ Makbuz YAZAN bir uç ama yazdığı şey yalnız KENDİ kiracısının
+       satırlarının durumu ve kapı handler'ın ilk satırında (`assertEdgeAccess`).
+       Durum geçişi `durumGecir` üzerinden gidiyor, yani kademe 2 onayı ve
+       kanal kapısı aynen koşuyor: eklenti "uyguladım" dese bile onaysız bir
+       kademe 2 satırı UYGULANDI olamıyor. */
+    'POST /govde/:tenantId/makbuz',
     'POST /content-drafts/:tenantId/:draftId/published', 'POST /visit/:tenantId',
     'POST /crawl/:tenantId', 'POST /conversion/:tenantId',
     'GET /connector/:tenantId/manifest',

@@ -21,6 +21,7 @@ import {
   edgeCrawlHandler,
   edgeConversionHandler,
   edgeGovdeHandler,
+  edgeGovdeMakbuzHandler,
 } from '../controllers/edgeController.js';
 import {
   createTenantEdgeKey,
@@ -74,6 +75,11 @@ router.get('/coaching/:tenantId', edgeLimiter, asyncHandler(edgeCoachingHandler)
    ⚠️⚠️ Bu uç, kardeşlerinden farklı olarak EKLEME değil DEĞİŞTİRME listesi
       veriyor; ayrıntı ve kapılar `edgeGovdeHandler` başlığında. */
 router.get('/govde/:tenantId', edgeLimiter, asyncHandler(edgeGovdeHandler));
+/* Eklentinin UYGULAMA SONUCUNU bildirdiği uç. Çekme kanalında bir satırın
+   gerçekten uygulanıp uygulanmadığını yalnız eklenti bilebiliyor; bu makbuz o
+   halkayı kapatıyor. ⚠️ Yazan bir uç ama kimlik yüzeyi kardeşleriyle aynı
+   (`x-edge-key`, handler içinde). */
+router.post('/govde/:tenantId/makbuz', edgeLimiter, asyncHandler(edgeGovdeMakbuzHandler));
 router.get('/content-drafts/:tenantId', edgeLimiter, asyncHandler(edgeContentDraftsHandler));
 router.post('/content-drafts/:tenantId/:draftId/published', edgeLimiter, asyncHandler(edgeContentDraftPublishedHandler));
 

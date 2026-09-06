@@ -2,7 +2,7 @@
  /**
   * Plugin Name: Okami Injector
   * Description: Sitenize AI görünürlük varlıklarını (JSON-LD schema + llms.txt) SUNUCU TARAFINDA otomatik enjekte eder. Okami hesabınıza bağlanır.
- * Version:     1.15.0
+ * Version:     1.16.0
  * Author:      Okami
  * License:     GPLv2 or later
  * Text Domain: geo-saas-injector
@@ -19,7 +19,7 @@ define('GEO_SAAS_CACHE_TTL', 5 * MINUTE_IN_SECONDS);
    2026-08-19'da ayrışık ölçüldü (başlık 1.14.1, sabit 1.14.0): sunucu her
    müşterinin bir eski sürüm çalıştırdığını sanıyordu. Mevcut nöbetçi
    başlık ile readme'yi karşılaştırıyordu, üçüncü kopyayı görmüyordu. */
-define('GEO_SAAS_VERSION', '1.15.0');
+define('GEO_SAAS_VERSION', '1.16.0');
 
 /* ── Okami Content Studio connector yüzeyi (1.14.0) ────────────────────────
    Sayfa seviyesinde SEO alanları, imzalı REST uçları (okami/v1/*), editör
@@ -35,7 +35,7 @@ define('GEO_SAAS_VERSION', '1.15.0');
       belirti açık bir hata. */
 require_once plugin_dir_path(__FILE__) . 'includes/okami-studio.php';
 
-/* ── Gövde yazıcı (1.15.0) ─────────────────────────────────────────────────
+/* ── Gövde yazıcı (1.16.0) ─────────────────────────────────────────────────
    ⚠️⚠️ Eklenti bugüne kadar YALNIZ `wp_head` ve başlık üzerinden yazabiliyordu;
       gövdeye dokunmak için tüm belgeyi tamponlamak şart. Ayrı dosyada, çünkü
       `ob_start` bu eklentideki EN RİSKLİ yüzey: geri çağrısı patlarsa müşteri

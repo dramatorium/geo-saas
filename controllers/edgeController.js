@@ -27,6 +27,7 @@ import { resolveEdgeContent } from '../services/connectors/edgeConnector.js';
 import { canonicalUrlKey, edgePageCacheKey } from '../services/studio/urlKey.js';
 import { maybeForwardGa4 } from '../services/attribution/ga4Forward.js';
 import { assertTenantInjectorAccess } from '../middleware/planAccess.js';
+import { makbuzIsle } from '../services/coding/makbuz.js';
 
 const EDGE_CACHE_TTL = 300; // 5 dakika
 
@@ -482,4 +483,39 @@ export async function edgeGovdeHandler(req, res) {
   await cacheSet(anahtar, govde, degisiklikler.length ? EDGE_CACHE_TTL : EDGE_BULUNAMADI_TTL);
   res.setHeader('X-Cache', 'MISS');
   return res.status(200).json(govde);
+}
+
+
+/**
+ * `POST /api/v1/edge/govde/:tenantId/makbuz`
+ *
+ * ⚠️⚠️ ÇEKME KANALININ EKSİK HALKASI. Sunucu yazmıyor, eklenti yazıyor; o
+ *    yüzden bir satırın gerçekten uygulanıp uygulanmadığını YALNIZ eklenti
+ *    bilebiliyor. Eklenti bu sebepleri zaten üretiyordu (`eslesmedi`,
+ *    `zaten_var`, ...) ama hiçbir yere göndermiyordu: kullanıcı "uygula"
+ *    dedikten sonra sitesinde neden bir şey değişmediğini göremiyordu.
+ *
+ * ⚠️⚠️ MAKBUZ BİR İDDİA, ÖLÇÜM DEĞİL. "Eklenti uyguladığını söyledi" ile
+ *    "canlı sayfada gördük" ayrı; ikincisi `POST /kod-degisikligi/:t/dogrula`
+ *    ve `DOGRULANDI` damgası yalnız oradan geliyor.
+ *
+ * ⚠️ Kardeş edge uçlarıyla aynı kalıp: kapı handler'ın İLK satırında
+ *    (`assertEdgeAccess`), yüzey JWT değil tenant-scoped `x-edge-key`.
+ */
+export async function edgeGovdeMakbuzHandler(req, res) {
+  const { tenantId } = req.params;
+  await assertEdgeAccess(req, tenantId);
+
+  const g = req.body && typeof req.body === 'object' ? req.body : {};
+  const sonuc = await makbuzIsle({
+    tenantId,
+    sayfaUrl: typeof g.sayfa === 'string' ? g.sayfa : '',
+    sonuclar: Array.isArray(g.sonuclar) ? g.sonuclar : [],
+  });
+
+  /* ⚠️ Makbuz listeyi değiştirdiği için o sayfanın önbelleği düşüyor; yoksa
+     eklenti bir sonraki çekimde artık uygulanmış satırları yeniden alırdı. */
+  await cacheSet(`edge:govde:${tenantId}:${canonicalUrlKey(String(g.sayfa || ''))}`, null, 1);
+
+  return res.status(200).json({ error: false, ...sonuc });
 }

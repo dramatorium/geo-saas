@@ -4,7 +4,7 @@ Tags: geo, ai, seo, llms.txt, schema, json-ld, generative engine optimization
 Requires at least: 5.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,14 @@ Hiçbir şey. Eklenti zarif degrade eder: varlık eklemez, site normal çalış�
 Varlıklar 5 dakikalık önbellekle çekilir; panelde güncelleme yaptıkça otomatik yenilenir.
 
 == Changelog ==
+
+= 1.16.0 =
+* Sayfa içi düzeltmelerin SONUCU Okami'ye bildiriliyor: bir düzeltme
+  uygulanmadıysa (sayfa değişmiş, düzeltme zaten var) sebebi panelde görünüyor.
+  Eklenti bu sebepleri zaten üretiyordu ama hiçbir yere göndermiyordu; kullanıcı
+  "uygula" dedikten sonra sitesinde neden bir şey değişmediğini göremiyordu.
+* Bildirim yalnız SONUÇ DEĞİŞİNCE ve engellemeyen bir istekle gidiyor; sayfanın
+  basılması onu beklemiyor.
 
 = 1.15.0 =
 * Eklenti artık sayfa GÖVDESİNE de yazabiliyor. Bugüne kadar yalnız `<head>` ve sayfa başlığına dokunabiliyordu; gövdeye yazmak için tüm belgenin tamponlanması (`ob_start`) gerekiyordu ve o yol hiç yoktu. Yeni ayar "Gövde değişikliklerini uygula" VARSAYILAN KAPALI: tüm belgeyi tamponlamak gerçek bir maliyet ve gerçek bir risk.

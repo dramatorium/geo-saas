@@ -47,6 +47,16 @@ define('OKAMI_GOVDE_CACHE_ONEK', 'okami_govde_');
 define('OKAMI_GOVDE_NESIL', 'okami_govde_nesil');
 
 /**
+ * Son bildirilen makbuzun imzası.
+ *
+ * ⚠️⚠️ HER SAYFA GÖRÜNTÜLEMESİNDE MAKBUZ GÖNDERİLMİYOR. Sonuç değişmediği
+ *    sürece sunucuya söylenecek yeni bir şey yok; her istekte bildirmek
+ *    müşterinin sitesini bizim ağ turumuza bağlardı ve sunucuya trafiğin
+ *    tamamı kadar istek gelirdi. Yalnız SONUÇ DEĞİŞİNCE bir kez gönderiliyor.
+ */
+define('OKAMI_MAKBUZ_ONEK', 'okami_makbuz_');
+
+/**
  * Gövde yazımı açık mı.
  *
  * ⚠️ ÜÇ KOŞUL BİRDEN: eklenti etkin + gövde bayrağı açık + istek gerçekten
@@ -367,6 +377,13 @@ function okami_govde_donustur($tampon, $asama = null) {
 
         $html = $tampon;
         $uygulanan = array();
+        /* ⚠️⚠️ SONUÇLAR TOPLANIYOR (1.16.0). Eklenti her değişiklik için zaten
+           bir sebep üretiyordu (`eslesmedi`, `zaten_var`, `eksik_alan`,
+           `bicim`) ama HİÇBİR YERE GÖNDERMİYORDU: sunucu bir satırın
+           gerçekten uygulanıp uygulanmadığını bilmiyor, kullanıcı da "uygula"
+           dedikten sonra sitesinde neden bir şey değişmediğini göremiyordu.
+           Çekme kanalında bunu YALNIZ eklenti bilebilir. */
+        $sonuclar = array();
         foreach ($degisiklikler as $d) {
             $sonuc = okami_govde_degisiklik_uygula($html, $d);
             if ($sonuc['uygulandi']) {
@@ -375,7 +392,15 @@ function okami_govde_donustur($tampon, $asama = null) {
                     $uygulanan[] = (string) $d['id'];
                 }
             }
+            if (isset($d['id'])) {
+                $sonuclar[] = array(
+                    'id'    => (string) $d['id'],
+                    'sonuc' => $sonuc['uygulandi'] ? 'uygulandi' : (string) $sonuc['sebep'],
+                );
+            }
         }
+
+        okami_govde_makbuz_gonder($url, $sonuclar);
 
         if (empty($uygulanan)) {
             return $tampon;
@@ -400,6 +425,51 @@ function okami_govde_donustur($tampon, $asama = null) {
            müşterinin sayfasını beyaz bırakırdı. */
         return $tampon;
     }
+}
+
+/**
+ * Uygulama sonucunu sunucuya bildirir.
+ *
+ * ⚠️⚠️ YALNIZ SONUÇ DEĞİŞİNCE. İmza (sayfa + sonuç listesi) bir öncekiyle
+ *    aynıysa hiçbir istek atılmıyor; her sayfa görüntülemesinde bildirmek
+ *    müşterinin sitesini bizim ağ turumuza bağlardı.
+ *
+ * ⚠️⚠️ ENGELLEMEYEN İSTEK. Kısa zaman aşımı ve `blocking => false`: makbuz
+ *    bir raporlama işi ve müşterinin sayfası onu BEKLEMEMELİ. Rapor
+ *    gidemezse sayfa yine doğru basılıyor, yalnız sunucu bir tur geç öğreniyor.
+ *
+ * ⚠️ İmza ÖNCE yazılıyor: istek yarıda kalsa bile aynı sonuç için ikinci kez
+ *    denenmiyor. Kaybolan bir makbuzun bedeli bir turluk gecikme; her
+ *    görüntülemede tekrar denemenin bedeli sürekli trafik.
+ */
+function okami_govde_makbuz_gonder($url, $sonuclar) {
+    if (empty($sonuclar) || !is_array($sonuclar)) {
+        return;
+    }
+    $nesil = (int) get_option(OKAMI_GOVDE_NESIL, 1);
+    $anahtar = OKAMI_MAKBUZ_ONEK . $nesil . '_' . md5((string) $url);
+    $imza = md5(wp_json_encode($sonuclar));
+    if (get_transient($anahtar) === $imza) {
+        return;
+    }
+    set_transient($anahtar, $imza, GEO_SAAS_CACHE_TTL);
+
+    $s = geo_saas_get_settings();
+    $adres = geo_saas_api_url('/api/v1/edge/govde/' . rawurlencode($s['tenant_id']) . '/makbuz');
+    if (is_wp_error($adres)) {
+        return;
+    }
+    wp_remote_post($adres, array(
+        'timeout'            => 3,
+        'blocking'           => false,
+        'redirection'        => 0,
+        'reject_unsafe_urls' => true,
+        'headers'            => array(
+            'x-edge-key'   => $s['api_key'],
+            'Content-Type' => 'application/json',
+        ),
+        'body' => wp_json_encode(array('sayfa' => (string) $url, 'sonuclar' => $sonuclar)),
+    ));
 }
 
 /**
