@@ -113,7 +113,11 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
               beklemek sayılmaz. Yeni bütçe 3 çağrı / ~9 saniye, yani eski
               TASARIM niyetiyle aynı, eski DAVRANIŞIN dörtte biri. */
         const { answer, sources } = await withRetry(
-          () => engine.runQuery(query, { locale: 'tr', uyku }),
+          /* `butceBekle`: jeton butcesi beklemesi YALNIZ kuyruk yolunda.
+             Ayni motor `services/llm/generate.js` uzerinden senkron HTTP
+             uclarinda da cagriliyor ve orada 60 saniyelik bir bekleme istegi
+             asardi. Gerekce `engines/openai.js` icinde. */
+          () => engine.runQuery(query, { locale: 'tr', uyku, butceBekle: true }),
           { retries: 2, baseDelayMs: TEKRAR_TABAN_MS, sleep: uyku },
         );
         const storedSources = sanitizeSources(sources);

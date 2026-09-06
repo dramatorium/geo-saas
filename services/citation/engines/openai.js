@@ -84,19 +84,44 @@ export default {
        45.000, yani dakikada ~2,6 sorgu. Beklemeden gonderince motor 3. cagrida
        429 yiyor ve tum tarama "olcum yapamadi" oluyordu. Gerekce
        `services/citation/jetonButcesi.js` basinda. */
-    await butceyeUy(jetonButcesi, {
-      uyku: opts.uyku || null,
-      kayit: (ms, b) => logger.info('[citation] jeton butcesi bekletti', {
-        engine: 'openai', bekleyisMs: ms, kalanJeton: b.kalan,
-      }),
-    });
-    const yanit = await axios.post(API_URL, body, {
-      timeout: 30_000,
-      headers: {
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-    });
+    /* ⚠️⚠️ BEKLEME YALNIZ KUYRUK YOLUNDA (2026-09-07 bulgusu). Bu motor
+       `services/llm/generate.js` uzerinden SENKRON HTTP uclarinda da
+       cagriliyor (`POST /api/tenants/:id/discover-competitors`, onboarding).
+       Butce beklemesi 65 saniyeye kadar cikabiliyor; istek yolunda bu, kuyruk
+       icin tasarlanmis bir hiz yonetiminin musterinin istegini bir dakikadan
+       fazla ASMASI demekti. Bekleme artik acikca istenmedikce yapilmiyor;
+       `motorTara` (kuyruk yolu) `butceBekle: true` geciyor.
+       ⚠️ OGRENME HER YOLDA ACIK: asagidaki `guncelle` cagrilari istek yolunda
+       da kosuyor, yani orada harcanan jeton kuyrugun butce goruntusune giriyor.
+       Beklemeyi kapatmak, olcumu kor birakmak degil. */
+    if (opts.butceBekle) {
+      await butceyeUy(jetonButcesi, {
+        uyku: opts.uyku || null,
+        kayit: (ms, b) => logger.info('[citation] jeton butcesi bekletti', {
+          engine: 'openai', bekleyisMs: ms, kalanJeton: b.kalan,
+        }),
+      });
+    }
+    let yanit;
+    try {
+      yanit = await axios.post(API_URL, body, {
+        timeout: 30_000,
+        headers: {
+          Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+      });
+    } catch (err) {
+      /* ⚠️⚠️ 429 YANITINDAN DA OGRENILIYOR (2026-09-07 bulgusu). Butce yalniz
+         BASARI yolunda guncelleniyordu; bir kez 429 yenince mekanizma
+         korlesiyor ve bayat "kalan" degeriyle kapali pencereye ustuste cagri
+         atiyordu. Oysa sinir bilgisi 429 yanitinin BASLIKLARINDA da geliyor.
+         Hata yeniden firlatiliyor; burada yapilan tek sey ogrenmek. */
+      if (err && err.response && err.response.headers) {
+        guncelle(jetonButcesi, { basliklar: err.response.headers, veri: err.response.data });
+      }
+      throw err;
+    }
     const data = yanit.data;
     /* Butce SAGLAYICININ KENDI bildirdiginden okunuyor, bizim saydigimizdan
        degil: paylasilan bir hesapta baska bir surec de harciyor olabilir. */

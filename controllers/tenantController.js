@@ -700,6 +700,37 @@ export async function triggerScan(req, res) {
 }
 
 /**
+ * RAKİP taramalarının izleyici bağlamları + ilerleme okuma tavanı.
+ *
+ * ⚠️⚠️ RAKİP SÜZGECİ (2026-09-07 bulgusu, iki bağımsız denetim aynı şeyi buldu).
+ *    Rakip taramaları AYNI `tenantId` ve AYNI `jobType: 'CITATION_SCAN'` ile
+ *    izleyici açıyor (`services/queue/index.js` → `createTrackerFn`). Haftalık
+ *    nöbet önce kiracının KENDİ taramasını, sonra her rakip için birer iş
+ *    kuyruğa alıyor (`agentHeartbeat` → `targets = [null, ...rakipler]`), yani
+ *    `createdAt desc` ile seçilen satır nöbet sonrası HER ZAMAN son rakibinki
+ *    oluyordu. Sonuç: kiracının kendi taraması başarıyla bitmişken panel rakip
+ *    işinin durumunu gösteriyordu ("Tarama yapılmadı", "Tarama tamamlanamadı").
+ *    Bu uç TAM DA bu sınıfı düzeltmek için yazılmıştı; süzgeç olmadan hatanın
+ *    tersini üretiyordu. Rakipli her kiracıda bu istisna değil, normal durumdu.
+ *
+ * ⚠️ Süzgeç NULL-GÜVENLİ olmak zorunda: kolon sonradan eklendi, eski satırlarda
+ *    `context` boş. Düz `notIn` SQL'de NULL satırları da eliyor (yerel
+ *    veritabanında ölçüldü: 44 satırın 44'ü düşüyordu), yani müşterinin gerçek
+ *    tarama geçmişi görünmez olurdu.
+ */
+const RAKIP_TARAMA_BAGLAMLARI = ['SCHEDULED_COMPETITOR_SCAN', 'COMPETITOR_BASELINE'];
+const KENDI_TARAMASI = {
+  OR: [
+    { context: null },
+    { context: { notIn: RAKIP_TARAMA_BAGLAMLARI } },
+  ],
+};
+
+/** İlerleme okumasının tavanı. Panel 5-20 sn'de bir yokluyor; bir saniyeden
+ *  uzun bekleyen bir gösterge bilgisi, göstergesizlikten kötü. */
+const ILERLEME_OKUMA_TAVANI_MS = 1000;
+
+/**
  * GET /api/tenants/:id/scan-durumu -> "şu an ne oluyor ve ne kadar kaldı".
  *
  * ⚠️⚠️ NEDEN VAR: panel bugüne kadar taramanın bittiğini işin KENDİSİNDEN değil
@@ -724,7 +755,7 @@ export async function getScanStatus(req, res) {
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
 
   const tracker = await prisma.jobQueueTracker.findFirst({
-    where: { tenantId, jobType: 'CITATION_SCAN' },
+    where: { tenantId, jobType: 'CITATION_SCAN', ...KENDI_TARAMASI },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true, status: true, context: true, skipCode: true, skipReason: true,
@@ -740,13 +771,28 @@ export async function getScanStatus(req, res) {
      bir müşteriye sekiz motorluların süresini gösterirdi. */
   const [gecmis, sonMetrik] = await Promise.all([
     prisma.jobQueueTracker.findMany({
-      where: { tenantId, jobType: 'CITATION_SCAN', status: 'COMPLETED', startedAt: { not: null } },
+      /* Geçmiş ortancası da RAKİP taramalarından arındırılıyor: rakip işi
+         5 sorgu x 1 tekrar, kiracının kendi taraması 5 x 3. Karıştırmak
+         ortancayı aşağı çekiyor ve "başlayınca ne kadar sürer" cümlesi
+         sistematik olarak KISA gösteriyordu. */
+      where: {
+        tenantId, jobType: 'CITATION_SCAN', status: 'COMPLETED',
+        startedAt: { not: null }, ...KENDI_TARAMASI,
+      },
       orderBy: { createdAt: 'desc' }, take: 10,
       select: { startedAt: true, updatedAt: true },
     }),
     tracker.status === 'COMPLETED'
       ? prisma.citationMetric.findFirst({
-        where: { tenantId }, orderBy: { scannedAt: 'desc' },
+        /* ⚠️⚠️ METRİK BU TARAMAYA AİT OLMALI (2026-09-07 bulgusu). Eskiden
+           kiracının EN SON metriği alınıp izleyiciyle hiç eşleştirilmeden
+           kapsam cümlesi kuruluyordu; ölçüldü, bir izleyici için "Gemini ölçüm
+           yapamadı, 1/2 motor" cümlesi AYLAR ÖNCEKİ bambaşka bir işin
+           metriğinden geliyordu.
+           ⚠️ Pencere dışında metrik yoksa `kapsam` `null` KALIYOR: modülün kendi
+              kuralı ("metrik yoksa iddia yok") artık burada da geçerli. */
+        where: { tenantId, scannedAt: { gte: tracker.startedAt || tracker.createdAt } },
+        orderBy: { scannedAt: 'desc' },
         select: { selfMentions: true, scannedAt: true },
       })
       : null,
@@ -779,7 +825,25 @@ export async function getScanStatus(req, res) {
   let isIlerlemesi = null;
   if (tracker.status === 'ACTIVE') {
     try {
-      const aktifler = await citationQueue.getActive();
+      /* ⚠️⚠️ ZAMAN AŞIMI ŞART, `try/catch` YETMİYOR (2026-09-07 bulgusu).
+         `citationQueue` BullMQ bağlantısını kullanıyor; o bağlantı
+         `maxRetriesPerRequest: null` + `enableOfflineQueue: true` ile açılıyor
+         (`services/queue/connection.js`, dosyanın kendi yorumu bunu anlatıyor):
+         Redis erişilemezken komut REDDEDİLMİYOR, kuyruğa alınıp süresiz
+         bekliyor. Ölçüldü: 12 saniye sonra hâlâ asılı, yani `catch` bu arıza
+         biçiminde hiç çalışmıyordu.
+         ⚠️ Bu dal YALNIZ `ACTIVE`te koşuyor, yani tam olarak Redis çöktüğünde
+            (işler bitemediği için izleyiciler ACTIVE'de kalır). Panelin
+            istemcisinde de zaman aşımı yok: istek dönmezse yoklama zinciri
+            kırılıyor ve "Tarama başladı..." düğmesi sonsuza kadar kilitleniyordu.
+         ⚠️ Aynı desen `controllers/healthController.js` içinde zaten var
+            ("deep health asla asılmamalı"); ikinci bir mekanizma kurulmadı.
+         ⚠️ `getActive(0, 20)`: argümansız çağrı TÜM aktif listeyi çekiyor. */
+      const aktifler = await Promise.race([
+        citationQueue.getActive(0, 20),
+        new Promise((cozumle) => setTimeout(() => cozumle(null), ILERLEME_OKUMA_TAVANI_MS)),
+      ]);
+      if (!aktifler) throw new Error('ilerleme okuma zaman asimi');
       const is = aktifler.find((j) => j?.data?.trackerId === tracker.id);
       const p = is?.progress;
       if (p && typeof p === 'object' && Number.isFinite(Number(p.toplam))) {

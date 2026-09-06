@@ -12,6 +12,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 process.env.OPENAI_API_KEY = 'test-anahtar';
 
@@ -68,6 +70,10 @@ test('⚠️⚠️ 15 çağrılık tarama 429 YEMEDEN tamamlanıyor (bütçeye u
     for (let i = 0; i < 15; i += 1) {
       const r = await openai.runQuery('test sorgu', {
         locale: 'tr',
+        /* `butceBekle: true` KUYRUK yolunu taklit ediyor. Bekleme artık yalnız
+           bu bayrakla yapılıyor; senkron HTTP uçları (generate.js üzerinden)
+           bayrağı geçmiyor ve asılmıyor. Gerekçe engines/openai.js içinde. */
+        butceBekle: true,
         // Uyku enjekte: sahte saat ilerletiliyor, test gercekten uyumuyor.
         uyku: async (ms) => { durum.saat += ms; },
       });
@@ -79,4 +85,76 @@ test('⚠️⚠️ 15 çağrılık tarama 429 YEMEDEN tamamlanıyor (bütçeye u
   assert.equal(durum.redded429, 0,
     `${durum.redded429} kez 429 yendi: butce kapisi calismiyor, motor komple duserdi`);
   assert.equal(durum.cagri, 15, 'her sorgu tam bir kez gonderilmeli');
+});
+
+/* ══════════════ bug avı bulguları (2026-09-07) ══════════════ */
+
+test('⚠️⚠️ 429 YANITINDAN DA ÖĞRENİYOR: ikinci çağrı sağlayıcının dediği kadar bekliyor', async () => {
+  /* Bütçe yalnız BAŞARI yolunda güncelleniyordu; bir kez 429 yenince mekanizma
+     körleşiyor ve bayat "kalan" değeriyle kapalı pencereye üst üste çağrı
+     atıyordu. Oysa sınır bilgisi 429 yanıtının BAŞLIKLARINDA da geliyor. */
+  const onceki = axios.defaults.adapter;
+  let cagri = 0;
+  axios.defaults.adapter = async () => {
+    cagri += 1;
+    if (cagri === 1) {
+      return {
+        status: 200,
+        data: { choices: [{ message: { content: 'ok', annotations: [] } }], usage: { total_tokens: 17500 } },
+        headers: { 'x-ratelimit-remaining-tokens': '27500', 'x-ratelimit-reset-tokens': '52s' },
+      };
+    }
+    const err = new Error('Rate limit reached');
+    err.response = {
+      status: 429, data: { error: { code: 'rate_limit_exceeded' } },
+      headers: { 'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '41s' },
+    };
+    throw err;
+  };
+  const uykular = [];
+  try {
+    await openai.runQuery('a', { locale: 'tr', butceBekle: true, uyku: async (ms) => { uykular.push(ms); } });
+    await openai.runQuery('b', { locale: 'tr', butceBekle: true, uyku: async (ms) => { uykular.push(ms); } })
+      .catch(() => {});
+    await openai.runQuery('c', { locale: 'tr', butceBekle: true, uyku: async (ms) => { uykular.push(ms); } })
+      .catch(() => {});
+  } finally {
+    axios.defaults.adapter = onceki;
+  }
+  assert.ok(uykular.length > 0,
+    '429 sonrası hiç beklenmedi: bütçe 429 yanıtından öğrenmiyor');
+  assert.ok(uykular.some((ms) => ms > 40_000),
+    `sağlayıcı 41 sn beklet dedi, beklenen süreler: ${JSON.stringify(uykular)}`);
+});
+
+test('⚠️⚠️ BEKLEME YALNIZ KUYRUK YOLUNDA: `butceBekle` yoksa hiç uyunmuyor', async () => {
+  /* Bu motor `services/llm/generate.js` üzerinden SENKRON HTTP uçlarında da
+     çağrılıyor (`POST /:id/discover-competitors`). Orada 60 saniyelik bir
+     bekleme, kuyruk için tasarlanmış bir mekanizmanın müşterinin isteğini
+     asması demekti. */
+  const onceki = axios.defaults.adapter;
+  axios.defaults.adapter = async () => ({
+    status: 200,
+    data: { choices: [{ message: { content: 'ok', annotations: [] } }], usage: { total_tokens: 17500 } },
+    headers: { 'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '60s' },
+  });
+  let uyundu = false;
+  try {
+    // Butceyi doldur (kuyruk yolu), sonra istek yolundan cagir.
+    await openai.runQuery('dolduran', { locale: 'tr', butceBekle: true, uyku: async () => {} });
+    await openai.runQuery('istek yolu', { locale: 'tr', uyku: async () => { uyundu = true; } });
+  } finally {
+    axios.defaults.adapter = onceki;
+  }
+  assert.equal(uyundu, false,
+    'istek yolunda bütçe beklemesi çalıştı: senkron uç bir dakikaya kadar asılır');
+});
+
+test('⚠️ istek yolu ÖĞRENMEYE devam ediyor (beklemeyi kapatmak ölçümü kör bırakmaz)', () => {
+  const kaynak = readFileSync(path.join(process.cwd(), 'services/citation/engines/openai.js'), 'utf8');
+  const kodsuz = kaynak.replace(/\/\*[\s\S]*?\*\//g, '');
+  const bekle = (kodsuz.match(/butceyeUy\(/g) || []).length;
+  const ogren = (kodsuz.match(/guncelle\(jetonButcesi/g) || []).length;
+  assert.equal(bekle, 1, 'birden fazla bekleme noktası var');
+  assert.equal(ogren, 2, `öğrenme ${ogren} yerde; başarı VE 429 yollarında olmalı`);
 });

@@ -206,6 +206,14 @@ function matchField(rowValue, condition) {
         case 'lt': return rowValue < operand;
         case 'lte': return rowValue <= operand;
         case 'in': return Array.isArray(operand) && operand.includes(rowValue);
+        /* ⚠️ `notIn` GERÇEK PRISMA/SQL ANLAMBİLİMİYLE: `NULL NOT IN (...)` SQL'de
+           NULL döner, yani satır ELENİR. Düzenek bunu "eşleşmiyorsa dahil et"
+           diye yazsaydı, üretimde elenen satırları testte GEÇİRİR ve null-güvenli
+           yazılmamış bir sorgu testte doğru görünürdü. Gerçek veritabanında
+           ölçüldü (2026-09-07): 44 satırın 44'ü düz `NOT IN` ile düşüyordu. */
+        case 'notIn':
+          if (bosMu(rowValue)) return false;
+          return Array.isArray(operand) && !operand.includes(rowValue);
         default: throw new Error(`fakePrisma: unsupported where operator "${op}"`);
       }
     });
