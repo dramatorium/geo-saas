@@ -285,6 +285,10 @@ function renderOverview(){
          kalirsa gizli; hero'nun altinda, dugmenin hemen yaninda gorunsun diye
          burada. UYARI: bu yoruma TERS TIRNAK koyma. -->
     <div id="ovShareResult" hidden style="margin-top:16px"></div>
+    <!-- Calisan taramanin durumu. Panel her acildiginda sunucudan yeniden
+         kuruluyor (wirePanelActions), yani sekmeyi kapatmak takibi oldurmuyor.
+         UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <div id="ovScanStatus" hidden style="margin-top:16px"></div>
   </section>
 
   <main>

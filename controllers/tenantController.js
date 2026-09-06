@@ -10,6 +10,7 @@ import { Prisma } from '@prisma/client';
 import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison, citationQueue } from '../services/queue/index.js';
+import { motorEtiketi } from '../services/citation/engines/index.js';
 import { taramaDurumu, gecmisOrtancaSuresi } from '../services/citation/taramaDurumu.js';
 import { summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { onboardFromUrl } from '../services/onboarding.js';
@@ -769,7 +770,9 @@ export async function getScanStatus(req, res) {
       tam: ozet.complete,
       olculen: (ozet.completedEngines || []).length,
       etkin: (ozet.configuredEngines || []).length,
-      dusenler: ozet.failedEngines || [],
+      /* ETIKET, kimlik degil: bu liste panelde musteriye gosteriliyor ve
+         gorunur jargon yasak. `failedEngines` kimlik tutuyor. */
+      dusenler: (ozet.failedEngines || []).map(motorEtiketi),
     };
   }
 

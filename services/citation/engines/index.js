@@ -49,6 +49,21 @@ import grok from './grok.js';
 export const ALL_ENGINES = [gemini, openai, perplexity, claude, aiOverview, aiMode, copilot, grok];
 
 /** CITATION_ENGINES + anahtar durumuna göre etkin motorları döndürür. */
+/**
+ * Motor kimliğini müşteriye gösterilebilir etikete çevirir.
+ *
+ * ⚠️ NEDEN VAR: `coverage.failedEngines` KİMLİK tutuyor (`openai`), panel ise
+ *    müşteriye ad göstermek zorunda ("ChatGPT"); depo kuralı görünür jargonu
+ *    yasaklıyor. Etiket motorun kendi tanımında zaten var, ikinci bir sözlük
+ *    kurmak o tanımla ayrışırdı.
+ * ⚠️ Tanınmayan kimlik GİZLENMİYOR, kimliğiyle dönüyor: adsız bırakmak
+ *    kullanıcının hangi motorun düştüğünü hiç bilmemesi demek olurdu.
+ */
+export function motorEtiketi(id) {
+  const motor = ALL_ENGINES.find((e) => e.id === id);
+  return motor ? motor.label : String(id || '');
+}
+
 export function getEnabledEngines() {
   const setting = String(env.CITATION_ENGINES || 'auto').trim().toLowerCase();
   const allow =

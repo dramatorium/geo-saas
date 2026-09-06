@@ -363,9 +363,32 @@ test('geç gelen bağlayıcı hatası GİRİŞ ekranına bant çizemiyor', () =>
 });
 
 test('tarama yoklaması nesil kontrollü (çift döngü yok)', () => {
-  const g = govde('async function runScan(');
-  assert.match(g, /_taramaNesli/, 'runScan nesil sayacı taşımıyor: iki döngü + iki wireOverviewData.');
-  assert.match(g, /if \(!guncelMi\(\)\) return;/, 'tick nesil doğrulaması yapmıyor.');
+  /* Nesil sayacı 2026-09-06'da `runScan`tan `taramaTakibiBaslat`a taşındı:
+     yoklamayı artık iki giriş başlatıyor (tarama düğmesi VE panel açılışında
+     durum geri yükleme), yani sayacın yaşaması gereken yer ortak fonksiyon.
+     Değişmeyen değer aynı: aynı anda iki yoklama döngüsü koşamaz. */
+  const g = govde('async function taramaTakibiBaslat(');
+  assert.match(g, /_taramaNesli/, 'takip nesil sayacı taşımıyor: iki döngü + iki wireOverviewData.');
+  assert.match(g, /if \(!guncelMi\(\)\) return;/, 'tur nesil doğrulaması yapmıyor.');
+  const r = govde('async function runScan(');
+  assert.match(r, /taramaTakibiBaslat\(/,
+    'runScan kendi döngüsünü kurmuş olabilir: takip TEK yerden başlamalı.');
+  assert.ok(!/setTimeout\(/.test(r), 'runScan içinde kendi zamanlayıcısı var, nesil kontrolünü atlar.');
+});
+
+test('panel açılışında tarama durumu GERİ YÜKLENİYOR (sekme kapanınca takip ölmüyor)', () => {
+  /* Eski akışta yoklama yalnız bellekte yaşıyordu: başka ekrana gidip dönmek ya
+     da sayfayı yenilemek takibi tamamen kaybettiriyordu. */
+  const g = govde('function wirePanelActions(root, tid){');
+  assert.match(g, /taramaSeridiKur\(tid\)/, 'panel kurulumunda durum geri yüklenmiyor.');
+});
+
+test('tarama durumu işin KENDİSİNDEN okunuyor, lastScanAt üzerinden değil', () => {
+  /* `lastScanAt` sunucuda `latestCompleteMetric()` ile süzülüyor, yani bir motor
+     düştüğünde HİÇ değişmiyor ve panel biten taramayı "hâlâ sürüyor" sanıyordu. */
+  assert.ok(!/lastScanAt !== beforeAt/.test(KOD),
+    'panel yine skorun yan etkisini yokluyor; eksik kapsamlı tarama sessiz kalır.');
+  assert.match(KOD, /scan-durumu/, 'durum ucu çağrılmıyor.');
 });
 
 test('kopyalama başarısızken "Kopyalandı" demiyor', () => {

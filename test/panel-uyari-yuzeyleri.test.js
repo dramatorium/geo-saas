@@ -706,6 +706,10 @@ test('"Rapor paylaş" panel aksiyonlarına GERÇEKTEN bağlı ve Genel Bakış h
     toast: () => {},
     raporPaylas: (tid, b) => { cagrilan = { tid, b }; },
     exportTenantCsv: () => {}, generateDrafts: () => {}, runCrawl: () => {}, runScan: () => {},
+    /* Tarama seridi 2026-09-06'da eklendi: `wirePanelActions` panel acilisinda
+       son taramanin durumunu geri yukluyor. Bu test paylasim bagini olcuyor,
+       seridi degil; sahteleme olmadan yalitilmis kapsamda ReferenceError verir. */
+    taramaSeridiKur: () => {},
   });
   wire({ querySelectorAll: () => [dugme] }, 'tnt_1');
   assert.equal(typeof dugme.onclick, 'function', 'share düğmesine hiç işleyici bağlanmıyor (ölü düğme).');
@@ -720,6 +724,10 @@ test('"Rapor paylaş" panel aksiyonlarına GERÇEKTEN bağlı ve Genel Bakış h
     toast: (m) => { sifirToast = m; },
     raporPaylas: () => { throw new Error('tenant yokken çağrılmamalı'); },
     exportTenantCsv: () => {}, generateDrafts: () => {}, runCrawl: () => {}, runScan: () => {},
+    /* Tarama seridi 2026-09-06'da eklendi: `wirePanelActions` panel acilisinda
+       son taramanin durumunu geri yukluyor. Bu test paylasim bagini olcuyor,
+       seridi degil; sahteleme olmadan yalitilmis kapsamda ReferenceError verir. */
+    taramaSeridiKur: () => {},
   });
   const dugme2 = { _oz: { 'data-panel-action': 'share' }, onclick: null, getAttribute(k) { return this._oz[k] || null; } };
   wire2({ querySelectorAll: () => [dugme2] }, '');

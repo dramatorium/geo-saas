@@ -160,43 +160,181 @@ async function runCrawl(tid){
     if (!bekleme) teknikNotu('Son deneme başarısız: '+(sunucuMetni || 'Tarama başarısız.'));
   }
 }
-// AI anılma taramasını yeniden çalıştır → POST /tenants/:id/scan (kota-korumalı, async).
-// Sonuç worker'da üretilir → /dashboard/portfolio'da lastScanAt değişene kadar yokla, sonra paneli yenile.
-/* ——— TARAMA YOKLAMA NESLİ ———
-   ⚠️⚠️ ÖLÇÜLMÜŞ YARIŞ (08-14): `runScan` içindeki `tick` (8 sn × 24) hiçbir
-      nesil doğrulaması taşımıyordu. Panelde taramayı tetikleyen İKİ giriş var
-      (Genel Bakış hero'su ve boş-durumdaki düğme) ve tenant değiştirme sırasında
-      ikincisine basılabiliyor: iki döngü birden koşuyor, ikisi de tamamlandığında
-      `wireOverviewData()` çağırıyor, yani panel arka arkaya iki kez kuruluyor ve
-      kullanıcının baktığı ekran sıfırlanıyor. Aynı sınıfın çözümü dosyada zaten
-      vardı (`_kurulumNesil`); burada da nesil sayacı kullanılıyor. */
+/* TARAMA TAKIBI
+
+   Panel taramanin bittigini eskiden `lastScanAt` degisiminden okuyordu. O alan
+   sunucuda `latestCompleteMetric()` ile suzuluyor, yani YALNIZ tam kapsamli
+   olcumden geliyor: bir motor dustugunde metrik eksik yaziliyor, alan hic
+   degismiyor ve panel biten taramayi "hala suruyor olabilir" saniyordu. Yani
+   tamamlanma bildirimi yalniz kusursuz taramalarda calisiyordu; aciklanmaya en
+   cok ihtiyac duyulan iki durum (eksik kapsam ve basarisizlik) sessizdi.
+
+   Artik durum isin KENDISINDEN okunuyor: GET /api/tenants/:id/scan-durumu.
+   Yuzde biliniyorsa cubuk, bilinmiyorsa donen halka; kalan sure ancak dayanagi
+   varsa yaziliyor (sunucu dayanaksizken null donuyor, panel de sayi uydurmuyor). */
+
+const TR_BASLIK = {
+  SIRADA: 'Tarama sıraya alındı',
+  OLCULUYOR: 'Ölçülüyor',
+  BITTI: 'Tarama tamamlandı',
+  EKSIK: 'Tarama bitti, ölçüm eksik',
+  BASARISIZ: 'Tarama tamamlanamadı',
+  ATLANDI: 'Tarama yapılmadı',
+};
+const TR_SURUYOR = { SIRADA: 1, OLCULUYOR: 1 };
+
+/** Kaba sure metni. Kesin dakika iddiasi yok, bilerek "~". */
+function trSure(sn){
+  if (sn == null) return '';
+  if (sn < 90) return '~' + Math.max(5, Math.round(sn / 5) * 5) + ' sn';
+  return '~' + Math.round(sn / 60) + ' dk';
+}
+function trGecen(sn){
+  const d = Math.floor(sn / 60); const s = sn % 60;
+  return d ? (d + ' dk ' + s + ' sn') : (s + ' sn');
+}
+
+/* Yoklama araligi zamanla aciliyor: ilk dakika sik, sonra seyrek. Eski kod
+   sabit 8 saniyede bir yokluyor ve 24 denemede (192 sn) pes ediyordu; olculen
+   is suresi bundan cok daha uzun. Ust sinir yine de var ki unutulmus bir sekme
+   sonsuza kadar istek atmasin. */
+const TR_YOKLAMA_UST_SINIR_MS = 40 * 60 * 1000;
+function trAralik(gecenMs){
+  if (gecenMs < 60000) return 5000;
+  if (gecenMs < 300000) return 10000;
+  return 20000;
+}
+
+function trSeritKabi(){ return document.getElementById('ovScanStatus'); }
+
+/** Seridi yazar. Sunucudan gelen her metin kacisla basiliyor. */
+function taramaSeridiCiz(d){
+  const kap = trSeritKabi();
+  if (!kap) return;
+  if (!d || d.durum === 'YOK'){ kap.hidden = true; kap.innerHTML = ''; return; }
+
+  const durum = d.durum;
+  let ikon = '<span class="tr-halka durgun"></span>';
+  let alt = '';
+  let kalan = '';
+  let bar = '';
+
+  if (durum === 'SIRADA'){
+    alt = d.beklenenSure
+      ? 'Sırada bekliyor. Başladığında yaklaşık ' + Math.max(1, Math.round(d.beklenenSure / 60)) + ' dakika sürer.'
+      : 'Sırada bekliyor. İlk taraman olduğu için ne kadar süreceğini <b>henüz bilmiyoruz</b>.';
+  } else if (durum === 'OLCULUYOR'){
+    ikon = '<span class="tr-halka"></span>';
+    const yuzdeVar = d.yuzde != null;
+    bar = '<div class="tr-bar' + (yuzdeVar ? '' : ' belirsiz') + '"><i'
+        + (yuzdeVar ? ' style="width:' + d.yuzde + '%"' : '') + '></i></div>';
+    alt = yuzdeVar
+      ? (d.tamamlanan + '/' + d.toplam + ' ölçüm bitti. ' + trGecen(d.gecenSaniye || 0) + ' sürdü.')
+      : ('Tarama sürüyor. İlerleme şu an okunamıyor, ' + trGecen(d.gecenSaniye || 0) + ' sürdü.');
+    if (d.kalanSaniye == null && !yuzdeVar) alt += ' Kalan süre için <b>dayanak yok</b>.';
+    kalan = d.kalanSaniye != null ? (trSure(d.kalanSaniye) + ' kaldı') : '';
+  } else if (durum === 'BITTI'){
+    ikon = '<span class="tr-isaret ok">&#10003;</span>';
+    const k = d.kapsam;
+    alt = k ? (k.olculen + '/' + k.etkin + ' motor ölçüldü. Skor güncellendi.') : 'Skor güncellendi.';
+  } else if (durum === 'EKSIK'){
+    ikon = '<span class="tr-isaret uyari">!</span>';
+    const k = d.kapsam || {};
+    const adlar = Array.isArray(k.dusenler) && k.dusenler.length
+      ? k.dusenler.map(esc).join(', ')
+      : '';
+    bar = (k.etkin ? '<div class="tr-bar uyari"><i style="width:'
+        + Math.round(((k.olculen || 0) / k.etkin) * 100) + '%"></i></div>' : '');
+    alt = (adlar ? adlar + ' ölçüm yapamadı. ' : 'Motorlardan biri ölçüm yapamadı. ')
+        + (k.etkin ? k.olculen + '/' + k.etkin + ' motor ölçüldü. ' : '')
+        + 'Skor yayınlanmadı: eksik motor setiyle önceki taramalarla kıyaslanamaz.';
+  } else if (durum === 'BASARISIZ'){
+    ikon = '<span class="tr-isaret kotu">!</span>';
+    alt = 'Hiçbir motor ölçüm yapamadı. Otomatik olarak yeniden deneniyor; '
+        + 'sebebi uyarılar listesinde yazıyor.';
+  } else if (durum === 'ATLANDI'){
+    ikon = '<span class="tr-isaret notr">&#8211;</span>';
+    alt = d.skipReason ? esc(d.skipReason) : 'Bu tarama plan ya da kota kararıyla yapılmadı.';
+    if (d.skipCode === 'PLAN') alt += ' <a data-screen="billing">Paketleri gör</a>';
+  }
+
+  kap.hidden = false;
+  kap.innerHTML = '<div class="tr-serit">' + ikon
+    + '<div class="tr-govde"><div class="tr-ust"><span class="tr-baslik">'
+    + esc(TR_BASLIK[durum] || 'Tarama') + '</span><span class="tr-kalan">' + esc(kalan) + '</span></div>'
+    + '<div class="tr-alt">' + alt + '</div>' + bar + '</div></div>';
+
+  /* Ekran gecisi icin ayrica dinleyici BAGLANMIYOR: `[data-screen]` icin
+     delege dinleyici zaten var (panel/05-genel-bakis.js). Ikincisini kurmak
+     ayni tiklamayi iki kez isletirdi. */
+}
+
+/* Nesil sayaci: iki tarama turu ayni anda yoklamasin ve tenant degisince eski
+   dongu yeni ekrani ezmesin. Ayni desen kurulum bandinda da var. */
 let _taramaNesli = 0;
-async function runScan(tid, btn){
+
+/** Durumu yoklar; is bitene kadar surer. `yenile` bitince paneli tazeler. */
+async function taramaTakibiBaslat(tid, { yenile = true, btn = null } = {}){
   const nesil = ++_taramaNesli;
   const guncelMi = function(){ return nesil === _taramaNesli; };
-  const restore = function(){ if(btn){ btn.disabled=false; btn.innerHTML = btn.dataset.scanOld || btn.innerHTML; } };
-  const tenantOf = function(p){ return (p && Array.isArray(p.tenants) ? p.tenants : []).find(function(x){ return x.id===tid || x.slug===tid; }); };
-  if (btn){ btn.dataset.scanOld = btn.innerHTML; btn.disabled=true; btn.textContent='Tarama başladı…'; }
-  let beforeAt = null;
-  try { const p = await api('/api/dashboard/portfolio'); const t = tenantOf(p); beforeAt = t && t.lastScanAt; } catch {}
-  if (!guncelMi()){ restore(); return; }
+  const t0 = Date.now();
+  const serbestBirak = function(){
+    if (btn){ btn.disabled = false; if (btn.dataset.scanOld) btn.innerHTML = btn.dataset.scanOld; }
+  };
+
+  const tur = async function(){
+    if (!guncelMi()) return;
+    let d = null;
+    try {
+      const r = await api('/api/tenants/' + encodeURIComponent(tid) + '/scan-durumu');
+      d = r && r.tarama;
+    } catch { /* gecici ag hatasi: bir sonraki turda yeniden denenir */ }
+    if (!guncelMi()) return;
+    if (d) taramaSeridiCiz(d);
+
+    const suruyor = d && TR_SURUYOR[d.durum];
+    const gecen = Date.now() - t0;
+    if (!suruyor || gecen > TR_YOKLAMA_UST_SINIR_MS){
+      serbestBirak();
+      /* Panel yalniz is GERCEKTEN bittiginde tazeleniyor; atlanan ya da hala
+         siradaki bir iste tazelemek kullanicinin bakti ekrani sifirlardi. */
+      if (yenile && d && (d.durum === 'BITTI' || d.durum === 'EKSIK')) wireOverviewData();
+      return;
+    }
+    setTimeout(tur, trAralik(gecen));
+  };
+  tur();
+}
+
+/* AI anilma taramasini baslatir, sonra durumu takip eder. */
+async function runScan(tid, btn){
+  if (btn){ btn.dataset.scanOld = btn.innerHTML; btn.disabled = true; btn.textContent = 'Tarama başladı...'; }
   try {
-    await api('/api/tenants/'+encodeURIComponent(tid)+'/scan', { method:'POST' });
-    toast(`AI taraması başladı: ${motorlardaMetni()} ölçülüyor (~1-2 dk).`,'ok');
-    let tries = 0;
-    const tick = async function(){
-      if (!guncelMi()) return;                    // yeni bir tarama turu başladı
-      tries += 1;
-      try { const p = await api('/api/dashboard/portfolio'); const t = tenantOf(p); if (!guncelMi()) return; if (t && t.lastScanAt && t.lastScanAt !== beforeAt){ toast('AI taraması tamamlandı, skor güncellendi.','ok'); restore(); wireOverviewData(); return; } } catch {}
-      /* ⚠️ AWAIT'TEN SONRA TEKRAR: yarışın tam yeri burası. İstek uçarken yeni
-         bir tarama başlatılırsa, bu satır olmadan eski döngü yeni bir
-         zamanlayıcı kurup yetim bir yoklama zinciri bırakıyordu. */
-      if (!guncelMi()) return;
-      if (tries < 24) setTimeout(tick, 8000);
-      else { restore(); toast('Tarama hâlâ sürüyor olabilir; panele döndüğünde sonuç görünür.','info'); }
-    };
-    setTimeout(tick, 8000);
-  } catch(err){ toast(err.message || 'Tarama başlatılamadı (kota dolmuş olabilir).','error'); restore(); }
+    await api('/api/tenants/' + encodeURIComponent(tid) + '/scan', { method:'POST' });
+    toast('AI taraması başlatıldı.','ok');
+    taramaSeridiCiz({ durum:'SIRADA', beklenenSure:null });
+    taramaTakibiBaslat(tid, { btn });
+  } catch(err){
+    toast(err.message || 'Tarama başlatılamadı (kota dolmuş olabilir).','error');
+    if (btn){ btn.disabled = false; if (btn.dataset.scanOld) btn.innerHTML = btn.dataset.scanOld; }
+  }
+}
+
+/* Panel her acildiginda son taramanin durumunu geri kurar: sekmeyi kapatip
+   acmak ya da baska ekrana gidip donmek takibi oldurmuyor. Biten tarama da
+   gosteriliyor, cunku "neden skor yok" sorusunun cevabi orada. */
+async function taramaSeridiKur(tid){
+  if (!tid || !trSeritKabi()) return;
+  let d = null;
+  try {
+    const r = await api('/api/tenants/' + encodeURIComponent(tid) + '/scan-durumu');
+    d = r && r.tarama;
+  } catch { return; }
+  if (!d) return;
+  taramaSeridiCiz(d);
+  /* Tazeleme KAPALI: bu yol zaten panel kurulurken cagriliyor, tazelemek
+     sonsuz donguye girerdi. */
+  if (TR_SURUYOR[d.durum]) taramaTakibiBaslat(tid, { yenile:false });
 }
 /* ——— PANEL AKSİYON DÜĞMELERİ ———
    ⚠️⚠️ METİN EŞLEŞMESİ BIRAKILDI (08-14). Bu fonksiyon düğmeleri kimlikle değil
@@ -224,6 +362,10 @@ function wirePanelActions(root, tid){
     });
     return;
   }
+  /* Calisan ya da yeni bitmis taramanin seridi her kurulumda geri geliyor.
+     Beklenmiyor: seridin gecikmesi panelin geri kalanini bekletmemeli. */
+  taramaSeridiKur(tid);
+
   root.querySelectorAll('[data-panel-action]').forEach(function(b){
     const eylem = b.getAttribute('data-panel-action');
     if (eylem === 'export') b.onclick = function(){ exportTenantCsv(tid); };
