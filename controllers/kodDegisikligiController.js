@@ -117,11 +117,13 @@ export async function onaylaHandler(req, res) {
 /**
  * POST /api/v1/kod-degisikligi/:tenantId/reddet
  *
- * ⚠️⚠️ REDDEDEN KİŞİ `kullaniciId` OLARAK GEÇİRİLMİYOR ve bu bilinçli: servis
- *    o alanı `onaylayanId`ye yazıyor, kademe 2 kapısı da tam o alana bakıyor.
- *    Reddedilmiş bir satır "onaylayanı var" görünürse, ileride açılan bir
- *    geçişte kapı yanlış tarafa düşer. Reddedenin kim olduğunu tutmak için
- *    ayrı bir kolon gerekiyor; bugün yok ve bu bilinen bir eksik.
+ * ⚠️⚠️ REDDEDEN AYRI KOLONA YAZILIYOR (`reddedenId`), `onaylayanId`ye DEĞİL.
+ *    Kademe 2 kapısı `onaylayanId`ye bakıyor; reddeden kişiyi oraya yazmak,
+ *    reddedilmiş bir satırı "onaylayanı var" gösterirdi ve ileride açılan bir
+ *    geçişte kapı yanlış tarafa düşerdi. Kolon açılana kadar bu soru
+ *    "reddedeni hiç yazma" diye çözülüyordu, yani cevapsızdı.
+ *
+ * ⚠️ Kimlik JETONDAN okunuyor, gövdeden değil.
  */
 export async function reddetHandler(req, res) {
   const g = req.body && typeof req.body === 'object' ? req.body : {};
@@ -129,6 +131,7 @@ export async function reddetHandler(req, res) {
     tenantId: req.params.tenantId,
     degisiklikId: g.id,
     yeniDurum: DURUM.REDDEDILDI,
+    kullaniciId: req.user.sub,
     hataMesaji: typeof g.gerekce === 'string' ? g.gerekce : null,
   });
   return res.status(200).json({ error: false, degisiklik: sonuc });

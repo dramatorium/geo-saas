@@ -691,7 +691,8 @@ const TABLES = {
     defaults: {
       durum: 'ONERILDI', secici: null, oncesi: null, sonrasi: null, gerekce: null,
       uygulananAn: null, dogrulananAn: null, geriAlinanAn: null,
-      onaylayanId: null, hataMesaji: null,
+      onaylayanId: null, reddedenId: null, geriAlanId: null,
+      sayfaUrlKey: null, hataMesaji: null,
     },
   },
   agentWallet: {

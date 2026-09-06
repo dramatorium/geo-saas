@@ -2542,6 +2542,16 @@ model SayfaDegisikligi {
   ///    YAZILMIYOR: reddedilmiş bir satır "onaylayanı var" görünürse, kapı
   ///    ileride açılan bir geçişte yanlış tarafa düşer.
   onaylayanId  String?
+  /// Reddeden ve geri alan kişi.
+  ///
+  /// ⚠️⚠️ NEDEN AYRI KOLONLAR. Bu üç fiil (onay, ret, geri alma) AYNI alanda
+  ///    tutulamaz: kademe 2 kapısı `onaylayanId`ye bakıyor ve reddeden kişiyi
+  ///    oraya yazmak, reddedilmiş bir satırı "onaylayanı var" gösterirdi;
+  ///    ileride açılan bir geçişte kapı yanlış tarafa düşerdi. Aynısı geri
+  ///    alma için de geçerli. Bugüne kadar ikisi de HİÇBİR YERE yazılmıyordu,
+  ///    yani "bu değişikliği kim geri aldı" sorusunun cevabı yoktu.
+  reddedenId   String?
+  geriAlanId   String?
 
   /// 'EDGE' | 'WORDPRESS' | 'MANUAL' (risk.js KANAL_GUCU).
   kanal      String

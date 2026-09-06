@@ -449,6 +449,15 @@ export async function durumGecir({
     veri.hataMesaji = null;
   }
 
+  if (yeniDurum === DURUM.REDDEDILDI) {
+    /* ⚠️⚠️ REDDEDEN AYRI KOLONA YAZILIYOR, `onaylayanId`ye DEĞİL. Kademe 2
+       kapısı `onaylayanId`ye bakıyor; reddeden kişiyi oraya yazmak,
+       reddedilmiş bir satırı "onaylayanı var" gösterirdi ve ileride açılan
+       bir geçişte kapı yanlış tarafa düşerdi. Bu ayrım bugüne kadar
+       "reddedeni hiç yazma" diye çözülüyordu, yani soru cevapsızdı. */
+    if (kullaniciId) veri.reddedenId = kullaniciId;
+  }
+
   if (yeniDurum === DURUM.DOGRULANDI) {
     /* ⚠️⚠️ BU MODÜL DOĞRULAMA YAPMIYOR, damgayı vuruyor. Hangi ölçümün
        yapılması gerektiği `POLITIKA[kademe].canliDogrulama` alanında yazılı
@@ -697,6 +706,9 @@ export async function geriAl({
     data: {
       durum: DURUM.GERI_ALINDI,
       geriAlinanAn: new Date(),
+      /* ⚠️ Geri alan da AYRI kolonda: "bu değişikliği kim geri aldı" sorusu
+         bugüne kadar cevapsızdı ve `hataMesaji` sebep taşıyor, kimlik değil. */
+      ...(kullaniciId ? { geriAlanId: kullaniciId } : {}),
       /* ⚠️ Kimin geri aldığı `hataMesaji`ye YAZILMIYOR: o alan sebep taşıyor,
          kimlik değil. Geri alanı tutmak için ayrı kolon gerekirdi (bilinen
          eksik); `kullaniciId` bugün yalnız çağıranın kaydı için alınıyor. */

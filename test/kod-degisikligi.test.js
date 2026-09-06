@@ -846,3 +846,58 @@ test('⚠️⚠️ TOPLU İŞLEM TAVANI GERÇEKTEN UYGULANIYOR', async () => {
   await assert.rejects(() => topluUygula({ tenantId: T, idler: cokFazla }));
   await assert.rejects(() => topluOnayla({ tenantId: T, idler: cokFazla, kullaniciId: 'u1' }));
 });
+
+/* ───────────────── kim reddetti, kim geri aldı ───────────────── */
+
+test('⚠️⚠️ REDDEDEN AYRI KOLONA YAZILIYOR, ONAYLAYAN ALANINA DEĞİL', async () => {
+  /* ⚠️ Kademe 2 kapısı `onaylayanId`ye bakıyor; reddeden kişiyi oraya yazmak,
+     reddedilmiş bir satırı "onaylayanı var" gösterirdi ve ileride açılan bir
+     geçişte kapı yanlış tarafa düşerdi. Kolon açılana kadar bu soru
+     "reddedeni hiç yazma" diye çözülüyordu, yani cevapsızdı. */
+  await kur();
+  const s = await degisiklikYaz(yurutme());
+  await durumGecir({
+    tenantId: T, degisiklikId: s.id, yeniDurum: DURUM.REDDEDILDI,
+    kullaniciId: 'reddeden-kisi', hataMesaji: 'gerek yok',
+  });
+
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: s.id } });
+  assert.equal(kayit.durum, DURUM.REDDEDILDI);
+  assert.equal(kayit.reddedenId, 'reddeden-kisi', 'reddeden kaydedilmedi');
+  assert.equal(kayit.onaylayanId, null, 'reddeden onaylayan alanına yazılmış');
+});
+
+test('⚠️⚠️ GERİ ALAN AYRI KOLONA YAZILIYOR', async () => {
+  /* "Bu değişikliği kim geri aldı" sorusu cevapsızdı; `hataMesaji` sebep
+     taşıyor, kimlik değil. */
+  await kur();
+  const s = await degisiklikYaz(ekleyen({ oncesi: '<link rel="dns-prefetch">' }));
+  await durumGecir({ tenantId: T, degisiklikId: s.id, yeniDurum: DURUM.UYGULANDI, govdeAcik: true });
+  await geriAl({ tenantId: T, degisiklikId: s.id, kullaniciId: 'geri-alan-kisi', govdeAcik: true });
+
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: s.id } });
+  assert.equal(kayit.durum, DURUM.GERI_ALINDI);
+  assert.equal(kayit.geriAlanId, 'geri-alan-kisi', 'geri alan kaydedilmedi');
+  assert.equal(kayit.onaylayanId, null, 'geri alan onaylayan alanına yazılmış');
+});
+
+test('⚠️ üç fiil üç ayrı kolonda (birbirine karışmıyor)', async () => {
+  await kur();
+  const s = await degisiklikYaz(yurutme());
+  await topluOnayla({ tenantId: T, idler: [s.id], kullaniciId: 'onaylayan-kisi' });
+  await durumGecir({ tenantId: T, degisiklikId: s.id, yeniDurum: DURUM.UYGULANDI, govdeAcik: true });
+  await geriAl({ tenantId: T, degisiklikId: s.id, kullaniciId: 'geri-alan-kisi', govdeAcik: true });
+
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: s.id } });
+  assert.equal(kayit.onaylayanId, 'onaylayan-kisi');
+  assert.equal(kayit.geriAlanId, 'geri-alan-kisi');
+  assert.equal(kayit.reddedenId, null);
+});
+
+test('⚠️ uçtan gelen kimlik JETONDAN, gövdeden değil', async () => {
+  const kod = readFileSync(path.join(KOK, 'controllers/kodDegisikligiController.js'), 'utf8');
+  const bas = kod.indexOf('export async function reddetHandler');
+  const govde = kod.slice(bas, kod.indexOf('\nexport ', bas + 10));
+  assert.match(govde, /kullaniciId: req\.user\.sub/, 'reddeden jetondan okunmuyor');
+  assert.ok(!/kullaniciId: g\./.test(govde), 'reddeden gövdeden okunuyor');
+});
