@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  EN_UZUN_BEKLEME_MS, VARSAYILAN_MALIYET,
+  EN_UZUN_BEKLEME_MS, VARSAYILAN_MALIYET, EMNIYET_PAYI_MS,
   butceOlustur, sureyiMsCevir, basliklardanOku, maliyetOku,
   guncelle, beklemeSuresi, butceyeUy,
 } from '../services/citation/jetonButcesi.js';
@@ -85,8 +85,8 @@ test('⚠️⚠️ BÜTÇE SONRAKİ ÇAĞRIYA YETMİYORSA pencere sıfırlanana 
     veri: { usage: { total_tokens: 17500 } },
     simdi: AN,
   });
-  assert.equal(beklemeSuresi(b, { simdi: AN }), 38044,
-    '9.000 jeton kalmışken 17.500 jetonluk çağrı 429 yer');
+  assert.equal(beklemeSuresi(b, { simdi: AN }), 38044 + EMNIYET_PAYI_MS,
+    '9.000 jeton kalmışken 17.500 jetonluk çağrı 429 yer; pencere sonuna emniyet payı ekleniyor');
 });
 
 test('maliyet hiç ölçülmediyse varsayılan tahmin kullanılıyor', () => {
@@ -96,7 +96,7 @@ test('maliyet hiç ölçülmediyse varsayılan tahmin kullanılıyor', () => {
     veri: {},
     simdi: AN,
   });
-  assert.equal(beklemeSuresi(b, { simdi: AN }), 10_000);
+  assert.equal(beklemeSuresi(b, { simdi: AN }), 10_000 + EMNIYET_PAYI_MS);
 });
 
 test('⚠️ pencere zaten geçtiyse beklenmiyor', () => {
@@ -149,8 +149,8 @@ test('⚠️⚠️ butceyeUy GERÇEKTEN uyuyor ve sonra pencereyi sıfır sayıy
   });
   const uykular = [];
   const ms = await butceyeUy(b, { simdi: AN, uyku: async (x) => { uykular.push(x); } });
-  assert.equal(ms, 30_000);
-  assert.deepEqual(uykular, [30_000]);
+  assert.equal(ms, 30_000 + EMNIYET_PAYI_MS);
+  assert.deepEqual(uykular, [30_000 + EMNIYET_PAYI_MS]);
   /* Beklendikten SONRA ikinci kez beklenmemeli: pencere sıfırlandı ve bir
      sonraki yanıt gerçek değeri zaten yazacak. */
   assert.equal(beklemeSuresi(b, { simdi: AN }), 0, 'aynı pencere için iki kez beklenmemeli');
@@ -194,4 +194,21 @@ test('⚠️⚠️ ÖLÇÜLEN SENARYO: 45.000 TPM / 17.500 jeton ile 15 çağrı
     void ms;
   }
   assert.ok(toplamBekleme > 0, 'hiç beklenmediyse sınır aşılıyor demektir');
+});
+
+
+test('⚠️⚠️ pencerenin TAM bitişine uyanılmıyor: emniyet payı ekleniyor', () => {
+  /* Kalan süre başlık OKUNDUĞU anda hesaplanıyor, uyku birkaç milisaniye SONRA
+     başlıyor; pay olmadan o fark kadar ERKEN uyanılıyor ve pencere henüz
+     dönmemiş oluyor. CI bunu kırmızıyla yakaladı (yerelde saat farkı sıfıra
+     yuvarlandığı için görünmüyordu). Bedeli yarım saniye, karşılığı motorun
+     komple düşmemesi. */
+  const b = butceOlustur();
+  guncelle(b, {
+    basliklar: { 'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '20s' },
+    veri: { usage: { total_tokens: 17500 } }, simdi: AN,
+  });
+  const ms = beklemeSuresi(b, { simdi: AN });
+  assert.ok(ms > 20_000, 'pencere süresinin TAM kendisi kadar beklemek erken uyanmak demek');
+  assert.equal(ms, 20_000 + EMNIYET_PAYI_MS);
 });

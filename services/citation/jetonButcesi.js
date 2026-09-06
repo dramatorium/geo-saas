@@ -38,6 +38,19 @@
 /** Bir TPM penceresi en fazla 60 sn; bundan uzun bekleme taramayı sebepsiz kilitler. */
 export const EN_UZUN_BEKLEME_MS = 65_000;
 
+/**
+ * Pencerenin bitişine eklenen emniyet payı (ms).
+ *
+ * ⚠️⚠️ TAM SIFIRLAMA ANINA UYANMAK 429 YEDİRİYOR. Kalan süre başlığı OKUNDUĞU
+ *    anda hesaplanıyor, uyku ise birkaç milisaniye SONRA başlıyor; aradaki fark
+ *    kadar erken uyanıyoruz ve pencere henüz dönmemiş oluyor. CI'da bu yüzden
+ *    kırmızı alındı (yerelde saat farkı sıfıra yuvarlandığı için görünmüyordu).
+ *    Sağlayıcının penceresi de milisaniye keskinliğinde değil; yarım saniye
+ *    fazladan beklemek 6 dakikalık bir şeritte ölçülemez, erken uyanmanın
+ *    bedeli ise motorun komple düşmesi.
+ */
+export const EMNIYET_PAYI_MS = 500;
+
 /** Başlık hiç görülmediyse kullanılacak maliyet tahmini (ölçüm: ~17.500). */
 export const VARSAYILAN_MALIYET = 18_000;
 
@@ -130,10 +143,12 @@ export function beklemeSuresi(butce, { simdi = Date.now() } = {}) {
   if (!butce.sifirlanmaAni) return 0;
   const kalanSure = butce.sifirlanmaAni - simdi;
   if (kalanSure <= 0) return 0;
+  /* Emniyet payı: pencerenin tam bitiş anına uyanmak erken kalkmak demek. */
+  const beklenecek = kalanSure + EMNIYET_PAYI_MS;
   /* Tavan: pencere 60 sn'den uzun bildirilirse (bozuk başlık ya da farklı
      sınır türü) taramayı dakikalarca kilitlemek yerine deneyip 429'u görmek
      daha az zarar. Fren zaten arkada duruyor. */
-  return Math.min(kalanSure, EN_UZUN_BEKLEME_MS);
+  return Math.min(beklenecek, EN_UZUN_BEKLEME_MS);
 }
 
 /** Gerekiyorsa bekler. `uyku` enjekte edilebilir (test ağsız + hızlı). */
@@ -152,6 +167,6 @@ export async function butceyeUy(butce, { simdi = Date.now(), uyku = null, kayit 
 }
 
 export default {
-  EN_UZUN_BEKLEME_MS, VARSAYILAN_MALIYET,
+  EN_UZUN_BEKLEME_MS, VARSAYILAN_MALIYET, EMNIYET_PAYI_MS,
   butceOlustur, sureyiMsCevir, basliklardanOku, maliyetOku, guncelle, beklemeSuresi, butceyeUy,
 };
