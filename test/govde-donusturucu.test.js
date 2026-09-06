@@ -24,7 +24,7 @@ import {
   ISLEM, ATLAMA, HAM_SEBEP, DAMGA_OZNITELIGI, DIZE_TABANLI_KANALLAR,
   belgeAyristir, belgeMi, dugumSecicisi, guvenliMetinDugumleri, yasakAtaVar,
   metinSarmalaDegisikligi, oznitelikDegisikligi, belgeSagligi, degisiklikleriUygula,
-  acilisEtiketi,
+  acilisEtiketi, EN_FAZLA_HAM_BAGLAM,
 } from '../services/coding/govde.js';
 import {
   icBaglantiDegisiklikleri, ATLAMA_SEBEBI, YASAK_ATALAR, SAYFA_BASI_TAVAN,
@@ -440,11 +440,17 @@ test('⚠️⚠️ AYNI DEĞİŞİKLİK LİSTESİ İKİNCİ KEZ HİÇBİR ŞEY D
   assert.deepEqual(iki.atlanan.map((a) => a.sebep), [ATLAMA.ZATEN_UYGULANMIS, ATLAMA.ZATEN_UYGULANMIS]);
 });
 
-test('⚠️⚠️ AYNI METİN İKİ YERDE GEÇİYORSA İKİNCİ KOŞUM ÖTEKİNİ BAĞLAMIYOR', () => {
-  /* Bu testi seçici belirsizliği zorunlu kıldı: `div:nth-child(1) > p:nth-child(1)`
-     aşağıdaki belgede İKİ paragrafı birden tutuyor. Yalnız metin eşleşmesine
-     güvenen bir idempotans, ilk koşumdan sonra metni bozulmamış İKİNCİ
-     paragrafı bulup onu da bağlantıya çeviriyordu. Damga bunu kapatıyor.
+test('⚠️⚠️ SEÇİCİ BELİRSİZSE HİÇBİR ÖĞEYE UYGULANMIYOR', () => {
+  /* ⚠️⚠️ DAVRANIŞ 09-06'DA DEĞİŞTİ ve bu test onunla birlikte yeniden yazıldı.
+     Eskiden belirsiz seçicide İLK eşleşme uygulanıyor, idempotansı damga
+     tutuyordu. Denetim ölçtü ki bu yanlış öğeye yazabiliyor: parça kipinde
+     `div:nth-child(1) > p:nth-child(1)` aşağıdaki belgede İKİ paragrafı
+     birden tutuyor ve metinleri de aynı; sunucu İKİNCİSİNİ ölçmüş olsa bile
+     BİRİNCİSİ değişiyordu, asıl hedef dokunulmadan kalıyordu. Üç katman
+     (metin eşitliği, damga, yasak ata) bu girdide üçü birden geçiyordu.
+     Artık belirsizlik reddediliyor: hangisinin ölçüldüğünü bilmiyoruz ve
+     tahmin etmek, müşterinin sayfasında bizim hiç bakmadığımız bir yeri
+     değiştirmek demek.
      ⚠️ Ön koşullar burada ölçülüyor; yapı değişirse test sessizce zayıflamasın. */
   const html = '<div><p>Bir çatı yalıtımı işi</p></div>'
     + '<div><div><p>Bir çatı yalıtımı işi</p></div></div>';
@@ -464,19 +470,68 @@ test('⚠️⚠️ AYNI METİN İKİ YERDE GEÇİYORSA İKİNCİ KOŞUM ÖTEKİN
     gerekce: 'deneme',
     id: 'ic-baglanti:deneme',
     yasakAtalar: YASAK_ATALAR,
-    /* ⚠️ Önkoşul BİLEREK boş: idempotansı damganın tuttuğunu ölçüyoruz,
-       "aynı adrese bağlantı var mı" kapısının değil. */
     yoksaSecici: [],
   });
 
   const bir = degisiklikleriUygula({ html, degisiklikler: [degisiklik] });
-  assert.equal(bir.uygulanan.length, 1);
+  assert.equal(bir.uygulanan.length, 0, 'belirsiz seçicide yine de bir öğe değiştirildi');
+  assert.equal(bir.degisti, false);
+  assert.equal((bir.sonrasi.match(/<a /g) || []).length, 0, 'sayfaya bağlantı yazıldı');
+  assert.equal(bir.atlanan[0].sebep, ATLAMA.ESLESMEDI);
+  assert.match(String(bir.atlanan[0].ayrinti), /aday/, 'belirsizlik sebebi yazılmamış');
+});
+
+test('⚠️⚠️ SEÇİCİ TEK ÖĞEYİ TUTUYORSA UYGULANIYOR VE İDEMPOTENT', () => {
+  /* Belirsizlik kapısının bedeli, çalışan yolu kaybetmek olmamalı. Bu belgede
+     seçici tek öğeyi tutuyor; damga ikinci koşumu kapatıyor. */
+  const html = '<div><p>Bir çatı yalıtımı işi burada anlatiliyor.</p></div>';
+  const { $ } = belgeAyristir(html);
+  assert.equal($('div:nth-child(1) > p:nth-child(1)').length, 1, 'ön koşul: seçici tek öğe tutmalı');
+
+  const dugumler = guvenliMetinDugumleri($, { yasakAtalar: YASAK_ATALAR, kaynak: html });
+  const degisiklik = metinSarmalaDegisikligi({
+    $,
+    kaynak: html,
+    dugum: dugumler[0].dugum,
+    baslangic: 4,
+    capa: 'çatı yalıtımı',
+    oznitelikler: { href: '/cati' },
+    tur: TURLER.IC_BAGLANTI.kod,
+    gerekce: 'deneme',
+    id: 'ic-baglanti:deneme',
+    yasakAtalar: YASAK_ATALAR,
+    yoksaSecici: [],
+  });
+
+  const bir = degisiklikleriUygula({ html, degisiklikler: [degisiklik] });
+  assert.equal(bir.uygulanan.length, 1, 'tek adayda da uygulanmadı');
   assert.equal((bir.sonrasi.match(/<a /g) || []).length, 1);
 
   const iki = degisiklikleriUygula({ html: bir.sonrasi, degisiklikler: [degisiklik] });
-  assert.equal(iki.degisti, false, 'ikinci koşum ikinci paragrafı da bağlantıya çevirdi');
+  assert.equal(iki.degisti, false, 'ikinci koşum aynı değişikliği tekrar uyguladı');
   assert.equal((iki.sonrasi.match(/<a /g) || []).length, 1, 'sayfada iki bağlantı oluştu');
   assert.equal(iki.atlanan[0].sebep, ATLAMA.ZATEN_UYGULANMIS);
+});
+
+test('⚠️⚠️ ÖZNİTELİK YOLUNDA DA BELİRSİZLİK REDDEDİLİYOR', () => {
+  /* `METIN_SARMALA` yolunda üç katman koruyor ama öznitelik yolunda TEK
+     katman vardı: `eq(0)` + önceki değer karşılaştırması. Aynı yapı iki kez
+     geçtiğinde yanlış öğeye yazılıyordu (ölçüldü). */
+  const html = '<div><img src="a.jpg"></div><div><div><img src="a.jpg"></div></div>';
+  const { $, kaynak } = belgeAyristir(html);
+  assert.ok($('div:nth-child(1) > img:nth-child(1)').length >= 1, 'ön koşul');
+
+  const d = oznitelikDegisikligi({
+    $, kaynak, element: $('img')[0], ad: 'alt', deger: 'Görsel', tur: TURLER.ALT_METIN.kod,
+  });
+  const adaySayisi = $(d.secici).length;
+  const u = degisiklikleriUygula({ html, degisiklikler: [d] });
+  if (adaySayisi > 1) {
+    assert.equal(u.uygulanan.length, 0, 'belirsiz seçicide öznitelik yazıldı');
+    assert.equal(u.atlanan[0].sebep, ATLAMA.ESLESMEDI);
+  } else {
+    assert.equal(u.uygulanan.length, 1, 'tek adayda uygulanmadı');
+  }
 });
 
 test('⚠️ ÖZNİTELİK YAZIMI DA İDEMPOTENT', () => {
@@ -1020,4 +1075,109 @@ test('⚠️ hiç değişiklik yoksa girdi AYNEN dönüyor', () => {
   const u = degisiklikleriUygula({ html: kaynak, degisiklikler: [], kanal: 'EDGE', govdeAcik: true });
   assert.equal(u.sonrasi, kaynak, 'değişiklik yokken belge yeniden serileştirilmiş');
   assert.equal(u.degisti, false);
+});
+
+/* ═══════════ NÖBETÇİSİ OLMAYAN KAPILAR (09-06 denetim bulgusu 13) ═══════════ */
+
+test('⚠️⚠️ BELGE KISALMA EŞİĞİ GERÇEKTEN KARAR VERİYOR', () => {
+  /* ⚠️ Mutasyon kaçağıydı: `b.length < a.length * 0.9` çarpanını `* 0.0`
+     yapmak kapıyı tümden kapatıyordu ve süit yeşil kalıyordu. */
+  const uzun = 'Bu sayfada yeterince metin var ve cumle devam ediyor. '.repeat(20);
+  const once = `<!doctype html><html><body><main><p>${uzun}</p></main></body></html>`;
+  const yarisi = `<!doctype html><html><body><main><p>${uzun.slice(0, Math.floor(uzun.length / 2))}</p></main></body></html>`;
+
+  const s = belgeSagligi(once, yarisi);
+  assert.equal(s.saglikli, false, 'belge yarıya indi ama sağlıklı sayıldı');
+  assert.ok(s.gerekceler.includes('BELGE_KISALDI'), `kısalma görülmedi: ${s.gerekceler.join(',')}`);
+
+  /* Küçük bir büyüme kapıya takılmamalı: eşik gevşek tarafta değil, DOĞRU
+     tarafta olmalı. */
+  const buyuk = `${once}<!-- ek -->`;
+  assert.equal(belgeSagligi(once, buyuk).saglikli, true, 'küçük ekleme kısalma sayıldı');
+});
+
+test('⚠️⚠️ ARADAN DEĞİŞTİRİLEN ÖZNİTELİK ÜZERİNE YAZILMIYOR', () => {
+  /* ⚠️ Mutasyon kaçağıydı ve korunan şey yorumda "geri alınamaz kayıp" diye
+     yazılı: kullanıcı öznitelik değerini elle değiştirdiyse bizim eski
+     ölçümümüz artık geçersiz. */
+  const uzun = 'Bu sayfada yeterince metin var ve cumle devam ediyor. '.repeat(6);
+  const kaynak = `<!doctype html><html lang="tr"><head><title>T</title></head><body><main><p>${uzun}</p><img src="/f.jpg"></main></body></html>`;
+  const { $, kaynak: ham } = belgeAyristir(kaynak);
+  const d = oznitelikDegisikligi({
+    $, kaynak: ham, element: $('img').get(0), ad: 'loading', deger: 'lazy', tur: 'GORSEL_LAZY',
+  });
+
+  /* Sayfa aradan değişti: kullanıcı `loading="eager"` yazdı. */
+  const degismis = kaynak.replace('<img src="/f.jpg">', '<img src="/f.jpg" loading="eager">');
+  const u = degisiklikleriUygula({ html: degismis, degisiklikler: [d], kanal: 'EDGE', govdeAcik: true });
+
+  assert.equal(u.uygulanan.length, 0, 'kullanıcının elle koyduğu değer ezildi');
+  assert.ok(u.sonrasi.includes('loading="eager"'), 'kullanıcının değeri kayboldu');
+});
+
+test('⚠️ ham bağlam tavanı gerçekten uygulanıyor', () => {
+  /* ⚠️ Mutasyon kaçağıydı: tavanı 4000'den 4.000.000'a çıkarmak süiti yeşil
+     bırakıyordu. Tavanın sebebi yorumda yazılı: büyük bir diff insan gözünden
+     kaçar ve kimse gözden geçirmeden onaylar. */
+  assert.ok(EN_FAZLA_HAM_BAGLAM > 0 && EN_FAZLA_HAM_BAGLAM <= 8000,
+    `ham bağlam tavanı ${EN_FAZLA_HAM_BAGLAM}; insan gözden geçiremez`);
+
+  /* Tavanı aşan bir bağlam gerçekten elenmeli: aynı metin çok kez geçen bir
+     sayfada bağlam genişletmesi tavana dayanır. */
+  const tekrar = '<p>Ayni cumle burada tekrar tekrar geciyor ve uzuyor.</p>'.repeat(200);
+  const kaynak = `<!doctype html><html lang="tr"><head><title>T</title></head><body><main>${tekrar}</main></body></html>`;
+  const { $, kaynak: ham } = belgeAyristir(kaynak);
+  const d = oznitelikDegisikligi({
+    $, kaynak: ham, element: $('main > p').eq(100).get(0), ad: 'role', deger: 'note', tur: 'ANLAMLI_ETIKET',
+  });
+  if (!d.hamEslesme) {
+    assert.ok(d.hamSebep, 'ham eşleşme başarısız ama sebep yazılmamış');
+  }
+  /* Ham eşleşme çıksa bile tavanı aşmamalı. */
+  if (d.hamEslesme) {
+    assert.ok(d.oncesi.length <= EN_FAZLA_HAM_BAGLAM,
+      `ham bağlam ${d.oncesi.length} karakter; tavan ${EN_FAZLA_HAM_BAGLAM}`);
+  }
+});
+
+test('⚠️⚠️ SEBEPSİZ SESSİZ ATLAMA YOK (her atlama bir sebep kodu taşır)', () => {
+  /* ⚠️ 09-06 denetim bulgusu: nesne olmayan liste elemanı `atlanan`a hiçbir
+     kayıt bırakmadan atlanıyordu. Dört bozuk girdi izsiz kayboluyordu ve
+     dosyanın kendi `ATLAMA` doktrini "her atlama bir sebep kodu taşır" diyor. */
+  const kaynak = '<!doctype html><html><body><main><p>metin burada duruyor ve yeterince uzun.</p></main></body></html>';
+  const u = degisiklikleriUygula({
+    html: kaynak,
+    degisiklikler: [null, 'bir dize', 42, undefined],
+    kanal: 'EDGE',
+    govdeAcik: true,
+  });
+  assert.equal(u.uygulanan.length, 0);
+  assert.equal(u.atlanan.length, 4, `bozuk girdiler izsiz kayboldu: ${JSON.stringify(u.atlanan)}`);
+  for (const a of u.atlanan) {
+    assert.ok(a && a.sebep, `sebep kodu yok: ${JSON.stringify(a)}`);
+  }
+  /* ⚠️ Kayıt şekli kardeşleriyle AYNI olmalı: iki farklı şekil, raporu okuyan
+     tarafta ikinci bir ayrıştırma gerektirirdi. */
+  for (const a of u.atlanan) {
+    assert.ok(Object.hasOwn(a, 'id') && Object.hasOwn(a, 'tur'), 'atlama kaydı kardeşlerinden farklı şekilde');
+  }
+});
+
+test('⚠️⚠️ BOZULAN ADIM GERİ ALINIYOR VE SONRAKİ ADIM YİNE UYGULANIYOR', () => {
+  /* ⚠️ Nöbetçisi olmayan kapı (09-06 bulgusu 13). Geri alma, belgeyi
+     bozulmadan önceki DİZEDEN yeniden ayrıştırarak yapılıyor; bu satır
+     silinirse `$` bozuk kalıyor ve SONRAKİ adımlar da ardışık olarak
+     düşüyor. Kırılma yönü güvenli (hasar sızmıyor) ama ürün sessizce
+     çalışmayı bırakıyor.
+     ⚠️ KAYNAK ÜZERİNDEN ölçülüyor: sağlık kapısını kasten düşüren bir
+        değişiklik üretmek, bu modülün ürettiği değişiklik biçimleriyle
+        mümkün değil (hepsi yalnız EKLİYOR). Sahte bir değişiklik yazmak da
+        gerçek yolu ölçmezdi. */
+  const kod = readFileSync(path.join(KOK, 'services/coding/govde.js'), 'utf8');
+  const bas = kod.indexOf('if (!saglik.saglikli) {');
+  assert.ok(bas > -1, 'sağlık kapısı bulunamadı');
+  const blok = kod.slice(bas, kod.indexOf('continue;', bas));
+  assert.match(blok, /\$ = belgeAyristir\(anlik\)\.\$;/,
+    'bozulan adım geri alınmıyor; sonraki adımlar da ardışık düşer');
+  assert.match(blok, /ATLAMA\.BELGE_BOZULDU/, 'bozulma sebebi kaydedilmiyor');
 });

@@ -833,3 +833,16 @@ test('⚠️⚠️ ONAYSIZ KADEME 2 TOPLU YOLDA DA YAN ETKİDEN ÖNCE DURDURULUY
   const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: a.id } });
   assert.equal(kayit.durum, DURUM.ONERILDI, 'ilk satır zaten uygulanmış');
 });
+
+test('⚠️⚠️ TOPLU İŞLEM TAVANI GERÇEKTEN UYGULANIYOR', async () => {
+  /* ⚠️ Mutasyon kaçağıydı: `EN_FAZLA_TOPLU` 50'den 100000'e çıkarmak süiti
+     yeşil bırakıyordu. Tavanın sebebi tek bir istekle defterin tamamını
+     hareket ettirmeyi engellemek. */
+  assert.ok(EN_FAZLA_TOPLU > 0 && EN_FAZLA_TOPLU <= 200,
+    `toplu tavan ${EN_FAZLA_TOPLU}; tek istekle defterin tamamı hareket ettirilebilir`);
+
+  await kur();
+  const cokFazla = Array.from({ length: EN_FAZLA_TOPLU + 1 }, (_, i) => `id-${i}`);
+  await assert.rejects(() => topluUygula({ tenantId: T, idler: cokFazla }));
+  await assert.rejects(() => topluOnayla({ tenantId: T, idler: cokFazla, kullaniciId: 'u1' }));
+});

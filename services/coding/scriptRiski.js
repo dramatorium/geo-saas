@@ -146,7 +146,7 @@ const YERLESIK_ADLAR = new Set([
  * ⚠️ Liste beyaz: `application/ld+json`, `text/template`, `text/x-handlebars`
  *    gibi tipler tarayıcıda çalışmaz; onlara `defer` eklemek hiçbir şey yapmaz.
  */
-const CALISTIRILABILIR_TIPLER = new Set([
+export const CALISTIRILABILIR_TIPLER = new Set([
   '', 'module', 'text/javascript', 'application/javascript', 'text/ecmascript',
   'application/ecmascript', 'text/jsx', 'text/babel', 'module/javascript',
 ]);
@@ -654,13 +654,40 @@ function bolgeBul(el) {
   return 'bilinmiyor';
 }
 
-function documentWriteVar(iskelet, yorumsuz) {
+/**
+ * `document.write` var mı: `true` · `false` · `null` (ölçemedik).
+ *
+ * ⚠️⚠️ ÜÇÜNCÜ YANIT 09-06'DA EKLENDİ (denetim bulgusu). `iskeletCikar` elle
+ *    yazılmış bir tarayıcı, ayrıştırıcı değil; postfix `++`/`--` sonrası gelen
+ *    bölmeyi regex başlangıcı sanıp satırın kalanını boşlayabiliyor.
+ *    Küçültülmüş kod tek satır olduğu için yutulan bölge dosyanın büyük kısmı
+ *    olabiliyor ve ölçüm şu hâle geliyordu:
+ *      `var i=0,n=4,r=i++/n,q=document.write("...")` -> documentWrite: false
+ *    Yani `KESINLIK.OLCULDU` ağırlığındaki `DOCUMENT_WRITE` engeli düşüyor ve
+ *    sonuç "ölçemedik" değil "ölçtük, temiz" diye raporlanıyordu; dosyanın
+ *    kendi doktrini ("yanılırsa yalnız birkaç tanımlayıcı kaçar") bu vakada
+ *    yanlıştı.
+ *
+ * ⚠️ ÇÖZÜM: ham gövdede de aranıyor. İkisi AYRIŞIRSA (iskelet yok diyor, ham
+ *    var diyor) cevap `null`: iskelet o bölgeyi yutmuş olabilir de, gerçekten
+ *    bir dizgenin içinde olabilir de. Bilmemek "yok" değil.
+ *
+ * ⚠️ Gerçek dünyada sıklığı ÖLÇÜLDÜ ve düşük: 2500 gerçek JS dosyasında
+ *    (minified dahil) acorn ile karşılaştırıldığında 0 desenkron bulundu.
+ *    Yine de kırılma biçimi "temiz" tarafında olduğu için kapatıldı.
+ */
+function documentWriteVar(iskelet, yorumsuz, ham = null) {
   /* Nokta biçimi İSKELETTE aranıyor: `"<script>document.write(x)<\/script>"`
      gibi bir DİZGE gerçek bir çağrı değildir ve ham metne bakan bir denetim
      onu engel sanardı. Köşeli biçim ise dizgeye muhtaç, o yüzden yorumsuz
      gövdede aranıyor. */
-  if (/\bdocument\s*\.\s*(write|writeln)\s*\(/.test(iskelet)) return true;
-  if (/\bdocument\s*\[\s*['"](write|writeln)['"]\s*\]/.test(yorumsuz)) return true;
+  const desen = /\bdocument\s*\.\s*(write|writeln)\s*\(/;
+  const koseli = /\bdocument\s*\[\s*['"](write|writeln)['"]\s*\]/;
+  if (desen.test(iskelet)) return true;
+  if (koseli.test(yorumsuz)) return true;
+  /* İskelet temiz ama HAM gövdede geçiyor: iskelet bir bölgeyi yutmuş
+     olabilir. "Yok" diyemeyiz. */
+  if (ham && desen.test(String(ham))) return null;
   return false;
 }
 
@@ -818,7 +845,7 @@ function cozumleIcSel(html, { icerikler = {} } = {}) {
       icerik: satirIci ? icerik : null,
       /* ⚠️⚠️ `null` = BAKILAMADI, `false` = BAKILDI VE YOK. İkisini aynı
          saymak, ölçülemeyeni temiz göstermek olurdu. */
-      documentWrite: icerikVar ? documentWriteVar(iskelet, yorumsuz) : null,
+      documentWrite: icerikVar ? documentWriteVar(iskelet, yorumsuz, icerik) : null,
       takmaAdliWrite: icerikVar ? takmaAdliWriteVar(iskelet) : null,
       olasiGloballer: olasiGlobalAdlari(kaynak),
       tanimlananGloballer,

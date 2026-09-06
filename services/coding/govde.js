@@ -62,6 +62,8 @@ export const ISLEM = Object.freeze({
  *    depoda aynı sınıf hata (sessiz atlanan fırsat) daha önce ölçüldü.
  */
 export const ATLAMA = Object.freeze({
+  /* Liste elemanı bir değişiklik nesnesi değil (çağıranın sözleşme hatası). */
+  BICIM_GECERSIZ: 'BICIM_GECERSIZ',
   KANALDA_UYGULANAMAZ: 'KANALDA_UYGULANAMAZ',
   KANAL_BILINMIYOR: 'KANAL_BILINMIYOR',
   HAM_ESLESME_YOK: 'HAM_ESLESME_YOK',
@@ -203,6 +205,17 @@ export function dugumSecicisi(dugum) {
     parcalar.unshift(`${n.name}:nth-child(${sira > 0 ? sira : 1})`);
     n = ogeMi(ebeveyn) ? ebeveyn : null;
   }
+  /* ⚠️⚠️ PARÇA KİPİNDE ZİNCİR ÇAPASIZ (09-06 denetim bulgusu). Belge kipinde
+     zincir `html:nth-child(1)`e kadar gidiyor ve benzersiz; parça kipinde
+     (köksüz bir gövde) kök yok, yani aynı desen daha DERİNDE tekrarlarsa
+     seçici BİRDEN ÇOK öğeyi tutuyor.
+     ⚠️ `:scope > ` öneki denendi ve GERİ ALINDI: cheerio/css-select o
+        bağlamda kökü beklendiği gibi çözmüyor ve çalışan seçicileri de
+        bozdu (ölçüldü, altı test kırmızıya döndü).
+     ⚠️ Seçilen çözüm: seçiciyi değiştirmek yerine UYGULAMA ANINDA belirsizliği
+        reddetmek. Birden çok aday varsa hangisinin ölçüldüğünü bilmiyoruz ve
+        tahmin etmek, müşterinin sayfasında bizim hiç bakmadığımız bir yeri
+        değiştirmek demek. Kırılma yönü "uygulamamak" tarafında. */
   return parcalar.join(' > ');
 }
 
@@ -634,23 +647,45 @@ function damgaVarMi($, id) {
 }
 
 /** `secici` ile eşleşen ve beklenen metni taşıyan ilk düğümü bulur. */
+/**
+ * Değişikliğin hedefi olan metin düğümü.
+ *
+ * ⚠️⚠️ BİRDEN ÇOK EŞLEŞME VARSA HİÇBİRİ SEÇİLMİYOR (09-06 denetim bulgusu).
+ *    Eskiden İLK (seçici, metin) eşleşmesi dönüyordu. Parça kipinde seçici
+ *    çapasız olduğu için aynı yapı sayfanın başka yerinde tekrarlarsa birden
+ *    çok öğeyi tutuyor ve metin de birebir aynıysa yanlış öğe seçiliyordu;
+ *    ölçüldü, asıl hedef dokunulmadan kalıyordu. Belirsizlikte tahmin etmek,
+ *    müşterinin sayfasında bizim hiç bakmadığımız bir yeri değiştirmek demek.
+ *
+ * ⚠️ Kırılma yönü "uygulamamak" tarafında ve sebep kaydediliyor: sessizce
+ *    yanlış yere yazmaktansa açıkça atlamak.
+ */
 function hedefMetinDugumu($, degisiklik) {
   const beklenen = String(degisiklik.veri?.metin ?? '');
   const adaylar = $(degisiklik.secici);
+  const bulunanlar = [];
   for (let i = 0; i < adaylar.length; i += 1) {
     const el = adaylar[i];
     if (!Array.isArray(el.children)) continue;
     for (const cocuk of el.children) {
       if (metinDugumuMu(cocuk) && String(cocuk.data || '') === beklenen) {
-        return { element: el, dugum: cocuk };
+        bulunanlar.push({ element: el, dugum: cocuk });
+        break;
       }
     }
+    if (bulunanlar.length > 1) return { belirsiz: bulunanlar.length };
   }
-  return null;
+  if (!bulunanlar.length) return null;
+  return bulunanlar[0];
 }
 
 function metinSarmalaUygula($, degisiklik) {
   const bulgu = hedefMetinDugumu($, degisiklik);
+  if (bulgu?.belirsiz) {
+    /* ⚠️ Birden çok öğe aynı seçiciyi ve aynı metni taşıyor: hangisinin
+       ölçüldüğü bilinmiyor ve tahmin edilmiyor. */
+    return { uygulandi: false, sebep: ATLAMA.ESLESMEDI, ayrinti: `${bulgu.belirsiz} aday` };
+  }
   if (!bulgu) {
     /* Seçici hiç tutmadıysa "yapı değişmiş", tuttu ama metin tutmadıysa
        "içerik değişmiş". İkisi farklı teşhis, ayrı sebeple dönüyor. */
@@ -677,6 +712,15 @@ function metinSarmalaUygula($, degisiklik) {
 function oznitelikUygula($, degisiklik) {
   const adaylar = $(degisiklik.secici);
   if (!adaylar.length) return { uygulandi: false, sebep: ATLAMA.SECICI_BULUNAMADI };
+  /* ⚠️⚠️ BİRDEN FAZLA ADAY VARSA TAHMİN EDİLMİYOR (09-06 denetim bulgusu).
+     `METIN_SARMALA` yolunda üç katman koruyor (tam metin eşitliği, damga,
+     yasak ata) ama öznitelik yolunda TEK katman vardı: `eq(0)` + önceki değer
+     karşılaştırması. Seçici birden çok öğeyi tutuyorsa hangisinin ölçüldüğünü
+     bilmiyoruz ve yanlış öğeye yazmak, müşterinin sayfasında bizim hiç
+     bakmadığımız bir yeri değiştirmek demek. */
+  if (adaylar.length > 1) {
+    return { uygulandi: false, sebep: ATLAMA.ESLESMEDI, ayrinti: `${adaylar.length} aday` };
+  }
   const { ad, deger, oncekiDeger } = degisiklik.veri || {};
   const $el = adaylar.eq(0);
   const anlik = $el.attr(ad) ?? null;
@@ -741,7 +785,18 @@ export function degisiklikleriUygula({
   const dizeTabanli = DIZE_TABANLI_KANALLAR.includes(kanal);
 
   for (const degisiklik of degisiklikler || []) {
-    if (!degisiklik || typeof degisiklik !== 'object') continue;
+    /* ⚠️⚠️ SEBEPSİZ ATLAMA YOK (09-06 denetim bulgusu). Nesne olmayan eleman
+       `atlanan`a hiçbir kayıt bırakmadan geçiliyordu; dört bozuk girdi izsiz
+       kayboluyordu ve bu dosyanın `ATLAMA` doktrini "her atlama bir sebep
+       kodu taşır" diyor. Tetiklemesi bozuk bir çağıran gerektiriyor ama
+       kuralın deliği kalmamalı: sessizce kaybolan girdi, çağıranın hatasını
+       görünmez yapar. */
+    if (!degisiklik || typeof degisiklik !== 'object') {
+      /* ⚠️ Kayıt ŞEKLİ kardeşleriyle aynı (nesne): iki farklı şekil, raporu
+         okuyan tarafta ikinci bir ayrıştırma gerektirirdi. */
+      atlanan.push({ id: null, tur: null, sebep: ATLAMA.BICIM_GECERSIZ, ayrinti: typeof degisiklik });
+      continue;
+    }
     const kimlik = { id: degisiklik.id ?? null, tur: degisiklik.tur ?? null };
 
     /* ⚠️ KANAL KAPISI ÖNCE: bir kanal gövdeye yazamıyorsa o kanalda üretilen

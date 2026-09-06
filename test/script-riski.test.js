@@ -645,3 +645,53 @@ test('⚠️⚠️ MOTOR BİR MODELE SORMUYOR: ağ, LLM ve rastgelelik yok', () 
   const yasakDil = new RegExp(`kan[i${String.fromCharCode(0x131)}]t|pro${'of'}`, 'i');
   assert.ok(!yasakDil.test(kaynak), 'kaynakta yasak dil var; ölçüm/sonuç/doğrulama kullanılmalı');
 });
+
+/* ═══════════ 09-06 DENETİM BULGULARININ NÖBETÇİLERİ ═══════════ */
+
+test('⚠️⚠️ İSKELET SENKRONU KAYBEDERSE `document.write` "YOK" DENMİYOR', async () => {
+  /* ⚠️ 09-06 denetim bulgusu, ölçüldü. `iskeletCikar` elle yazılmış bir
+     tarayıcı; postfix `++` sonrası gelen bölmeyi regex başlangıcı sanıp
+     satırın kalanını boşluyor. Küçültülmüş kod tek satır olduğu için yutulan
+     bölge dosyanın büyük kısmı olabiliyor:
+       var i=0,n=4,r=i++/n,q=document.write("<div id=x></div>"),z=n/2;
+     Sonuç `documentWrite: false` idi, yani `KESINLIK.OLCULDU` ağırlığındaki
+     `DOCUMENT_WRITE` engeli düşüyor ve "ölçtük, temiz" raporlanıyordu.
+     Doğru cevap "bilmiyoruz": `null`. */
+  const kod = 'var i=0,n=4,r=i++/n,q=document.write("<div id=x></div>"),z=n/2;';
+  const html = `<html><body><script src="/js/kutuphane.js"></script></body></html>`;
+  /* `scriptleriCozumle` DOĞRUDAN dizi döndürüyor; ilk yazımda sarmalayıcı bir
+     nesne bekledim ve test kırmızı döndü. */
+  const [betik] = scriptleriCozumle(html, { icerikler: { '/js/kutuphane.js': kod } });
+  assert.ok(betik, 'betik çözümlenemedi');
+  assert.notEqual(betik.documentWrite, false,
+    'iskelet senkronu kaybetmiş ama sonuç "bakıldı ve yok" diyor');
+
+  /* Kontrol grubu: aynı kod postfix olmadan yazıldığında ÖLÇÜLÜYOR. */
+  const temiz = 'var i=0,n=4,r=i/n,q=document.write("<div id=x></div>"),z=n/2;';
+  const [temizBetik] = scriptleriCozumle(html, { icerikler: { '/js/kutuphane.js': temiz } });
+  assert.equal(temizBetik.documentWrite, true, 'kontrol grubu: düz kodda ölçüm çalışmıyor');
+});
+
+test('⚠️⚠️ "ÇALIŞAN BETİK" TANIMI İKİ DOSYADA AYNI', async () => {
+  /* ⚠️ 09-06 denetim bulgusu. `scriptRiski` `text/jsx`, `text/babel` ve
+     `module/javascript` tiplerini çalıştırılabilir sayıp `defer` analizine
+     sokuyordu; `sayfaSagligi` onları "veri" sayıp KAYBOLDUKLARINI görmüyordu.
+     Ölçüldü: `type="text/babel"` bir betik tamamen silindiğinde sonuç
+     `SAGLIKLI`, düz bir betik silindiğinde `BOZULDU`. Aynı sayfa, iki gerçek. */
+  const { CALISTIRILABILIR_TIPLER } = await import('../services/coding/scriptRiski.js');
+  const kaynak = readFileSync(path.join(KOK, 'services/coding/sayfaSagligi.js'), 'utf8');
+  assert.match(kaynak, /import \{ CALISTIRILABILIR_TIPLER \} from '\.\/scriptRiski\.js'/,
+    'sağlık ölçer ikinci bir liste tutuyor');
+  assert.match(kaynak, /const CALISAN_BETIK_TURLERI = CALISTIRILABILIR_TIPLER;/,
+    'liste kardeşinden alınmıyor');
+
+  /* Davranış: `text/babel` betiğin kaybolması artık görülüyor. */
+  const { saglikOlc } = await import('../services/coding/sayfaSagligi.js');
+  const uzun = 'Bu sayfada yeterince metin var ve cumle devam ediyor. '.repeat(6);
+  const once = `<!doctype html><html lang="tr"><head><title>T</title></head><body><main><p>${uzun}</p>`
+    + '<script type="text/babel" src="/b.js"></script></main></body></html>';
+  const sonra = `<!doctype html><html lang="tr"><head><title>T</title></head><body><main><p>${uzun}</p></main></body></html>`;
+  const r = saglikOlc({ oncekiHtml: once, sonrakiHtml: sonra, jsHatalari: [] });
+  assert.notEqual(r.durum, 'SAGLIKLI', 'çalışan betik silindi ama sağlıklı sayıldı');
+  assert.ok(CALISTIRILABILIR_TIPLER.has('text/babel'));
+});

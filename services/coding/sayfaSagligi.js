@@ -35,6 +35,7 @@
 import * as cheerio from 'cheerio';
 
 import { POLITIKA, KADEMELER, turKademesi } from './risk.js';
+import { CALISTIRILABILIR_TIPLER } from './scriptRiski.js';
 
 /**
  * Doğrulama sonucu.
@@ -174,10 +175,19 @@ const ISKELET_PARCALARI = Object.freeze([
  *    Hepsini tek torbada saymak, şema eklediğimiz her sayfada "betik sayısı
  *    arttı" alarmı üretirdi; oysa oraya çalışan tek satır kod girmedi.
  */
-const CALISAN_BETIK_TURLERI = new Set([
-  '', 'text/javascript', 'application/javascript', 'text/ecmascript',
-  'application/ecmascript', 'module',
-]);
+/**
+ * Çalışan betik türleri.
+ *
+ * ⚠️⚠️ TEK SÖZLÜK, İKİ TÜKETİCİ (09-06 denetim bulgusu). Bu liste kardeş
+ *    dosyadan (`scriptRiski.js`) AYRIŞMIŞTI: orada `text/jsx`, `text/babel` ve
+ *    `module/javascript` çalıştırılabilir sayılıp `defer` analizine giriyordu,
+ *    burada ise "veri" sayılıp KAYBOLDUKLARI görülmüyordu. Ölçüldü:
+ *    `type="text/babel"` bir betik tamamen silindiğinde sonuç `SAGLIKLI`,
+ *    düz bir betik silindiğinde `BOZULDU`. Aynı sayfa, iki farklı gerçek.
+ * ⚠️ İkinci bir liste yazmak yerine kardeşinden içe aktarılıyor; iki liste
+ *    zamanla yeniden ayrışırdı.
+ */
+const CALISAN_BETIK_TURLERI = CALISTIRILABILIR_TIPLER;
 
 /** Boşlukları tekleştirir; biçimlendirme farkı içerik farkı sayılmasın. */
 function bosluksuz(deger) {
