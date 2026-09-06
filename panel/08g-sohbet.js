@@ -136,9 +136,10 @@ function shCevapGovdesi(kap, niyet, veri){
     kap.appendChild(shSatir(veri.sayi + ' iş karar bekliyor.'));
     veri.isler.forEach(function(i){
       var s = shSatir(i.ozet || i.ajanAdi);
-      var maliyet = shPara(i.tahminiMaliyetMikroUsd);
-      s.appendChild(shMetin('div', 'muted',
-        'Tahmini maliyet: ' + (maliyet || 'hesaplanamıyor') + ' · Geçerlilik bitişi: ' + shTarih(i.sonKullanma)));
+      /* Tahmini maliyet burada da yazilmiyor; gerekce komuta ekraninin
+         `komutaOnayKarti` fonksiyonunda. Iki yuzey ayni veriyi gosteriyor,
+         birini birakmak tutarsizlik olurdu. */
+      s.appendChild(shMetin('div', 'muted', 'Geçerlilik bitişi: ' + shTarih(i.sonKullanma)));
       if (i.riskNotu) s.appendChild(shMetin('div', 'muted', 'Dikkat: ' + i.riskNotu));
       kap.appendChild(s);
     });

@@ -127,13 +127,18 @@ function komutaDurumRozeti(kosum){
   return '<span class="muted">Bekliyor</span>';
 }
 
+/* UYARI: TAHMINI MALIYET SATIRI KALDIRILDI (2026-09-06, kullanici karari).
+   Satir cogu zaman "hesaplanamiyor (fiyat listesi girilmemis)" yaziyordu, cunku
+   `LLM_FIYAT_TABLOSU` hala girilmedi; yani karar ekraninda karara katkisi olmayan
+   bir uyari duruyordu. Sayi ciktigi durumlarda da TAHMINDI: gercek harcama
+   kosum bitince olculuyor ve "Harcama" kartinda zaten gorunuyor.
+   UYARI 2: ALAN SILINMEDI. `tahminiMaliyetMikroUsd` sunucudan gelmeye devam
+   ediyor (`komutaOzeti.js`) ve butce/cuzdan mantiginda kullaniliyor; burada
+   yalniz GOSTERIM kalkti. */
 function komutaOnayKarti(o){
-  var maliyet = komutaPara(o.tahminiMaliyetMikroUsd);
   var satirlar = [];
   if (o.gerekce)  satirlar.push('<div class="muted" style="margin-top:6px">' + esc(o.gerekce) + '</div>');
   if (o.riskNotu) satirlar.push('<div style="margin-top:6px;color:var(--warn)">Dikkat: ' + esc(o.riskNotu) + '</div>');
-  satirlar.push('<div class="muted" style="margin-top:6px">Tahmini maliyet: '
-    + (maliyet ? esc(maliyet) : 'hesaplanamıyor (fiyat listesi girilmemiş)') + '</div>');
   if (o.planlananAn) {
     satirlar.push('<div class="muted">Planlanan zaman: ' + esc(komutaTarih(o.planlananAn)) + '</div>');
   }

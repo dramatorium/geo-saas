@@ -65,3 +65,38 @@ test('gerçek hata (ağ/500) HÂLÂ kırmızı: iki durum karıştırılmıyor',
   assert.ok(!/bilgi:\s*true/.test(baskaDal),
     'gerçek yükleme hatası bilgi tonunda gösterilirse kullanıcı arızayı fark etmez');
 });
+
+/* ══════════════ onay kartında tahmini maliyet ══════════════ */
+
+test('⚠️⚠️ onay kartı TAHMİNİ MALİYET yazmıyor (2026-09-06 kullanıcı kararı)', () => {
+  /* Satır çoğu zaman "hesaplanamıyor (fiyat listesi girilmemiş)" yazıyordu:
+     `LLM_FIYAT_TABLOSU` hâlâ girilmedi, yani karar ekranında karara katkısı
+     olmayan bir uyarı duruyordu. Sayı çıktığı durumlarda da TAHMİNDİ; gerçek
+     harcama koşum bitince ölçülüyor ve "Harcama" kartında zaten görünüyor. */
+  const kart = KODSUZ.slice(KODSUZ.indexOf('function komutaOnayKarti'), KODSUZ.indexOf('function komutaCiz'));
+  assert.ok(kart.length > 0, 'komutaOnayKarti bulunamadı');
+  assert.ok(!/Tahmini maliyet/i.test(kart), 'tahmini maliyet satırı geri gelmiş');
+  assert.ok(!/tahminiMaliyetMikroUsd/.test(kart), 'kart hâlâ tahmini maliyeti okuyor');
+});
+
+test('⚠️ kartın KARARA KATKISI OLAN satırları duruyor (aşırı silme yok)', () => {
+  const kart = KODSUZ.slice(KODSUZ.indexOf('function komutaOnayKarti'), KODSUZ.indexOf('function komutaCiz'));
+  assert.match(kart, /riskNotu/, 'risk notu kaldırılmamalı: onay kararının asıl girdisi');
+  assert.match(kart, /gerekce/, 'gerekçe kaldırılmamalı');
+  assert.match(kart, /sonKullanma/, 'geçerlilik bitişi kaldırılmamalı');
+  assert.match(kart, /data-komuta-onayla/, 'onayla düğmesi durmalı');
+  assert.match(kart, /data-komuta-reddet/, 'reddet düğmesi durmalı');
+});
+
+test('⚠️ sohbet ekranındaki onay listesi de yazmıyor (iki yüzey tutarlı)', () => {
+  const sohbet = readFileSync(path.join(process.cwd(), 'panel/08g-sohbet.js'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(!/Tahmini maliyet/i.test(sohbet),
+    'aynı veriyi gösteren ikinci yüzeyde satır kalmış: tutarsızlık');
+});
+
+test('⚠️ sunucu ALANI göndermeye devam ediyor (bütçe mantığı ona bağlı)', () => {
+  const ozet = readFileSync(path.join(process.cwd(), 'services/agents/komutaOzeti.js'), 'utf8');
+  assert.match(ozet, /tahminiMaliyetMikroUsd/,
+    'alan sunucudan da silinmiş: kaldırılan şey GÖSTERİM olmalıydı, veri değil');
+});
