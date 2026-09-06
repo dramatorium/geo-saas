@@ -270,14 +270,34 @@ function komutaCiz(ozet){
   }
 }
 
-function komutaHata(mesaj){
-  /* UYARI: HATA ile BOS AYRI. "Yok" yazmak, gelmeyen veriyi yokmus gibi
-     okutur; bu depoda olculmus bir hata sinifi. */
-  ['komutaOnayGovde', 'komutaMaliyetGovde', 'komutaKosumGovde', 'komutaAjanGovde'].forEach(function(id){
+/* Acilista "Yukleniyor..." yazan BUTUN kaplar, TEK listede.
+   UYARI: eskiden hata dalinda yalnizca DORT kimlik elle yaziliydi ve kalan bes
+   kart (harcama siniri, otomasyon performansi, yetenekler, planlananlar,
+   baglantilar) yukleme basarisiz olunca SONSUZA KADAR "Yukleniyor..." kaliyordu.
+   Canli ekranda olculdu. Bu dosyanin kendi kurali "gelmeyen veriyi yokmus gibi
+   okutma" diyor; kural dogruydu, uygulamasi eksikti.
+   UYARI: `komutaOnarimGovde` BILEREK DISARIDA. O kart elle tetikleniyor ve kendi
+   yonergesini tasiyor; oraya hata yazmak, hic denenmemis bir taramayi
+   basarisiz gostermek olurdu. */
+const KOMUTA_GOVDELERI = [
+  'komutaOnayGovde', 'komutaMaliyetGovde', 'komutaKosumGovde',
+  'komutaCuzdanGovde', 'komutaPerfGovde', 'komutaYetenekGovde',
+  'komutaPlanliGovde', 'komutaBaglantiGovde', 'komutaAjanGovde',
+];
+
+/* UYARI: HATA ile BOS AYRI. "Yok" yazmak, gelmeyen veriyi yokmus gibi okutur;
+   bu depoda olculmus bir hata sinifi.
+   UYARI 2: `bilgi:true` ARIZA DEGIL DURUM demek ve kirmizi kullanmiyor. Calisma
+   alani olmayan hesapta ekranin bos olmasi bir bozukluk degil, o hesabin
+   kapsaminin olmamasi; kirmiziya boyamak kullaniciyi olmayan bir arizayi
+   aramaya gonderirdi. */
+function komutaHata(mesaj, secenek){
+  var bilgi = secenek && secenek.bilgi;
+  KOMUTA_GOVDELERI.forEach(function(id){
     var el = document.getElementById(id);
     if (!el) return;
-    el.className = '';
-    el.innerHTML = '<span style="color:var(--neg)">' + esc(mesaj) + '</span>';
+    el.className = bilgi ? 'muted' : '';
+    el.innerHTML = bilgi ? esc(mesaj) : '<span style="color:var(--neg)">' + esc(mesaj) + '</span>';
   });
 }
 
@@ -523,7 +543,12 @@ async function komutaYukle(tenantId){
   } catch (e) {
     var kod = e && e.code;
     if (kod === 'WORKSPACE_REQUIRED') {
-      komutaHata('Bu hesap henüz bir ekibe bağlı değil, otomatik işler görünmüyor.');
+      komutaHata(
+        'Komuta Merkezi bir çalışma alanına (ekip) bağlı çalışır: onay kuyruğu, '
+        + 'harcama sınırı ve otomatik işler o alana aittir. Bu hesap henüz bir '
+        + 'çalışma alanına bağlı değil, o yüzden gösterilecek bir kayıt yok.',
+        { bilgi: true },
+      );
     } else {
       komutaHata('Bilgiler yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
     }
