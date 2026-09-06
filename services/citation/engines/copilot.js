@@ -17,11 +17,6 @@
 import axios from 'axios';
 import env from '../../../config/env.js';
 
-const MAX_RETRIES = 2;
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function collectSnippets(blocks, out = []) {
   if (!Array.isArray(blocks)) return out;
@@ -69,23 +64,18 @@ async function serpApiGet(params) {
   return data;
 }
 
-export async function requestWithRetry(requestFn, params, sleepFn = sleep) {
-  let lastErr;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-    try {
-      return await requestFn(params);
-    } catch (err) {
-      lastErr = err;
-      const status = err.response?.status;
-      const retryable = !status || status === 429 || status >= 500;
-      if (retryable && attempt < MAX_RETRIES) {
-        await sleepFn(3_000 * 2 ** attempt);
-        continue;
-      }
-      throw err;
-    }
-  }
-  throw lastErr;
+/* TEKRAR BURADA YOK, BILEREK (2026-09-06). Bu yardimci 429/5xx icin kendi
+   tekrar dongusunu kosuyordu, ama motoru cagiran `motorTara` sonucu zaten
+   `withRetry(retries: 2)` ile SARIYOR ve iki katman CARPILIYORDU. Gercek kod
+   yolunda olculdu: tek sorgu icin 9 API cagrisi / 27 saniye, butce 3'tu.
+   UYARI: BU UC MOTOR (ai_overview, ai_mode, copilot) AYNI SerpApi HESABINI
+   paylasiyor, yani carpim burada uc katina cikiyordu: tek taramada tek
+   saglayiciya 27 cagri. `saglayiciFreni.js` basindaki "yangina benzin"
+   uyarisinin tarif ettigi durum tam olarak buydu.
+   UYARI: dayaniklilik kaybedilmedi; `withRetry` ayni ayrimi yapiyor, ustelik
+   ag hatalarini da kapsiyor ve `Retry-After` basligini okuyor. */
+export async function requestWithRetry(requestFn, params) {
+  return requestFn(params);
 }
 
 export default {
@@ -110,11 +100,9 @@ export default {
   },
   async runQuery(query, opts = {}) {
     const requestFn = opts.requestFn || serpApiGet;
-    const sleepFn = opts.sleepFn || sleep;
     const data = await requestWithRetry(
       requestFn,
       { engine: 'bing', q: query, cc: env.SERPAPI_GL, api_key: env.SERPAPI_KEY },
-      sleepFn,
     );
     const parsed = parseBingCopilot(data);
     return { answer: parsed.answer, sources: parsed.sources };

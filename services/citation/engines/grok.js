@@ -13,11 +13,7 @@ import axios from 'axios';
 import env from '../../../config/env.js';
 
 const API_URL = 'https://api.x.ai/v1/chat/completions';
-const MAX_RETRIES = 2;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** Grok yanıtından kaynakları toplar (citations URL listesi | annotations url_citation). */
 function extractSources(data, message) {
@@ -103,30 +99,26 @@ export default {
       ],
     };
 
-    let lastErr;
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-      try {
-        const { data } = await axios.post(API_URL, body, {
-          timeout: 30_000,
-          headers: {
-            Authorization: `Bearer ${env.XAI_API_KEY}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        const message = data?.choices?.[0]?.message || {};
-        const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
-        return { answer, sources: extractSources(data, message), raw: data };
-      } catch (err) {
-        lastErr = err;
-        const status = err.response?.status;
-        const retriable = status === 429 || status >= 500;
-        if (retriable && attempt < MAX_RETRIES) {
-          await sleep(3_000 * 2 ** attempt); // 3s, 6s
-          continue;
-        }
-        throw err;
-      }
-    }
-    throw lastErr;
+    /* TEKRAR BURADA YOK, BILEREK (2026-09-06). Bu gövdede 429/5xx icin kendi
+       tekrar dongusu vardi, ama motoru cagiran `motorTara` sonucu zaten
+       `withRetry(retries: 2)` ile SARIYOR ve iki katman CARPILIYORDU. Gercek
+       kod yolunda olculdu: tek sorgu icin 9 API cagrisi / 27 saniye, oysa
+       tasarlanan butce 3 cagriydi.
+       UYARI: zarari yavaslik degil, hiz siniri olayinin tam ortasinda
+       saglayiciya UC KAT fazla vurmak; sinir uzuyor. Gerekce
+       `services/citation/saglayiciFreni.js` basinda da yazili.
+       UYARI: dayaniklilik KAYBEDILMEDI, genisledi: `withRetry` ayni 429/5xx
+       ayrimini yapiyor, ustelik ETIMEDOUT/ECONNRESET gibi ag hatalarini da
+       kapsiyor ve `Retry-After` basligini okuyor. */
+    const { data } = await axios.post(API_URL, body, {
+      timeout: 30_000,
+      headers: {
+        Authorization: `Bearer ${env.XAI_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    const message = data?.choices?.[0]?.message || {};
+    const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
+    return { answer, sources: extractSources(data, message), raw: data };
   },
 };

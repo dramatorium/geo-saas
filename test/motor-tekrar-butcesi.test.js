@@ -30,13 +30,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-process.env.GEMINI_API_KEY = 'test-anahtar-gemini';
-process.env.OPENAI_API_KEY = 'test-anahtar-openai';
+/* HER motorun anahtari: `isAvailable()` ve istemciler bunlara bakiyor.
+   Eksik anahtar, motorun axios'a hic gitmemesi ve bu dosyanin "0 cagri"
+   olcup SAHTE YESIL vermesi demek. */
+for (const k of ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'PERPLEXITY_API_KEY',
+  'ANTHROPIC_API_KEY', 'SERPAPI_KEY', 'XAI_API_KEY']) {
+  process.env[k] = 'test-anahtar';
+}
 
 const axios = (await import('axios')).default;
 const { runBrandScan } = await import('../services/citation/engines/index.js');
-const gemini = (await import('../services/citation/engines/gemini.js')).default;
-const openai = (await import('../services/citation/engines/openai.js')).default;
+
+/* ⚠️⚠️ SEKİZ MOTORUN SEKİZİ DE SINANIYOR. Bu dosya ilk yazıldığında yalnız
+   gemini ve openai'yi kapsıyordu ve "tekrar politikası artık tek katmanda"
+   diye yazıldı; ÖLÇÜM bunu yalanladı: kalan ALTI motor (grok, claude,
+   perplexity, copilot, ai_overview, ai_mode) hâlâ kendi tekrar döngüsünü
+   koşuyordu, yani tek sorgu için 9 çağrı / 27 saniye harcıyorlardı ve nöbetçi
+   susuyordu. Dar kapsamlı nöbetçi, olmayan bir güvence veriyordu.
+   ⚠️ Liste `ALL_ENGINES`ten türetilmiyor, ELLE yazılı: türetseydim yeni bir
+      motor sessizce kapsama girer ama kimse onun bütçesini düşünmezdi; elle
+      liste, yeni motor eklendiğinde bu dosyanın da açılmasını zorluyor. */
+const MOTORLAR = await Promise.all(
+  ['gemini', 'openai', 'perplexity', 'claude', 'aiOverview', 'aiMode', 'copilot', 'grok']
+    .map(async (ad) => (await import(`../services/citation/engines/${ad}.js`)).default),
+);
 
 /* Fren KAPALI: bu dosyanın ölçtüğü şey tekrar bütçesi, fren davranışı değil
    (o `test/saglayici-freni.test.js` içinde). Fren açık kalsaydı motor hiç
@@ -91,11 +108,14 @@ async function butce(motor, hataUret) {
 
 test('ön koşul: sahte anahtarlar env\'e gerçekten girdi (yoksa aşağısı sahte yeşil olur)', async () => {
   const env = (await import('../config/env.js')).default;
-  assert.ok(env.GEMINI_API_KEY, 'GEMINI_API_KEY boş: istemci axios\'a hiç gitmez ve bütçe 0 ölçülür');
-  assert.ok(env.OPENAI_API_KEY, 'OPENAI_API_KEY boş');
+  for (const k of ['GEMINI_API_KEY', 'OPENAI_API_KEY', 'PERPLEXITY_API_KEY',
+    'ANTHROPIC_API_KEY', 'SERPAPI_KEY', 'XAI_API_KEY']) {
+    assert.ok(env[k], `${k} boş: istemci axios'a hiç gitmez ve bütçe 0 ölçülür`);
+  }
+  assert.equal(MOTORLAR.length, 8, 'sekiz motorun hepsi sınanmalı');
 });
 
-for (const motor of [gemini, openai]) {
+for (const motor of MOTORLAR) {
   test(`⚠️⚠️ ${motor.id}: sürekli 429'da tek sorgu için TAM 3 API çağrısı (çarpım yok)`, async () => {
     const { cagri, stat } = await butce(motor, hata429);
     assert.equal(cagri, 3,
@@ -113,7 +133,7 @@ for (const motor of [gemini, openai]) {
 }
 
 test('⚠️ hatalı motor ölçüme KATILMIYOR: kısmi koşu skora girmiyor, sebep kayda giriyor', async () => {
-  const { stat } = await butce(gemini, hata429);
+  const { stat } = await butce(MOTORLAR[0], hata429);
   assert.equal(stat.totalRuns, 0, 'yarıda kesilen motorun koşuları sıfırlanmalı');
   assert.equal(stat.visible, 0);
   assert.ok(stat.error, 'sebep boş bırakılamaz: "ölçemedik" ile "sonuç yok" farklı şeyler');

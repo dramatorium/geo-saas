@@ -20,11 +20,6 @@ const ANTHROPIC_VERSION = '2023-06-01';
 // (beta header gerektirmez) kullanılır.
 const WEB_SEARCH_TOOL = { type: 'web_search_20250305', name: 'web_search' };
 const MAX_TOKENS = 1024; // kısa faktüel cevap yeter (ucuz ölçüm)
-const MAX_RETRIES = 2;
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** Anthropic Messages API istek gövdesini kurar (saf — testlenebilir). */
 export function buildMessagesBody(query, opts = {}) {
@@ -98,28 +93,22 @@ export default {
   async runQuery(query, opts = {}) {
     const body = buildMessagesBody(query, opts);
 
-    let lastErr;
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-      try {
-        const { data } = await axios.post(API_URL, body, {
-          timeout: 30_000,
-          headers: {
-            'x-api-key': env.ANTHROPIC_API_KEY,
-            'anthropic-version': ANTHROPIC_VERSION,
-            'content-type': 'application/json',
-          },
-        });
-        return { answer: extractAnswer(data?.content), sources: extractSources(data?.content), raw: data };
-      } catch (err) {
-        lastErr = err;
-        const status = err.response?.status;
-        if ((status === 429 || status >= 500) && attempt < MAX_RETRIES) {
-          await sleep(3_000 * 2 ** attempt); // 3s, 6s
-          continue;
-        }
-        throw err;
-      }
-    }
-    throw lastErr;
+    /* TEKRAR BURADA YOK, BILEREK (2026-09-06). Bu govdede 429/5xx icin kendi
+       tekrar dongusu vardi ve `motorTara`nin `withRetry(retries: 2)` sarmaliyla
+       CARPILIYORDU: olculdu, tek sorgu icin 9 API cagrisi / 27 saniye, butce
+       3'tu. Zarari yavaslik degil; hiz siniri olayinin ortasinda saglayiciya uc
+       kat fazla vurmak siniri uzatiyor.
+       UYARI: dayaniklilik kaybedilmedi, genisledi: `withRetry` ayni 429/5xx
+       ayrimini yapiyor, ETIMEDOUT/ECONNRESET gibi ag hatalarini da kapsiyor ve
+       `Retry-After` basligini okuyor. */
+    const { data } = await axios.post(API_URL, body, {
+      timeout: 30_000,
+      headers: {
+        'x-api-key': env.ANTHROPIC_API_KEY,
+        'anthropic-version': ANTHROPIC_VERSION,
+        'content-type': 'application/json',
+      },
+    });
+    return { answer: extractAnswer(data?.content), sources: extractSources(data?.content), raw: data };
   },
 };
