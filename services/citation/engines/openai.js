@@ -11,8 +11,19 @@
 
 import axios from 'axios';
 import env from '../../../config/env.js';
+import { butceOlustur, butceyeUy, guncelle } from '../jetonButcesi.js';
+import logger from '../../logger.js';
 
 const API_URL = 'https://api.openai.com/v1/chat/completions';
+
+/* SAGLAYICI JETON BUTCESI (2026-09-06). Modul duzeyinde, bilerek: `CITATION_SCAN`
+   eszamanliligi 2, yani ayni surecte iki tarama kosabiliyor ve ikisi de AYNI
+   OpenAI butcesini harciyor. Ortak durum bunu dogru modelliyor; her taramaya
+   ayri sayac vermek, ikisinin birlikte siniri asmasini gormezden gelirdi.
+   UYARI: durum SURECE ozel. Birden fazla worker konteyneri kosarsa her biri
+   yalniz kendi cagrilarini gorur ve toplam yine sinira dayanabilir; o durumda
+   butce Redis'e tasinmali (fren orada duruyor, deseni hazir). */
+const jetonButcesi = butceOlustur();
 
 /** OpenAI annotation listesinden {uri,title} kaynaklarını çıkarır. */
 function extractSources(message) {
@@ -69,13 +80,27 @@ export default {
           gibi ağ hatalarını da kapsıyor ve `Retry-After` başlığını okuyor.
        ⚠️ Bu, depo kuralının doğrudan uygulaması: "aynı işi yapan ikinci bir
           sistem kurma, önce mevcut karşılığını ara ve onu genişlet." */
-    const { data } = await axios.post(API_URL, body, {
+    /* Butceye UY, sonra cagir. Olculdu: bir sorgu ~17.500 jeton, sinir dakikada
+       45.000, yani dakikada ~2,6 sorgu. Beklemeden gonderince motor 3. cagrida
+       429 yiyor ve tum tarama "olcum yapamadi" oluyordu. Gerekce
+       `services/citation/jetonButcesi.js` basinda. */
+    await butceyeUy(jetonButcesi, {
+      uyku: opts.uyku || null,
+      kayit: (ms, b) => logger.info('[citation] jeton butcesi bekletti', {
+        engine: 'openai', bekleyisMs: ms, kalanJeton: b.kalan,
+      }),
+    });
+    const yanit = await axios.post(API_URL, body, {
       timeout: 30_000,
       headers: {
         Authorization: `Bearer ${env.OPENAI_API_KEY}`,
         'Content-Type': 'application/json',
       },
     });
+    const data = yanit.data;
+    /* Butce SAGLAYICININ KENDI bildirdiginden okunuyor, bizim saydigimizdan
+       degil: paylasilan bir hesapta baska bir surec de harciyor olabilir. */
+    guncelle(jetonButcesi, { basliklar: yanit.headers, veri: data });
     const message = data?.choices?.[0]?.message || {};
     const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
     return { answer, sources: extractSources(message), raw: data };
