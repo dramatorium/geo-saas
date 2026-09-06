@@ -565,10 +565,28 @@ function saglikOzeti(durum, bulgular) {
 export function beklenenleriCoz(degisiklik) {
   if (!degisiklik || typeof degisiklik !== 'object') return [];
   const ham = degisiklik.beklenen;
-  if (typeof ham === 'string' && ham.trim()) return [ham.trim()];
+  if (typeof ham === 'string' && ham.trim()) return [[ham.trim()]];
   if (Array.isArray(ham)) {
-    const liste = ham.map((x) => String(x || '').trim()).filter(Boolean);
-    if (liste.length) return liste;
+    /* ⚠️⚠️ İÇ İÇE DİZİ = "SEÇENEKLER" (09-06 denetim bulgusu). Dış dizi HEPSİ
+       bulunmalı demek; iç dizi HERHANGİ BİRİ bulunmalı demek.
+       Neden gerekti: aynı yazım kanala göre FARKLI biçimde görünüyor.
+       WordPress eklentisi ham metni `substr_replace` ile basıyor
+       (`<div class='kart' DATA-X=1 role="region">`), Worker ve cheerio ise
+       yeniden serileştiriyor (`<div class="kart" data-x="1" role="region">`).
+       Tek bir beklenen dize seçmek, DİĞER kanalda doğru uygulanmış bir
+       değişikliği "uygulanmamış" saymak demekti; ölçüldü ve öznitelik yazan
+       BÜTÜN türler (`GORSEL_LAZY`, `GORSEL_BOYUT`, `ALT_METIN`, ...) canlıda
+       hiçbir zaman doğrulanamıyordu. `BOZULDU` bu üründe geri alma sinyali,
+       yani doğru çalışan bir düzeltme geri alınabiliyordu.
+       ⚠️ Seçenekler AYNI değişikliğin iki yazımı; farklı iki değişikliği
+          "biri tutsun yeter" diye yan yana koymak GEVŞETME olurdu ve bu ayrım
+          bir nöbetçiyle kilitli. */
+    const gruplar = ham
+      .map((x) => (Array.isArray(x)
+        ? x.map((y) => String(y || '').trim()).filter(Boolean)
+        : [String(x || '').trim()].filter(Boolean)))
+      .filter((g) => g.length);
+    if (gruplar.length) return gruplar;
   }
   if (typeof degisiklik.diff === 'string' && degisiklik.diff.trim()) {
     return degisiklik.diff.split('\n')
@@ -576,7 +594,8 @@ export function beklenenleriCoz(degisiklik) {
       .map((s) => s.slice(1).trim())
       /* ⚠️ Çok kısa satır eleniyor: `+}` gibi bir satır sayfanın her yerinde
          geçer ve "uygulandı" ölçümünü anlamsızlaştırır. */
-      .filter((s) => s.length >= 8);
+      .filter((s) => s.length >= 8)
+      .map((s) => [s]);
   }
   return [];
 }
@@ -623,26 +642,45 @@ export function uygulamaOlc({ degisiklik = null, oncekiHtml = null, sonrakiHtml 
 
   const olcumler = [];
   let hepsiArtti = true;
-  for (const b of beklenenler) {
-    const sonra = gecisSayisi(sonrakiHtml, b);
-    const once = oncekiVar ? gecisSayisi(oncekiHtml, b) : null;
-    const olcum = { beklenen: b, onceki: once, sonraki: sonra, durum: DURUM.SAGLIKLI };
-    if (sonra === 0) {
+  for (const grup of beklenenler) {
+    /* ⚠️ Grup içindeki seçenekler AYNI yazımın kanal biçimleri; EN İYİ
+       sonuç alınıyor. Hiçbiri artmadıysa grup düşüyor. */
+    const adaylar = grup.map((b) => ({
+      beklenen: b,
+      sonraki: gecisSayisi(sonrakiHtml, b),
+      onceki: oncekiVar ? gecisSayisi(oncekiHtml, b) : null,
+    }));
+    const artan = adaylar.find((a) => a.sonraki > 0 && a.onceki !== null && a.sonraki > a.onceki);
+    const gorunen = artan || adaylar.find((a) => a.sonraki > 0) || adaylar[0];
+
+    const olcum = {
+      beklenen: gorunen.beklenen,
+      /* ⚠️ Seçenekler gizlenmiyor: hangi biçimlerin arandığı raporda kalsın. */
+      secenekler: grup,
+      onceki: gorunen.onceki,
+      sonraki: gorunen.sonraki,
+      durum: DURUM.SAGLIKLI,
+    };
+    if (artan) {
+      olcumler.push(olcum);
+      continue;
+    }
+    if (gorunen.sonraki === 0) {
       olcum.durum = DURUM.BOZULDU;
       hepsiArtti = false;
       bulgular.push(bulgu('DEGISIKLIK_UYGULANMAMIS', DURUM.BOZULDU,
-        `Beklenen içerik sayfada yok: ${b.slice(0, 120)}`, { beklenen: b }));
-    } else if (once === null) {
+        `Beklenen içerik sayfada yok: ${gorunen.beklenen.slice(0, 120)}`, { beklenen: gorunen.beklenen, secenekler: grup }));
+    } else if (gorunen.onceki === null) {
       olcum.durum = DURUM.DEGRADED;
       hepsiArtti = false;
       bulgular.push(bulgu('ONCEKI_HTML_YOK', DURUM.DEGRADED,
-        'Değişiklik öncesi sayfa elimizde yok; içerik zaten orada mıydı ayırt edilemedi.', { beklenen: b }));
-    } else if (sonra <= once) {
+        'Değişiklik öncesi sayfa elimizde yok; içerik zaten orada mıydı ayırt edilemedi.', { beklenen: gorunen.beklenen }));
+    } else {
       olcum.durum = DURUM.DEGRADED;
       hepsiArtti = false;
       bulgular.push(bulgu('UYGULAMA_AYIRT_EDILEMEDI', DURUM.DEGRADED,
-        `Beklenen içerik sayfada var ama öncesinde de vardı (${once} > ${sonra}); bizim yazdığımızı söyleyemeyiz.`,
-        { beklenen: b, onceki: once, sonraki: sonra }));
+        `Beklenen içerik sayfada var ama öncesinde de vardı (${gorunen.onceki} > ${gorunen.sonraki}); bizim yazdığımızı söyleyemeyiz.`,
+        { beklenen: gorunen.beklenen, onceki: gorunen.onceki, sonraki: gorunen.sonraki }));
     }
     olcumler.push(olcum);
   }

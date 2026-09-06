@@ -536,7 +536,14 @@ test('yama çıktısındaki diff beklentiye çevriliyor (yama.js ile uçtan uca)
   assert.equal(y.uygulandi, true);
 
   const beklenenler = beklenenleriCoz({ diff: y.diff });
-  assert.ok(beklenenler.some((b) => b.includes('canonical')), `diffden beklenti çıkmadı: ${beklenenler.join(' | ')}`);
+  /* ⚠️ ŞEKİL DEĞİŞTİ (09-06): dönüş artık GRUP listesi. Dış dizi "hepsi
+     bulunmalı", iç dizi "herhangi biri bulunmalı" demek. Sebep: aynı yazım
+     kanala göre farklı biçimde görünüyor (eklenti ham metni basıyor, Worker
+     ve cheerio yeniden serileştiriyor) ve tek biçim seçmek, diğer kanalda
+     doğru uygulanmış bir değişikliği "uygulanmamış" saymak demekti. */
+  assert.ok(beklenenler.every((g) => Array.isArray(g)), 'dönüş grup listesi değil');
+  assert.ok(beklenenler.some((g) => g.some((b) => b.includes('canonical'))),
+    `diffden beklenti çıkmadı: ${JSON.stringify(beklenenler)}`);
 
   const r = degisiklikDogrula({
     degisiklik: { diff: y.diff },
@@ -550,7 +557,8 @@ test('yama çıktısındaki diff beklentiye çevriliyor (yama.js ile uçtan uca)
 test('diffden türeyen beklenti BOŞLUK farkına takılmıyor (kanal yeniden biçimlendirebilir)', () => {
   const beklenenler = beklenenleriCoz({ diff: '--- a/x.html\n+++ b/x.html\n+  <link rel="canonical" href="https://ornek.com/">' });
   const sonraki = '<html><head>\n\t<link   rel="canonical"\n\t\thref="https://ornek.com/">\n</head><body>x</body></html>';
-  assert.equal(beklenenler.length, 1);
+  assert.equal(beklenenler.length, 1, 'tek grup bekleniyordu');
+  assert.equal(beklenenler[0].length, 1, 'diff satırı tek seçenek üretmeli');
   /* Kanal satırı yeniden girintileyip satır sonu eklerse bile eşleşmeli; sekme
      ve satır sonu farkı içerik farkı değil. */
   const r = uygulamaOlc({ degisiklik: { beklenen: beklenenler }, oncekiHtml: '<html><head></head><body>x</body></html>', sonrakiHtml: sonraki });
@@ -810,4 +818,80 @@ test('⚠️⚠️ ÖLÇÜM YENİLENDİ: render servisi artık JS hatası bildir
   /* Ve ölçülmüş temiz bir sayfa artık sağlıklı olabiliyor. */
   const olculmus = saglikOlc({ oncekiHtml: SAGLAM, sonrakiHtml: SAGLAM, jsHatalari: [] });
   assert.equal(olculmus.durum, DURUM.SAGLIKLI);
+});
+
+/* ═══════════ 09-06 DENETİM BULGULARININ NÖBETÇİLERİ ═══════════ */
+
+test('⚠️⚠️ ÖZNİTELİK YAZIMI HER İKİ KANALDA DA DOĞRULANABİLİYOR', async () => {
+  /* ⚠️ 09-06 denetim bulgusu, ölçüldü. `beklenen` alanı
+     `$(element).clone().empty()` serileştirmesinden kuruluyordu, yani KAPANIŞ
+     ETİKETİNİ de içeriyordu ve ham eşleşmeli yolda cheerio normalizasyonunu
+     taşıyordu. İkisi de sayfada BULUNMUYORDU:
+       - çocuklu öğede `<div ...></div>` dizesi hiç yok,
+       - eklentinin yazdığı ham metin cheerio biçimiyle eşleşmiyor.
+     Sonuç: doğru uygulanmış her öznitelik düzeltmesi `BOZULDU` raporlanıyordu
+     ve `BOZULDU` bu üründe GERİ ALMA sinyali. */
+  const cheerio = await import('cheerio');
+  const { oznitelikDegisikligi, degisiklikleriUygula } = await import('../services/coding/govde.js');
+  const uzun = 'Yeterince uzun bir metin burada duruyor. '.repeat(8);
+
+  for (const [ad, kaynak, secici, oz, deger, tur] of [
+    ['çocuklu öğe',
+      `<!doctype html><html lang="tr"><head><title>T</title></head><body><main><div class='kart' DATA-X=1><p>${uzun}</p></div></main></body></html>`,
+      'div.kart', 'role', 'region', 'ANLAMLI_ETIKET'],
+    ['boş öğe (img)',
+      `<!doctype html><html lang="tr"><head><title>T</title></head><body><main><p>${uzun}</p><img src='/f.jpg' ALT="foto" WIDTH=300></main></body></html>`,
+      'img', 'loading', 'lazy', 'GORSEL_LAZY'],
+  ]) {
+    const $ = cheerio.load(kaynak, { sourceCodeLocationInfo: true });
+    const d = oznitelikDegisikligi({ $, kaynak, element: $(secici).get(0), ad: oz, deger, tur });
+
+    /* Kanal 1: DOM yolu (Worker / sunucu tarafı uygulama). */
+    const u = degisiklikleriUygula({ html: kaynak, degisiklikler: [d], kanal: 'EDGE', govdeAcik: true });
+    const domSonuc = degisiklikDogrula({
+      degisiklik: d, oncekiHtml: u.oncesi, sonrakiHtml: u.sonrasi, kademe: d.kademe, jsHatalari: [],
+    });
+    assert.equal(domSonuc.durum, DURUM.SAGLIKLI, `${ad}: DOM yolunda doğrulanamadı (${domSonuc.ozet})`);
+
+    /* Kanal 2: eklentinin GERÇEK davranışı, ham metin değiştirme. */
+    const hamSonra = kaynak.replace(d.oncesi, d.sonrasi);
+    assert.notEqual(hamSonra, kaynak, `${ad}: ham eşleşme sayfada bulunamadı`);
+    const hamSonuc = degisiklikDogrula({
+      degisiklik: d, oncekiHtml: kaynak, sonrakiHtml: hamSonra, kademe: d.kademe, jsHatalari: [],
+    });
+    assert.equal(hamSonuc.durum, DURUM.SAGLIKLI, `${ad}: eklenti yolunda doğrulanamadı (${hamSonuc.ozet})`);
+  }
+});
+
+test('⚠️⚠️ SEÇENEKLER "HERHANGİ BİRİ", GRUPLAR "HEPSİ"', async () => {
+  /* Bu ayrım gevşetmeye açık bir yer: iki FARKLI değişikliği "biri tutsun
+     yeter" diye yan yana koymak, uygulanmamış bir değişikliği uygulanmış
+     saymak olurdu. Seçenekler yalnız AYNI yazımın kanal biçimleri. */
+  const oncesi = '<html><head></head><body><p>x</p></body></html>';
+
+  /* Tek grup, iki seçenek: biri tutuyor -> SAGLIKLI. */
+  const tekGrup = uygulamaOlc({
+    degisiklik: { beklenen: [['<b>yok</b>', '<i>var</i>']] },
+    oncekiHtml: oncesi,
+    sonrakiHtml: '<html><head></head><body><p>x</p><i>var</i></body></html>',
+  });
+  assert.equal(tekGrup.durum, DURUM.SAGLIKLI, 'seçeneklerden biri tutmasına rağmen düştü');
+
+  /* İki grup: biri tutmuyor -> BOZULDU. */
+  const ikiGrup = uygulamaOlc({
+    degisiklik: { beklenen: [['<i>var</i>'], ['<b>yok</b>']] },
+    oncekiHtml: oncesi,
+    sonrakiHtml: '<html><head></head><body><p>x</p><i>var</i></body></html>',
+  });
+  assert.equal(ikiGrup.durum, DURUM.BOZULDU, 'eksik grup görmezden gelinmiş');
+});
+
+test('⚠️ hiçbir seçenek tutmuyorsa BOZULDU (sessizce geçmiyor)', () => {
+  const r = uygulamaOlc({
+    degisiklik: { beklenen: [['<b>yok</b>', '<i>o da yok</i>']] },
+    oncekiHtml: '<html><body>x</body></html>',
+    sonrakiHtml: '<html><body>x</body></html>',
+  });
+  assert.equal(r.durum, DURUM.BOZULDU);
+  assert.ok(r.bulgular.some((b) => b.kod === 'DEGISIKLIK_UYGULANMAMIS'));
 });

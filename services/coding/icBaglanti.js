@@ -90,8 +90,49 @@ export const ATLAMA_SEBEBI = Object.freeze({
   TAVAN_DOLDU: 'TAVAN_DOLDU',
 });
 
-/** Harf/rakam sınırı denetimi (Türkçe harfler dâhil). */
-const HARF_YA_DA_RAKAM = /[\p{L}\p{N}_]/u;
+/**
+ * Harf/rakam sınırı denetimi (Türkçe harfler dâhil).
+ *
+ * ⚠️⚠️ `\p{M}` ŞART (09-06 denetim bulgusu, ÖLÇÜLDÜ). Birleşen işaretler
+ *    (`U+0327` gibi) harf sayılmıyordu ve NFD biçiminde servis edilen metinde
+ *    kelime sınırı DELİNİYORDU: "boyaçatılım" (ç = c + birleşen sedil)
+ *    içinde "atılım" ifadesi kelime başı sanılıyor ve çapa KELİMENİN
+ *    ORTASINDAN kesiliyordu. Sonuç, müşterinin cümlesinin bozulması:
+ *      boyaç<a href="...">atılım</a> alaninda ...
+ *    Aynı cümle NFC iken kapı doğru çalışıyordu, yani hata yalnız NFD
+ *    kaynaklarda (macOS'tan gelen içerik, bazı CMS'ler) ortaya çıkıyordu.
+ *    Uzunluk değişmediği için iki sağlık kapısı da `SAGLIKLI` diyordu.
+ */
+const HARF_YA_DA_RAKAM = /[\p{L}\p{N}\p{M}_]/u;
+
+/**
+ * Bir konumdaki KOD NOKTASINI okur (kod birimini değil).
+ *
+ * ⚠️⚠️ `kucuk[i]` TEK KOD BİRİMİ döndürüyor ve astral harflerde (`𝐀` gibi)
+ *    bu bir VEKİL yarısı; vekil yarısı `\p{L}` ile eşleşmediği için sınır
+ *    kapısı açılıyor ve çapa yine kelimenin ortasından kesiliyordu (ölçüldü:
+ *    `𝐀yalıtım` -> `𝐀<a>yalıtım</a>`).
+ *
+ * ⚠️ Uzunluk hizası BOZULMUYOR: yalnız OKUMA kod noktası bazlı, kesme
+ *    (`slice`) hâlâ kod birimi indeksiyle yapılıyor. `kucultHizali` disiplini
+ *    aynen geçerli.
+ */
+function kodNoktasi(metin, i) {
+  if (i < 0 || i >= metin.length) return '';
+  const kod = metin.codePointAt(i);
+  return kod === undefined ? '' : String.fromCodePoint(kod);
+}
+
+/** Soldaki komşu kod noktası (vekil çiftinin BAŞINI bulur). */
+function solKomsu(metin, bas) {
+  if (bas <= 0) return '';
+  const oncekiBirim = metin.charCodeAt(bas - 1);
+  /* Düşük vekil ise bir karakter daha geri gidip çifti birlikte oku. */
+  if (oncekiBirim >= 0xdc00 && oncekiBirim <= 0xdfff && bas >= 2) {
+    return kodNoktasi(metin, bas - 2);
+  }
+  return kodNoktasi(metin, bas - 1);
+}
 
 /**
  * Uzunluğu KORUYAN küçük harfe çevirme.
@@ -217,8 +258,8 @@ export function capaBul(dugumler, adaylar, kullanilanDugumler) {
         if (eslesme.index === undefined) continue;
         const bas = eslesme.index;
         const son = bas + eslesme[0].length;
-        const oncekiKarakter = bas > 0 ? kucuk[bas - 1] : '';
-        const sonrakiKarakter = son < kucuk.length ? kucuk[son] : '';
+        const oncekiKarakter = solKomsu(kucuk, bas);
+        const sonrakiKarakter = kodNoktasi(kucuk, son);
         if (oncekiKarakter && HARF_YA_DA_RAKAM.test(oncekiKarakter)) continue;
         if (sonrakiKarakter && HARF_YA_DA_RAKAM.test(sonrakiKarakter)) continue;
         const capa = kayit.metin.slice(bas, son);

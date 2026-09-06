@@ -469,6 +469,37 @@ export function metinSarmalaDegisikligi({
  *    yüzünden güvenilir değil; o durumda değişiklik DOM tarafında uygulanıyor
  *    ama dize tabanlı kanalda açıkça atlanıyor.
  */
+/**
+ * Serileştirilmiş bir öğeden YALNIZ AÇILIŞ ETİKETİNİ alır.
+ *
+ * ⚠️⚠️ NEDEN GEREKLİ (09-06 denetim bulgusu, ÖLÇÜLDÜ). `beklenen` alanı
+ *    `$(element).clone().empty()` serileştirmesinden kuruluyordu, yani
+ *    KAPANIŞ ETİKETİNİ de içeriyordu: `<div class="kart" role="region"></div>`.
+ *    Çocuklu hiçbir öğede bu dize sayfada BULUNMAZ ve canlı doğrulama
+ *    "Beklenen içerik sayfada yok" deyip `BOZULDU` raporluyordu. `BOZULDU` bu
+ *    üründe GERİ ALMA sinyali, yani doğru çalışan bir düzeltme geri
+ *    alınabiliyordu. Öznitelik yazan bütün türler (`GORSEL_LAZY`,
+ *    `GORSEL_BOYUT`, `ALT_METIN`, ...) canlıda hiçbir zaman doğrulanamıyordu.
+ *
+ * ⚠️ Tırnak içindeki `>` atlanıyor: öznitelik değerinde `>` geçebiliyor ve
+ *    ilk `>` karakterini kesmek etiketi ortadan bölerdi.
+ */
+export function acilisEtiketi(serilesmis) {
+  const m = String(serilesmis || '');
+  let tirnak = null;
+  for (let i = 0; i < m.length; i += 1) {
+    const c = m[i];
+    if (tirnak) {
+      if (c === tirnak) tirnak = null;
+    } else if (c === '"' || c === "'") {
+      tirnak = c;
+    } else if (c === '>') {
+      return m.slice(0, i + 1);
+    }
+  }
+  return m;
+}
+
 export function oznitelikDegisikligi({
   $, kaynak = null, element, ad, deger, tur, hedef = 'govde', gerekce = '', id = null,
 }) {
@@ -510,8 +541,22 @@ export function oznitelikDegisikligi({
     secici: dugumSecicisi(element),
     oncesi: ham.hamEslesme ? ham.oncesi : serilesmisOncesi,
     sonrasi: ham.hamEslesme ? ham.sonrasi : serilesmisSonrasi,
-    /* ⚠️ Öznitelik yazımında beklenen dize, yeni açılış etiketinin kendisi. */
-    beklenen: serilesmisSonrasi,
+    /* ⚠️⚠️ BEKLENEN, GERÇEKTEN SAYFADA BULUNACAK DİZE OLMAK ZORUNDA.
+       İki ayrı kırılma vardı ve ikisi de ölçüldü:
+         1. `serilesmisSonrasi` KAPANIŞ etiketini de taşıyordu; çocuklu bir
+            öğede o dize sayfada asla yok.
+         2. Ham eşleşmeli yolda sayfaya HAM açılış etiketi yazılıyor
+            (`<div class='kart' DATA-X=1 role="region">`) ama beklenen
+            cheerio'nun normalleştirdiği biçimdi; WordPress kanalında hiçbir
+            zaman eşleşmiyordu.
+       Çözüm: ham eşleşme varsa BEKLENEN DE HAM, yoksa yalnız açılış etiketi. */
+    beklenen: ham.hamEslesme
+      /* ⚠️ İKİ SEÇENEK (iç içe dizi = "herhangi biri"): kanal ham metni
+         yazıyorsa ilki, yeniden serileştiriyorsa ikincisi görünüyor. Tek
+         biçim seçmek, diğer kanalda doğru uygulanmış bir değişikliği
+         "uygulanmamış" saymak demekti. */
+      ? [[ham.sonrasi, acilisEtiketi(serilesmisSonrasi)]]
+      : [[acilisEtiketi(serilesmisSonrasi)]],
     hamEslesme: ham.hamEslesme,
     hamSebep: ham.hamSebep,
     gerekce: String(gerekce || ''),

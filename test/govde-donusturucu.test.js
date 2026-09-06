@@ -24,6 +24,7 @@ import {
   ISLEM, ATLAMA, HAM_SEBEP, DAMGA_OZNITELIGI, DIZE_TABANLI_KANALLAR,
   belgeAyristir, belgeMi, dugumSecicisi, guvenliMetinDugumleri, yasakAtaVar,
   metinSarmalaDegisikligi, oznitelikDegisikligi, belgeSagligi, degisiklikleriUygula,
+  acilisEtiketi,
 } from '../services/coding/govde.js';
 import {
   icBaglantiDegisiklikleri, ATLAMA_SEBEBI, YASAK_ATALAR, SAYFA_BASI_TAVAN,
@@ -884,4 +885,84 @@ test('⚠️ BU MODÜLLER AĞ, VERİTABANI VE DOSYA GÖRMÜYOR', () => {
       assert.ok(!kod.includes(yasak), `${dosya}: saf modül dışa bağımlı olmuş (${yasak})`);
     }
   }
+});
+
+/* ═══════════ 09-06 DENETİM BULGULARININ NÖBETÇİLERİ ═══════════ */
+
+/** Tek fırsatlı, tek hedefli standart kurulum. */
+function icBaglantiDene(metin, baslik) {
+  return icBaglantiDegisiklikleri({
+    html: `<html><body><main><p>${metin}</p></main></body></html>`,
+    sayfaKimligi: 'a',
+    sayfaAdresi: 'https://x.com/a',
+    firsatlar: [{ fromDocumentId: 'a', toDocumentId: 'b', priority: 1 }],
+    belgeler: { a: { adres: 'https://x.com/a' }, b: { adres: 'https://x.com/b', baslik } },
+  });
+}
+
+test('⚠️⚠️ NFD METİNDE KELİME SINIRI DELİNMİYOR (müşterinin cümlesi bozulmuyor)', () => {
+  /* ⚠️ 09-06 denetim bulgusu, ölçüldü. Birleşen işaretler (`U+0327`) harf
+     sayılmıyordu ve NFD biçiminde servis edilen metinde çapa KELİMENİN
+     ORTASINDAN kesiliyordu:
+       boyaçatılım -> boyaç<a href="...">atılım</a>
+     Aynı cümle NFC iken kapı doğru çalışıyordu; hata yalnız NFD kaynaklarda
+     (macOS'tan gelen içerik, bazı CMS'ler) ortaya çıkıyordu ve uzunluk
+     değişmediği için iki sağlık kapısı da `SAGLIKLI` diyordu. */
+  const nfd = 'Firmamiz boyaçatılım alaninda calisiyor ve bu cumle yeterince uzundur.';
+  const r = icBaglantiDene(nfd, 'atılım');
+  assert.equal(r.degisiklikler.length, 0, 'NFD metinde kelime ortasından çapa kesildi');
+});
+
+test('⚠️⚠️ ASTRAL HARFTEN SONRA DA SINIR TUTUYOR', () => {
+  /* `kucuk[i]` tek KOD BİRİMİ döndürüyor ve astral harflerde bu bir VEKİL
+     yarısı; vekil yarısı `\p{L}` ile eşleşmediği için kapı açılıyordu
+     (ölçüldü: `𝐀yalıtım` -> `𝐀<a>yalıtım</a>`). */
+  const r = icBaglantiDene(
+    'Bu sayfada \u{1D400}yalıtım gecer ve cumle yeterince uzun olsun diye devam ediyor.',
+    'yalıtım',
+  );
+  assert.equal(r.degisiklikler.length, 0, 'astral harften sonra kelime ortasından kesildi');
+});
+
+test('⚠️ sınır düzeltmesi MEŞRU eşleşmeyi bozmadı', () => {
+  /* Kapıyı sıkılaştırmanın bedeli, çalışan öneriyi kaybetmek olmamalı. */
+  const r = icBaglantiDene(
+    'Binalarda mantolama uygulamasi isi kaybini azaltir ve fatura duser boylece.',
+    'mantolama',
+  );
+  assert.equal(r.degisiklikler.length, 1, 'meşru iç bağlantı üretilemiyor');
+  /* Adres HEDEF sayfanın adresi, çapa METNİ eşleşen ifade; ilk yazımda
+     ikisini karıştırdım ve test kırmızı döndü. */
+  assert.match(r.degisiklikler[0].sonrasi, /<a href="https:\/\/x\.com\/b"[^>]*>mantolama<\/a>/);
+});
+
+test('⚠️ sağdaki birleşen işaret de sınır sayılıyor', () => {
+  /* Grafem öğe sınırından bölünürse müşterinin harfi ikiye ayrılır:
+     `yalıtıḿ` -> `<a>yalıtım</a>́` */
+  const r = icBaglantiDene(
+    'Bu sayfada yalıtıḿ gecer ve cumle yeterince uzun olsun diye devam ediyor.',
+    'yalıtım',
+  );
+  assert.equal(r.degisiklikler.length, 0, 'grafem öğe sınırından bölündü');
+});
+
+test('⚠️⚠️ AÇILIŞ ETİKETİ TIRNAK İÇİNDEKİ `>` ÜZERİNDEN KESİLMİYOR', () => {
+  /* Öznitelik değerinde `>` geçebiliyor; ilk `>` karakterini kesmek etiketi
+     ORTADAN bölerdi ve `beklenen` sayfada asla bulunmazdı, yani doğru
+     uygulanmış bir değişiklik "uygulanmamış" sayılırdı. */
+  assert.equal(acilisEtiketi('<div class="a" title="x>y"></div>'), '<div class="a" title="x>y">');
+  assert.equal(acilisEtiketi("<img src='/a.jpg' alt='3 > 2'>"), "<img src='/a.jpg' alt='3 > 2'>");
+  assert.equal(acilisEtiketi('<p>metin</p>'), '<p>');
+  /* Kapanış etiketi ASLA dahil değil: çocuklu öğede o dize sayfada yok. */
+  assert.ok(!acilisEtiketi('<div class="k"><p>x</p></div>').includes('</div>'));
+});
+
+test('⚠️ astral harf SAĞ sınırda da tutuyor', () => {
+  /* Sol sınırın nöbetçisi vardı, sağınki yoktu; `kucuk[son]` astral harfin
+     YÜKSEK vekilini okuyor ve o `\p{L}` ile eşleşmiyordu. */
+  const r = icBaglantiDene(
+    'Bu sayfada yalıtım\u{1D400} gecer ve cumle yeterince uzun olsun diye devam ediyor.',
+    'yalıtım',
+  );
+  assert.equal(r.degisiklikler.length, 0, 'astral harften ÖNCE kelime ortasından kesildi');
 });
