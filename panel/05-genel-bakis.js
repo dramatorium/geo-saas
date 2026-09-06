@@ -2379,6 +2379,16 @@ function wireOverview(){
       else a.removeAttribute('aria-current');
     });
     tabbarAktifiGoster(tabbarAktif);
+    /* ⚠️⚠️ OTONOM ŞERİDİN AKTİF SEKMESİ DE GÖRÜNTÜYE GETİRİLİYOR (09-07).
+       Şerit 390px'te kaydırılabilir (ölçüldü: içerik 401px, görünen 271px) ve
+       hiç kaydırılmadığı için Sohbet'te aktif sekme 365-477 aralığında, yani
+       EKRANIN TAMAMEN DIŞINDA kalıyordu; Dağıtım'da yarısı kesiliyordu.
+       Telefonda kullanıcı hangi bölümde olduğunu göremiyordu.
+       ⚠️ Aynı yardımcı üst şerit ve alt çubuk için de kullanılıyor; ikinci bir
+          kaydırma mantığı yazılmadı. Şerit sığıyorsa (masaüstü) fonksiyon
+          içindeki `scrollWidth <= clientWidth` kapısı zaten hiçbir şey yapmıyor. */
+    const otoAktif = r.querySelector('.screen[data-screen="' + key + '"] .oto-serit .oto-sekme.active');
+    if (otoAktif) tabbarAktifiGoster(otoAktif, '.oto-serit');
     /* ⚠️ SİTE SEÇİCİ İÇİN BURADA İŞ YOK (09-01). "Yalnız Genel Bakış'ta
        görünsün" isteği önce burada `hidden` ile çözülmüştü; seçici sonra
        Genel Bakış'ın KENDİ markup'ına taşındı, yani başka ekranlarda zaten

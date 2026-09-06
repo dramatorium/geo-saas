@@ -251,3 +251,29 @@ test('⚠️ bildirim kartları DOĞRU kapta arıyor (bir seviye içeride)', () 
   const fn = k.slice(bas, k.indexOf('\nfunction ', bas + 10));
   assert.match(fn, /querySelector\('\.screen-body'\)/, 'kap seçicisi güncellenmemiş');
 });
+
+test('⚠️⚠️ ŞERİDİN AKTİF SEKMESİ GÖRÜNTÜYE GETİRİLİYOR (telefon)', () => {
+  /* 390px'te ölçüldü: şerit içeriği 401px, görünen 271px. Kaydırma hiç
+     yapılmadığı için Sohbet'te aktif sekme 365-477 aralığında, yani ekranın
+     TAMAMEN DIŞINDA kalıyordu; Dağıtım'da yarısı kesiliyordu. Kullanıcı
+     telefonda hangi bölümde olduğunu göremiyordu.
+     ⚠️ Aynı yardımcı üst şerit ve alt çubuk için de kullanılıyor; ikinci bir
+        kaydırma mantığı yazılmamalı. */
+  const gb = oku('panel/05-genel-bakis.js');
+  assert.match(gb, /\.oto-serit \.oto-sekme\.active/,
+    'şeridin aktif sekmesi hiç aranmıyor');
+  assert.match(gb, /tabbarAktifiGoster\(otoAktif, '\.oto-serit'\)/,
+    'aktif sekme görüntüye getirilmiyor: telefonda ekranın dışında kalır');
+  /* Kaydırıcı KENDİ mantığını yazmamalı: tek yazıcı. */
+  const kod = gb.replace(/\/\*[\s\S]*?\*\//g, '');
+  const kaydirici = (kod.match(/scrollTo\(\{ left:/g) || []).length;
+  assert.equal(kaydirici, 1, `${kaydirici} ayrı kaydırma mantığı var; tek yardımcı olmalı`);
+});
+
+test('⚠️ şerit dar ekranda kaydırılabilir ve sayfayı taşırmıyor', () => {
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.oto-serit\{[^}]*overflow-x:auto/,
+    'şerit kaydırılamıyor: dört sekme dar ekrana sığmaz ve sayfayı taşırır');
+  assert.match(css, /\.okp \.oto-sekme\{[^}]*white-space:nowrap/,
+    'sekme metni sarılıyor: şerit yüksekliği bozulur');
+});

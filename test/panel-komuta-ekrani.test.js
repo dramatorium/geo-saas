@@ -169,10 +169,18 @@ test('⚠️⚠️ EKRAN AÇILINCA VERİ YÜKLENİYOR (yoksa sonsuza kadar "Yük
      AÇILDIĞINDA çağıran hiçbir şey yoktu: kullanıcı ekranı açar, dört kart da
      "Yükleniyor…" der ve orada kalırdı. Bundle'da kodun BULUNMASI onun
      ÇAĞRILDIĞI anlamına gelmiyor; iki ayrı soru. */
+  /* ⚠️ PENCERE SABİT DEĞİL, FONKSİYONUN SONUNA KADAR (2026-09-07). Önce
+     `bas + 6000` karakterlik sabit bir dilim alınıyordu; `ovSwitch`e on satır
+     eklenince çağrı pencerenin 60 karakter dışına düştü ve test ÜRÜN DOĞRUYKEN
+     kırmızı verdi (ölçüldü: uzaklık 6060). Sabit pencere sessizce hem yanlış
+     kırmızı hem yanlış yeşil üretebilir; sınır artık bir sonraki üst düzey
+     fonksiyonda. */
   const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
   const bas = genel.indexOf('function ovSwitch');
   assert.ok(bas > 0, 'ovSwitch bulunamadı, desen eskimiş');
-  const govde = genel.slice(bas, bas + 6000);
+  const sonrakiFn = genel.indexOf('\n  function ', bas + 20);
+  const govde = genel.slice(bas, sonrakiFn > bas ? sonrakiFn : bas + 12000);
+  assert.ok(govde.length > 3000, 'ovSwitch gövdesi beklenenden kısa: dilim sınırı bozuk');
   assert.match(
     govde,
     /key === 'komuta'[\s\S]{0,160}komutaYukle\(/,
