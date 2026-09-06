@@ -217,6 +217,11 @@ export function sayi(v) {
 export function sayiMetni(n) {
   if (!Number.isFinite(n)) return null;
   const y = Math.round(n * 100) / 100;
+  /* ⚠️ TAŞMA KONTROLÜ: `Number.isFinite(n)` kapısını geçen çok büyük bir sayı
+     (~1,8e306 üstü) `n * 100` ile `Infinity`ye taşıyor ve aşağıdaki
+     `BigInt(Infinity)` RangeError fırlatıyordu; ölçüldü, tüm görünüm
+     düşüyordu. Ulaşılması pratikte zor ama bedeli tüm ekran. */
+  if (!Number.isFinite(y)) return null;
   if (Math.abs(y) >= 1e15) return BigInt(Math.round(y)).toString();
   return String(y).replace('.', ',');
 }
@@ -448,7 +453,17 @@ export function gorunumuDogrula(dugumler, { derinlik = 0, sayac = { n: 0, atilan
   for (const ham of dugumler) {
     if (sayac.n >= TAVANLAR.dugum) { sayac.kirpildi = true; break; }
     const tur = ham && typeof ham === 'object' ? ham.tur : null;
-    const sema = typeof tur === 'string' ? BILESENLER[tur] : null;
+    /* ⚠️⚠️ `Object.hasOwn` ŞART, DÜZ ARAMA DEĞİL (09-06 denetim bulgusu).
+       `BILESENLER` düz bir sözlük olduğu için `BILESENLER['constructor']`
+       prototipten DOLU dönüyordu ve `!sema` kapısını geçiyordu; sonra
+       `sema.alanlar` yinelenemediği için TypeError fırlatıp TÜM AĞACI
+       düşürüyordu (sağlam düğümlerden sonra gelse bile). Dosyanın kendi
+       başlığı "bilinmeyen bileşen ATILIYOR" diyor; dokuz iyi bilinen ad için
+       bu doğru değildi.
+       ⚠️ Bu, aynı oturumda kapatılan üç kardeşin DÖRDÜNCÜSÜ (`turKademesi`,
+          kanal araması, `turPolitikasi`). Sınıf: düz nesneyi beyaz liste
+          sanmak. */
+    const sema = typeof tur === 'string' && Object.hasOwn(BILESENLER, tur) ? BILESENLER[tur] : null;
     if (!sema) { sayac.atilan += 1; continue; }
 
     const dugum = { tur };

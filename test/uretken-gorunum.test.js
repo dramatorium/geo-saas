@@ -870,3 +870,53 @@ test('yeni bileşenler kart içinde de çiziliyor ve derinlik tavanına tabi', (
   const { hedef } = ciz([{ tur: 'kart', baslik: 'Özet', cocuklar: [TABLO] }]);
   assert.equal(etiketleri(hedef, 'table').length, 1);
 });
+
+test('⚠️⚠️ PROTOTİP ADLI BİLEŞEN ATILIYOR, PATLATMIYOR', async () => {
+  /* ⚠️ 09-06 denetim bulgusu, ÖLÇÜLDÜ. `BILESENLER` düz bir sözlük olduğu için
+     `BILESENLER['constructor']` prototipten DOLU dönüyor ve `!sema` kapısını
+     geçiyordu; sonra `sema.alanlar` yinelenemediği için TypeError fırlatıp
+     TÜM AĞACI düşürüyordu, sağlam düğümlerden sonra gelse bile. Dosyanın
+     başlığı "bilinmeyen bileşen ATILIYOR" diyordu; dokuz iyi bilinen ad için
+     bu doğru değildi.
+     ⚠️ Aynı oturumda kapatılan üç kardeşin DÖRDÜNCÜSÜ: `turKademesi`, kanal
+        araması ve `turPolitikasi`. Sınıf: düz nesneyi beyaz liste sanmak. */
+  for (const t of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', 'isPrototypeOf']) {
+    const r = gorunumuDogrula([{ tur: t, metin: 'x' }]);
+    assert.equal(r.gorunum.length, 0, `${t}: sözlük dışı bileşen çizilmiş`);
+    assert.equal(r.atilan, 1, `${t}: atılan sayılmamış`);
+  }
+  /* Sağlam bir düğümden SONRA gelse de ağaç ayakta kalmalı. */
+  const karisik = gorunumuDogrula([
+    { tur: 'baslik', metin: 'Sağlam' },
+    { tur: 'constructor' },
+    { tur: 'paragraf', metin: 'Devam' },
+  ]);
+  assert.equal(karisik.gorunum.length, 2, 'prototip adı sağlam düğümleri de düşürmüş');
+  assert.equal(karisik.atilan, 1);
+});
+
+test('⚠️ çok büyük sayı görünümü düşürmüyor', async () => {
+  /* `Number.isFinite(n)` kapısını geçen ~1,8e306 üstü bir sayı `n * 100` ile
+     `Infinity`ye taşıyor ve `BigInt(Infinity)` RangeError fırlatıyordu. */
+  assert.equal(sayiMetni(1e308), null);
+  assert.equal(sayiMetni(-1e308), null);
+  assert.doesNotThrow(() => gorunumuDogrula([{
+    tur: 'karsilastirma', etiket: 'x', onceki: 1e308, sonraki: 1, iyiYon: 'artis',
+  }]));
+  assert.doesNotThrow(() => gorunumuDogrula([{
+    tur: 'tablo', baslik: 'x', basliklar: ['a'], satirlar: [[1e308]],
+  }]));
+});
+
+test('⚠️⚠️ PANELİN EYLEM ARAMASI DA PROTOTİPE KAPALI', async () => {
+  /* Sunucudaki `EYLEMLER` bir DİZİ, yani bu adları geçirmiyor; ama ikinci
+     kapının işi tam olarak birincisi delinince tutmak ve o kapı fail-open'dı:
+     `UGEylemler['constructor']` fonksiyon döndürüp hiçbir şey yapmayan bir
+     düğme çizdiriyordu. */
+  const panel = readFileSync(path.join(KOK, 'panel/08d-uretken.js'), 'utf8');
+  const bas = panel.indexOf('var calistir =');
+  assert.ok(bas > -1, 'eylem araması bulunamadı');
+  const blok = panel.slice(bas, bas + 260);
+  assert.match(blok, /hasOwnProperty\.call\(UGEylemler, d\.eylem\)/,
+    'eylem araması prototip adlarını geçiriyor');
+});

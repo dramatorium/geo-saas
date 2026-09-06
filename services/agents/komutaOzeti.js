@@ -140,7 +140,15 @@ export async function komutaOzeti({ workspaceId, simdi = Date.now(), db = prisma
       take: LISTE_TAVANI,
     }),
     kiraciIdler.length
-      ? db.connectorInstallation.findMany({ where: { tenantId: { in: kiraciIdler } } })
+      /* ⚠️⚠️ SIRA DETERMİNİSTİK OLMAK ZORUNDA (09-06 denetim bulgusu).
+         `entegrasyonSagligi` listeyi 20'de kesiyor; sıra verilmediğinde
+         Postgres hangi 20'yi döndüreceğini garanti etmiyor, yani aynı hesap
+         iki çağrıda FARKLI bağlantı kümesini "sağlıklı" görebiliyordu.
+         Kesme kaçınılmaz, keyfi olması değil. */
+      ? db.connectorInstallation.findMany({
+        where: { tenantId: { in: kiraciIdler } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
       : Promise.resolve([]),
   ]);
 

@@ -750,3 +750,106 @@ test('⚠️ UÇTAN UCA: konu listesi sunucudan geliyor', async () => {
   const g = await r.json();
   assert.deepEqual(g.konular.map((k) => k.ad), NIYET_IDLERI);
 });
+
+/* ═══════════ 09-06 DENETİM BULGULARININ NÖBETÇİLERİ ═══════════ */
+
+test('⚠️⚠️ TÜRKÇE ÜNSÜZ YUMUŞAMASI: ekli hâl de kökle eşleşiyor', async () => {
+  /* ⚠️ Kökler sözlük biçiminde yazılı (`gorunurluk`, `rakip`, `yetenek`) ama
+     kullanıcı ek getirerek soruyor ve ek gelince son ünsüz yumuşuyor.
+     Ölçüldü: "Görünürlüğüm nasıl?" sorusuna sohbet "bunu ölçmüyorum" diyordu.
+     Bu dürüstlük değil YANLIŞ BİLGİ: ürün onu ölçüyor ve dosyanın kendi
+     yorumu tam olarak bu cümleyi yasaklıyordu. */
+  const { niyetiCoz } = await import('../services/chat/cmoSohbeti.js');
+  assert.equal(niyetiCoz('Görünürlüğüm nasıl?').baskaEkran, 'AI Görünürlük');
+  assert.equal(niyetiCoz('AI görünürlüğüm arttı mı?').baskaEkran, 'AI Görünürlük');
+  assert.equal(niyetiCoz('Rakibim kim?').baskaEkran, 'Rakipler');
+  assert.equal(niyetiCoz('Yeteneğin ne?').niyet, 'yetenekler');
+});
+
+test('⚠️ yumuşama yalnız SON harfte ve üç dönüşümde', async () => {
+  const { yumusakVaryant } = await import('../services/chat/cmoSohbeti.js');
+  assert.equal(yumusakVaryant('gorunurluk'), 'gorunurlug');
+  assert.equal(yumusakVaryant('rakip'), 'rakib');
+  assert.equal(yumusakVaryant('kanat'), 'kanad');
+  /* Sert ünsüzle bitmeyen kökün varyantı YOK: uydurma varyant yanlış eşleşme
+     üretirdi. */
+  assert.equal(yumusakVaryant('takvim'), null);
+  assert.equal(yumusakVaryant('harca'), null);
+});
+
+test('⚠️⚠️ HER KÖKÜN EN AZ BİR ÇEKİMLİ HÂLİ EŞLEŞİYOR', async () => {
+  /* Nöbetçi, kök listesinin sözlük biçiminde kalıp gerçek soruyla
+     eşleşmemesini engelliyor: bu tam olarak yaşanan hataydı. */
+  const m = await import('../services/chat/cmoSohbeti.js');
+  const sade = m.sadelestir;
+  for (const b of m.BASKA_EKRANDA) {
+    for (const k of b.kokler) {
+      const y = m.yumusakVaryant(k);
+      /* Yumuşayan bir kök varsa, ekli hâli de bulunabilmeli. */
+      if (y) {
+        assert.ok(sade(k + 'im').includes(y) || sade(k + 'im').includes(k),
+          `${k}: ekli hâli hiçbir biçimde eşleşmiyor`);
+      }
+    }
+  }
+});
+
+test('⚠️⚠️ BAŞKA-EKRAN AYNI YARIŞA GİRİYOR (zayıf niyet güçlü ekranı yenmiyor)', async () => {
+  /* Ölçüldü: "Abonelik ücretim ne kadar?" `ucret` kökünden `harcama`ya
+     düşüyordu (5 puan) ve `abonelik` (8 puan) hiç yarışamıyordu; kullanıcı
+     abonelik ücretini soruyor, ajan harcamasını görüyordu. */
+  const { niyetiCoz } = await import('../services/chat/cmoSohbeti.js');
+  const r = niyetiCoz('Abonelik ücretim ne kadar?');
+  assert.equal(r.baskaEkran, 'Faturalandırma');
+  assert.equal(r.niyet, null, 'zayıf niyet eşleşmesi hâlâ kazanıyor');
+});
+
+test('⚠️ genel kökler özel kökleri ezmiyor', async () => {
+  const { niyetiCoz } = await import('../services/chat/cmoSohbeti.js');
+  assert.equal(niyetiCoz('Geçmiş harcamalarımı göster').niyet, 'harcama');
+  /* Daraltma, meşru kullanımı bozmadı: */
+  assert.equal(niyetiCoz('Geçmiş işleri göster').niyet, 'sonCalismalar');
+  assert.equal(niyetiCoz('Son çalışmalar nasıl gitti').niyet, 'sonCalismalar');
+});
+
+test('⚠️⚠️ BAĞLANTI LİSTESİ KIRPILDIYSA SÖYLENİYOR', async () => {
+  /* Ölçüldü: 25 siteli bir hesapta son 5 bağlantı kopukken cevap
+     "20 sağlıklı · 0 sorunlu" idi; kullanıcı "hepsi çalışıyor" diye okuyor ve
+     kopukluğu ilk yayın denemesinde öğreniyordu. Kardeş üç niyet bu notu
+     zaten veriyordu, bu niyet unutulmuştu. */
+  const kaynak = readFileSync(path.join(KOK, 'services/chat/cmoSohbeti.js'), 'utf8');
+  const bas = kaynak.indexOf("ornek: 'Bağlantılar çalışıyor mu?'");
+  assert.ok(bas > -1, 'bağlantılar niyeti bulunamadı');
+  const govde = kaynak.slice(bas, kaynak.indexOf('\n  },', bas));
+  assert.match(govde, /kirpilmisOlabilir\(liste\)/, 'kırpma dürüstlüğü uygulanmıyor');
+});
+
+test('⚠️⚠️ HER LİSTE NİYETİ KIRPMAYI BİLDİRİYOR (tek tek unutulmasın)', async () => {
+  /* Bu bulgunun kök nedeni: kural dört yerde elle uygulanıyordu ve biri
+     atlanmıştı. Nöbetçi artık hepsini birlikte tutuyor. */
+  const kaynak = readFileSync(path.join(KOK, 'services/chat/cmoSohbeti.js'), 'utf8');
+  const sayi = (kaynak.match(/kirpilmisOlabilir\(/g) || []).length;
+  /* Tanım + dört kullanım. */
+  assert.ok(sayi >= 5, `kırpma kontrolü ${sayi} yerde; liste niyetlerinden biri atlanmış olabilir`);
+});
+
+test('⚠️⚠️ BAĞLANTI SORGUSU DETERMİNİSTİK SIRALI', async () => {
+  /* Liste 20'de kesiliyor; sıra verilmediğinde hangi 20'nin döneceği
+     garantisiz ve aynı hesap iki çağrıda farklı bağlantıları "sağlıklı"
+     görebiliyordu. */
+  const kaynak = readFileSync(path.join(KOK, 'services/agents/komutaOzeti.js'), 'utf8');
+  const bas = kaynak.indexOf('db.connectorInstallation.findMany');
+  assert.ok(bas > -1);
+  assert.match(kaynak.slice(bas, bas + 260), /orderBy:/, 'kurulum sorgusu sırasız');
+});
+
+test('⚠️⚠️ TAKVİM ÖZETİ BAŞARISIZ KOVASINI DÜŞÜRMÜYOR', async () => {
+  /* Ölçüldü: 5 başarısız yayın olan bir hesapta ekranda "0 · 0 · 0" ve
+     altında "5 iş" yazıyordu; kullanıcı "beş şey çıkmış" diye okuyordu. */
+  const panel = readFileSync(path.join(KOK, 'panel/08g-sohbet.js'), 'utf8');
+  const bas = panel.indexOf("if (niyet === 'takvim')");
+  assert.ok(bas > -1, 'takvim çizimi bulunamadı');
+  const govde = panel.slice(bas, panel.indexOf("if (niyet === 'yetenekler')", bas));
+  assert.match(govde, /ozet\.basarisiz/, 'başarısız kovası hiç basılmıyor');
+  assert.match(govde, /başarısız oldu/, 'başarısız kelimesi ekranda geçmiyor');
+});

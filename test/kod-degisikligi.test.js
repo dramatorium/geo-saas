@@ -737,3 +737,52 @@ test('⚠️ normalleştirme komşu sayfayı karıştırmıyor', async () => {
   assert.equal(liste.length, 1, 'komşu sayfanın satırı da geldi');
   assert.equal(liste[0].sayfaUrl, 'https://lagant.com/hizmetler');
 });
+
+/* ───────────────── tekilleştirme: kanal ve hedef ───────────────── */
+
+test('⚠️⚠️ AYNI ÖNERİ FARKLI KANAL İÇİN YENİ SATIR AÇIYOR', async () => {
+  /* ⚠️ 09-06 denetim bulgusu, ölçüldü. Tekilleştirme anahtarı `hedef` ve
+     `kanal` taşımıyordu: aynı düzeltme önce EDGE için yazılıyor, sonra
+     WORDPRESS için istendiğinde var olan EDGE satırı geri dönüyordu. Çağıran
+     bunu başarı sayıp "yazdım" diyordu; edge ucu WordPress kanalında SIFIR
+     satır servis ediyordu. Kullanıcı "N düzeltme yazıldı" görüyor, sitesinde
+     hiçbir şey değişmiyordu. */
+  await kur();
+  const ortak = {
+    tenantId: T, sayfaUrl: SAYFA, tur: 'ALT_METIN', hedef: 'govde',
+    secici: 'img', oncesi: '<img src="/g.jpg">', sonrasi: '<img src="/g.jpg" alt="A">',
+  };
+  const a = await degisiklikYaz({ ...ortak, kanal: 'EDGE' });
+  const b = await degisiklikYaz({ ...ortak, kanal: 'WORDPRESS' });
+  assert.notEqual(a.id, b.id, 'farklı kanal için yeni satır açılmadı');
+  assert.equal(b.kanal, 'WORDPRESS');
+
+  const wp = await prisma.sayfaDegisikligi.count({ where: { tenantId: T, kanal: 'WORDPRESS' } });
+  assert.equal(wp, 1, 'WordPress kanalında satır yok; eklentiye hiçbir şey servis edilmez');
+});
+
+test('⚠️⚠️ AYNI ÖNERİ FARKLI HEDEF İÇİN YENİ SATIR AÇIYOR', async () => {
+  await kur();
+  const ortak = {
+    tenantId: T, sayfaUrl: SAYFA, tur: 'PRECONNECT', kanal: 'EDGE',
+    secici: 'head', sonrasi: '<link rel="preconnect" href="https://fonts.gstatic.com">',
+  };
+  const a = await degisiklikYaz({ ...ortak, hedef: 'head' });
+  const b = await degisiklikYaz({ ...ortak, hedef: 'govde' });
+  assert.notEqual(a.id, b.id, 'farklı hedef için yeni satır açılmadı');
+});
+
+test('⚠️⚠️ TEKİLLEŞTİRİLEN SATIR "YENİ" SAYILMIYOR', async () => {
+  /* Çağıran onu "yazdım" saymasın: `icBaglantiKosumu` bunu sayıyordu ve
+     kullanıcıya bildirilen rakam şişiyordu. */
+  await kur();
+  const ortak = {
+    tenantId: T, sayfaUrl: SAYFA, tur: 'ALT_METIN', hedef: 'govde', kanal: 'EDGE',
+    secici: 'img', oncesi: '<img src="/h.jpg">', sonrasi: '<img src="/h.jpg" alt="A">',
+  };
+  const ilk = await degisiklikYaz(ortak);
+  const ikinci = await degisiklikYaz(ortak);
+  assert.equal(ilk.yeni, true);
+  assert.equal(ikinci.yeni, false, 'tekilleştirilen satır yeni gibi bildiriliyor');
+  assert.equal(ilk.id, ikinci.id);
+});

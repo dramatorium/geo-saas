@@ -169,6 +169,7 @@ export async function icBaglantiOner({
   let uretilen = 0;
   let yazilan = 0;
   let atlanan = 0;
+  let zatenVardi = 0;
 
   for (const [kaynakId, firsatlar] of gruplar) {
     const kaynak = belgeHaritasi[kaynakId];
@@ -205,7 +206,11 @@ export async function icBaglantiOner({
         continue;
       }
       try {
-        await degisiklikYaz({
+        /* ⚠️⚠️ TEKİLLEŞTİRİLEN SATIR "YAZILDI" SAYILMIYOR (09-06 düzeltmesi).
+           Defter aynı öneriyi ikinci kez açmıyor ve var olanı döndürüyor;
+           onu saymak, kullanıcıya "N düzeltme yazıldı" deyip sitesinde hiçbir
+           şey değişmemesi demekti. */
+        const yazilanSatir = await degisiklikYaz({
           tenantId,
           sayfaUrl: kaynak.adres,
           tur: d.tur,
@@ -217,7 +222,11 @@ export async function icBaglantiOner({
           gerekce: d.gerekce,
           db,
         });
-        sayfaYazilan += 1;
+        if (yazilanSatir?.yeni === false) {
+          zatenVardi += 1;
+        } else {
+          sayfaYazilan += 1;
+        }
       } catch (err) {
         /* ⚠️ Tek satırın reddi bütün koşumu düşürmüyor; sebebi kayda giriyor. */
         logger.warn('[ic-baglanti] öneri deftere yazılamadı', { tenantId, tur: d.tur, error: err?.message });
@@ -241,6 +250,9 @@ export async function icBaglantiOner({
     sayfa: gruplar.size,
     uretilen,
     yazilan,
+    /* ⚠️ Zaten defterde olan öneri AYRI sayılıyor: "yeni bir şey bulamadık"
+       ile "hiç çalışmadık" farklı cümleler. */
+    zatenVardi,
     atlanan,
     sayfalar,
   };

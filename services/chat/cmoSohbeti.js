@@ -265,7 +265,16 @@ export const NIYETLER = Object.freeze({
     aciklama: 'En son çalışan otomatik işler ve sonuçları: tamamlandı, eksik tamamlandı, başarısız.',
     ornek: 'Son çalışmalar nasıl gitti?',
     kapsam: 'hesap',
-    kokler: ['son calisma', 'son kosum', 'son islem', 'ne yapildi', 'ne calisti', 'gecmis', 'basarisiz', 'hata verdi', 'son durum'],
+    /* ⚠️⚠️ `gecmis` TEK BAŞINA KÖK DEĞİL (09-06 denetim bulgusu). Çok genel bir
+       kelime ve altı harf olduğu için kendinden ÖZEL kökleri yeniyordu:
+       "Geçmiş harcamalarımı göster" sorusu `gecmis` (6) ile buraya düşüyor,
+       `harca` (5) kaybediyordu. Kullanıcı harcamasını soruyor, ajan koşum
+       geçmişini görüyordu; üstelik "Bir işin tamamlanmış olması işe yaradığı
+       anlamına gelmez" notuyla birlikte, yani ilgisiz bir uyarıyla.
+       ⚠️ Çözüm kökü SİLMEK değil DARALTMAK: "geçmiş işler" hâlâ buraya
+          gelmeli. */
+    kokler: ['son calisma', 'son kosum', 'son islem', 'ne yapildi', 'ne calisti',
+      'gecmis is', 'gecmis calisma', 'gecmis kosum', 'basarisiz', 'hata verdi', 'son durum'],
     async topla(b) {
       const o = await b.ozet();
       const liste = o.sonKosumlar;
@@ -418,6 +427,14 @@ export const NIYETLER = Object.freeze({
          çalışıyor göstermek olurdu ve kullanıcı ilk yayın denemesinde öğrenirdi. */
       if (bilinmeyen > 0) olculemeyen.push(`${bilinmeyen} bağlantının durumu bilinmiyor; hiç kontrol edilmemiş ya da bilgisi eskimiş.`);
       if (bayat > 0) olculemeyen.push(`${bayat} bağlantının son kontrolü eski.`);
+      /* ⚠️⚠️ KIRPMA SÖYLENİYOR (09-06 denetim bulgusu). Kardeş üç niyet bunu
+         zaten yapıyordu, bu niyet UNUTULMUŞTU ve sonuç ölçüldü: 25 siteli bir
+         hesapta son 5 bağlantı kopukken cevap "20 sağlıklı · 0 sorunlu" idi.
+         Kullanıcı "hepsi çalışıyor" diye okuyor ve kopukluğu ilk yayın
+         denemesinde öğreniyordu. */
+      if (kirpilmisOlabilir(liste)) {
+        olculemeyen.push(`Liste en fazla ${LISTE_TAVANI} bağlantı gösteriyor; daha fazlası olabilir.`);
+      }
       return {
         veri: {
           sayi: liste.length,
@@ -470,13 +487,48 @@ export const BASKA_EKRANDA = Object.freeze([
   { kokler: ['fatura', 'abonelik', 'paket', 'odeme'], ekran: 'Faturalandırma' },
 ]);
 
-/** Kök listesinden eşleşenlerin toplam uzunluğu (uzun kök = daha özel eşleşme). */
+/**
+ * Türkçe ÜNSÜZ YUMUŞAMASI: sonu sert ünsüzle biten kökün ek almış hâli.
+ *
+ * ⚠️⚠️ NEDEN VAR (09-06 denetim bulgusu, ÖLÇÜLDÜ). Kökler sözlük biçiminde
+ *    yazılı (`gorunurluk`, `rakip`, `yetenek`) ama kullanıcı ek getirerek
+ *    soruyor ve ek gelince son ünsüz yumuşuyor: "görünürlüğüm", "rakibim",
+ *    "yeteneğin". Sadeleştirme aksanı katlıyor ama yumuşamayı bilmiyordu, o
+ *    yüzden `gorunurlugum` içinde `gorunurluk` ARANMIYORDU.
+ *    Sonuç: ürünün amiral metriği ("Görünürlüğüm nasıl?") sorulduğunda sohbet
+ *    "bunu ölçmüyorum" diyordu. Bu dürüstlük değil YANLIŞ BİLGİ: ürün onu
+ *    ölçüyor ve dosyanın kendi yorumu tam olarak bu cümleyi yasaklıyordu.
+ *
+ * ⚠️ YALNIZ SON HARF ve yalnız üç dönüşüm (k→g, p→b, t→d). `ç→c` katlamadan
+ *    sonra zaten `c`ye düşüyor. Daha geniş bir çekim motoru yazmak, bu
+ *    dosyanın işi değil ve yanlış eşleşme üretme riski taşır.
+ */
+const YUMUSAMA = Object.freeze({ k: 'g', p: 'b', t: 'd' });
+
+export function yumusakVaryant(kok) {
+  const son = kok.slice(-1);
+  const yeni = YUMUSAMA[son];
+  return yeni ? kok.slice(0, -1) + yeni : null;
+}
+
+/**
+ * Kök listesinden eşleşenlerin toplam uzunluğu (uzun kök = daha özel eşleşme).
+ *
+ * ⚠️ Yumuşamış varyant AYNI PUANI alıyor: aynı kökün iki yazımı, biri diğerinden
+ *    daha zayıf bir eşleşme değil.
+ * ⚠️ Bir kök hem düz hem yumuşamış hâliyle eşleşse bile BİR KEZ sayılıyor;
+ *    aksi hâlde o kök diğerlerine karşı haksız ağırlık kazanırdı.
+ */
 function puanla(sade, kokler) {
   let puan = 0;
   const eslesen = [];
   for (const k of kokler) {
     if (k.length < EN_AZ_KOK) continue;
-    if (sade.includes(k)) { puan += k.length; eslesen.push(k); }
+    const yumusak = yumusakVaryant(k);
+    if (sade.includes(k) || (yumusak && sade.includes(yumusak))) {
+      puan += k.length;
+      eslesen.push(k);
+    }
   }
   return { puan, eslesen };
 }
@@ -502,19 +554,34 @@ export function niyetiCoz(soru) {
     .filter((p) => p.puan > 0)
     .sort((a, b) => b.puan - a.puan);
 
-  if (puanlar.length) {
-    const enIyi = puanlar[0];
-    const berabere = puanlar.filter((p) => p.puan === enIyi.puan);
+  /* ⚠️⚠️ BAŞKA EKRAN DA AYNI YARIŞA GİRİYOR (09-06 denetim bulgusu). Eskiden
+     yalnız hiçbir niyet puan almadığında bakılıyordu, yani ZAYIF bir niyet
+     eşleşmesi GÜÇLÜ bir başka-ekran eşleşmesini yeniyordu. Ölçüldü:
+     "Abonelik ücretim ne kadar?" sorusu `ucret` kökünden `harcama` niyetine
+     düşüyordu (5 puan) ve `abonelik` kökü (8 puan) hiç yarışamıyordu;
+     kullanıcı abonelik ücretini soruyor, ajan harcamasını görüyordu. */
+  const ekranPuanlari = BASKA_EKRANDA
+    .map((b) => ({ ekran: b.ekran, ...puanla(sade, b.kokler) }))
+    .filter((p) => p.puan > 0)
+    .sort((a, b) => b.puan - a.puan);
+
+  const enIyiNiyet = puanlar[0] || null;
+  const enIyiEkran = ekranPuanlari[0] || null;
+
+  /* ⚠️⚠️ BERABERLİKTE BAŞKA-EKRAN KAZANIYOR ve bu bilinçli. O cevap HİÇBİR
+     SAYI vermiyor, yalnız "bu şurada ölçülüyor" diyor. Yanlış bir yönlendirme
+     kullanıcıya bir tıklamaya mal olur; yanlış bir RAKAM ona yanlış bir karar
+     verdirir. Belirsizlikte ucuz olan tarafı seçiyoruz. */
+  if (enIyiEkran && (!enIyiNiyet || enIyiEkran.puan >= enIyiNiyet.puan)) {
+    return { niyet: null, adaylar: [], baskaEkran: enIyiEkran.ekran };
+  }
+
+  if (enIyiNiyet) {
+    const berabere = puanlar.filter((p) => p.puan === enIyiNiyet.puan);
     if (berabere.length > 1) {
       return { niyet: null, adaylar: berabere.map((p) => p.ad), baskaEkran: null };
     }
-    return { niyet: enIyi.ad, adaylar: [], baskaEkran: null };
-  }
-
-  /* Hiçbir konuya uymuyor: ürünün BAŞKA bir ekranında ölçülüyor mu? */
-  for (const b of BASKA_EKRANDA) {
-    const { puan } = puanla(sade, b.kokler);
-    if (puan > 0) return { niyet: null, adaylar: [], baskaEkran: b.ekran };
+    return { niyet: enIyiNiyet.ad, adaylar: [], baskaEkran: null };
   }
   return { niyet: null, adaylar: [], baskaEkran: null };
 }

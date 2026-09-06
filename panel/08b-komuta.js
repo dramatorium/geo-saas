@@ -565,8 +565,18 @@ async function ozOnarimTara(){
    UYARI: DELEGASYON kullaniliyor, kart basina dinleyici DEGIL. Liste her
      yenilemede yeniden ciziliyor; kart basina baglanan dinleyiciler her
      cizimde birikip ayni istegi birden fazla gonderirdi. */
+/* ⚠️⚠️ SECICI `.screen` SINIFINI TASIMAK ZORUNDA (09-06 duzeltmesi).
+   `data-screen="X"` panelde DORT yerde geciyor: ust gezinme, cekmece, alt
+   cubuk ve ekran bolumunun kendisi. Belge sirasinda nav baglantisi ONCE
+   geldigi icin `document.querySelector('[data-screen="X"]')` bir `<a>`
+   donduruyordu ve dinleyici EKRANA DEGIL, MENU BAGLANTISINA takiliyordu.
+   Sonuc: ekran aciliyor, listeler doluyor, ama HICBIR DUGME CALISMIYOR ve
+   hicbir yerde hata da gorunmuyor.
+   ⚠️ Bu, "kod pakette var ≠ kod cagriliyor" dersinin ucuncu bicimi: dinleyici
+      takiliyor ama yanlis dugume. Nobetci artik gercek sablonu ayristirip ilk
+      eslesmenin `<section>` oldugunu olcuyor; "cagriliyor mu" yetmiyor. */
 function komutaDinleyicileriTak(){
-  const kap = document.querySelector('[data-screen="komuta"]');
+  const kap = document.querySelector('.screen[data-screen="komuta"]');
   if (!kap || kap.__komutaBagli) return;
   kap.__komutaBagli = true;
   kap.addEventListener('click', async function(ev){

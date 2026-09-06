@@ -24,6 +24,7 @@
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { canonicalUrlKey } from '../studio/urlKey.js';
+import { degisiklikIcerigiDenetle } from './degisiklikDenetimi.js';
 import {
   KADEME, POLITIKA, TURLER, turKademesi, KANAL_GUCU, kanaldaUygulanabilir,
 } from './risk.js';
@@ -267,6 +268,14 @@ export async function degisiklikYaz({
      "boş" tanımı iki yerde (saf yardımcıda `trim`, özet sorgusunda SQL) aynı
      olsun. Gerçek içerik taşıyan metin AYNEN korunuyor, çünkü baştaki/sondaki
      boşluk geri yazarken önemli olabilir. */
+  /* ⚠️⚠️ İÇERİK DENETİMİ BURADA, ÇÜNKÜ BURASI TEK YAZMA KAPISI. Uçta yapmak,
+     yarın eklenen ikinci bir üreticinin (kuyruk işi, iç servis) kapıyı
+     atlaması demekti. Denetim `tur` ile İÇERİĞİ karşılaştırıyor: `tur` eskiden
+     yalnız kademe etiketini seçiyordu ve `sonrasi`nın o türle ilgisi olup
+     olmadığına hiçbir katman bakmıyordu (ölçüldü: `ALT_METIN` etiketiyle
+     `<script>` deftere girip müşterinin canlı sayfasına çıkıyordu). */
+  degisiklikIcerigiDenetle({ tur, oncesi, sonrasi });
+
   const oncesiTemiz = String(oncesi ?? '').trim() ? metin(oncesi) : null;
 
   const temizUrl = metin(sayfaUrl.trim(), 2048);
@@ -304,20 +313,31 @@ export async function degisiklikYaz({
         iki satır yazabilir. Kısıt (`@@unique([tenantId, sayfaUrl, tur, secici])`)
         bilerek konmadı; aynı seçicide ikinci bir düzeltmeyi (önce geç yükleme,
         sonra en/boy) kalıcı olarak imkânsız kılardı. */
+  /* ⚠️⚠️ ANAHTAR `hedef` VE `kanal` DA TAŞIMAK ZORUNDA (09-06 denetim bulgusu,
+     ölçüldü). Eskiden yoktu ve sonuç sessiz yutmaydı: aynı düzeltme önce
+     `EDGE` için yazılıyor, sonra `WORDPRESS` için istendiğinde var olan EDGE
+     satırı geri dönüyordu. Çağıran bunu başarı sayıp "yazdım" diyordu; edge
+     ucu WordPress kanalında SIFIR satır servis ediyordu. Kullanıcı "N düzeltme
+     yazıldı" görüyor, sitesinde hiçbir şey değişmiyordu. Aynısı `head` için
+     açılmış bir satırın `govde` isteğini yutmasında da geçerliydi. */
   const acikAyni = await db.sayfaDegisikligi.findFirst({
     where: {
       tenantId,
       sayfaUrl: veri.sayfaUrl,
       tur,
+      hedef,
+      kanal,
       secici: veri.secici,
       sonrasi: veri.sonrasi,
       durum: { in: [DURUM.ONERILDI, DURUM.ONAYLI] },
     },
   });
-  if (acikAyni) return zenginlestir(acikAyni);
+  /* ⚠️ TEKİLLEŞTİRİLEN SATIR AYIRT EDİLEBİLİR DÖNÜYOR: çağıran onu "yeni
+     yazdım" saymasın. `icBaglantiKosumu` bunu sayıyordu ve rakam şişiyordu. */
+  if (acikAyni) return { ...zenginlestir(acikAyni), yeni: false };
 
   const satir = await db.sayfaDegisikligi.create({ data: veri });
-  return zenginlestir(satir);
+  return { ...zenginlestir(satir), yeni: true };
 }
 
 /**

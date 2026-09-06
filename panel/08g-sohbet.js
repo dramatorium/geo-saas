@@ -218,6 +218,21 @@ function shCevapGovdesi(kap, niyet, veri){
     }
     kap.appendChild(shSatir(veri.ozet.zamanlanan + ' zamanlı · '
       + veri.ozet.canliDogrulanan + ' sitede doğrulandı · ' + veri.ozet.teslimEdilen + ' gönderildi'));
+    /* UYARI: BASARISIZ KOVASI AYRI YAZILIYOR (09-06 duzeltmesi). Sunucu
+       `ozet.basarisiz`i gonderiyordu, panel basmiyordu; olculdu: 5 basarisiz
+       yayin ve 3 taslak olan bir hesapta ekranda "0 zamanli · 0 sitede
+       dogrulandi · 0 gonderildi" ve altinda "5 is" yaziyordu. Kullanici bunu
+       "bes sey cikmis" diye okuyordu; besi de dusmustu. Depo bu ayrimi her
+       yerde koruyor (takvim servisi FAILED/ROLLED_BACK'i ozellikle ayiriyor),
+       yalniz bu yuzey kovayi dusuruyordu.
+       UYARI 2: SIFIRKEN YAZILMIYOR. "0 basarisiz" satiri her cevaba gurultu
+       ekler; onemli olan sifir OLMADIGINDA gorunmesi. */
+    if (veri.ozet.basarisiz) {
+      kap.appendChild(shSatir(veri.ozet.basarisiz + ' iş başarısız oldu.'));
+    }
+    if (veri.ozet.taslak) {
+      kap.appendChild(shSatir(veri.ozet.taslak + ' taslak henüz onaylanmadı.'));
+    }
     gunler.forEach(function(g){
       kap.appendChild(shSatir(g.gun + ' · ' + g.ogeler.length + ' iş'));
     });
@@ -404,8 +419,18 @@ async function sohbetSor(soru){
    UYARI: DELEGASYON kullaniliyor, dugme basina dinleyici DEGIL. Konu ve oneri
      dugmeleri her cizimde yeniden olusuyor; dugme basina baglanan dinleyiciler
      birikip ayni istegi birden fazla gonderirdi. */
+/* ⚠️⚠️ SECICI `.screen` SINIFINI TASIMAK ZORUNDA (09-06 duzeltmesi).
+   `data-screen="X"` panelde DORT yerde geciyor: ust gezinme, cekmece, alt
+   cubuk ve ekran bolumunun kendisi. Belge sirasinda nav baglantisi ONCE
+   geldigi icin `document.querySelector('[data-screen="X"]')` bir `<a>`
+   donduruyordu ve dinleyici EKRANA DEGIL, MENU BAGLANTISINA takiliyordu.
+   Sonuc: ekran aciliyor, listeler doluyor, ama HICBIR DUGME CALISMIYOR ve
+   hicbir yerde hata da gorunmuyor.
+   ⚠️ Bu, "kod pakette var ≠ kod cagriliyor" dersinin ucuncu bicimi: dinleyici
+      takiliyor ama yanlis dugume. Nobetci artik gercek sablonu ayristirip ilk
+      eslesmenin `<section>` oldugunu olcuyor; "cagriliyor mu" yetmiyor. */
 function sohbetDinleyicileriTak(){
-  var kap = document.querySelector('[data-screen="sohbet"]');
+  var kap = document.querySelector('.screen[data-screen="sohbet"]');
   if (!kap || kap.__sohbetBagli) return;
   kap.__sohbetBagli = true;
   kap.addEventListener('click', function(ev){

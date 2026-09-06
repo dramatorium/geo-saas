@@ -244,7 +244,18 @@ function ugDugum(d) {
     b.type = 'button';
     b.className = 'btn ' + (d.ton === 'iyi' ? 'btn-primary' : 'btn-ghost');
     b.textContent = String(d.metin || '');
-    var calistir = UGEylemler[d.eylem];
+    /* UYARI: `Object.prototype.hasOwnProperty.call` SART, duz arama DEGIL
+       (09-06 denetim bulgusu). `UGEylemler` duz bir sozluk oldugu icin
+       `UGEylemler['constructor']`, `['toString']`, `['valueOf']` ve
+       `['hasOwnProperty']` FONKSIYON donduruyor ve asagidaki kapiyi
+       geciyordu; sonuc, tiklandiginda hicbir sey yapmayan bir dugme, yani bu
+       yorumun tam olarak yasakladigi sey. Sunucu tarafi bugun bu adlari
+       gecirmiyor (`EYLEMLER` bir DIZI), yani ikinci kapinin fail-open olmasi
+       soz konusuydu; ikinci kapinin isi tam olarak birincisi delinince
+       tutmak. */
+    var calistir = Object.prototype.hasOwnProperty.call(UGEylemler, d.eylem)
+      ? UGEylemler[d.eylem]
+      : null;
     /* Eylemi olmayan dugme hic cizilmiyor: hicbir sey yapmayan bir dugme,
        kullaniciya olmayan bir yetenek gosterir. */
     if (typeof calistir !== 'function') return null;
