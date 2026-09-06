@@ -30,6 +30,7 @@ import {
   ozet,
   DURUM,
 } from '../services/coding/degisiklik.js';
+import { icBaglantiOner } from '../services/coding/icBaglantiKosumu.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** İstek gövdesinden id listesi okur. */
@@ -205,7 +206,34 @@ export async function geriAlHandler(req, res) {
   return res.status(200).json({ error: false, ...sonuc });
 }
 
+/**
+ * POST /api/v1/kod-degisikligi/:tenantId/oner/ic-baglanti
+ *
+ * ⚠️⚠️ ÖNERİ ÜRETİYOR, HİÇBİR ŞEY UYGULAMIYOR. Yazılan her satır `ONERILDI`
+ *    durumunda açılıyor; uygulama ayrı bir karar. Bu ucun uygulama yetkisi
+ *    YOK ve olmayacak.
+ *
+ * ⚠️⚠️ YENİ ÖLÇÜM TETİKLEMİYOR. Son tamamlanmış site grafiği koşumunun
+ *    sonucunu okuyor; tarama başlatmıyor. Bir öneri ucunun uzun/ücretli bir
+ *    ölçümü tetiklemesi, kullanıcının beklemediği bir harcama olurdu.
+ *
+ * ⚠️ SAYFA ÇEKİYOR (müşterinin kendi sitesinden), o yüzden yazma
+ *    sınırlayıcısında ve `POST`: birden çok dış istek yapan bir işi okuma
+ *    sınırlayıcısına koymak, tek kullanıcının siteyi dövmesine izin verirdi.
+ */
+export async function icBaglantiOnerHandler(req, res) {
+  const g = req.body && typeof req.body === 'object' ? req.body : {};
+  const sonuc = await icBaglantiOner({
+    tenantId: req.params.tenantId,
+    /* ⚠️ Kanal çağırandan; tahmin edilmiyor. Yanlış kanal yazmak,
+       uygulanamayacak bir öneriyi uygulanabilir göstermek olurdu. */
+    kanal: typeof g.kanal === 'string' ? g.kanal : 'WORDPRESS',
+  });
+  return res.status(200).json({ error: false, ...sonuc });
+}
+
 export default {
   ozetHandler, sayfaHandler, yazHandler, onaylaHandler, reddetHandler,
   uygulaHandler, tekUygulaHandler, geriAlmaPlaniHandler, geriAlHandler,
+  icBaglantiOnerHandler,
 };

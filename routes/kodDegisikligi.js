@@ -4,6 +4,7 @@
  *  GET  /api/v1/kod-degisikligi/:tenantId/ozet
  *  GET  /api/v1/kod-degisikligi/:tenantId/sayfa?sayfa=...
  *  POST /api/v1/kod-degisikligi/:tenantId
+ *  POST /api/v1/kod-degisikligi/:tenantId/oner/ic-baglanti          (öneri üretir)
  *  POST /api/v1/kod-degisikligi/:tenantId/onayla
  *  POST /api/v1/kod-degisikligi/:tenantId/reddet
  *  POST /api/v1/kod-degisikligi/:tenantId/uygula                 (toplu, yalnız kademe 0)
@@ -37,6 +38,7 @@ import {
   tekUygulaHandler,
   geriAlmaPlaniHandler,
   geriAlHandler,
+  icBaglantiOnerHandler,
 } from '../controllers/kodDegisikligiController.js';
 
 const router = Router();
@@ -51,6 +53,10 @@ router.get('/:tenantId/sayfa', dashboardLimiter, asyncHandler(sayfaHandler));
 router.get('/:tenantId/:degisiklikId/geri-alma-plani', dashboardLimiter, asyncHandler(geriAlmaPlaniHandler));
 
 router.post('/:tenantId', writeLimiter, asyncHandler(yazHandler));
+/* ⚠️ ÖNERİ ÜRETİMİ: müşterinin sitesinden sayfa çekiyor, o yüzden yazma
+   sınırlayıcısında. Yol `/oner/...` altında ve `:degisiklikId` deseninden
+   ÖNCE tanımlı olmak zorunda, yoksa "oner" bir değişiklik kimliği sanılır. */
+router.post('/:tenantId/oner/ic-baglanti', writeLimiter, asyncHandler(icBaglantiOnerHandler));
 router.post('/:tenantId/onayla', writeLimiter, asyncHandler(onaylaHandler));
 router.post('/:tenantId/reddet', writeLimiter, asyncHandler(reddetHandler));
 router.post('/:tenantId/uygula', writeLimiter, asyncHandler(uygulaHandler));
