@@ -2323,8 +2323,17 @@
      blok genel kuraldan SONRA yazili, yani hem ozgulluk hem sira dogru. */
   .okp .yogun .card{ padding:14px 16px; border-radius:14px; }
   /* Aralik `.screen-body`nin KENDI flex `gap`inden geliyor (varsayilan 20px);
-     ustune `margin-top` koymak ikisini toplardi (20+12=32). Tek mekanizma. */
+     ustune `margin-top` koymak ikisini toplardi (20+12=32). Tek mekanizma.
+     ⚠️⚠️ BU YORUM BIR SEY VAAT EDIYORDU, KOD ONU YAPMIYORDU (2026-09-07).
+        Yukarida `.card + .card{ margin-top:20px }` KAPSAMSIZ duruyor ve bu
+        ekranlarda da geciyor; yani "tek mekanizma" yazan yorumun altinda
+        aralik gercekte 12 degil 32 pikseldi (tarayicida olculdu). Kompaktlik
+        commit'i 12 piksel iddia etti, ekranda 32 vardi.
+        Ozgulluk: `.okp .yogun .screen-body > .card + .card` (0,5,0) >
+        `.card + .card` (0,2,0), yani kural genel kurali eziyor ve genel
+        kural 20 ekrana dokunulmadan yerinde kaliyor. */
   .okp .yogun .screen-body{ gap:12px; padding-bottom:28px; }
+  .okp .yogun .screen-body > .card + .card{ margin-top:0; }
   .okp .yogun .card-h{ margin-bottom:9px; }
   .okp .yogun .card-h h3{ font-size:14px; }
   @media (max-width:640px){ .okp .yogun .card{ padding:12px 13px; } }

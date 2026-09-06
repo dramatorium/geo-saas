@@ -331,6 +331,14 @@ const KOMUTA_GOVDELERI = [
    aramaya gonderirdi. */
 function komutaHata(mesaj, secenek){
   var bilgi = secenek && secenek.bilgi;
+  /* ⚠️⚠️ ONCE BAYAT BILDIRIM KALKIYOR (2026-09-07 bulgusu). `komutaTekBildirim`
+     kartlarin hepsini `hidden` yapiyor ve kendi kartini birakiyor; bu fonksiyon
+     ise METNI o gizli kartlarin GOVDESINE yaziyordu. Yani calisma alani
+     olmayan bir hesap once bildirimi aliyor, sonra gercek bir sunucu hatasi
+     olustugunda ekranda hala "bu hesap bir calisma alanina bagli degil"
+     yaziyor ve asil hata hicbir yerde gorunmuyordu. Iki durum birbirini
+     dislar; ekran hangisindeyse onu gostermeli. */
+  komutaBildirimiKaldir();
   KOMUTA_GOVDELERI.forEach(function(id){
     var el = document.getElementById(id);
     if (!el) return;

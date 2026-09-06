@@ -362,14 +362,17 @@ test('geç gelen bağlayıcı hatası GİRİŞ ekranına bant çizemiyor', () =>
     'Panel kabuğu kontrolü yok: auth kabuğunda da <main> var, band giriş ekranına düşebiliyor.');
 });
 
-test('tarama yoklaması nesil kontrollü (çift döngü yok)', () => {
-  /* Nesil sayacı 2026-09-06'da `runScan`tan `taramaTakibiBaslat`a taşındı:
-     yoklamayı artık iki giriş başlatıyor (tarama düğmesi VE panel açılışında
-     durum geri yükleme), yani sayacın yaşaması gereken yer ortak fonksiyon.
-     Değişmeyen değer aynı: aynı anda iki yoklama döngüsü koşamaz. */
+test('tarama yoklaması TEK yerden başlıyor (ikinci zamanlayıcı yok)', () => {
+  /* ⚠️⚠️ BU TESTİN ASIL İDDİASI DAVRANIŞ TESTİNE TAŞINDI (2026-09-07).
+     Burada `if (!guncelMi()) return;` dizesi aranıyordu ve o dize VARDI, ama
+     ürün yine de bozuktu: nesil sayacı ikinci döngüyü engelliyordu, düğmeyi
+     devretmiyordu. Panelin tazelenmesi çalışan taramanın döngüsünü düşürüyor,
+     eski döngü `return` ederken düğmeyi serbest bırakan satıra hiç
+     ulaşmıyordu ("Tarama başladı..." kalıcı kilit). Kaynak taraması yeşildi.
+     Gerçek nöbetçi artık `test/tarama-seridi.test.js` içinde ve döngüyü
+     ÇALIŞTIRARAK ölçüyor; burada yalnız yapısal değişmez kalıyor. */
   const g = govde('async function taramaTakibiBaslat(');
   assert.match(g, /_taramaNesli/, 'takip nesil sayacı taşımıyor: iki döngü + iki wireOverviewData.');
-  assert.match(g, /if \(!guncelMi\(\)\) return;/, 'tur nesil doğrulaması yapmıyor.');
   const r = govde('async function runScan(');
   assert.match(r, /taramaTakibiBaslat\(/,
     'runScan kendi döngüsünü kurmuş olabilir: takip TEK yerden başlamalı.');

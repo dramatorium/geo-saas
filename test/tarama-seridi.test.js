@@ -30,8 +30,14 @@ function kurulum() {
     assert.ok(govde.includes(ad), `${ad} çizim bloğunda yok`);
   }
 
+  /* ⚠️⚠️ `hidden: false` ILE BASLIYOR, BILEREK. Duzenek `hidden: true` ile
+     kuruluyordu ve "durum YOK ise serit gizleniyor" testi kendi baslangic
+     degerini geri okuyordu: `kap.hidden = true` satiri kaynaktan SILINSE bile
+     test yesil kaliyordu (mutasyonla olculdu). Serit gercekte yoklama
+     dongusunde tekrar tekrar ciziliyor, yani onemli olan GORUNURKEN
+     gizlenebilmesi. */
   const kap = {
-    hidden: true,
+    hidden: false,
     innerHTML: '',
     querySelector() { return null; },
   };
@@ -124,10 +130,33 @@ test('⚠️ düşen motor adı bilinmiyorsa da cümle kuruluyor (boş satır ka
   assert.match(html, /Motorlardan biri ölçüm yapamadı/);
 });
 
-test('başarısız tarama yeniden deneneceğini söylüyor', () => {
+test('⚠️⚠️ başarısız tarama OLMAYAN bir kurtarmayı vaat etmiyor', () => {
+  /* Bu testin eski hali tam TERSİNİ kilitliyordu ("yeniden deneniyor" ara) ve
+     iddia yanlıştı: `BASARISIZ` iki ham durumdan geliyor ve ikisi de kendi
+     kendine tekrarlanmıyor.
+       FAILED -> `services/queue/worker.js` bunu YALNIZ `isFinalFailure`
+                 doğruyken yazıyor, yani deneme hakları bittikten sonra.
+       PAUSED -> devre kesici işi park ediyor; aynı dosyanın başlığı "tekrar
+                 denenmez" diyor, `services/queue/dlq.js` ile ADMIN elle alıyor.
+     Panel beklemeyi öneriyordu; kullanıcı hiç gelmeyecek bir tekrarı bekliyordu. */
   const { html } = ciz({ durum: 'BASARISIZ' });
   assert.match(html, /tr-isaret kotu/);
-  assert.match(html, /yeniden deneniyor/i);
+  assert.match(html, /kendiliğinden tekrarlanmayacak/,
+    'kullanıcıya taramanın kendi kendine tekrarlanmayacağı söylenmeli');
+  assert.ok(!/otomatik olarak yeniden deneniyor/i.test(html),
+    'olmayan bir otomatik tekrar vaat edilemez');
+});
+
+test('⚠️⚠️ BİTTİ ama ölçüm kaydı YOKSA "skor güncellendi" DENMİYOR', () => {
+  /* `kapsam` null tam olarak "bu taramaya ait ölçüm kaydını okuyamadık"
+     demek (sunucu kaydı izleyicinin zaman penceresinden arıyor). Eski dal
+     koşulsuz "Skor güncellendi." yazıyordu, yani dayanağı olmayan bir
+     iddiaydı. Modülün kendi kuralı: ölçemedik ile sonuç yok aynı cümle değil. */
+  const { html } = ciz({ durum: 'BITTI' });
+  assert.ok(!/Skor güncellendi/.test(html), 'kapsam yokken skor iddiası kurulamaz');
+  assert.match(html, /okuyamadık/, 'okunamadığı açıkça söylenmeli');
+  const dolu = ciz({ durum: 'BITTI', kapsam: { tam: true, olculen: 3, etkin: 3, dusenler: [] } }).html;
+  assert.match(dolu, /Skor güncellendi/, 'kapsam VARKEN cümle kurulmaya devam etmeli');
 });
 
 test('⚠️ ATLANDI hata gibi GÖSTERİLMİYOR ve gerekçesi yazılıyor', () => {
@@ -151,10 +180,184 @@ test('⚠️ düşen motor adları da kaçışlı', () => {
   assert.ok(!/<b>x<\/b>/.test(html));
 });
 
-test('durum YOK ise şerit gizleniyor (boş kutu bırakmıyor)', () => {
-  const a = ciz({ durum: 'YOK' });
-  assert.equal(a.gizli, true);
-  assert.equal(a.html, '');
-  const b = ciz(null);
-  assert.equal(b.gizli, true);
+test('⚠️ durum YOK ise şerit gizleniyor (önce görünür çizilip sonra kapanıyor)', () => {
+  /* GORUNUR DURUMDAN GECILIYOR: dogrudan `YOK` cizmek duzenegin baslangic
+     degerini olcerdi, urunu degil. Gercek akis da bu: serit yoklama
+     dongusunde once dolu ciziliyor. */
+  const o = kurulum();
+  o.taramaSeridiCiz({ durum: 'OLCULUYOR', yuzde: 40, tamamlanan: 8, toplam: 20, gecenSaniye: 60 });
+  assert.equal(o.kap.hidden, false, 'ön koşul: dolu durum şeridi açmalı');
+  assert.ok(o.kap.innerHTML.length > 0);
+
+  o.taramaSeridiCiz({ durum: 'YOK' });
+  assert.equal(o.kap.hidden, true, 'YOK durumunda şerit gizlenmeli');
+  assert.equal(o.kap.innerHTML, '', 'boş kutu bırakmamalı');
+
+  o.taramaSeridiCiz({ durum: 'BITTI', kapsam: { tam: true, olculen: 2, etkin: 2, dusenler: [] } });
+  assert.equal(o.kap.hidden, false, 'ön koşul: yeniden açılabilmeli');
+  o.taramaSeridiCiz(null);
+  assert.equal(o.kap.hidden, true, 'yanıt hiç gelmediğinde de kapanmalı');
+});
+
+/* ══════════════ yoklama döngüsü: DAVRANIŞLA ══════════════
+   ⚠️⚠️ NEDEN KAYNAK TARAMASI DEĞİL. Bu döngünün eski nöbetçisi
+      (`test/panel-olu-kontroller.test.js`) kaynakta `if (!guncelMi()) return;`
+      dizesini arıyordu ve şu hatayı GÖREMEDİ: `runScan` döngüyü DÜĞMEYLE
+      açıyor (nesil N), panelin herhangi bir tazelemesi `wirePanelActions` ->
+      `taramaSeridiKur` yolundan döngüyü DÜĞMESİZ + `yenile:false` yeniden
+      açıyordu (nesil N+1). Eski döngü bir sonraki turunda `guncelMi()` false
+      görüp `return` ediyor, yani düğmeyi serbest bırakan satıra HİÇ
+      ulaşmıyordu: "Tarama başladı..." kalıcı olarak kilitli kalıyor, tarama
+      bitince panel de tazelenmiyordu. Kaynak taraması yeşildi, ürün bozuktu.
+   ⚠️ `setTimeout` enjekte ediliyor: zamanlayıcı testte elle sürülüyor, yani
+      gerçek 5/10/20 saniyelik geri çekilme beklenmeden davranış ölçülebiliyor. */
+
+/** Yoklama bloğunu (çizim + takip + runScan) yalıtılmış kapsamda kurar. */
+function takipKurulumu(yanitlar) {
+  const bas = KOD.indexOf('const TR_BASLIK');
+  const son = KOD.indexOf('/* ——— PANEL AKSİYON DÜĞMELERİ ———');
+  assert.ok(bas > 0, 'çizim bloğunun başı bulunamadı');
+  assert.ok(son > bas, 'takip bloğunun sonu bulunamadı: sınır dizesi değişmiş olabilir');
+  const govde = KOD.slice(bas, son);
+  /* ⚠️ DİLİM SINIRI AÇIKÇA DOĞRULANIYOR. Bu depoda `indexOf` -1 dönünce
+     `slice` sessizce dosyanın tamamını alıyor ve nöbetçi hedefini kaybediyor;
+     aynı hata bu oturumda üç ayrı testte ölçüldü. */
+  for (const ad of ['async function taramaTakibiBaslat(', 'async function runScan(',
+    'async function taramaSeridiKur(', 'function trDugmeAc(']) {
+    assert.ok(govde.includes(ad), `dilim ${ad} kapsamıyor: sınırlar bozuk`);
+  }
+  assert.ok(govde.length < 12_000, `dilim beklenenden uzun (${govde.length}): sınır kaymış olabilir`);
+
+  const kap = { hidden: false, innerHTML: '', querySelector() { return null; } };
+  const belge = { getElementById: (id) => (id === 'ovScanStatus' ? kap : null) };
+  const esc = (v) => String(v ?? '');
+
+  const sayac = { durumSorgusu: 0, baslatma: 0, tazeleme: 0, cagrilanYollar: [] };
+  const zamanlayicilar = [];
+  /* ⚠️ YOLA GÖRE AYRILIYOR. Tek sayaç kullanmak `runScan`in POST'unu da durum
+     yoklaması sayıyordu ve "kaç yoklama koştu" iddiası bir fazla çıkıyordu. */
+  const api = async (yol) => {
+    sayac.cagrilanYollar.push(yol);
+    if (yol.endsWith('/scan')) { sayac.baslatma += 1; return { error: false }; }
+    sayac.durumSorgusu += 1;
+    const y = yanitlar.length > 1 ? yanitlar.shift() : yanitlar[0];
+    if (y && y.hata) throw new Error('ağ');
+    return y;
+  };
+  // eslint-disable-next-line no-new-func
+  const fabrika = new Function(
+    'document', 'esc', 'api', 'wireOverviewData', 'toast', 'setTimeout',
+    `${govde}; return { taramaTakibiBaslat, runScan, taramaSeridiKur, taramaSeridiCiz };`,
+  );
+  const mod = fabrika(
+    belge, esc, api,
+    () => { sayac.tazeleme += 1; },
+    () => {},
+    (fn) => { zamanlayicilar.push(fn); return zamanlayicilar.length; },
+  );
+  /** Bekleyen zamanlayıcıları sırayla çalıştırır. */
+  const sur = async (adim = 1) => {
+    for (let i = 0; i < adim; i += 1) {
+      const fn = zamanlayicilar.shift();
+      if (!fn) break;
+      await fn();
+    }
+  };
+  return { ...mod, kap, sayac, zamanlayicilar, sur };
+}
+
+/** Panelin gerçek tarama düğmesini taklit eder. */
+function sahteDugme() {
+  return { disabled: false, innerHTML: 'AI taraması başlat', dataset: {}, textContent: '' };
+}
+
+test('⚠️⚠️ HATANIN KENDİSİ: panel tazelemesi çalışan taramanın düğmesini kilitli bırakmıyor', async () => {
+  /* Bu testin sırası ÜRÜNDE YAŞANAN sıra ve düzeltmeden önce kırmızı verdiği
+     ölçüldü: düğmeli döngü ÖNCE, düğmesiz kurulum SONRA. Ters sıra (düğme
+     ikinci gelir) hatayı göstermiyor, çünkü o durumda yeni döngü zaten
+     düğmeyi taşıyor. */
+  const o = takipKurulumu([
+    { tarama: { durum: 'OLCULUYOR', yuzde: 20, tamamlanan: 4, toplam: 20, gecenSaniye: 30 } },
+    { tarama: { durum: 'OLCULUYOR', yuzde: 60, tamamlanan: 12, toplam: 20, gecenSaniye: 90 } },
+    { tarama: { durum: 'BITTI', kapsam: { tam: true, olculen: 2, etkin: 2, dusenler: [] } } },
+  ]);
+  const btn = sahteDugme();
+  btn.dataset.scanOld = 'AI taraması başlat';
+
+  await o.runScan('t1', btn);
+  assert.equal(btn.disabled, true, 'ön koşul: tarama başlarken düğme kilitlenir');
+
+  /* Panel bu sırada tazeleniyor: `wirePanelActions` -> `taramaSeridiKur`
+     döngüyü DÜĞMESİZ ve `yenile:false` ile yeniden kurmaya çalışıyor. */
+  await o.taramaSeridiKur('t1');
+  await o.sur(4);
+
+  assert.equal(btn.disabled, false,
+    'panel tazelenmesi düğmenin sahibini düşürdü: "Tarama başladı..." kalıcı kilitleniyor');
+  assert.equal(btn.innerHTML, 'AI taraması başlat', 'düğmenin eski yazısı geri gelmeli');
+  assert.equal(o.sayac.tazeleme, 1,
+    'tarama bitince panel tazelenmeli: devralan döngü `yenile:false` ile geldiği için kayboluyordu');
+});
+
+test('⚠️⚠️ ikinci kurulum çağrısı İKİNCİ DÖNGÜ açmıyor', async () => {
+  const o = takipKurulumu([{ tarama: { durum: 'OLCULUYOR', yuzde: 10, tamamlanan: 2, toplam: 20, gecenSaniye: 20 } }]);
+  await o.taramaTakibiBaslat('t1', { yenile: false });
+  const sonra = o.sayac.durumSorgusu;
+  await o.taramaTakibiBaslat('t1', { yenile: false });
+  await o.taramaTakibiBaslat('t1', { yenile: false });
+  assert.equal(o.sayac.durumSorgusu, sonra,
+    'canlı takip varken yeni çağrı ek istek atmamalı: iki döngü iki kat yük ve iki tazeleme demek');
+  assert.equal(o.zamanlayicilar.length, 1, 'tek zamanlayıcı zinciri kalmalı');
+});
+
+test('⚠️⚠️ devralınan döngü DÜĞMEYİ ve TAZELEMEYİ devralıyor', async () => {
+  /* Gerçek sıra: panel açılışı takibi düğmesiz kurar, kullanıcı sonra tarama
+     düğmesine basar. Düğme ikinci çağrıda geliyor; devralınmazsa tarama
+     bitince açılmaz. */
+  const o = takipKurulumu([
+    { tarama: { durum: 'OLCULUYOR', yuzde: 50, tamamlanan: 10, toplam: 20, gecenSaniye: 100 } },
+    { tarama: { durum: 'BITTI', kapsam: { tam: true, olculen: 2, etkin: 2, dusenler: [] } } },
+  ]);
+  await o.taramaTakibiBaslat('t1', { yenile: false });
+  const btn = sahteDugme();
+  btn.disabled = true;
+  btn.dataset.scanOld = 'AI taraması başlat';
+  await o.taramaTakibiBaslat('t1', { btn });
+
+  await o.sur(2);
+
+  assert.equal(btn.disabled, false, 'devralınan düğme tarama bitince açılmalı');
+  assert.equal(btn.innerHTML, 'AI taraması başlat', 'düğmenin eski yazısı geri gelmeli');
+  assert.equal(o.sayac.tazeleme, 1, 'devralınan `yenile` ile panel bir kez tazelenmeli');
+});
+
+test('⚠️ kiracı değişince ESKİ döngünün düğmesi açılıyor', async () => {
+  const o = takipKurulumu([{ tarama: { durum: 'OLCULUYOR', yuzde: 5, tamamlanan: 1, toplam: 20, gecenSaniye: 10 } }]);
+  const btn = sahteDugme();
+  await o.runScan('t1', btn);
+  assert.equal(btn.disabled, true, 'ön koşul');
+
+  await o.taramaTakibiBaslat('t2', { yenile: false });
+  assert.equal(btn.disabled, false,
+    'başka siteye geçmek önceki sitenin tarama düğmesini kilitli bırakamaz');
+});
+
+test('⚠️ tarama bitince düğme açılıyor ve panel BİR KEZ tazeleniyor', async () => {
+  const o = takipKurulumu([
+    { tarama: { durum: 'OLCULUYOR', yuzde: 90, tamamlanan: 18, toplam: 20, gecenSaniye: 200 } },
+    { tarama: { durum: 'EKSIK', kapsam: { tam: false, olculen: 1, etkin: 2, dusenler: ['ChatGPT'] } } },
+  ]);
+  const btn = sahteDugme();
+  await o.runScan('t1', btn);
+  await o.sur(3);
+  assert.equal(btn.disabled, false, 'biten taramada düğme açılmalı');
+  assert.equal(o.sayac.tazeleme, 1, 'eksik kapsamlı tarama da paneli tazelemeli (skor cümlesi değişiyor)');
+});
+
+test('⚠️ ATLANDI durumunda panel tazelenmiyor ama düğme açılıyor', async () => {
+  const o = takipKurulumu([{ tarama: { durum: 'ATLANDI', skipCode: 'PLAN', skipReason: 'Paket kapsamıyor.' } }]);
+  const btn = sahteDugme();
+  await o.runScan('t1', btn);
+  assert.equal(btn.disabled, false, 'atlanan taramada düğme kilitli kalamaz');
+  assert.equal(o.sayac.tazeleme, 0, 'ölçüm yapılmadıysa kullanıcının baktığı ekran sıfırlanmamalı');
 });

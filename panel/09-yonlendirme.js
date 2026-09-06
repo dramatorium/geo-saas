@@ -236,7 +236,15 @@ function taramaSeridiCiz(d){
   } else if (durum === 'BITTI'){
     ikon = '<span class="tr-isaret ok">&#10003;</span>';
     const k = d.kapsam;
-    alt = k ? (k.olculen + '/' + k.etkin + ' motor ölçüldü. Skor güncellendi.') : 'Skor güncellendi.';
+    /* KAPSAM YOKSA SKOR IDDIASI DA YOK. Bu dal `kapsam` null iken de "Skor
+       guncellendi." yaziyordu; oysa null tam olarak "bu taramaya ait olcum
+       kaydini okuyamadik" demek (sunucu kaydi izleyicinin zaman penceresinden
+       ariyor). Modulun kendi kurali burada da gecerli: olcemedik ile sonuc yok
+       ayni cumle degil. */
+    alt = k
+      ? (k.olculen + '/' + k.etkin + ' motor ölçüldü. Skor güncellendi.')
+      : 'Tarama bitti. Bu taramanın ölçüm kaydını <b>okuyamadık</b>; skorun '
+        + 'güncellenip güncellenmediğini söyleyemiyoruz.';
   } else if (durum === 'EKSIK'){
     ikon = '<span class="tr-isaret uyari">!</span>';
     const k = d.kapsam || {};
@@ -250,8 +258,19 @@ function taramaSeridiCiz(d){
         + 'Skor yayınlanmadı: eksik motor setiyle önceki taramalarla kıyaslanamaz.';
   } else if (durum === 'BASARISIZ'){
     ikon = '<span class="tr-isaret kotu">!</span>';
-    alt = 'Hiçbir motor ölçüm yapamadı. Otomatik olarak yeniden deneniyor; '
-        + 'sebebi uyarılar listesinde yazıyor.';
+    /* "OTOMATIK YENIDEN DENENIYOR" YANLISTI ve iki yolda birden yanlisti.
+       `BASARISIZ` iki ham durumdan geliyor:
+         FAILED  -> `services/queue/worker.js` bunu YALNIZ `isFinalFailure`
+                    dogruyken yaziyor, yani deneme haklari zaten tukendikten
+                    sonra (kuyruga hic eklenemeyen is de dogrudan FAILED).
+         PAUSED  -> devre kesici isi park ediyor; dosyanin kendi basligi
+                    "tekrar denenmez" diyor, `services/queue/dlq.js` uzerinden
+                    ADMIN elle kuyruga aliyor.
+       Yani panel, olmayacak bir kurtarmayi bekletiyordu: kullanici tarama
+       dugmesine basmak yerine bosuna bekliyordu. */
+    alt = 'Hiçbir motor ölçüm yapamadı. Deneme hakları tükendi, tarama '
+        + '<b>kendiliğinden tekrarlanmayacak</b>; sebebi uyarılar listesinde '
+        + 'yazıyor, hazır olduğunda taramayı yeniden başlatabilirsin.';
   } else if (durum === 'ATLANDI'){
     ikon = '<span class="tr-isaret notr">&#8211;</span>';
     alt = d.skipReason ? esc(d.skipReason) : 'Bu tarama plan ya da kota kararıyla yapılmadı.';
@@ -273,23 +292,57 @@ function taramaSeridiCiz(d){
    dongu yeni ekrani ezmesin. Ayni desen kurulum bandinda da var. */
 let _taramaNesli = 0;
 
+/* YASAYAN TAKIP. Nesil sayaci tek basina yetmiyordu; gerekcesi asagida. */
+let _taramaTakip = null;
+
+/** Tarama dugmesini eski haline dondurur. */
+function trDugmeAc(btn){
+  if (!btn) return;
+  btn.disabled = false;
+  if (btn.dataset.scanOld) btn.innerHTML = btn.dataset.scanOld;
+}
+
 /** Durumu yoklar; is bitene kadar surer. `yenile` bitince paneli tazeler. */
 async function taramaTakibiBaslat(tid, { yenile = true, btn = null } = {}){
+  /* AYNI KIRACI ICIN IKINCI DONGU ACILMIYOR, MEVCUDU ZENGINLESTIRIYOR.
+     ⚠️⚠️ NESIL SAYACI TEK BASINA DUGMEYI SONSUZA KILITLIYORDU (2026-09-07).
+        Akis su: `runScan` dongyu DUGMEYLE aciyor (nesil N). Panelin herhangi
+        bir tazelemesi `wirePanelActions` -> `taramaSeridiKur` yolunu tekrar
+        cagiriyor ve o yol dongyu DUGMESIZ + `yenile:false` aciyor (nesil N+1).
+        Eski dongu bir sonraki turunda `guncelMi()` false gorup `return`
+        ediyordu, yani `serbestBirak()` HIC KOSMUYORDU: "Tarama basladi..."
+        yazan dugme kalici olarak kilitli kaliyor, tarama bitince de panel
+        tazelenmiyordu (yeni donguda `yenile` false).
+     ⚠️ Cozum dongyu oldurup yenisini kurmak DEGIL: canli takip dugmeyi ve
+        tazeleme bayragini devraliyor. Boylece kac kez kurulursa kurulsun tek
+        dongu koşuyor ve dugmenin sahibi kaybolmuyor. */
+  if (_taramaTakip && _taramaTakip.canli && _taramaTakip.tid === tid){
+    if (btn) _taramaTakip.btn = btn;
+    if (yenile) _taramaTakip.yenile = true;
+    return;
+  }
+  /* Kiraci DEGISTIYSE eski dongu birakiliyor, ama once dugmesi aciliyor:
+     baska siteye gecmek onceki sitenin dugmesini kilitli birakmamali. */
+  if (_taramaTakip && _taramaTakip.canli) trDugmeAc(_taramaTakip.btn);
+
   const nesil = ++_taramaNesli;
+  const takip = { tid, btn, yenile, canli: true };
+  _taramaTakip = takip;
   const guncelMi = function(){ return nesil === _taramaNesli; };
   const t0 = Date.now();
   const serbestBirak = function(){
-    if (btn){ btn.disabled = false; if (btn.dataset.scanOld) btn.innerHTML = btn.dataset.scanOld; }
+    takip.canli = false;
+    trDugmeAc(takip.btn);
   };
 
   const tur = async function(){
-    if (!guncelMi()) return;
+    if (!guncelMi()){ takip.canli = false; return; }
     let d = null;
     try {
       const r = await api('/api/tenants/' + encodeURIComponent(tid) + '/scan-durumu');
       d = r && r.tarama;
     } catch { /* gecici ag hatasi: bir sonraki turda yeniden denenir */ }
-    if (!guncelMi()) return;
+    if (!guncelMi()){ takip.canli = false; return; }
     if (d) taramaSeridiCiz(d);
 
     const suruyor = d && TR_SURUYOR[d.durum];
@@ -298,7 +351,8 @@ async function taramaTakibiBaslat(tid, { yenile = true, btn = null } = {}){
       serbestBirak();
       /* Panel yalniz is GERCEKTEN bittiginde tazeleniyor; atlanan ya da hala
          siradaki bir iste tazelemek kullanicinin bakti ekrani sifirlardi. */
-      if (yenile && d && (d.durum === 'BITTI' || d.durum === 'EKSIK')) wireOverviewData();
+      /* `takip.yenile`, yerel `yenile` DEGIL: dongu devralinmis olabilir. */
+      if (takip.yenile && d && (d.durum === 'BITTI' || d.durum === 'EKSIK')) wireOverviewData();
       return;
     }
     setTimeout(tur, trAralik(gecen));
@@ -316,7 +370,7 @@ async function runScan(tid, btn){
     taramaTakibiBaslat(tid, { btn });
   } catch(err){
     toast(err.message || 'Tarama başlatılamadı (kota dolmuş olabilir).','error');
-    if (btn){ btn.disabled = false; if (btn.dataset.scanOld) btn.innerHTML = btn.dataset.scanOld; }
+    trDugmeAc(btn);
   }
 }
 

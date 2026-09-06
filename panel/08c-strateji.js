@@ -156,7 +156,10 @@ function stratejiCizGraf(graf){
     if (kap && !kap.querySelector('.strateji-bos')){
       kap.insertAdjacentHTML('beforeend',
         '<div class="strateji-bos muted" style="font-size:13px">'
-        + 'İlk iki kayıt girilince harita burada çizilir. Şimdilik gösterilecek bağ yok.</div>');
+        /* "Ilk IKI kayit" YANLISTI: kapi `!dugumler.length`, yani TEK kayit
+           girildiginde harita ciziliyor (tek dugum, bag yok). Kullaniciya
+           gerceklesecekten daha yuksek bir esik soyleniyordu. */
+        + 'İlk kayıt girilince harita burada çizilir. Şimdilik gösterilecek bağ yok.</div>');
     }
     return;
   }
