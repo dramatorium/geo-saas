@@ -511,6 +511,29 @@ const SCHEMA = {
     required: false,
     default: 'grok-4.3',
   },
+  /* ⚠️⚠️ xAI CANLI ARAMASI OPT-IN ve bu ürün için ZORUNLU (09-06 bulgusu).
+     Gönderilmezse Grok web'e hiç bakmıyor, yanıtta `citations` dönmüyor ve
+     `detect.js` içindeki `cited = sources.some(...)` yüzünden bu motorun atıf
+     oranı YAPISAL olarak sıfır kalıyordu; motor "çalışıyor", cevap veriyor,
+     skor üretiyor ve ölçtüğü şey modelin eğitim hafızası oluyordu.
+     ⚠️ ÜCRETLİ: xAI canlı aramayı KAYNAK BAŞINA faturalandırıyor. Kapatmak
+        mümkün, ama kapalıyken motorun atıf ölçümü anlamsız; o yüzden kapatan
+        kişi `arama: 'kapali'` künyesini kayıtta görüyor ve eski/yeni skorlar
+        kıyaslanamaz işaretleniyor. */
+  XAI_LIVE_SEARCH: {
+    type: 'boolean',
+    required: false,
+    default: true,
+  },
+  /* Sorgu başına en fazla kaynak. Maliyet tavanı; ölçüm için 8 fazlasıyla
+     yeterli (marka ilk sayfada anılıyorsa zaten ilk kaynaklarda görünür). */
+  XAI_MAX_SEARCH_RESULTS: {
+    type: 'number',
+    required: false,
+    default: 8,
+    min: 1,
+    max: 30,
+  },
   // Google AI Overviews (SGE) takibi — SerpApi üzerinden bir citation motoru.
   // Anahtar yoksa motor sessizce atlanır (sahte skor yok). ÜCRETLİ (her sorgu
   // bir SerpApi araması harcar) — bilinçli aç.

@@ -59,8 +59,19 @@ export function motorKunyeleri(motorlar = []) {
     } catch {
       k = null;
     }
+    /* ⚠️⚠️ `arama` ALANI KÜNYEDE TAŞINIYOR (09-06). Canlı aramayı açıp kapamak,
+       model sürümünü değiştirmekle aynı ağırlıkta: kapalı kipte motor kendi
+       hafızasından cevap veriyor ve atıf oranı yapısal olarak sıfır oluyor.
+       İki kip arasındaki skorlar kıyaslanamaz ve künyede iz kalmazsa bu fark
+       sessizce "skor düştü" diye okunur. Beyaz liste bilerek dar: künyeye
+       yazılan her alan geçmiş kayıtlarla kıyaslanabilirliğin parçası. */
     cikti[m.id] = k && typeof k === 'object'
-      ? { saglayici: k.saglayici ?? null, model: k.model ?? null, ...(k.bolge ? { bolge: k.bolge } : {}) }
+      ? {
+        saglayici: k.saglayici ?? null,
+        model: k.model ?? null,
+        ...(k.bolge ? { bolge: k.bolge } : {}),
+        ...(k.arama ? { arama: k.arama } : {}),
+      }
       : { saglayici: m.provider ?? null, model: null };
   }
   return cikti;

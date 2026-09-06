@@ -37,7 +37,12 @@ export default {
   id: 'grok',
   provider: 'xai',
   label: 'Grok',
-  providesSources: true, // canlı arama açıkken citations döner
+  /* ⚠️ BEYAN KOŞULLU: canlı arama kapatılırsa bu motor kaynak DÖNDÜREMEZ ve
+     `providesSources` yalan olur. Sabit `true` yazmak, kapalı kipte atıf
+     ölçümünü "yapıldı ve sıfır" gibi okutuyordu. */
+  get providesSources() {
+    return Boolean(env.XAI_LIVE_SEARCH);
+  },
   isAvailable() {
     return Boolean(env.XAI_API_KEY);
   },
@@ -46,12 +51,47 @@ export default {
      sürümü değişince eski skorlar kıyaslanamaz hâle geliyor ve bugün bunun
      kaydı hiçbir yerde tutulmuyordu. */
   surum() {
-    return { saglayici: 'xai', model: env.XAI_MODEL || null };
+    return {
+      saglayici: 'xai',
+      model: env.XAI_MODEL || null,
+      /* ⚠️⚠️ ARAMA KİPİ DE KÜNYEDE. Canlı aramayı açıp kapamak, model sürümünü
+         değiştirmekle AYNI ağırlıkta: kapalıyken motor modelin hafızasından
+         cevap veriyor ve atıf oranı yapısal olarak sıfır oluyor. İki kip
+         arasındaki skorlar KIYASLANAMAZ; künyeye yazılmazsa bu fark sessizce
+         "skor düştü/arttı" diye okunur (bu depoda aynı tuzağa motor SETİ
+         değişiminde bir kez düşüldü). */
+      arama: env.XAI_LIVE_SEARCH ? 'canli' : 'kapali',
+    };
   },
   async runQuery(query, opts = {}) {
     const locale = opts.locale || 'tr';
     const body = {
       model: env.XAI_MODEL,
+      /* ⚠️⚠️ CANLI ARAMA AÇIKÇA İSTENİYOR (09-06 düzeltmesi). xAI'de canlı
+         arama OPT-IN: `search_parameters` gönderilmezse Grok web'e hiç
+         bakmıyor ve yanıtta `citations` alanı dönmüyor. Bu dosya `citations`
+         okuyor ve `providesSources: true` diyordu, yani kaynak çıkarma kodu
+         canlı arama İÇİN yazılmış ama istek onu hiç istemiyordu; sonuç,
+         atıf oranı yapısal olarak sıfır olan ve bunu hiçbir yerde
+         söylemeyen bir motordu.
+
+         ⚠️⚠️ `mode: 'on'`, `'auto'` DEĞİL ve bu bir ÖLÇÜM kararı. `auto`da
+         arama yapılıp yapılmayacağına model karar veriyor; aynı sorgu bir
+         koşuda arayıp diğerinde aramazsa `cited` değeri modelin keyfine
+         bağlı olur ve iki tarama KIYASLANAMAZ hâle gelir. Bu ürünün tek
+         ayırt edici iddiası ölçümün kıyaslanabilir olması; maliyeti
+         öngörülebilir kılan şey `mode` değil `max_search_results` tavanı. */
+      ...(env.XAI_LIVE_SEARCH
+        ? {
+          search_parameters: {
+            mode: 'on',
+            max_search_results: env.XAI_MAX_SEARCH_RESULTS,
+            /* Yalnız web: `x` (sosyal) kaynakları GEO ölçümünde marka
+               alan adıyla eşleşmiyor ve kaynak başına ücreti şişiriyor. */
+            sources: [{ type: 'web' }],
+          },
+        }
+        : {}),
       messages: [
         {
           role: 'system',

@@ -139,7 +139,17 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
       error: err.message,
     });
   }
-  stat.citationRate = stat.totalRuns ? stat.cited / stat.totalRuns : 0;
+  /* ⚠️⚠️ KAYNAK VEREMEYEN MOTORDA ATIF ORANI `null`, `0` DEĞİL (09-06).
+     `detect.js` içinde `cited = sources.some(...)`, yani kaynak döndüremeyen
+     bir motorun atıf oranı YAPISAL olarak sıfır; onu `0` yazmak "ölçtük ve
+     hiç alıntılanmamışsın" demek olurdu, oysa doğru cümle "bu motorda atıf
+     ÖLÇÜLEMİYOR". Bu ayrım (`null` ≠ `0`) bu ürünün her yerinde korunuyor ve
+     `providesSources` beyanı bugüne kadar hiçbir yerde OKUNMUYORDU: sekiz
+     motorun sekizinde tanımlıydı ve hiçbir kapıyı beslemiyordu. */
+  stat.kaynakVerebilir = engine.providesSources !== false;
+  stat.citationRate = !stat.kaynakVerebilir
+    ? null
+    : (stat.totalRuns ? stat.cited / stat.totalRuns : 0);
   stat.mentionRate = stat.totalRuns ? stat.mentioned / stat.totalRuns : 0;
   stat.visibilityRate = stat.totalRuns ? stat.visible / stat.totalRuns : 0;
   stat.score = Math.round(stat.visibilityRate * 100);

@@ -617,12 +617,33 @@ export async function processCitationScan(job, {
     throw new Error(`citation: hiçbir motor ölçüm tamamlayamadı (${incompleteEngines.join(', ') || 'totalRuns=0'})`);
   }
 
+  /* ⚠️⚠️ ATIF PAYDASI, KAYNAK VEREBİLEN MOTORLARIN KOŞULARI (09-06).
+     `detect.js` içinde `cited = sources.some(...)`, yani kaynak döndüremeyen
+     bir motorun her koşusu zorunlu olarak `cited: false`. O koşuları havuza
+     katmak, markayı olduğundan DAHA AZ alıntılanmış göstermek demek: paydaya
+     giriyorlar, paya asla giremiyorlar. Anılma ve görünürlük paydası
+     DEĞİŞMİYOR, çünkü onlar kaynak gerektirmiyor ve o motorlar onları
+     gerçekten ölçüyor.
+     ⚠️ Bugün sekiz motorun sekizi de kaynak verebiliyor (Grok'un canlı
+        araması aynı gün açıldı), yani bu kapı şu an sıfır satır eliyor.
+        Yazılma sebebi ileriye dönük: bir motorun araması kapatıldığında
+        havuz sessizce bozulmasın. */
+  const kaynaksizMotorlar = new Set(
+    Object.entries(byEngine || {})
+      .filter(([, m]) => m && m.kaynakVerebilir === false)
+      .map(([id]) => id),
+  );
+
   const competitorTally = {};
   let cited = 0;
+  let citedPayda = 0;
   let mentioned = 0;
   let visible = 0;
   for (const r of engineRuns) {
-    if (r.cited) cited += 1;
+    if (!kaynaksizMotorlar.has(r.engineId)) {
+      citedPayda += 1;
+      if (r.cited) cited += 1;
+    }
     if (r.mentioned) mentioned += 1;
     if (r.visible || r.mentioned || r.cited) visible += 1;
     r.competitorsFound.forEach((c) => {
@@ -680,7 +701,10 @@ export async function processCitationScan(job, {
     competitorMentions: competitorTally,
     selfMentions: {
       runs,
-      citationRate: total ? cited / total : 0,
+      /* ⚠️ Payda `citedPayda`: kaynak veremeyen motorların koşuları dışarıda.
+         Hiç ölçülebilir koşu yoksa `null` (ölçemedik), `0` değil. */
+      citationRate: citedPayda ? cited / citedPayda : null,
+      citationPayda: citedPayda,
       mentionRate: total ? mentioned / total : 0,
       visibilityRate: total ? visible / total : 0,
       totalRuns: total,
