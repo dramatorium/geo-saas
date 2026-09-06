@@ -666,7 +666,19 @@ export async function munazaraBaslatHandler(req, res) {
     workspaceId: req.user?.workspaceId || null,
     girdi: { revisionId: req.params.revisionId },
   });
-  return res.status(202).json({ error: false, jobId: String(job?.id || '') });
+  /* ⚠️⚠️ "BAŞLATTIK" İLE "ZATEN SIRADA" AYRI BİLDİRİLİYOR (09-06 düzeltmesi).
+     Tekilleştirme yüzünden yeni iş açılmadığında da 202 yazıp kullanıcıya
+     başlatıldığını söylemek, hiç koşmayacak bir incelemeyi koşuyor
+     göstermekti. Kuyruk katmanı artık bunu bildiriyor. */
+  const zatenSirada = job?.zatenSirada === true;
+  return res.status(202).json({
+    error: false,
+    jobId: String(job?.id || ''),
+    zatenSirada,
+    not: zatenSirada
+      ? 'Bu içerik için bir inceleme zaten sırada; yenisi açılmadı.'
+      : undefined,
+  });
 }
 
 /** PUT /api/v1/studio/:tenantId/brand-profile/locks */

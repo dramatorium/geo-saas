@@ -67,8 +67,26 @@ const ZORUNLU_ALANLAR = [
   'ad', 'surum', 'amac', 'izinliAraclar', 'enFazlaCagri',
   'enFazlaMaliyetMikroUsd', 'zamanAsimiMs', 'onayGerekir', 'disIslem',
   'girdiSemasi', 'ciktiSemasi', 'tetikleyiciler', 'veriKapsami',
-  'saglayiciPolitikasi', 'yenidenDeneme',
+  'saglayiciPolitikasi', 'yenidenDeneme', 'tekillestirmeAlanlari',
 ];
+
+/**
+ * ⚠️⚠️ HER AJAN GİRDİSİNDE OLAN İKİ ALAN. `ajaniKosur` ajanın girdisini
+ *    `{ tenantId, workspaceId, ...girdi }` diye kuruyor ve `sema.js` beyaz
+ *    liste (şemada olmayan alan REDDEDİLİYOR). Yani bu iki alanı beyan
+ *    etmeyen bir manifest, ilk koşumda "bilinmeyen alan" ile düşer.
+ *    ⚠️ Gerekçe `services/agents/kosum.js` içinde uzun uzun yazılı:
+ *       `workspaceId` mantıken koşum bağlamı ama iş fonksiyonuna TEK nesne
+ *       geçen bir sınır var (`agentRunProcessor`), bağlama koyulan alan orada
+ *       düşüyor ve kademeli açılış bu yüzden üretimde hiç açılmıyordu.
+ */
+const ORTAK_GIRDI = Object.freeze({
+  tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+  /* ⚠️ ZORUNLU DEĞİL: nöbet ve elle tetikleme workspaceId'siz de koşabiliyor
+     (eski kiracılarda kolon null olabilir). Zorunlu yapmak, bugün çalışan
+     akışları koşum başlamadan reddetmek olurdu. */
+  workspaceId: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 64 }),
+});
 
 /**
  * Kayıtlı ajanlar.
@@ -99,9 +117,18 @@ export const AJANLAR = Object.freeze({
     onayGerekir: false,
     disIslem: false,
     promptlar: Object.freeze(['sss-uretimi']),
-    /* Ölçüldü: `refreshTenantFaqs(tenantId)` tek argüman alıyor. */
+    /* Ölçüldü: `refreshTenantFaqs(tenantId)` tek argüman alıyor.
+       ⚠️⚠️ `siteMetniUzunlugu` BEYAN EDİLMEK ZORUNDAYDI ve değildi (09-06'da
+          ölçüldü). Gerçek çağıran `services/scheduler/agentHeartbeat.js` bu
+          alanı gönderiyor; beyaz liste onu reddedince koşum daha başlamadan
+          "bilinmeyen alan: siteMetniUzunlugu" ile FIRLIYORDU. Fırlatma
+          `monitorTenantContent` içinde yakalanıp uyarıya çevriliyordu, yani
+          site her değiştiğinde SSS tazeleme (ve aynı `Promise.all`daki sameAs
+          tazelemesi) sessizce hiç koşmuyordu. Nöbetçi artık gerçek çağıranın
+          gönderdiği alanları şemaya karşı doğruluyor. */
     girdiSemasi: Object.freeze({
-      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+      ...ORTAK_GIRDI,
+      siteMetniUzunlugu: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
     }),
     /* ⚠️ ÇIKTI ŞEMASI DA GERÇEK: koşum sonrası doğrulanıyor ve tutmayan çıktı
        koşumu DEGRADED yapıyor. `refreshTenantFaqs` sonucunda kaç SSS yazıldığı
@@ -119,6 +146,11 @@ export const AJANLAR = Object.freeze({
        TEKRAR denenmiyor: iki katman üst üste binerse 2x2 çağrı olur ve fatura
        sessizce dörde katlanır. */
     yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'sağlayıcı katmanı zaten backoff ile deniyor' }),
+    /* ⚠️ BOŞ ve bu doğru: SSS tazelemesi tenant başına bir iş, aynı gün ikinci
+       kez tetiklemek aynı işi ikinci kez faturalar. `siteMetniUzunlugu` her
+       taramada değiştiği için anahtara GİRMEMELİ (girseydi gün bazlı
+       tekilleştirme hiç tutmazdı). */
+    tekillestirmeAlanlari: Object.freeze([]),
   }),
 
   /**
@@ -145,7 +177,7 @@ export const AJANLAR = Object.freeze({
     disIslem: false,
     promptlar: Object.freeze(['kirmizi-takim', 'sentetik-kitle']),
     girdiSemasi: Object.freeze({
-      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+      ...ORTAK_GIRDI,
       revisionId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
     }),
     ciktiSemasi: Object.freeze({
@@ -156,11 +188,22 @@ export const AJANLAR = Object.freeze({
         secenekler: Object.freeze(['DETERMINISTIK_RET', 'TEMIZ', 'COZULMEDI', 'OLCULEMEDI']),
       }),
       supheSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+      /* ⚠️ KAÇ ELEŞTİRMEN ÖLÇÜLEMEDİ, koşum kaydında da görünsün: "inceleme
+         koştu" ile "inceleme TAM koştu" ayrı şeyler ve ikincisi kaydın
+         okunduğu her yerde (panel, denetim izi) ayırt edilebilmeli. */
+      olculemeyenElestirmen: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
     }),
     tetikleyiciler: Object.freeze(['manuel', 'olay']),
     veriKapsami: Object.freeze(['icerik', 'marka']),
     saglayiciPolitikasi: Object.freeze({ birincil: 'gemini', yedek: Object.freeze(['openai']) }),
     yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'sağlayıcı katmanı zaten backoff ile deniyor; ikinci katman faturayı katlar' }),
+    /* ⚠️⚠️ REVİZYON ANAHTARA GİRİYOR (09-06 düzeltmesi, ölçüldü). Eskiden
+       onaysız işlerin anahtarı `ajan+tenant+gün`dü: kullanıcı A revizyonu için
+       inceleme başlatıp hemen ardından B revizyonu için başlatınca ikinci
+       istek MEVCUT işi geri alıyordu, B'ye hiç `munazaraRaporu` yazılmıyordu
+       ve `approveRevision` raporu `null` gördüğü için beyan kapısı da
+       açılmıyordu; yani B BEYANSIZ onaylanabiliyordu. */
+    tekillestirmeAlanlari: Object.freeze(['revisionId']),
   }),
 
   /* ⚠️⚠️ BU AJANIN ÜRETİMDE ÇAĞIRANI HENÜZ YOK ve bu bilerek. Manifest, onay
@@ -187,7 +230,7 @@ export const AJANLAR = Object.freeze({
     disIslem: true,
     promptlar: Object.freeze([]),
     girdiSemasi: Object.freeze({
-      tenantId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
+      ...ORTAK_GIRDI,
       revisionId: Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 }),
     }),
     ciktiSemasi: Object.freeze({
@@ -202,6 +245,10 @@ export const AJANLAR = Object.freeze({
     /* LLM çağırmıyor; yayın işi. */
     saglayiciPolitikasi: Object.freeze({ birincil: null, yedek: Object.freeze([]) }),
     yenidenDeneme: Object.freeze({ enFazla: 0, gerekce: 'yayın idempotent değil; tekrar denemek çift yayın riski' }),
+    /* ⚠️ Onaylı işlerde anahtar zaten `onayId` (tek kullanımlık onay = tek iş);
+       yine de beyan ediliyor, çünkü onay kapısı bir gün kalkarsa iki farklı
+       revizyonun yayını aynı güne düşüp birbirini yutardı. */
+    tekillestirmeAlanlari: Object.freeze(['revisionId']),
   }),
 });
 
@@ -232,6 +279,29 @@ export function manifestDogrula(m) {
      yazan kişi doğrulama olduğunu sanır, oysa sessizce hiçbir şey olmaz. */
   semayiDogrula(m.girdiSemasi, `${m.ad}.girdiSemasi`);
   semayiDogrula(m.ciktiSemasi, `${m.ad}.ciktiSemasi`);
+
+  /* ⚠️⚠️ ORTAK ALANLAR BEYAN EDİLMİŞ Mİ. `ajaniKosur` girdiyi
+     `{ tenantId, workspaceId, ...girdi }` diye kuruyor ve şema beyaz liste.
+     Beyan etmeyen manifest, ilk koşumda "bilinmeyen alan" ile düşer; bunu
+     açılışta söylemek, üretimde bir kez daha keşfetmekten iyi. */
+  for (const alan of Object.keys(ORTAK_GIRDI)) {
+    if (!m.girdiSemasi?.[alan]) {
+      throw new Error(`${m.ad}: girdiSemasi "${alan}" alanını beyan etmeli (koşum onu her girdiye ekliyor)`);
+    }
+  }
+
+  /* ⚠️⚠️ TEKİLLEŞTİRME ALANI GİRDİ ŞEMASINDA OLMAK ZORUNDA. Yazım hatası
+     (`revizyonId`) sessizce geçseydi kuyruk anahtarı ayırt edici parçasını
+     kaybeder, iki farklı iş birbirini yutardı ve bunu ancak ikinci iş hiç
+     koşmadığında fark ederdik (tam olarak 09-06'da ölçülen arıza). */
+  if (!Array.isArray(m.tekillestirmeAlanlari)) {
+    throw new Error(`${m.ad}: tekillestirmeAlanlari dizi olmalı (ayırt edici alan yoksa boş dizi)`);
+  }
+  for (const alan of m.tekillestirmeAlanlari) {
+    if (!m.girdiSemasi?.[alan]) {
+      throw new Error(`${m.ad}: tekillestirmeAlanlari "${alan}" girdi şemasında yok`);
+    }
+  }
 
   if (!Array.isArray(m.tetikleyiciler) || !m.tetikleyiciler.length) {
     throw new Error(`${m.ad}: tetikleyiciler boş olamaz (hiç çalıştırılamayan ajan)`);
@@ -297,4 +367,31 @@ export function aracIzinli(ad, arac) {
   return manifestAl(ad).izinliAraclar.includes(arac);
 }
 
-export default { AJANLAR, ARACLAR, manifestAl, manifestDogrula, aracIzinli };
+/**
+ * Kuyruk tekilleştirme anahtarının ayırt edici parçası.
+ *
+ * ⚠️⚠️ FIRLATMIYOR, bilerek. Tek çağıranı `enqueueAgentRun` ve oranın işi
+ *    tekilleştirme, manifest denetimi değil: bilinmeyen bir ad (DLQ replay'de
+ *    adı değişmiş eski bir iş) burada patlarsa kurtarma akışı çöker. Manifest
+ *    kapısı zaten işlemcide (`isAl`) ve koşumda (`manifestAl`) açık ve
+ *    gürültülü.
+ * ⚠️ Alan boş/eksikse anahtar SESSİZCE genişlemiyor: değeri olmayan alan
+ *    `yok` diye yazılıyor, yani "revisionId gelmedi" ile "revizyon r1" aynı
+ *    kovaya düşmüyor.
+ *
+ * @returns {string} `''` ya da `-<deger>-<deger>`
+ */
+export function tekillestirmeParcasi(ajanAdi, girdi = null) {
+  const m = AJANLAR[ajanAdi];
+  const alanlar = Array.isArray(m?.tekillestirmeAlanlari) ? m.tekillestirmeAlanlari : [];
+  if (!alanlar.length) return '';
+  const kaynak = girdi && typeof girdi === 'object' ? girdi : {};
+  return alanlar
+    .map((alan) => {
+      const deger = kaynak[alan];
+      return `-${typeof deger === 'string' || typeof deger === 'number' ? String(deger).slice(0, 64) : 'yok'}`;
+    })
+    .join('');
+}
+
+export default { AJANLAR, ARACLAR, manifestAl, manifestDogrula, aracIzinli, tekillestirmeParcasi };

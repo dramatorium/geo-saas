@@ -23,6 +23,7 @@
 
 import prisma from '../db/prisma.js';
 import { AppError } from '../../middleware/errorHandler.js';
+import { canonicalUrlKey } from '../studio/urlKey.js';
 import {
   KADEME, POLITIKA, TURLER, turKademesi, KANAL_GUCU, kanaldaUygulanabilir,
 } from './risk.js';
@@ -268,9 +269,20 @@ export async function degisiklikYaz({
      boşluk geri yazarken önemli olabilir. */
   const oncesiTemiz = String(oncesi ?? '').trim() ? metin(oncesi) : null;
 
+  const temizUrl = metin(sayfaUrl.trim(), 2048);
   const veri = {
     tenantId,
-    sayfaUrl: metin(sayfaUrl.trim(), 2048),
+    sayfaUrl: temizUrl,
+    /* ⚠️⚠️ NORMALLEŞTİRİLMİŞ ANAHTAR DA YAZILIYOR ve arama BUNDAN yapılıyor.
+       Eklenti sayfayı `https://www.x.com/urun/` diye bildirirken defterde
+       `https://x.com/urun` yazıyor olabiliyor (www, sondaki eğik çizgi, yüzde
+       kodlama, NFC/NFD). Ham metin eşleştirmek bu farkların her birinde SESSİZ
+       sıfır sonuç veriyordu: değişiklik uygulanmıyor ve hiçbir yerde uyarı
+       çıkmıyor.
+       ⚠️ Ayrıştırılamayan adres için `null`: uydurmak, yanlış sayfaya
+          uygulamaktan daha kötü. O satır bu yoldan bulunamaz ve bulunmaması
+          doğru olan. */
+    sayfaUrlKey: canonicalUrlKey(temizUrl),
     tur,
     kademe: turKademesi(tur),
     hedef,
@@ -662,8 +674,18 @@ export async function sayfaDegisiklikleri({ tenantId, sayfaUrl, govdeAcik = null
   if (typeof sayfaUrl !== 'string' || !sayfaUrl.trim()) {
     throw new AppError('Sayfa adresi zorunlu.', 400);
   }
+  /* ⚠️⚠️ HEM ANAHTAR HEM HAM ADRES ARANIYOR. Yalnız anahtarla aramak, bu
+     kolondan önce yazılmış satırları (anahtarı `null`) görünmez yapardı; yalnız
+     ham adresle aramak ise düzeltilen sessiz-sıfır hatasının kendisiydi. */
+  const anahtar = canonicalUrlKey(sayfaUrl.trim());
   const satirlar = await db.sayfaDegisikligi.findMany({
-    where: { tenantId, sayfaUrl: sayfaUrl.trim() },
+    where: {
+      tenantId,
+      OR: [
+        { sayfaUrl: sayfaUrl.trim() },
+        ...(anahtar ? [{ sayfaUrlKey: anahtar }] : []),
+      ],
+    },
     orderBy: { createdAt: 'desc' },
     take: LISTE_TAVANI,
   });

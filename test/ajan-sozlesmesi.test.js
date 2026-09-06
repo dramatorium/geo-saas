@@ -157,14 +157,45 @@ test('⚠️⚠️ DEGRADE İŞARETLİ HATA FAILED DEĞİL DEGRADED', async () =
   assert.equal(f.durum, DURUMLAR.FAILED, 'işaretsiz hata degrade sayıldı');
 });
 
-test('⚠️ ajanın gördüğü girdi = { tenantId, ...girdi }', async () => {
+test('⚠️⚠️ ajanın gördüğü girdi = { tenantId, workspaceId, ...girdi }', async () => {
+  /* ⚠️⚠️ `workspaceId` 09-06'ya kadar BU NESNEDE YOKTU ve kademeli açılış
+     bunun yüzünden üretimde hiç açılmıyordu: iş `bayrakAcik(..., null)`
+     çağırıyor ve yüzde ne olursa olsun `false` dönüyordu. Sessiz bir arıza,
+     çünkü hata üretmiyor, yalnız "BAYRAK_KAPALI" yazıyordu. */
+  prisma.__reset();
+  let gorulen = null;
+  await ajaniKosur('sss-tazeleme', {
+    tenantId: 't1',
+    workspaceId: 'ws1',
+    calistir: ({ girdi }) => { gorulen = girdi; return { sssSayisi: 0 }; },
+  });
+  assert.deepEqual(gorulen, { tenantId: 't1', workspaceId: 'ws1' });
+});
+
+test('⚠️⚠️ `workspaceId` ALANI HER ZAMAN VAR, `null` İKEN BİLE', async () => {
+  /* Yalnız doluyken koymak, testte (workspaceId yok) geçen ama üretimde
+     (workspaceId dolu) şema beyaz listesine takılan bir ajan üretirdi:
+     kırılmanın en kötü biçimi, çünkü yalnız canlıda ortaya çıkar. */
   prisma.__reset();
   let gorulen = null;
   await ajaniKosur('sss-tazeleme', {
     tenantId: 't1',
     calistir: ({ girdi }) => { gorulen = girdi; return { sssSayisi: 0 }; },
   });
-  assert.deepEqual(gorulen, { tenantId: 't1' });
+  assert.ok('workspaceId' in gorulen, '`workspaceId` alanı hiç konmamış');
+  assert.equal(gorulen.workspaceId, null);
+});
+
+test('⚠️⚠️ HER MANİFEST `workspaceId`Yİ GİRDİ ŞEMASINDA BEYAN EDİYOR', async () => {
+  /* Şema beyaz listesi bilinmeyen alanı reddediyor; beyan etmeyen bir manifest
+     ÇALIŞMAZ hâle gelirdi ve bunu ancak o ajan koşturulduğunda görürdük. */
+  const { AJANLAR } = await import('../services/agents/manifest.js');
+  const adlar = Object.keys(AJANLAR);
+  assert.ok(adlar.length >= 3, `manifest bulunamadı (${adlar.length}); nöbetçi boşa dönüyor`);
+  for (const ad of adlar) {
+    assert.ok(AJANLAR[ad].girdiSemasi?.workspaceId,
+      `${ad}: girdi şemasında \`workspaceId\` beyan edilmemiş`);
+  }
 });
 
 /* ───────────────── komuta merkezi: eksik kartlar (katalog B) ───────────────── */

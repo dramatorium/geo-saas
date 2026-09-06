@@ -231,6 +231,55 @@ test('⚠️⚠️ SIRA ESKİDEN YENİYE (üst üste binen değişiklikler)', as
   assert.deepEqual(res.body.degisiklikler.map((d) => d.id), ['once', 'sonra']);
 });
 
+/* ───────────────── adres normalleştirme ───────────────── */
+
+test('⚠️⚠️ www VE SONDAKİ EĞİK ÇİZGİ AYNI SAYFAYI BULUYOR', () => {
+  /* Eklenti sayfayı `https://www.a.com/hizmet/` diye bildirirken defterde
+     `https://a.com/hizmet` yazıyor olabiliyor. Ham metin eşleştirmek bu
+     farkların her birinde SESSİZ sıfır sonuç veriyordu: değişiklik
+     uygulanmıyor ve hiçbir yerde uyarı çıkmıyor. */
+  kur();
+  const s = satir({ sayfaUrl: 'https://a.com/hizmet', sayfaUrlKey: 'a.com/hizmet' });
+  prisma.__seed('sayfaDegisikligi', [s]);
+  return (async () => {
+    const { rawKey } = await createEdgeApiKey(T, 'wp');
+    for (const varyant of [
+      'https://www.a.com/hizmet',
+      'https://a.com/hizmet/',
+      'https://www.a.com/hizmet/',
+    ]) {
+      depo = new Map();
+      const res = await iste(rawKey, varyant);
+      assert.equal(res.body.degisiklikSayisi, 1, `${varyant}: sayfa bulunamadı`);
+    }
+  })();
+});
+
+test('⚠️ BAŞKA bir sayfa normalleştirmeyle de karışmıyor', () => {
+  kur();
+  prisma.__seed('sayfaDegisikligi', [
+    satir({ sayfaUrl: 'https://a.com/hizmet', sayfaUrlKey: 'a.com/hizmet' }),
+    satir({ sayfaUrl: 'https://a.com/hizmetler', sayfaUrlKey: 'a.com/hizmetler', oncesi: '<img src="z.jpg">', sonrasi: '<img src="z.jpg" loading="lazy">' }),
+  ]);
+  return (async () => {
+    const { rawKey } = await createEdgeApiKey(T, 'wp');
+    const res = await iste(rawKey, 'https://www.a.com/hizmet/');
+    assert.equal(res.body.degisiklikSayisi, 1);
+    assert.ok(!JSON.stringify(res.body).includes('z.jpg'), 'komşu sayfanın satırı sızdı');
+  })();
+});
+
+test('⚠️⚠️ ÖNBELLEK ANAHTARI İLE SORGU AYNI ÖLÇÜYÜ KULLANIYOR', () => {
+  /* Ayrışıklarsa `https://www.x.com/a/` ile `https://x.com/a` AYNI önbellek
+     girdisini paylaşıp FARKLI doğru yanıtlara sahip olur. */
+  const kod = readFileSync(path.join(KOK, 'controllers/edgeController.js'), 'utf8');
+  const bas = kod.indexOf('export async function edgeGovdeHandler');
+  const govde = kod.slice(bas, kod.indexOf('\n}', bas));
+  assert.match(govde, /const sayfaAnahtari = canonicalUrlKey\(sayfa\);/, 'anahtar bir kez hesaplanmıyor');
+  assert.match(govde, /edge:govde:\$\{tenantId\}:\$\{sayfaAnahtari\}/, 'önbellek anahtarı ayrı ölçü kullanıyor');
+  assert.match(govde, /sayfaUrlKey: sayfaAnahtari/, 'sorgu normalleştirilmiş anahtarı kullanmıyor');
+});
+
 /* ───────────────── eklenti ile sözleşme ───────────────── */
 
 test('⚠️⚠️ EKLENTİNİN ÇEKTİĞİ ADRES GERÇEKTEN BAĞLI', async () => {

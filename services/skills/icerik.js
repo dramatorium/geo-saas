@@ -11,6 +11,7 @@ import { buildSourceGapAnalysis } from '../citation/sourceGap.js';
 import { buildPersonaCoverage } from '../citation/personas.js';
 import { buildFreshnessAlerts } from '../content/freshness.js';
 import { icerikTakvimi } from '../content/takvim.js';
+import { kaynakBoslugGirdisi, tazelikGirdisi } from './veri.js';
 import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { bilgiAra } from '../knowledge/arama.js';
 import { konuHaritasi } from '../knowledge/kumeleme.js';
@@ -29,15 +30,35 @@ export const ICERIK_SKILLERI = Object.freeze([
     alan: 'geo',
     amac: 'AI motorlarının markayı değil rakipleri gösterdiği kaynakları bulur.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ sourceDomains: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      sourceDomains: Object.freeze({ tur: 'dizi', zorunlu: false }),
+      /* ⚠️⚠️ "ÖLÇTÜK VE BOŞ" İLE "ÖLÇEMEDİK" AYRI ALANLARDA. İkisini de boş
+         liste olarak döndürmek, hiç tarama koşmamış bir siteye "rakiplerin
+         öne çıktığı kaynak yok" demek olurdu; ürünün ücretli vaadinin tam
+         tersi bir yanlış-negatif. */
+      olculdu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      sebep: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 60 }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['tenant.oku']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'OLCULEN_TARAMA', kural: 'Yalnız gerçekten koşmuş taramalardan üretilir; tahmin yapılmaz.' }),
       Object.freeze({ kod: 'EKSIK_MOTOR_GORUNUR', kural: 'Kısmi tarama sonucu tam sonuç gibi sunulmaz.' }),
+      Object.freeze({ kod: 'OLCULEMEDI_GORUNUR', kural: 'Tarama yoksa boş liste değil "ölçülemedi" bildirilir.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    uygulama: async ({ tenantId }) => ({ sourceDomains: (await buildSourceGapAnalysis(tenantId))?.sourceDomains || [] }),
+    /* ⚠️⚠️ ALT KATMAN NESNE ALIYOR, DİZE DEĞİL (09-06 düzeltmesi).
+       `buildSourceGapAnalysis(tenantId)` diye DİZE geçiliyordu; fonksiyon
+       `{ metric, tenant, competitors }` bekliyor, yani her çağrıda boş
+       sonuç dönüyordu ve HATA DA VERMİYORDU. Kullanıcı bunu "boşluk yok"
+       diye okuyordu. Veri okuması `veri.js` üzerinden: skill dosyaları
+       veritabanına dokunmuyor ve o kural nöbetçili. */
+    uygulama: async ({ tenantId }) => {
+      const g = await kaynakBoslugGirdisi(tenantId);
+      if (!g.olculdu) return { sourceDomains: [], olculdu: false, sebep: g.sebep };
+      const r = buildSourceGapAnalysis({ metric: g.metric, tenant: g.tenant, competitors: g.competitors });
+      return { sourceDomains: r?.sourceDomains || [], olculdu: true };
+    },
   }),
 
   Object.freeze({
@@ -75,14 +96,31 @@ export const ICERIK_SKILLERI = Object.freeze([
     alan: 'icerik',
     amac: 'Eskiyen sayfaları bulur ve hangisinin tazelenmesi gerektiğini söyler.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ alerts: Object.freeze({ tur: 'dizi', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      alerts: Object.freeze({ tur: 'dizi', zorunlu: false }),
+      /* ⚠️⚠️ "HİÇ YAYIN YOK" ile "HEPSİ TAZE" ayrı: ikisini de boş liste
+         göstermek, hiç içerik yayınlamamış bir siteye "içerikleriniz güncel"
+         demek olurdu. */
+      olculdu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      sebep: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 60 }),
+      eskiyenSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['tenant.oku']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'TARIH_UYDURULMAZ', kural: 'Yayın tarihi okunamayan sayfa "eski" sayılmaz, ölçülemedi denir.' }),
+      Object.freeze({ kod: 'OLCULEMEDI_GORUNUR', kural: 'Hiç yayın yoksa boş liste değil "ölçülemedi" bildirilir.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    uygulama: async ({ tenantId }) => ({ alerts: (await buildFreshnessAlerts(tenantId)) || [] }),
+    /* ⚠️⚠️ ALT KATMAN NESNE ALIYOR VE NESNE DÖNDÜRÜYOR (09-06 düzeltmesi).
+       `buildFreshnessAlerts(tenantId)` diye DİZE geçiliyor ve dönen NESNE
+       `alerts` (dizi) alanına yazılıyordu; sonuç her çağrıda 502 idi. */
+    uygulama: async ({ tenantId }) => {
+      const g = await tazelikGirdisi(tenantId);
+      if (!g.olculdu) return { alerts: [], olculdu: false, sebep: g.sebep };
+      const r = buildFreshnessAlerts({ contentDrafts: g.taslaklar });
+      return { alerts: r?.items || [], olculdu: true, eskiyenSayisi: r?.staleCount ?? 0 };
+    },
   }),
 
   Object.freeze({
@@ -114,17 +152,37 @@ export const ICERIK_SKILLERI = Object.freeze([
     alan: 'geo',
     amac: 'Site içeriğinden sık sorulan soru setini üretir ve tazeler.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ sssSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }) }),
+    ciktiSemasi: Object.freeze({
+      sssSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+      /* ⚠️⚠️ KALİTE KURALI ("0 soru değil ölçemedik denir") ÇIKTI ŞEMASINDA
+         KARŞILIĞI OLMADAN YAZILIYDI, yani uygulanamıyordu. Ajan yolu aynı
+         durumda `FAQ_DEGRADED` fırlatıp koşumu DEGRADED işaretliyor
+         (`services/agents/isler.js`), skill yolu ise 200 + boş nesne
+         döndürüyordu: aynı alt fonksiyon, iki farklı dürüstlük. */
+      olculdu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      sebep: Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 80 }),
+    }),
     sahip: 'sss-tazeleme',
     izinliAraclar: Object.freeze(['llm.uret', 'site.oku', 'tenant.oku', 'tenant.yaz']),
+    /* ⚠️⚠️ KÜNYE BEYAN EDİLİYOR ÇÜNKÜ MODEL GERÇEKTEN ÇAĞRILIYOR:
+       `refreshTenantFaqs` → `generateFaqs` → `generate(..., promptKunyesi('sss-uretimi'))`.
+       Bu iki beyanın (araç ve künye) ayrışması, ya ücretsiz sanılan bir
+       harcama ya da boşuna sorulan bir onay demek; ikisi de ölçüldü. */
+    promptAdi: 'sss-uretimi',
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'GROUNDED', kural: 'Sorular site metnine dayanır; uydurma hizmet ya da fiyat üretilmez.' }),
       Object.freeze({ kod: 'DEGRADE_ACIK', kural: 'Site metni çekilemezse "0 soru" değil "ölçemedik" denir.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
+    /* ⚠️⚠️ `null` DÖNÜŞÜ "0 SSS" DEĞİL. `refreshTenantFaqs` site metni
+       çekilemediğinde `null` döndürüyor; bunu 0'a çevirmek, ölçemediğimiz bir
+       siteye "hiç sorunuz yok" demek olurdu. */
     uygulama: async ({ tenantId }) => {
       const f = await refreshTenantFaqs(tenantId);
-      return { sssSayisi: Array.isArray(f) ? f.length : undefined };
+      if (!Array.isArray(f)) {
+        return { olculdu: false, sebep: 'Site metni çekilemedi; soru üretilemedi.' };
+      }
+      return { sssSayisi: f.length, olculdu: true };
     },
   }),
 

@@ -114,6 +114,32 @@ var KILAVUZLAR = {
       ] },
     ],
   },
+  sohbet: {
+    baslik: 'Sohbet kılavuzu',
+    ozet: 'Sorunu yazarsın, cevap ölçülmüş veriden gelir. Yapay zekâ burada cevap yazmaz; yalnız sorunun hangi konuya ait olduğunu bulmaya yarar.',
+    bolumler: [
+      { t: 'Bu bir yapay zekâ sohbeti değil', m: [
+        'Ekrandaki her sayı <b>veritabanından</b> okunur. Hiçbir rakam üretilmez, tahmin edilmez, yuvarlanmaz.',
+        'Bunu bilerek böyle yaptık. Bir dil modeline "bu ay ne kadar harcadım" dedirtmek, sana <b>doğru görünen ama doğrulanmamış</b> bir rakam vermek olurdu. Bu üründe her sayının bir ölçümü var.',
+        'Bugün hiçbir dil modeli çağrısı yapılmıyor. Sorunu anlamak için kelimelere bakılıyor; bu hem ücretsiz hem her seferinde aynı sonucu veriyor.',
+      ] },
+      { t: 'Cevap alamadığın sorular', m: [
+        'Soru bilinen bir konuya oturmuyorsa <b>cevap uydurulmaz</b>. "Bunu ölçmüyorum" der ve neyi ölçtüğünü listeler.',
+        'Soru iki konuya birden uyuyorsa da tahmin edilmez: sana hangisi olduğu sorulur. Yanlış konunun rakamına bakarak karar vermen, cevapsız kalmandan kötüdür.',
+        'Bazı sorular başka ekranlarda ölçülüyor (görünürlük, rakipler, öncelikli işler). O durumda hangi ekrana bakman gerektiği söylenir; buradan sayı verilmez.',
+      ] },
+      { t: 'Ölçülemeyenler bölümü', m: [
+        'Cevabın altında ayrı bir <b>Ölçülemeyenler</b> listesi çıkabilir. Orada yazan her satır, o cevabın eksik kalan bir parçasıdır.',
+        'Örneğin bazı yapay zekâ çağrılarının ücreti hesaplanamamışsa toplam "en az" olarak gösterilir ve kaç çağrının hesaplanamadığı yazılır. Sıfır sayılmaz.',
+        'Bir liste en fazla gösterilebilecek satıra dayandıysa bu da orada söylenir; sayıyı olduğundan az sanmayasın diye.',
+      ] },
+      { t: 'Neyi ölçüyorum listesi', m: [
+        'Ekranın altındaki liste, cevaplayabildiğim konuların tamamıdır. Etiketine tıklarsan o konunun örnek sorusunu doğrudan sorar.',
+        'Liste sunucudan gelir, ekrana elle yazılmaz. Yani gördüğün her konunun arkasında gerçekten çalışan bir ölçüm vardır.',
+        '"Bu konu seçili siteye bağlıdır" yazan konularda önce Genel Bakış ekranından bir site seçmen gerekir.',
+      ] },
+    ],
+  },
   overview: {
     baslik: 'Genel Bakış kılavuzu',
     ozet: 'Bu ekran sitenin yapay zekâdaki durumunun özeti: son ölçümler, skor ve sırada ne olduğu tek yerde.',

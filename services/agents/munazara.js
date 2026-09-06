@@ -17,6 +17,11 @@
  *    yapmak olurdu ve tam olarak kaçındığımız şey bu. Bu kural nöbetçiyle
  *    kilitli.
  *
+ * ⚠️⚠️ EKSİK ÖLÇÜM TAM SONUÇ GİBİ RAPORLANMAZ. Eleştirmenlerden biri düşerse
+ *    ötekinin sessizliği "temiz" değildir: sonuç `OLCULEMEDI` ve insana gider.
+ *    (09-06'da ölçüldü: `olculemeyenElestirmen` okunmadan atılıyordu ve yarısı
+ *    hiç koşmamış bir inceleme `TEMIZ` yazıyordu.)
+ *
  * ⚠️⚠️ ÇÖZÜLMEYEN MÜNAZARA İNSANA GİDER, MODELE DEĞİL. Turlar bitip şüpheler
  *    hâlâ duruyorsa sonuç `COZULMEDI` ve `insanaGitmeli: true`. Üçüncü bir
  *    modele "hakemlik" yaptırmak, uydurma zincirine bir halka daha eklemekten
@@ -36,7 +41,10 @@ export const SONUCLAR = Object.freeze({
   TEMIZ: 'TEMIZ',
   /* Şüphe(ler) var, insan kararı gerekiyor. */
   COZULMEDI: 'COZULMEDI',
-  /* Kırmızı takım çalıştırılamadı. ⚠️ "TEMİZ" DEĞİL. */
+  /* Eleştirmenlerin tamamı YA DA BİR KISMI çalıştırılamadı. ⚠️ "TEMİZ" DEĞİL.
+     ⚠️ "Bir kısmı" da buraya düşüyor (09-06): iki eleştirmenden biri düşmüşse
+        ya da personaların bir bölümü ölçülememişse inceleme TAM değildir ve
+        tam sonuç gibi raporlanamaz. */
   OLCULEMEDI: 'OLCULEMEDI',
 });
 
@@ -105,6 +113,41 @@ export function supheleriAyikla(yanit) {
 }
 
 /**
+ * Eleştirmen yanıtındaki EKSİK ÖLÇÜM sayacı.
+ *
+ * ⚠️⚠️ NEDEN VAR (09-06'da ölçüldü): `elestir` dönüşündeki `olculemeyen*`
+ *    alanları OKUNMADAN ATILIYORDU. Ölçülen iki senaryo:
+ *      (a) kırmızı takım LLM 500 verdi, sentetik kitle şüphe bulmadı
+ *      (b) sentetik kitlenin beş personasından dördü düştü, kırmızı takım temiz
+ *    ikisinde de sonuç `TEMIZ` + `insanaGitmeli: false` çıkıyordu. Yani
+ *    incelemenin yarısı hiç koşmadan "temiz" raporlanıyordu ve onay kapısı
+ *    (`approveRevision`) beyan istemiyordu. Ürünün en çok korunan iddiası
+ *    ("eksik ölçümü tam sonuç gösterme") tam burada kırılıyordu.
+ *
+ * ⚠️⚠️ TEK YÖNLÜ KAPI BOZULMUYOR: bu sayı sonucu yalnız KÖTÜLEŞTİREBİLİYOR
+ *    (TEMIZ -> OLCULEMEDI). Eleştirmenin "temiz/onaylandı" beyanı hâlâ hiçbir
+ *    yerde okunmuyor; okunan şey bir HÜKÜM değil, "kaç ölçüm yapılamadı".
+ *
+ * ⚠️ İKİ AD OKUNUYOR çünkü iki gerçek eleştirmen sözleşmesi var: birleşik
+ *    eleştirmen (`munazaraKosumu.js`) `olculemeyenElestirmen`, sentetik kitle
+ *    doğrudan takıldığında (`audience/ikiz.js`) `olculemeyenPersona` yazıyor.
+ *    İkincisini okumamak, "beş personanın dördü düştü" hâlini TEMIZ göstermeye
+ *    devam etmek olurdu.
+ * ⚠️⚠️ İKİSİ TOPLANMIYOR, BİRİ DİĞERİNİN YEDEĞİ. Birleşik eleştirmen zaten
+ *    "personalardan biri bile düştüyse bu eleştirmen eksik ölçüldü" diyerek
+ *    `olculemeyenElestirmen`i artırıyor; ikisini toplamak aynı arızayı iki kez
+ *    saymak ve raporda "5 eleştirmen ölçülemedi" gibi olmayan bir sayı
+ *    üretmek olurdu (gerçekte 2 eleştirmen var).
+ */
+export function eksikOlcumSayisi(yanit) {
+  if (!yanit || typeof yanit !== 'object') return 0;
+  const elestirmen = Number(yanit.olculemeyenElestirmen);
+  if (Number.isFinite(elestirmen)) return elestirmen > 0 ? Math.trunc(elestirmen) : 0;
+  const persona = Number(yanit.olculemeyenPersona);
+  return Number.isFinite(persona) && persona > 0 ? Math.trunc(persona) : 0;
+}
+
+/**
  * Münazarayı yürütür.
  *
  * @param {object} p
@@ -126,6 +169,12 @@ export async function munazaraYurut({ dogrula, uret, elestir, tur = 2 } = {}) {
   let supheler = [];
   let sonMetin = null;
   let olculemedi = false;
+  /* ⚠️ HÜKMÜ VEREN TURUN eksik ölçümü tutuluyor, turların TOPLAMI değil.
+     Hüküm son turdaki metin ve son turdaki eleştiri üzerinden veriliyor; ilk
+     turda düşmüş ama son turda çalışmış bir eleştirmen o hükmü eksik yapmaz.
+     (Bugün üretimde `tur: 1`, yani ikisi aynı sayı; ayrım turu artıran gün
+     için yazıldı.) */
+  let sonTurEksikOlcum = 0;
 
   for (let i = 1; i <= turSayisi; i += 1) {
     const uretim = await uret({ tur: i, supheler });
@@ -156,24 +205,58 @@ export async function munazaraYurut({ dogrula, uret, elestir, tur = 2 } = {}) {
          Kırmızı takımın sessizliğini onay saymak, bu depoda tekrar tekrar
          düzeltilen hata sınıfının aynısı: eksik ölçümü tam sonuç göstermek. */
       olculemedi = true;
-      turlar.push({ tur: i, asama: 'elestiri', olculemedi: true });
+      /* ⚠️ En az bir eleştirmen ölçülemedi: alan "0 ölçülemeyen" diye
+         okunmasın (sonuç OLCULEMEDI iken 0 yazmak kendi kendini yalanlardı). */
+      sonTurEksikOlcum = Math.max(sonTurEksikOlcum, 1);
+      turlar.push({ tur: i, asama: 'elestiri', olculemedi: true, olculemeyenElestirmen: sonTurEksikOlcum });
       break;
     }
 
     supheler = supheleriAyikla(yanit);
-    turlar.push({ tur: i, asama: 'elestiri', supheSayisi: supheler.length, supheler });
+    /* ⚠️⚠️ KISMİ ÖLÇÜM DE KAYDA GİRİYOR. Eleştirmenlerden biri (ya da bir
+       persona) düşmüşse `elestir` yine döner, sonuç ise EKSİK bir incelemedir;
+       bu sayıyı tur kaydına yazmamak, raporu okuyanın hangi incelemenin tam
+       olduğunu bilememesi demekti. */
+    sonTurEksikOlcum = eksikOlcumSayisi(yanit);
+    turlar.push({
+      tur: i, asama: 'elestiri', supheSayisi: supheler.length, supheler,
+      olculemeyenElestirmen: sonTurEksikOlcum,
+    });
     if (!supheler.length) break;
   }
 
   if (olculemedi) {
-    return { sonuc: SONUCLAR.OLCULEMEDI, insanaGitmeli: true, metin: sonMetin, supheler, kusurlar: [], turlar };
+    return {
+      sonuc: SONUCLAR.OLCULEMEDI, insanaGitmeli: true, metin: sonMetin,
+      supheler, kusurlar: [], turlar, olculemeyenElestirmen: sonTurEksikOlcum,
+    };
   }
   if (supheler.length) {
     /* ⚠️ ÜÇÜNCÜ BİR MODELE HAKEMLİK YAPTIRILMIYOR: uydurma zincirine bir halka
-       daha eklemek olurdu. Çözülmeyen münazara insana gider. */
-    return { sonuc: SONUCLAR.COZULMEDI, insanaGitmeli: true, metin: sonMetin, supheler, kusurlar: [], turlar };
+       daha eklemek olurdu. Çözülmeyen münazara insana gider.
+       ⚠️ Eksik ölçüm burada sonucu DEĞİŞTİRMİYOR (zaten insana gidiyor) ama
+          sayı raporda taşınıyor: "şüphe var" ile "şüphe var, üstelik inceleme
+          de yarım kaldı" aynı bilgi değil. */
+    return {
+      sonuc: SONUCLAR.COZULMEDI, insanaGitmeli: true, metin: sonMetin,
+      supheler, kusurlar: [], turlar, olculemeyenElestirmen: sonTurEksikOlcum,
+    };
   }
-  return { sonuc: SONUCLAR.TEMIZ, insanaGitmeli: false, metin: sonMetin, supheler: [], kusurlar: [], turlar };
+  /* ⚠️⚠️ ELEŞTİRMENİN YARISI DÜŞTÜYSE SONUÇ "TEMİZ" DEĞİL "ÖLÇÜLEMEDİ".
+     Şüphe bulunmaması, aramanın yapıldığı anlamına gelmiyor. Zayıf seçenek
+     (yalnız sayıyı rapora yazıp sonucu TEMIZ bırakmak) denendi ve yetmiyordu:
+     onay kapısı sonuca bakıyor, kullanıcı da öyle; rapora gömülü bir sayı
+     kimsenin görmediği bir dipnot olurdu. */
+  if (sonTurEksikOlcum > 0) {
+    return {
+      sonuc: SONUCLAR.OLCULEMEDI, insanaGitmeli: true, metin: sonMetin,
+      supheler: [], kusurlar: [], turlar, olculemeyenElestirmen: sonTurEksikOlcum,
+    };
+  }
+  return {
+    sonuc: SONUCLAR.TEMIZ, insanaGitmeli: false, metin: sonMetin,
+    supheler: [], kusurlar: [], turlar, olculemeyenElestirmen: 0,
+  };
 }
 
-export default { munazaraYurut, kirmiziTakimIstemi, supheleriAyikla, SONUCLAR, TUR_TAVANI };
+export default { munazaraYurut, kirmiziTakimIstemi, supheleriAyikla, eksikOlcumSayisi, SONUCLAR, TUR_TAVANI };

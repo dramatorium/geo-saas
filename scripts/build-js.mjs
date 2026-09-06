@@ -112,6 +112,10 @@ const HEDEFLER = [
   'panel/08c-strateji.js',
   'panel/08d-uretken.js',
   'panel/08e-dagitim.js',
+  /* ⚠️ "08g" bilerek: aynı turda başka bir iş kolu "08f"yi kullanabilir ve iki
+     parçanın aynı adı alması üç listeyi birden çakıştırır. Numara boşluğunun
+     bedeli sıfır. */
+  'panel/08g-sohbet.js',
   'panel/09-yonlendirme.js',
   'public/cerez.js',
   'public/odeme.js',

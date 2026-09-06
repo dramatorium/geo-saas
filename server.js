@@ -31,6 +31,7 @@ import knowledgeRouter from './routes/knowledge.js';
 import socialRouter from './routes/social.js';
 import campaignsRouter from './routes/campaigns.js';
 import skillsRouter from './routes/skills.js';
+import chatRouter from './routes/chat.js';
 import kodDegisikligiRouter from './routes/kodDegisikligi.js';
 import agiRouter from './routes/agi.js';
 import billingRouter from './routes/billing.js';
@@ -211,6 +212,11 @@ const PANEL_PARCALARI = [
   '08c-strateji.js',
   '08d-uretken.js',
   '08e-dagitim.js',
+  /* ⚠️ "08g" ADI BİLEREK, "08f" DEĞİL: aynı turda başka bir iş kolu "08f"
+     numarasını kullanabilir ve iki parça aynı adı alırsa üç liste birden
+     çakışır. Boşluğun bedeli sıfır (bkz. `03` numarasının bilerek boş
+     bırakılması); çakışmanın bedeli üç listenin birden ayrışması. */
+  '08g-sohbet.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI
@@ -537,6 +543,11 @@ app.use('/api/v1/social', socialRouter);
 app.use('/api/v1/campaigns', campaignsRouter);
 /* Skill kütüphanesi: uygulanmamış yetenekler listeden GİZLENMİYOR. */
 app.use('/api/v1/skills', skillsRouter);
+/* Sohbet: soruyu ÖLÇÜLMÜŞ veriye bağlayan yüzey. Serbest bir model sohbeti
+   DEĞİL; cevaplar veritabanından geliyor ve eşlenemeyen soruya cevap
+   uydurulmuyor (gerekçe services/chat/cmoSohbeti.js başında).
+   ⚠️ `/api` catch-all'undan ÖNCE; mount sırası kritik. */
+app.use('/api/v1/chat', chatRouter);
 /* Kod değişikliği defteri: müşterinin sayfasındaki değişikliklerin onayı,
    uygulanması ve GERİ ALINMASI. ⚠️ Bu yüzeyden onaylanan bir satır var olan
    işaretlemeyi DEĞİŞTİRİYOR; kardeş uçların aksine yanlışsa sayfa bozulur.

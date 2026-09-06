@@ -18,6 +18,35 @@ import { discoverSitemap } from '../boost/sitemap.js';
 const METIN = (zorunlu = true, enFazla = 4000) => Object.freeze({ tur: 'metin', zorunlu, enFazla });
 const KIMLIK = Object.freeze({ tur: 'metin', zorunlu: true, enAz: 1, enFazla: 64 });
 
+/** "Ölçüldü mü" + "neden ölçülemedi" ikilisi; birkaç skill aynı ayrımı taşıyor. */
+const OLCULDU = Object.freeze({ tur: 'mantik', zorunlu: true });
+const SEBEP = Object.freeze({ tur: 'metin', zorunlu: false, enFazla: 400 });
+
+/**
+ * Alt katmanın atlama kodunu kullanıcının okuyabileceği cümleye çevirir.
+ *
+ * ⚠️⚠️ ATLAMA KODU DIŞARI HAM ÇIKMIYOR ama YUTULMUYOR DA. `no_url` gibi bir
+ *    kodu panele basmak kullanıcıya hiçbir şey anlatmaz; onu hiç göstermemek
+ *    ise "sorun yok" diye okunur. Bilinmeyen bir kod da gizlenmiyor.
+ */
+function atlamaMetni(kod, bilinenler) {
+  if (!kod) return 'Ölçüm yapılamadı; sebebi bildirilmedi.';
+  return bilinenler[kod] || `Ölçüm yapılamadı (sebep kodu: ${String(kod).slice(0, 60)}).`;
+}
+
+const TARAMA_SEBEPLERI = Object.freeze({
+  no_tenant: 'Bu site kayıtlarda bulunamadı.',
+  no_url: 'Sitenin adresi girilmemiş; tarama yapılamadı.',
+  error: 'Siteye ulaşılamadı; tarama yarıda kaldı.',
+});
+
+const SERP_SEBEPLERI = Object.freeze({
+  no_serpapi_key: 'Sıralama ölçümü için gereken dış servis bağlı değil.',
+  no_tenant: 'Bu site kayıtlarda bulunamadı.',
+  no_queries: 'Sitenin adresi ya da izlenen araması yok; ölçülecek bir şey bulunamadı.',
+  error: 'Sıralama servisine ulaşılamadı; ölçüm yapılamadı.',
+});
+
 export const SEO_SKILLERI = Object.freeze([
   Object.freeze({
     ad: 'seo-audit',
@@ -51,14 +80,20 @@ export const SEO_SKILLERI = Object.freeze([
 
   Object.freeze({
     ad: 'technical-seo',
-    surum: 1,
+    /* ⚠️ SÜRÜM 2 (09-06): çıktı sözleşmesi değişti (`olculdu`/`sebep` eklendi).
+       Sürüm artırmasaydım aynı numaralı sözleşmenin iki farklı şekli olurdu. */
+    surum: 2,
     alan: 'seo',
     amac: 'Sitede kırık bağlantı, yönlendirme zinciri ve kopya içerik arar.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
     ciktiSemasi: Object.freeze({
+      olculdu: OLCULDU,
+      sebep: SEBEP,
       broken: Object.freeze({ tur: 'dizi', zorunlu: false }),
       redirects: Object.freeze({ tur: 'dizi', zorunlu: false }),
       duplicates: Object.freeze({ tur: 'dizi', zorunlu: false }),
+      tarananSayfa: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+      kopyaDenetimiAtlandi: Object.freeze({ tur: 'mantik', zorunlu: false }),
     }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['site.oku', 'tenant.oku', 'tenant.yaz']),
@@ -66,14 +101,34 @@ export const SEO_SKILLERI = Object.freeze([
       Object.freeze({ kod: 'SSRF_KORUMALI', kural: 'Tüm istekler `safeGet` üzerinden; iç ağa çıkış engelli.' }),
       Object.freeze({ kod: 'SINIRLI', kural: 'En fazla 12 sayfa ve 40 iç bağlantı taranır; müşterinin sitesine yük bindirilmez.' }),
       Object.freeze({ kod: 'KISMI_SONUC', kural: 'Tek bir sayfanın düşmesi taramayı bozmaz; eksik olan ayrıca bildirilir.' }),
+      Object.freeze({
+        kod: 'TARANAMADI_TEMIZ_DEGIL',
+        kural: 'Site taranamazsa boş liste dönmez; "kırık bağlantı yok" ile "tarayamadık" ayrı sonuçlardır.',
+      }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    uygulama: async ({ tenantId }) => {
-      const r = await crawlTenantSite(tenantId, {});
+    /* ⚠️⚠️ ALT KATMANIN ALAN ADLARI FARKLI ve bu 09-06'da ölçüldü: `runSiteCrawl`
+       `brokenLinks` ve `redirectChains` döndürüyor, skill ise `broken`/`redirects`
+       okuyordu. İkisi de HER ZAMAN `undefined` geliyor, `|| []` ile boşa düşüyor
+       ve kullanıcı taraması BAŞARILI bir sitede bile "kırık bağlantı ve
+       yönlendirme zinciri yok" okuyordu. Sessiz yanlış-negatif; 502 verenden
+       daha tehlikeli, çünkü kimse bakmaz.
+       ⚠️ Atlanan taramada listeler DÖNDÜRÜLMÜYOR (boş bile değil): boş dizi
+          "aradık, bulamadık" diye okunur. */
+    uygulama: async ({ tenantId }, { taramaFn = crawlTenantSite } = {}) => {
+      const r = await taramaFn(tenantId, {});
+      if (!r || r.skipped !== false) {
+        return { olculdu: false, sebep: atlamaMetni(r?.reason, TARAMA_SEBEPLERI) };
+      }
       return {
-        broken: r?.broken || [],
-        redirects: r?.redirects || [],
-        duplicates: r?.duplicates || [],
+        olculdu: true,
+        broken: r.brokenLinks || [],
+        redirects: r.redirectChains || [],
+        duplicates: r.duplicates || [],
+        tarananSayfa: Number.isInteger(r.pagesCrawled) ? r.pagesCrawled : undefined,
+        /* ⚠️ Kopya denetiminin bastırıldığı (JS kabuk site) durum GİZLENMİYOR;
+           alt katman bunu bilerek bildiriyor, sözleşme de taşıyor. */
+        kopyaDenetimiAtlandi: r.kopyaDenetimiAtlandi === true ? true : undefined,
       };
     },
   }),
@@ -142,26 +197,56 @@ export const SEO_SKILLERI = Object.freeze([
       Object.freeze({ kod: 'UYARI_DEGIL_OLCUM', kural: 'Kural okunur ve bildirilir; robots.txt kullanıcı adına DEĞİŞTİRİLMEZ.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { robotsTxt: 'User-agent: *\nDisallow: /gizli' } })]),
-    uygulama: ({ robotsTxt }) => ({ rules: parseRobotsRules(robotsTxt) || [] }),
+    /* ⚠️⚠️ ALT KATMAN `Map` DÖNDÜRÜYOR, DİZİ DEĞİL (09-06 ölçümü).
+       `parseRobotsRules` ajan -> kural haritası veriyor; sözleşme `dizi` beyan
+       ettiği için her çağrı 502 ile düşüyordu. Üstelik `Map` JSON'a `{}` olarak
+       serileşiyor, yani kapı olmasa kullanıcı boş bir nesne görecekti.
+       Haritayı burada diziye çeviriyoruz; alt katmanın şeklini değiştirmek,
+       onu çağıran `parseRobotsAiAccess`i de kırardı. */
+    uygulama: ({ robotsTxt }) => ({
+      rules: [...parseRobotsRules(robotsTxt).entries()].map(([userAgent, kural]) => ({
+        userAgent,
+        disallow: kural.disallow,
+        allow: kural.allow,
+      })),
+    }),
   }),
 
   Object.freeze({
     ad: 'sitemap-discovery',
-    surum: 1,
+    /* ⚠️ SÜRÜM 2 (09-06): çıktıya `bulundu` ve `sitemapAdresleri` eklendi. */
+    surum: 2,
     alan: 'seo',
     amac: 'Sitenin sitemap adresini bulur ve içindeki sayfaları listeler.',
     girdiSemasi: Object.freeze({ siteUrl: METIN(true, 500) }),
-    ciktiSemasi: Object.freeze({ urls: Object.freeze({ tur: 'dizi', zorunlu: false, eleman: 'metin' }) }),
+    ciktiSemasi: Object.freeze({
+      bulundu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      urls: Object.freeze({ tur: 'dizi', zorunlu: false, eleman: 'metin' }),
+      sitemapAdresleri: Object.freeze({ tur: 'dizi', zorunlu: false, eleman: 'metin' }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['site.oku']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'SSRF_KORUMALI', kural: 'İstekler `safeGet` üzerinden; iç ağa çıkış engelli.' }),
       Object.freeze({ kod: 'BULUNAMADI_HATA_DEGIL', kural: 'Sitemap yoksa bu bir arıza değil, bir bulgudur.' }),
+      Object.freeze({
+        kod: 'SITEMAP_YOK_SAYFA_YOK_DEGIL',
+        kural: 'Sitemap bulunamaması ile sitemap içinin boş olması ayrı sonuçlardır; ikisi tek boş listeye indirgenmez.',
+      }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { siteUrl: 'https://ornek.com' } })]),
-    uygulama: async ({ siteUrl }) => {
-      const r = await discoverSitemap(siteUrl, {});
-      return { urls: Array.isArray(r?.urls) ? r.urls : [] };
+    /* ⚠️⚠️ BURADA DA ALAN ADI TUTMUYORDU (09-06 ölçümü, denetim raporunun
+       dışında çıktı): `discoverSitemap` `{siteUrl, sitemapUrls, pageUrls}`
+       döndürüyor; skill `r.urls` okuyordu, yani sitemap'i DOLU olan bir sitede
+       bile her zaman boş liste. Sessiz yanlış-negatif. */
+    uygulama: async ({ siteUrl }, { kesifFn = discoverSitemap } = {}) => {
+      const r = await kesifFn(siteUrl, {});
+      const sitemapler = Array.isArray(r?.sitemapUrls) ? r.sitemapUrls : [];
+      return {
+        bulundu: sitemapler.length > 0,
+        urls: Array.isArray(r?.pageUrls) ? r.pageUrls : [],
+        sitemapAdresleri: sitemapler,
+      };
     },
   }),
 
@@ -190,35 +275,73 @@ export const SEO_SKILLERI = Object.freeze([
 
   Object.freeze({
     ad: 'serp-analysis',
-    surum: 1,
+    /* ⚠️ SÜRÜM 2 (09-06): çıktıya `bulundu`/`sebep` eklendi, `position` artık
+       gerçekten tam sayı. */
+    surum: 2,
     alan: 'seo',
     amac: 'Arama sonucu listesinde markanın kaçıncı sırada olduğunu bulur.',
     girdiSemasi: Object.freeze({
       organic: Object.freeze({ tur: 'dizi', zorunlu: true }),
       domain: METIN(true, 200),
     }),
-    ciktiSemasi: Object.freeze({ position: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 1 }) }),
+    ciktiSemasi: Object.freeze({
+      bulundu: Object.freeze({ tur: 'mantik', zorunlu: true }),
+      position: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 1 }),
+      url: METIN(false, 1000),
+      sebep: SEBEP,
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze([]),
     kaliteKurallari: Object.freeze([
-      Object.freeze({ kod: 'BULUNAMADI_NULL', kural: 'Domain listede yoksa pozisyon `null`; 0 ya da 100 uydurulmaz.' }),
+      Object.freeze({ kod: 'BULUNAMADI_NULL', kural: 'Domain listede yoksa pozisyon boş kalır; 0 ya da 100 uydurulmaz.' }),
+      Object.freeze({
+        kod: 'LISTEDE_YOK_ILE_SIRA_OKUNMADI_AYRI',
+        kural: 'Adres listede hiç yoksa ile listede olup sıra numarası okunamadıysa aynı sonuç verilmez.',
+      }),
     ]),
-    ornekler: Object.freeze([Object.freeze({ girdi: { organic: [{ link: 'https://x.com' }], domain: 'x.com' } })]),
-    uygulama: ({ organic, domain }) => ({ position: parseOrganicRank(organic, domain) ?? undefined }),
+    ornekler: Object.freeze([
+      Object.freeze({ girdi: { organic: [{ link: 'https://x.com', position: 1 }], domain: 'x.com' } }),
+    ]),
+    /* ⚠️⚠️ NESNENİN TAMAMI `position` ALANINA YAZILIYORDU (09-06 ölçümü).
+       `parseOrganicRank` `{position, url, title}` döndürüyor; sözleşme
+       `position: tamsayi` beyan ettiği için her çağrı 502 ile düşüyordu.
+       ⚠️ `position` alt katmanda `null` olabiliyor (satırda sıra numarası yok):
+          o durum "listede yok" DEĞİL, "sıra okunamadı"; ikisini tek boş değere
+          indirgemek markayı hiç sıralanmamış gösterirdi. */
+    uygulama: ({ organic, domain }) => {
+      const r = parseOrganicRank(organic, domain);
+      if (!r) return { bulundu: false, sebep: 'Bu adres verilen sonuç listesinde yok.' };
+      if (!Number.isInteger(r.position)) {
+        return { bulundu: true, url: r.url || undefined, sebep: 'Adres listede var ama sıra numarası okunamadı.' };
+      }
+      return { bulundu: true, position: r.position, url: r.url || undefined };
+    },
   }),
 
   Object.freeze({
     ad: 'rank-tracking',
-    surum: 1,
+    /* ⚠️ SÜRÜM 2 (09-06): çıktıya `sebep` ve ölçüm sayıları eklendi. */
+    surum: 2,
     alan: 'seo',
     amac: 'İzlenen sorgular için sıralamayı ölçer ve zaman serisine yazar.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ olculdu: Object.freeze({ tur: 'mantik', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      olculdu: OLCULDU,
+      sebep: SEBEP,
+      olculenSorgu: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+      siralananSorgu: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['tenant.oku', 'tenant.yaz']),
+    /* ⚠️⚠️ ÜCRETLİ VE BUNU ARTIK SÖYLÜYOR (09-06). Bu skill her izlenen sorgu
+       için 1 ücretli SerpApi araması yapıyor (tavan 8), ama `maliyetli`
+       yalnız `llm.uret`e baktığı için panelde BEDAVA görünüyordu: ne uyarı
+       çiziliyor ne onay soruluyordu, kullanıcı tek tıkla ücretli kotadan
+       yiyordu. */
+    ucretliKaynaklar: Object.freeze(['SERPAPI']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'KOTA_BILINCLI', kural: 'Ücretli SERP kotası harcar; otomatik nöbette KAPALI, elle tetiklenir.' }),
-      Object.freeze({ kod: 'ANAHTAR_YOKSA_SESSIZ', kural: 'SerpApi anahtarı yoksa fırlatmaz, ölçüm yapılmadığını bildirir.' }),
+      Object.freeze({ kod: 'ANAHTAR_YOKSA_SESSIZ', kural: 'SerpApi anahtarı yoksa fırlatmaz, ölçüm yapılmadığını ve sebebini bildirir.' }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
     /* ⚠️⚠️ `aktor: MANUEL` BİLDİRİLİYOR, ham çağrı YAPILMIYOR. Nöbetçi
@@ -226,29 +349,64 @@ export const SEO_SKILLERI = Object.freeze([
        aktörsüz çağrı plan kapısını atlar. Skill ucu ADMIN tarafından ELLE
        tetikleniyor, yani doğru aktör MANUEL; otonom demek, nöbet kotasından
        yemek olurdu. */
-    uygulama: async ({ tenantId }) => {
-      const r = await trackTenantSerpRank(tenantId, { aktor: SERP_AKTORLERI.MANUEL });
+    uygulama: async ({ tenantId }, { takipFn = trackTenantSerpRank } = {}) => {
+      const r = await takipFn(tenantId, { aktor: SERP_AKTORLERI.MANUEL });
       /* ⚠️ `skipped` bir HATA DEĞİL bir DURUM: anahtar yok ya da kota dolu.
-         `true` dönmek "ölçtük" demek olurdu. */
-      return { olculdu: Boolean(r) && r.skipped !== true };
+         `true` dönmek "ölçtük" demek olurdu.
+         ⚠️ Sebep artık YAZILIYOR: eskiden yalnız `olculdu:false` dönüyordu ve
+            kullanıcı anahtar mı yok, kota mı doldu, sorgu mu yok ayırt
+            edemiyordu. Kapı kendi Türkçe cümlesini üretmişse o kullanılıyor
+            (kota/plan mesajları oradan geliyor). */
+      if (!r || r.skipped !== false) {
+        return { olculdu: false, sebep: r?.sebep || atlamaMetni(r?.reason, SERP_SEBEPLERI) };
+      }
+      return {
+        olculdu: true,
+        olculenSorgu: Number.isInteger(r.totalQueries) ? r.totalQueries : undefined,
+        siralananSorgu: Number.isInteger(r.rankedCount) ? r.rankedCount : undefined,
+      };
     },
   }),
 
   Object.freeze({
     ad: 'competitive-analysis',
-    surum: 1,
+    /* ⚠️ SÜRÜM 2 (09-06): atlama durumu artık `onPage` nesnesinin içinde
+       gizlenmiyor, kendi alanında bildiriliyor. */
+    surum: 2,
     alan: 'seo',
     amac: 'Markayı rakiplerle on-page ve sıralama ekseninde yan yana koyar.',
     girdiSemasi: Object.freeze({ tenantId: KIMLIK }),
-    ciktiSemasi: Object.freeze({ onPage: Object.freeze({ tur: 'nesne', zorunlu: false }) }),
+    ciktiSemasi: Object.freeze({
+      olculdu: OLCULDU,
+      sebep: SEBEP,
+      onPage: Object.freeze({ tur: 'nesne', zorunlu: false }),
+      rakipSayisi: Object.freeze({ tur: 'tamsayi', zorunlu: false, enAz: 0 }),
+    }),
     sahip: 'elle',
     izinliAraclar: Object.freeze(['site.oku', 'tenant.oku']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'ADIL_KIYAS', kural: 'Aynı ölçüm aynı anda ve aynı yöntemle yapılır; farklı zamanların sayıları kıyaslanmaz.' }),
       Object.freeze({ kod: 'RAKIP_SITESI_YORULMAZ', kural: 'Rakip başına tek istek; tarama yükü bindirilmez.' }),
+      Object.freeze({
+        kod: 'ATLAMA_GIZLENMEZ',
+        kural: 'Kıyas yapılamadıysa boş bir kıyas nesnesi döndürülmez; sebebi ayrı alanda yazılır.',
+      }),
     ]),
     ornekler: Object.freeze([Object.freeze({ girdi: { tenantId: 'kiraci-kimligi' } })]),
-    uygulama: async ({ tenantId }) => ({ onPage: await buildCompetitorSeoComparison(tenantId) }),
+    /* ⚠️ Alt katman atlarken `{skipped:true, reason}` döndürüyor ve bu nesne
+       eskiden olduğu gibi `onPage`e yazılıyordu: sözleşme şeklen geçerliydi
+       (nesne), ama tüketici onu bir KIYAS sanıp içini okumaya çalışırdı. */
+    uygulama: async ({ tenantId }, { kiyasFn = buildCompetitorSeoComparison } = {}) => {
+      const r = await kiyasFn(tenantId);
+      if (!r || r.skipped !== false) {
+        return { olculdu: false, sebep: atlamaMetni(r?.reason, TARAMA_SEBEPLERI) };
+      }
+      return {
+        olculdu: true,
+        onPage: { tenant: r.tenant, competitors: r.competitors, generatedAt: r.generatedAt },
+        rakipSayisi: Array.isArray(r.competitors) ? r.competitors.length : undefined,
+      };
+    },
   }),
 ]);
 

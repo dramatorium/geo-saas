@@ -424,17 +424,26 @@ export async function edgeGovdeHandler(req, res) {
   }
   if (sayfa.length > 2048) throw new AppError('Sayfa adresi çok uzun.', 400);
 
-  const anahtar = `edge:govde:${tenantId}:${canonicalUrlKey(sayfa)}`;
+  const sayfaAnahtari = canonicalUrlKey(sayfa);
+  const anahtar = `edge:govde:${tenantId}:${sayfaAnahtari}`;
   const onbellekten = await cacheGet(anahtar);
   if (onbellekten) {
     res.setHeader('X-Cache', 'HIT');
     return res.status(200).json(onbellekten);
   }
 
+  /* ⚠️⚠️ ÖNBELLEK ANAHTARI İLE SORGU AYNI ÖLÇÜYÜ KULLANIYOR. Bir tur boyunca
+     ayrışıktı: önbellek `canonicalUrlKey(sayfa)` ile normalleştiriyor, sorgu
+     ham `sayfaUrl` ile eşleşiyordu. Sonuç, `https://www.x.com/a/` ile
+     `https://x.com/a` adreslerinin AYNI önbellek girdisini paylaşıp FARKLI
+     doğru yanıtlara sahip olmasıydı. */
   const satirlar = await prisma.sayfaDegisikligi.findMany({
     where: {
       tenantId,
-      sayfaUrl: sayfa,
+      OR: [
+        { sayfaUrl: sayfa },
+        ...(sayfaAnahtari ? [{ sayfaUrlKey: sayfaAnahtari }] : []),
+      ],
       hedef: 'govde',
       kanal: 'WORDPRESS',
       durum: { in: ['ONAYLI', 'UYGULANDI', 'DOGRULANDI'] },

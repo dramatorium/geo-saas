@@ -2498,6 +2498,23 @@ model SayfaDegisikligi {
 
   /// Değişikliğin uygulandığı sayfanın adresi.
   sayfaUrl String
+  /// Sayfanın NORMALLEŞTİRİLMİŞ anahtarı (`services/studio/urlKey.js`).
+  ///
+  /// ⚠️⚠️ ARAMA BU KOLONDAN YAPILIYOR, `sayfaUrl`den DEĞİL. Eklenti sayfayı
+  ///    `https://www.x.com/urun/` diye bildirirken defterde
+  ///    `https://x.com/urun` yazıyor olabiliyor (www, sondaki eğik çizgi,
+  ///    yüzde kodlama, NFC/NFD ayrımı). Ham metin eşleştirmek bu farkların
+  ///    her birinde SESSİZ sıfır sonuç veriyordu: değişiklik uygulanmıyor ve
+  ///    hiçbir yerde uyarı çıkmıyor.
+  ///
+  /// ⚠️ İKİNCİ BİR NORMALLEŞTİRİCİ YAZILMADI: `ContentDocument.canonicalUrlKey`
+  ///    ile AYNI fonksiyon kullanılıyor. İki ayrı normalleştirme, aynı sayfanın
+  ///    iki farklı anahtara düşmesi demek olurdu (o hata 08-17'de bir kez
+  ///    yaşandı ve aynı sayfa için iki ContentDocument açılmıştı).
+  ///
+  /// ⚠️ Nullable: adres ayrıştırılamazsa uydurulmuyor. O satır bu yoldan
+  ///    bulunamaz ve bu, yanlış sayfaya uygulanmasından iyidir.
+  sayfaUrlKey String?
   /// `services/coding/risk.js` TURLER kodu (SCRIPT_DEFER, GORSEL_LAZY, ...).
   /// ⚠️ Enum DEĞİL: tür sözlüğü koda ait ve sık genişliyor; her yeni tür için
   ///    migration yazmak, sözlüğü şemaya kilitlemek olurdu.
@@ -2537,6 +2554,7 @@ model SayfaDegisikligi {
 
   @@index([tenantId, durum])
   @@index([tenantId, sayfaUrl])
+  @@index([tenantId, sayfaUrlKey])
 }
 
 /// Değişikliğin yaşam döngüsü.

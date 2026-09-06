@@ -37,6 +37,28 @@ export const ARACLAR = Object.freeze([
   'llm.uret', 'site.oku', 'tenant.oku', 'tenant.yaz', 'kuyruk.ekle',
 ]);
 
+/**
+ * ÜCRETLİ DIŞ KAYNAKLAR: "bu yetenek para harcar mı" sorusunun LLM DIŞINDAKİ
+ * cevapları.
+ *
+ * ⚠️⚠️ NEDEN AYRI BİR SÖZLÜK (09-06 ölçümü). `maliyetli` eskiden yalnız
+ *    `izinliAraclar.includes('llm.uret')` idi. `izinliAraclar` bir İZİN
+ *    listesi ("neye dokunabilir"), maliyet listesi değil; ikisi aynı sanılınca
+ *    `rank-tracking` `maliyetli: false` görünüyordu, oysa her çağrıda ÜCRETLİ
+ *    SerpApi araması yapıyor (sorgu başına 1, tavan 8). Panel `maliyetli`
+ *    false olduğu için ne uyarı çiziyor ne onay soruyordu: kullanıcı tek tıkla
+ *    ücretli kotadan yiyordu.
+ * ⚠️⚠️ 'LLM' BU LİSTEDE YOK, BİLEREK. Model çağrısı zaten `llm.uret` aracıyla
+ *    beyan ediliyor; ikinci bir yere daha yazmak, aynı sorunun iki cevabı ve
+ *    zamanla iki farklı cevabı demekti. Aşağıdaki doğrulayıcı 'LLM' yazılmasını
+ *    reddediyor.
+ * ⚠️ SerpApi'nin aracı `ARACLAR`a EKLENMEDİ: o sözlük ajan manifestiyle birebir
+ *    aynı olmak zorunda (nöbetçili) ve ajan tarafında böyle bir araç yok.
+ *    Sözlüğü tek taraflı büyütmek, "bu neye erişebilir" sorusunun iki cevabı
+ *    olması demekti.
+ */
+export const UCRETLI_KAYNAKLAR = Object.freeze(['SERPAPI']);
+
 const ZORUNLU = [
   'ad', 'surum', 'alan', 'amac', 'girdiSemasi', 'ciktiSemasi',
   'sahip', 'izinliAraclar', 'kaliteKurallari', 'ornekler',
@@ -59,6 +81,18 @@ export function skillDogrula(s) {
   if (!Array.isArray(s.izinliAraclar)) throw new Error(`${s.ad}: izinliAraclar dizi olmalı`);
   for (const a of s.izinliAraclar) {
     if (!ARACLAR.includes(a)) throw new Error(`${s.ad}: bilinmeyen araç "${a}"`);
+  }
+
+  /* ⚠️ ÜCRETLİ KAYNAK BEYANI DOĞRULANIYOR: yazım hatası "bedava" görünen bir
+     ücretli yetenek üretirdi ve tam da düzeltilen hata bu. */
+  if (s.ucretliKaynaklar !== undefined) {
+    if (!Array.isArray(s.ucretliKaynaklar)) throw new Error(`${s.ad}: ucretliKaynaklar dizi olmalı`);
+    for (const k of s.ucretliKaynaklar) {
+      if (k === 'LLM') {
+        throw new Error(`${s.ad}: LLM maliyeti "llm.uret" aracıyla beyan edilir, ikinci yere yazılmaz`);
+      }
+      if (!UCRETLI_KAYNAKLAR.includes(k)) throw new Error(`${s.ad}: bilinmeyen ücretli kaynak "${k}"`);
+    }
   }
 
   semayiDogrula(s.girdiSemasi, `${s.ad}.girdiSemasi`);
@@ -99,6 +133,24 @@ export function skillDogrula(s) {
     promptKunyesi(s.promptAdi);
   }
 
+  /* ⚠️⚠️ "MODEL ÇAĞIRIYORUM" BEYANI İKİ YERDE BİRDEN TUTARLI OLMAK ZORUNDA
+     (09-06). Ölçüm: beş skill (`ugc-video`, `reddit-post`, `hackernews-post`,
+     `x-post`, `linkedin-post`) `llm.uret` beyan ediyordu ama uygulamaları hiç
+     model çağırmıyordu; kullanıcıya her çalıştırmada "ücret doğurur" onayı
+     soruluyordu. Ters yönü daha pahalı: model çağıran ama beyan etmeyen bir
+     skill sessizce para harcardı.
+     Bağ mekanik: model çağıran her yol künyeli bir prompt kullanmak zorunda
+     (`services/llm/promptKaydi.js`), yani `llm.uret` ile `promptAdi` birbirini
+     gerektiriyor. Bunu insan disiplinine bırakmak, tam da bu hatanın
+     tekrarlanması demekti. */
+  const modelAraci = s.izinliAraclar.includes('llm.uret');
+  if (modelAraci && s.promptAdi === undefined) {
+    throw new Error(`${s.ad}: "llm.uret" beyan edildi ama promptAdi yok (model çağıran yol künyeli prompt kullanır)`);
+  }
+  if (!modelAraci && s.promptAdi !== undefined) {
+    throw new Error(`${s.ad}: promptAdi var ama "llm.uret" beyan edilmemiş`);
+  }
+
   /* ⚠️⚠️ UYGULAMASI OLMAYAN SKILL, EKSİĞİNİ YAZMAK ZORUNDA. "Yakında" bilgi
      vermez; "topical map üreticisi henüz yazılmadı" verir. */
   const uygulandi = typeof s.uygulama === 'function';
@@ -132,8 +184,11 @@ export function skillGorunumu(s) {
     /* ⚠️⚠️ TÜRETİLMİŞ VE GÜVENLİ: "bu skill para harcar mı". Araç listesinin
        kendisi dışarı çıkmıyor (hangi skill'in hangi iç aracı çağırdığı bir
        güvenlik ayrıntısı) ama kullanıcı çalıştırmadan ÖNCE maliyeti olduğunu
-       bilmek zorunda. */
-    maliyetli: s.izinliAraclar.includes('llm.uret'),
+       bilmek zorunda.
+       ⚠️⚠️ ARTIK YALNIZ `llm.uret`E BAKMIYOR (09-06). Model çağrısı ücretin tek
+          kaynağı değil: `rank-tracking` SerpApi kotasından yiyor ve eski
+          türetme onu "bedava" gösteriyordu. */
+    maliyetli: s.izinliAraclar.includes('llm.uret') || (s.ucretliKaynaklar || []).length > 0,
     kaliteKurallari: s.kaliteKurallari.map((k) => ({ kod: k.kod, kural: k.kural })),
     ornekSayisi: s.ornekler.length,
     /* ⚠️ `izinliAraclar` DIŞARI VERİLMİYOR: hangi skill'in hangi iç aracı
@@ -142,4 +197,4 @@ export function skillGorunumu(s) {
   };
 }
 
-export default { skillDogrula, skillGorunumu, ALANLAR, SAHIPLER, ARACLAR };
+export default { skillDogrula, skillGorunumu, ALANLAR, SAHIPLER, ARACLAR, UCRETLI_KAYNAKLAR };

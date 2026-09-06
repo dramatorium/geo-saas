@@ -32,8 +32,14 @@ import logger from '../logger.js';
  *    yükseltiyor; hiçbiri diğerini temize çıkaramıyor. Bir eleştirmenin
  *    sessizliği, diğerinin bulgusunu SİLMİYOR.
  *
- * ⚠️ Bir eleştirmen düşerse diğeri sürüyor ama sessizce "temiz" sayılmıyor:
- *    `olculemeyenElestirmen` sayısı raporda.
+ * ⚠️⚠️ BİR ELEŞTİRMEN DÜŞERSE DİĞERİ SÜRÜYOR AMA SESSİZCE "TEMİZ" SAYILMIYOR.
+ *    ⚠️ BU YORUM 09-06'YA KADAR DOĞRU DEĞİLDİ ve denetim onu ölçtü: sayı
+ *       burada üretiliyordu ama `munazaraYurut` onu OKUMADAN ATIYORDU ve
+ *       `rapor` nesnesinde de yoktu. Yani yarısı hiç koşmamış bir inceleme
+ *       `TEMIZ` yazıyor, onay kapısı da beyan istemiyordu. Artık sayı
+ *       münazaraya giriyor (sonuç `OLCULEMEDI` oluyor), rapora yazılıyor ve
+ *       onay kapısı onu sayıyor. Ders: "raporda" demek, raporu YAZAN kodda
+ *       o alanın gerçekten bulunması demek.
  */
 export function birlesikElestirmen({ kirmiziFn = null, kitleFn = null } = {}) {
   return async function elestir(girdi) {
@@ -48,11 +54,17 @@ export function birlesikElestirmen({ kirmiziFn = null, kitleFn = null } = {}) {
         logger.warn('[munazara] kırmızı takım çalışmadı', { error: err?.message });
       }
     }
+    let olculemeyenPersona = 0;
     if (kitleFn) {
       try {
         const r = await kitleFn(girdi);
         supheler.push(...(r?.supheler || []));
-        olculemeyen += r?.olculemeyenPersona ? 1 : 0;
+        /* ⚠️ SÖZLEŞME DEĞİŞMEZİ: bir persona bile düştüyse bu ELEŞTİRMEN eksik
+           ölçülmüş sayılıyor (1). Persona sayısı ayrıca taşınıyor ama üstteki
+           sayıya EKLENMİYOR; ikisini toplamak "5 eleştirmen ölçülemedi" gibi
+           olmayan bir sayı üretirdi (gerçekte iki eleştirmen var). */
+        olculemeyenPersona = Number(r?.olculemeyenPersona) || 0;
+        olculemeyen += olculemeyenPersona > 0 ? 1 : 0;
       } catch (err) {
         olculemeyen += 1;
         logger.warn('[munazara] sentetik kitle çalışmadı', { error: err?.message });
@@ -67,7 +79,7 @@ export function birlesikElestirmen({ kirmiziFn = null, kitleFn = null } = {}) {
       e.kod = 'CRITICS_UNAVAILABLE';
       throw e;
     }
-    return { supheler, olculemeyenElestirmen: olculemeyen };
+    return { supheler, olculemeyenElestirmen: olculemeyen, olculemeyenPersona };
   };
 }
 
@@ -104,9 +116,20 @@ export async function revizyonMunazarasi({
   const metin = [revizyon.seo?.title, revizyon.seo?.metaDescription, revizyon.bodyHtml]
     .filter(Boolean).join('\n');
 
+  /* ⚠️⚠️ SENTETİK KİTLE AYRI BAYRAK ve 09-06'ya kadar BAYRAK BİR İŞE
+     YARAMIYORDU: `SENTETIK_KITLE` yalnız `services/ozellikBayragi.js` içinde
+     geçiyordu, hiçbir yerde okunmuyordu. Yani `SENTETIK_KITLE=0` yazan
+     işletmeci beş persona çağrısının kesildiğini sanıyor, gerçekte para
+     yanmaya devam ediyordu. Kırmızı takım tek çağrı, sentetik kitle BEŞ; ikisi
+     aynı anahtarla açılıp kapanamaz.
+     ⚠️ KAPALI KİTLE "ÖLÇÜLEMEDİ" DEĞİL: bu bir yapılandırma kararı, bir arıza
+        değil. Ama sessiz de değil: hangi eleştirmenin koştuğu rapora yazılıyor
+        (`elestirmenler`), yoksa aynı "TEMIZ" iki farklı incelemeyi anlatırdı. */
+  const kitleAcik = kitleCagirFn ? bayrakFn(BAYRAKLAR.SENTETIK_KITLE, workspaceId) : false;
+
   const elestir = birlesikElestirmen({
     kirmiziFn,
-    kitleFn: kitleCagirFn ? kitleElestirmeni(kitleCagirFn) : null,
+    kitleFn: kitleAcik ? kitleElestirmeni(kitleCagirFn) : null,
   });
 
   const sonuc = await munazaraYurut({
@@ -127,6 +150,14 @@ export async function revizyonMunazarasi({
     insanaGitmeli: sonuc.insanaGitmeli,
     supheler: sonuc.supheler,
     kusurlar: sonuc.kusurlar,
+    /* ⚠️⚠️ EKSİK ÖLÇÜM RAPORDA. Bu alan 09-06'ya kadar YOKTU: `elestir` onu
+       üretiyordu, `munazaraYurut` okumadan atıyordu, rapor da taşımıyordu.
+       Onay kapısı (`approveRevision`) bunu okuyor; alan olmadan "yarısı
+       ölçülmemiş TEMIZ" ile "tamamı ölçülmüş TEMIZ" ayırt edilemiyordu. */
+    olculemeyenElestirmen: sonuc.olculemeyenElestirmen ?? 0,
+    /* ⚠️ HANGİ ELEŞTİRMEN KOŞTU: bayrak/enjeksiyon yüzünden kapalı bir
+       eleştirmen arıza değil ama raporu okuyan bunu bilmeli. */
+    elestirmenler: { kirmiziTakim: Boolean(kirmiziFn), sentetikKitle: kitleAcik },
     an: new Date().toISOString(),
   };
   await db.contentRevision.updateMany({ where: { id: revisionId, tenantId }, data: { munazaraRaporu: rapor } });

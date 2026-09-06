@@ -26,6 +26,7 @@ import {
 } from '../services/coding/degisiklik.js';
 import { KADEME, POLITIKA } from '../services/coding/risk.js';
 import prisma from '../services/db/prisma.js';
+import { canonicalUrlKey } from '../services/studio/urlKey.js';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const T = 't1';
@@ -673,4 +674,66 @@ test('⚠️ kullanıcıya giden metinde jargon ve yasak kelime yok', () => {
   for (const c of cumleler) {
     assert.ok(!/\bdeploy\b|\btenant\b|\bprompt\b|\bboost\b/i.test(c), `jargon sızmış: ${c}`);
   }
+});
+
+/* ───────────────── adres normalleştirme ───────────────── */
+
+test('⚠️⚠️ YAZARKEN NORMALLEŞTİRİLMİŞ ANAHTAR DA KAYDEDİLİYOR', async () => {
+  /* ⚠️ Bu nöbetçi bir MUTASYON KAÇAĞINDAN doğdu: `sayfaUrlKey` hesabını
+     `null`a çeviren mutasyon tüm süiti yeşil bırakıyordu, çünkü kardeş
+     testler satırları doğrudan tohumluyor ve yazma yolunu hiç geçmiyordu.
+     Kolon yazılmazsa normalleştirmenin tamamı ölü kod olur. */
+  await kur();
+  const s = await degisiklikYaz(ekleyen({ sayfaUrl: 'https://www.LAGANT.com/Hizmetler/' }));
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: s.id } });
+  assert.ok(kayit.sayfaUrlKey, 'normalleştirilmiş anahtar yazılmamış');
+  assert.equal(kayit.sayfaUrlKey, canonicalUrlKey('https://www.LAGANT.com/Hizmetler/'));
+  /* Ham adres AYNEN korunuyor: kullanıcıya gösterilen ve geri yazılan o. */
+  assert.equal(kayit.sayfaUrl, 'https://www.LAGANT.com/Hizmetler/');
+});
+
+test('⚠️⚠️ AYRIŞTIRILAMAYAN ADRES İÇİN ANAHTAR UYDURULMUYOR', async () => {
+  await kur();
+  const s = await degisiklikYaz(ekleyen({ sayfaUrl: 'bu bir adres degil' }));
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: s.id } });
+  assert.equal(kayit.sayfaUrlKey, null, 'çözülemeyen adres için anahtar uydurulmuş');
+});
+
+test('⚠️⚠️ ANAHTARI OLMAYAN ESKİ SATIR HÂLÂ BULUNUYOR', async () => {
+  /* ⚠️ İkinci mutasyon kaçağı: okuma yolunu YALNIZ `sayfaUrlKey`e bağlayan
+     mutasyon da süiti yeşil bırakıyordu. Kolon bu turda eklendi; ondan önce
+     yazılmış her satırın anahtarı `null` ve yalnız anahtarla aramak onları
+     görünmez yapardı, yani sayfada duran bir değişiklik listeden düşerdi. */
+  await kur();
+  await prisma.sayfaDegisikligi.create({
+    data: {
+      tenantId: T, sayfaUrl: SAYFA, sayfaUrlKey: null,
+      tur: 'PRECONNECT', kademe: 0, hedef: 'head', kanal: 'EDGE',
+      secici: 'head', sonrasi: '<link rel="preconnect">', durum: DURUM.ONERILDI,
+    },
+  });
+  const liste = await sayfaDegisiklikleri({ tenantId: T, sayfaUrl: SAYFA });
+  assert.equal(liste.length, 1, 'anahtarsız eski satır görünmez oldu');
+});
+
+test('⚠️ okuma yolu adres varyantlarını aynı sayfa sayıyor', async () => {
+  await kur();
+  await degisiklikYaz(ekleyen({ sayfaUrl: 'https://lagant.com/hizmetler' }));
+  for (const varyant of [
+    'https://www.lagant.com/hizmetler',
+    'https://lagant.com/hizmetler/',
+    'https://www.lagant.com/hizmetler/',
+  ]) {
+    const liste = await sayfaDegisiklikleri({ tenantId: T, sayfaUrl: varyant });
+    assert.equal(liste.length, 1, `${varyant}: sayfa bulunamadı`);
+  }
+});
+
+test('⚠️ normalleştirme komşu sayfayı karıştırmıyor', async () => {
+  await kur();
+  await degisiklikYaz(ekleyen({ sayfaUrl: 'https://lagant.com/hizmetler' }));
+  await degisiklikYaz(ekleyen({ sayfaUrl: 'https://lagant.com/hizmet', secici: 'head > meta' }));
+  const liste = await sayfaDegisiklikleri({ tenantId: T, sayfaUrl: 'https://www.lagant.com/hizmetler/' });
+  assert.equal(liste.length, 1, 'komşu sayfanın satırı da geldi');
+  assert.equal(liste[0].sayfaUrl, 'https://lagant.com/hizmetler');
 });

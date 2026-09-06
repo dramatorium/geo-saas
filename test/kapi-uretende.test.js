@@ -507,10 +507,24 @@ const SERP_IZIN_LISTESI = new Set([
 
 test('⚠️⚠️ SKILL KAYDI SERP ÇAĞRISINDA AKTÖR BİLDİRİYOR (istisna boş çek değil)', () => {
   /* İzin listesine bir dosya eklemek, o dosyada kapının atlanabileceği anlamına
-     GELMEZ. Bu test istisnanın bedelini ödüyor: çağrı aktörsüzse kırmızı. */
+     GELMEZ. Bu test istisnanın bedelini ödüyor: çağrı aktörsüzse kırmızı.
+
+     ⚠️⚠️ ÇAĞRI ARTIK ENJEKTE EDİLİYOR (`takipFn = trackTenantSerpRank`) ve bu
+        nöbetçi bir tur boyunca YANLIŞ SEBEPLE kırmızı döndü: `trackTenantSerpRank(`
+        dizesini arıyordu, oysa artık varsayılan parametre olarak duruyor ve
+        parantezsiz. Bu depoda tekrar eden kaynak-arama zayıflığının bir başka
+        biçimi: kod doğru, arama yanlış yeri arıyor. Şimdi iki şey birden
+        sınanıyor, çünkü ikisi de gerekli:
+          1. VARSAYILAN gerçekten `trackTenantSerpRank` (enjeksiyon, kapıyı
+             atlatan sahte bir varsayılana dönüşmesin),
+          2. ÇAĞRI `aktor` bildiriyor. */
   const kod = yorumsuz(readFileSync(path.join(ROOT, 'services/skills/seo.js'), 'utf8'));
-  const i = kod.indexOf('trackTenantSerpRank(');
-  assert.ok(i > -1, 'skill kaydı SERP çağrısı yapmıyor; istisna gereksiz, listeden çıkar');
+
+  assert.match(kod, /takipFn\s*=\s*trackTenantSerpRank\b/,
+    'skill kaydı SERP çağrısı yapmıyor ya da varsayılanı değişmiş; istisnayı gözden geçir');
+
+  const i = kod.indexOf('takipFn(');
+  assert.ok(i > -1, 'enjekte edilen işlev hiç çağrılmıyor');
   const cagri = kod.slice(i, kod.indexOf(')', i) + 1);
   assert.match(cagri, /aktor:\s*SERP_AKTORLERI\.MANUEL/,
     'skill ucu ELLE tetikleniyor; otonom aktör nöbet kotasından yerdi');

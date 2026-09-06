@@ -30,9 +30,22 @@ export const BAYRAKLAR = Object.freeze({
   KIRMIZI_TAKIM: 'KIRMIZI_TAKIM',
   /* Sentetik kitle simülasyonunun otomatik akışa bağlanması. */
   SENTETIK_KITLE: 'SENTETIK_KITLE',
-  /* Vektörel bilgi katmanının panelde gösterilmesi. */
-  BILGI_KATMANI: 'BILGI_KATMANI',
 });
+
+/* ⚠️⚠️ `BILGI_KATMANI` KAYITTAN ÇIKARILDI (09-06 denetimi). Kayıtlıydı,
+   `bayrakDurumu()` ile API'ye bildiriliyordu ve işletmeci onu bir kontrol
+   sanıyordu; ama kod tabanının HİÇBİR YERİNDE okunmuyordu (tarandı:
+   `services`, `controllers`, `routes`, `panel`, `workers`). Yani
+   `BILGI_KATMANI=0` yazmak hiçbir şeyi kapatmıyordu.
+
+   ⚠️ Yorumu "vektörel bilgi katmanının panelde gösterilmesi" diyordu ve
+      panelde öyle bir ekran hiç yapılmadı; bayrak, olmayan bir yüzey için
+      açılmıştı. Var olan bilgi katmanı uçlarını (`routes/knowledge.js`) bu
+      bayrağın ARKASINA ALMAK bir seçenek DEĞİLDİ: varsayılan yüzde 0 ve
+      çalışan bir özelliği sessizce kapatırdı.
+
+   ⚠️ Panel yüzeyi yazıldığı gün bayrak GERİ EKLENMELİ. Aşağıdaki nöbetçi o gün
+      tüketicisiz kalmasına izin vermeyecek. */
 
 /** `OZELLIK_YUZDELERI` ayrıştırması: `KIRMIZI_TAKIM=10,BILGI_KATMANI=100` */
 export function yuzdeleriCoz(ham) {

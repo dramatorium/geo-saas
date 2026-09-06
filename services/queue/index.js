@@ -458,13 +458,39 @@ export async function enqueueAgentRun(data, {
 } = {}) {
   if (!data?.ajanAdi) throw new Error('agent run: ajanAdi gerekli.');
   const gun = now().toISOString().slice(0, 10);
+  /* ⚠️⚠️ ANAHTAR GİRDİNİN AYIRT EDİCİ ALANINI DA TAŞIYOR (09-06 düzeltmesi).
+     Eskiden onaysız işlerde anahtar `agent-run-<ajan>-<tenant>-<gün>` idi ve
+     girdiyi hiç içermiyordu. Ölçülen sonuç: kullanıcı revizyon A için
+     inceleme başlatıyor (iş kuyrukta ya da koşuyor), aynı pencerede revizyon
+     B için de başlatıyor; `enqueueAgentRun` MEVCUT işi döndürüyor, izleyici
+     satırı bile açılmıyor ve uç `202 { jobId: <A'nın işi> }` yazıyor. B'ye
+     hiç `munazaraRaporu` yazılmıyor, `approveRevision` `munazara === null`
+     gördüğü için beyan kapısı da devreye girmiyor ve B BEYANSIZ
+     ONAYLANABİLİYOR. Kardeş kuyruk bunu zaten doğru yapıyordu
+     (`studio-write-${tenantId}-${documentId}-${task}`).
+
+     ⚠️ Pencere sonsuz değil: BullMQ TTL'siz tekilleştirme anahtarını iş
+        `completed`/`failed` olunca siliyor. Ama iş 180 saniyeye kadar
+        koşabiliyor ve kuyruk eşzamanlılığı 2, yani pencere dakikalarca sürer.
+
+     ⚠️ AYIRT EDİCİ ALAN GİRDİDEN OKUNUYOR, "hepsini karma" YAPILMIYOR: girdinin
+        tamamını anahtara katmak, aynı işi tetikleyen iki isteğin (alanların
+        sırası ya da ek bir alan yüzünden) farklı anahtar alması ve
+        tekilleştirmenin tamamen ölmesi demekti. */
+  const ayirtEdici = data.girdi?.revisionId || data.girdi?.documentId || data.girdi?.draftId || null;
   const deduplicationId = data.onayId
     ? `agent-run-${data.ajanAdi}-${data.onayId}`
-    : `agent-run-${data.ajanAdi}-${data.tenantId || 'yok'}-${gun}`;
+    : `agent-run-${data.ajanAdi}-${data.tenantId || 'yok'}-${ayirtEdici || gun}`;
   const existingJobId = await queue.getDeduplicationJobId(deduplicationId);
   if (existingJobId) {
     const existingJob = await queue.getJob(existingJobId);
-    if (existingJob) return existingJob;
+    /* ⚠️⚠️ ÇAĞIRAN "YENİ İŞ AÇILMADI" BİLGİSİNİ ALIYOR. Eskiden mevcut iş
+       sessizce döndürülüyordu ve uç 202 yazıp kullanıcıya "başlattık" diyordu;
+       oysa hiçbir şey başlamamıştı. */
+    if (existingJob) {
+      existingJob.zatenSirada = true;
+      return existingJob;
+    }
   }
   const trackerId = await createTrackerFn('AGENT_RUN', data.tenantId || null, {
     workspaceId: data.workspaceId || null,

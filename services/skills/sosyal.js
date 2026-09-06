@@ -9,6 +9,7 @@
 
 import { kurallariDenetle } from '../social/kuralDenetimi.js';
 import { platformAl, PLATFORM_ADLARI } from '../social/platformlar.js';
+import { kendiAlanAdiOku } from './veri.js';
 import { taslakYaz } from '../social/gonderi.js';
 import { kampanyaAc } from '../influencer/kampanya.js';
 import { uretimOnizlemesi } from '../ugc/istek.js';
@@ -38,8 +39,15 @@ function gonderiSkilli({ ad, platform, amac }) {
       kuralGecti: Object.freeze({ tur: 'mantik', zorunlu: false }),
     }),
     sahip: 'elle',
-    /* ⚠️⚠️ YAYIN ARACI YOK. Bu liste skill'in yapabileceklerinin tamamı. */
-    izinliAraclar: Object.freeze(['llm.uret', 'tenant.oku', 'tenant.yaz']),
+    /* ⚠️⚠️ YAYIN ARACI YOK. Bu liste skill'in yapabileceklerinin tamamı.
+       ⚠️⚠️ `llm.uret` DE YOK ve bu bir düzeltme (09-06 denetimi). Beyan
+          ediliyordu ama uygulama hiç model çağırmıyor: `taslakYaz` saf, metni
+          kullanıcı veriyor ve skill yalnız kural denetimi yapıyor. Sonuç,
+          kullanıcıya her çalıştırmada boşuna "ücret doğurur" onayı
+          sorulmasıydı. Yanlış yönde bir beyan da beyanın kendisini
+          değersizleştiriyor: her şeye "para harcar" diyen bir işaret
+          okunmaz olur. */
+    izinliAraclar: Object.freeze(['tenant.oku', 'tenant.yaz']),
     kaliteKurallari: Object.freeze([
       Object.freeze({
         kod: 'YAYIN_YOK',
@@ -53,8 +61,19 @@ function gonderiSkilli({ ad, platform, amac }) {
     ornekler: Object.freeze([
       Object.freeze({ girdi: { tenantId: 'kiraci-kimligi', metin: 'Topluluğa değer katan bir gönderi metni.', aciklama: 'kurucusuyum' } }),
     ]),
+    /* ⚠️⚠️ `kendiAlanAdi` GEÇİRİLİYOR (09-06 düzeltmesi). Geçirilmediğinde
+       öz-tanıtım oranı hep "ölçülemedi" (uyarı) kalıyordu; AYNI gönderi HTTP
+       ucundan yazılsaydı ENGEL alabilirdi. Yani bir taslağın hangi denetimden
+       geçtiği, hangi kapıdan yazıldığına bağlıydı ve skill yolu daha gevşekti.
+       ⚠️ Kalıcı çözüm hesabı `services/social/gonderi.js` içine taşımak, yani
+          `taslakYaz`ın kendisinin okuması; o zaman iki çağıran da parametre
+          geçirmez ve kapı unutulamaz. Bugün iki kopya var ve `veri.js`teki
+          not bunu söylüyor. */
     uygulama: async ({ tenantId, metin, baslik, hedef, aciklama }) => {
-      const g = await taslakYaz({ tenantId, platform, metin, baslik, hedef, aciklama });
+      const g = await taslakYaz({
+        tenantId, platform, metin, baslik, hedef, aciklama,
+        kendiAlanAdi: await kendiAlanAdiOku(tenantId),
+      });
       return { id: g.id, durum: g.durum, kuralGecti: g.kuralRaporu?.gecti === true };
     },
   });
@@ -138,7 +157,11 @@ export const SOSYAL_SKILLERI = Object.freeze([
       not: METIN(false, 500),
     }),
     sahip: 'elle',
-    izinliAraclar: Object.freeze(['llm.uret', 'tenant.oku', 'tenant.yaz']),
+    /* ⚠️⚠️ `llm.uret` KALDIRILDI (09-06 denetimi): uygulama `uretimOnizlemesi()`
+       çağırıyor ve o saf bir fonksiyon, hiçbir model çağrısı yok. Sağlayıcı
+       bağlandığı gün bu satır geri gelmeli ve yanına künye yazılmalı;
+       `skillDogrula` ikisini birbirine bağlıyor, yani unutulamaz. */
+    izinliAraclar: Object.freeze(['tenant.oku', 'tenant.yaz']),
     kaliteKurallari: Object.freeze([
       Object.freeze({ kod: 'VIDEO_URETILMIYOR', kural: 'Ücretli video sağlayıcısı seçilmedi; üretilen şey bir tariftir, dosya değil.' }),
       Object.freeze({ kod: 'MALIYET_SIFIR_DEGIL', kural: 'Sağlayıcı yokken maliyet 0 değil BİLİNMİYOR olarak bildirilir.' }),

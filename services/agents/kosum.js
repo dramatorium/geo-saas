@@ -104,10 +104,13 @@ async function onayKapisi({ manifest, onayId, tenantId, kosumId, db }) {
  * @param {string} ad Manifest adı.
  * @param {object} o
  * @param {string|null} [o.tenantId]
- * @param {string|null} [o.workspaceId]
+ * @param {string|null} [o.workspaceId] Bütçe kapısı + kademeli açılış kimliği.
+ *   ⚠️ Ajanın gördüğü girdiye de giriyor (aşağıdaki gerekçe), yani manifestin
+ *      `girdiSemasi`nda beyan edilmiş olmalı.
  * @param {object} [o.girdi] Kayda yazılacak girdi özeti (sır İÇERMEMELİ).
  * @param {string|null} [o.onayId] `onayGerekir: true` manifestler için ZORUNLU.
  * @param {(baglam:{izlemId:string, manifest:object, girdi:object}) => Promise<any>} o.calistir
+ *   `baglam.girdi` = `{ tenantId, workspaceId, ...girdi }`.
  * @returns {Promise<{kosumId:string, durum:string, sonuc:any, harcama:object}>}
  */
 export async function ajaniKosur(ad, {
@@ -152,10 +155,36 @@ export async function ajaniKosur(ad, {
      ⚠️ Kayıt da açılmıyor: çağıran tarafın sözleşme hatası bir "ajan koşumu"
         değil, bir programlama hatası; koşum geçmişini onunla kirletmek,
         gerçek başarısızlıkları görünmez yapardı. */
-  /* ⚠️ AJANIN GİRDİSİ = `{ tenantId, ...girdi }`. `tenantId` çağrı imzasında
-     ayrı bir parametre ama ajan için sıradan bir girdi alanı; ikisini ayrı
-     tutmak, şemanın ajanın gerçekten aldığı nesneyi tarif etmemesi demekti. */
-  const ajanGirdisi = { tenantId, ...(girdi && typeof girdi === 'object' ? girdi : {}) };
+  /* ⚠️ AJANIN GİRDİSİ = `{ tenantId, workspaceId, ...girdi }`. İkisi de çağrı
+     imzasında ayrı parametre ama ajan için sıradan birer girdi alanı; ayrı
+     tutmak, şemanın ajanın gerçekten aldığı nesneyi tarif etmemesi demekti.
+
+     ⚠️⚠️ `workspaceId` 09-06'ya KADAR BURADA YOKTU ve kademeli açılış bunun
+        yüzünden ÜRETİMDE HİÇ AÇILMIYORDU (ölçüldü, tahmin değil). Zincir:
+        uç -> `enqueueAgentRun({workspaceId})` -> `processAgentRun` ->
+        `ajaniKosur({workspaceId})` -> `calistir({girdi})` (workspaceId BURADA
+        düşüyordu) -> `munazaraIsi` -> `revizyonMunazarasi(workspaceId=null)`
+        -> `bayrakAcik('KIRMIZI_TAKIM', null)` -> HER ZAMAN false. Yani
+        `OZELLIK_YUZDELERI=KIRMIZI_TAKIM=1..99` aralığındaki her ayar %0 açık
+        demekti ve kimse fark etmiyordu (hiç hata üretmiyor, sessizce
+        "BAYRAK_KAPALI" yazıyordu).
+
+     ⚠️⚠️ NEDEN GİRDİYE KOYULDU, "koşum bağlamı" olarak AYRI GEÇİRİLMEDİ:
+        işi çalıştıran sınır `services/queue/processors/agentRunProcessor.js`
+        ve orada `calistir: ({ girdi }) => is(girdi)` yazıyor, yani iş
+        fonksiyonu TEK bir nesne alıyor. Bağlama ayrı bir alan koymak, o alanın
+        tam bu sınırda düşmesi demekti; düzeltmeye çalıştığımız hatanın
+        aynısı. Bedeli: her manifest `workspaceId`yi girdi şemasında BEYAN
+        ETMEK zorunda (beyaz liste bilinmeyen alanı reddediyor) ve bunu
+        nöbetçi kilitliyor (`test/ajan-kosumu.test.js`).
+     ⚠️ ALAN HER ZAMAN KONULUYOR, `null` iken bile: yalnız doluyken koymak,
+        testte (workspaceId yok) geçen ama üretimde (workspaceId dolu) şema
+        beyaz listesine takılan bir ajan üretirdi. En kötü kırılma biçimi bu. */
+  const ajanGirdisi = {
+    tenantId,
+    workspaceId,
+    ...(girdi && typeof girdi === 'object' ? girdi : {}),
+  };
   const girdiKontrol = semaDogrula(manifest.girdiSemasi, ajanGirdisi);
   if (!girdiKontrol.gecerli) {
     logger.warn('[ajan] girdi şemaya uymuyor', { ajan: manifest.ad, hatalar: girdiKontrol.hatalar });

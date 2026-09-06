@@ -153,23 +153,26 @@ test('⚠️⚠️ BAYRAK ADI HASH\'E GİRİYOR (aynı %10 hep aynı hesaplar ol
      demekti. */
   const kimlik = 'ws-abc';
   const a = kova(BAYRAKLAR.KIRMIZI_TAKIM, kimlik);
-  const b = kova(BAYRAKLAR.BILGI_KATMANI, kimlik);
+  const b = kova(BAYRAKLAR.SENTETIK_KITLE, kimlik);
   assert.notEqual(a, b, 'iki farklı bayrak aynı kovayı veriyor');
 });
 
 test('0 ve 100 uçları kesin', () => {
-  const kapali = new Map([[BAYRAKLAR.BILGI_KATMANI, 0]]);
-  const acik = new Map([[BAYRAKLAR.BILGI_KATMANI, 100]]);
+  /* ⚠️ Eskiden `BILGI_KATMANI` kullanılıyordu; o bayrak 09-06'da kayıttan
+     çıkarıldı çünkü kod tabanında hiçbir tüketicisi yoktu ve işletmeci onu bir
+     kontrol sanıyordu (`test/bayrak-tuketicisi.test.js`). */
+  const kapali = new Map([[BAYRAKLAR.SENTETIK_KITLE, 0]]);
+  const acik = new Map([[BAYRAKLAR.SENTETIK_KITLE, 100]]);
   for (const k of ['a', 'b', 'c', 'd']) {
-    assert.equal(bayrakAcik(BAYRAKLAR.BILGI_KATMANI, k, { yuzdeler: kapali }), false);
-    assert.equal(bayrakAcik(BAYRAKLAR.BILGI_KATMANI, k, { yuzdeler: acik }), true);
+    assert.equal(bayrakAcik(BAYRAKLAR.SENTETIK_KITLE, k, { yuzdeler: kapali }), false);
+    assert.equal(bayrakAcik(BAYRAKLAR.SENTETIK_KITLE, k, { yuzdeler: acik }), true);
   }
 });
 
 test('⚠️⚠️ BOZUK YAPILANDIRMA "KAPALI" SAYILIYOR, "HERKESE AÇIK" DEĞİL', () => {
-  const y = yuzdeleriCoz('KIRMIZI_TAKIM=abc,BILGI_KATMANI=999,SENTETIK_KITLE=-5');
+  const y = yuzdeleriCoz('KIRMIZI_TAKIM=abc,KAYITSIZ=999,SENTETIK_KITLE=-5');
   assert.equal(y.get('KIRMIZI_TAKIM'), 0);
-  assert.equal(y.get('BILGI_KATMANI'), 0, '100 üstü değer herkese açık sayıldı');
+  assert.equal(y.get('KAYITSIZ'), 0, '100 üstü değer herkese açık sayıldı');
   assert.equal(y.get('SENTETIK_KITLE'), 0);
 });
 

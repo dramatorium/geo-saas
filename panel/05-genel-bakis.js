@@ -40,6 +40,59 @@ function renderOverview(){
     <div class="topbar-inner">
       <button class="hamb" id="hambBtn" aria-label="Menü"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
+      <!-- ⚠️⚠️ ÜST ŞERİT: SIĞMAYINCA YATAY KAYIYOR, SAYFAYI TAŞIRMIYOR
+           (09-06, tarayıcıda ölçüldü; harness app.html stil blokları + bu
+           markup ile kuruldu, kareler alındı).
+           ÖNCEKİ DURUM (10 sekme, üst sağdaki ad kutusu gerçek uzunlukta bir
+           ad/şirket taşırken): panel HER masaüstü genişliğinde yatay taşıyordu.
+           Ölçüm (11 karakterlik ad + 7 karakterlik şirket):
+             1512 -> belge 1525 · 1400 -> belge 1525 · 1280 -> belge 1525
+           Bu taşma benim eklediğim sekmeden ÖNCE de vardı; sebebi üst sağdaki
+           ad kutusunun genişlik sınırının olmaması (aşağıda not var).
+           11. SEKME EKLENİNCE: taşma büyüdü ve yer tutucu adla bile 1400px
+           taşmaya başladı (belge 1472).
+           BU SATIRDAN SONRA: 1512 · 1440 · 1400 · 1280 · 1177 · 1024 · 390,
+           yedisinde de yatay taşma YOK. Sığmayan sekme şeridin içinde kayıyor.
+           ⚠️ BU YORUMA TERS TIRNAK KOYMA (şablon dizgisi erken kapanır).
+           ⚠️ min-width sıfırlaması ŞART, tek başına kaydırmanın faydası yok:
+              esnek bir öğe varsayılan olarak içeriğinin altına inemiyor
+              (min-width:auto), yani şerit daralmıyor ve çubuğu genişletmeye
+              devam ediyordu. Denendi ve ölçüldü.
+           ⚠️ KAYDIRMA ÇUBUĞU GİZLİ ama kaydırma AÇIK: 64px yüksekliğindeki üst
+              çubuğun içinde gri bir çubuk tasarımı bozar. İşaret, kenarda
+              yarım kalan sekme; alt gezinme şeridinde de aynı karar verilmişti.
+           ⚠️ TEK BAŞINA YETMEZ: aktif sekme görüntünün dışında kalabilir ve o
+              zaman şerit nerede olduğunu söylemek yerine YANLIŞ söyler. Aktif
+              sekmeyi görüntüye getiren çağrı ovSwitch içinde. -->
+      <style>
+        /* ONBIR SEKME ICIN DAR ARALIK (09-06, tarayicida olculdu).
+           Sekmelerin toplam genisligi 14px yatay ic bosluk ve 4px araliklayken
+           1076px; serite kalan yer gercek bir kullanici adiyla 1034px, yani
+           "Kurulum" goruntunun disinda kaliyordu. Bunu KUTU OLCUMU DEGIL EKRAN
+           GORUNTUSU gosterdi: olcum "kayiyor" der ve dogrudur, ama kaydigi
+           kadarinin TAM BIR SEKME oldugunu soylemez.
+           Ic bosluk 14 -> 9, aralik 4 -> 2: 11 x 10 + 10 x 2 = 130px kazanc,
+           toplam 946px. Olcum sonrasi (gercek adla): 1512 ve 1440'ta on birin
+           on biri de goruntude.
+           ⚠️ MEDIA QUERY YOK, HER GENISLIKTE DAR. Once "1460px altinda daralt"
+              diye yazildi ve 1512'de "Kurulum" gizli kaldi (genis ekranda kural
+              hic calismiyordu). Sekme yogunlugu tek olmali; iki farkli aralik,
+              iki farkli olcum demek.
+           ⚠️ KALAN SINIR, DURUSTCE: 1400px ve altinda gercek bir kullanici
+              adiyla son sekme(ler) hala serit icinde kaliyor. Kok sebep bu
+              dosyada DEGIL: ust sagdaki ad kutusunun (.profile .who) genislik
+              siniri yok ve icerigi kullanicidan geliyor; uzun bir sirket adi
+              seritten 100px'e kadar yer aliyor. Sinir + uc nokta kurali burada
+              DENENDI ve GERI ALINDI: bu stil govdeye enjekte edildigi icin
+              app.html'in 672px blogundaki "telefonda gizle" kuralini eziyor ve
+              390px'te sayfayi 451px'e tasiriyordu (olculdu). Dogru yeri
+              app.html ve orasi bu turun kapsami disinda.
+           STIL BURADA CUNKU public/app.html BU TURUN KAPSAMI DISINDA; kural
+           app.html'deki panel stillerine tasinmali. Satir ici stile izin var
+           (style-src unsafe-inline, middleware/securityHeaders.js). */
+        .okp .nav{ gap:2px; min-width:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+        .okp .nav a{ padding-left:9px; padding-right:9px; }
+      </style>
       <nav class="nav">
         <a href="#" class="active" data-screen="overview">Genel Bakış</a>
         <a href="#" data-screen="visibility">AI Görünürlük</a>
@@ -50,6 +103,7 @@ function renderOverview(){
         <a href="#" data-screen="komuta">Komuta</a>
         <a href="#" data-screen="strateji">Strateji</a>
         <a href="#" data-screen="dagitim">Dağıtım</a>
+        <a href="#" data-screen="sohbet">Sohbet</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -116,6 +170,7 @@ function renderOverview(){
     <a href="#" data-screen="komuta">Komuta</a>
     <a href="#" data-screen="strateji">Strateji</a>
     <a href="#" data-screen="dagitim">Dağıtım</a>
+    <a href="#" data-screen="sohbet">Sohbet</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -168,6 +223,9 @@ function renderOverview(){
     <a href="#" data-screen="dagitim">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3"/></svg>
       <span>Dağıtım</span></a>
+    <a href="#" data-screen="sohbet">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20.5 12.5c0 4-3.8 7-8.5 7-1 0-2-.15-2.9-.42L4 20.5l1.5-3.6C4.05 15.7 3.5 14.2 3.5 12.5c0-4 3.8-7 8.5-7s8.5 3 8.5 7z"/></svg>
+      <span>Sohbet</span></a>
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
@@ -1711,7 +1769,11 @@ function panelOzellikAcik(ad){
       Güvenli taraf bu, çünkü müşteriyi ödediği şeyden mahrum bırakmıyor. */
 const PAKET_GIZLI_EKRANLAR = Object.freeze({
   /* Ücretsiz kademe: paket yok, anahtar kademenin kendisi. */
-  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji', 'dagitim'],
+  /* ⚠️ `sohbet` de burada: cevapları hesabın onaylarını, harcamasını ve
+     bağlantı durumunu taşıyor, yani ücretli yüzeylerin özeti. Listeye
+     yazılmasaydı ücretsiz hesap o ekranı görmeye devam ederdi ve kusur
+     sessiz olurdu. */
+  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji', 'dagitim', 'sohbet'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   'seo-danismanlik': ['content', 'studio', 'setup'],
 });
@@ -2000,6 +2062,13 @@ function wireOverview(){
     if (_kscr && !_kscr.querySelector('[data-screen="strateji"]')) {
       _kscr.insertAdjacentHTML('beforeend', stratejiScreenHtml());
     }
+    /* ⚠️ Sohbet ekranı da burada enjekte ediliyor ve dinleyicileri HEMEN
+       takılıyor (Komuta ile aynı desen): düğmeler ekran markup'ıyla birlikte
+       doğuyor, dinleyici sonraya bırakılırsa ilk tıklama ölü olur. */
+    if (_kscr && !_kscr.querySelector('[data-screen="sohbet"]')) {
+      _kscr.insertAdjacentHTML('beforeend', sohbetScreenHtml());
+      sohbetDinleyicileriTak();
+    }
   }
   /* Ekran kilavuzu dugmeleri (bilgi isareti): kaydi olan her ekranin
      basligina 03-kilavuz.js takar. Idempotent, o yuzden her wire'da
@@ -2159,9 +2228,17 @@ function wireOverview(){
    * ⚠️ ÇUBUK GÖRÜNMEZKEN (masaüstü, tablet) HİÇ ÇALIŞMIYOR: `clientWidth` 0
    *    olur, hesap anlamsız bir değer üretirdi.
    */
-  function tabbarAktifiGoster(aktif){
+  /* ⚠️ İKİNCİ PARAMETRE 09-06'DA EKLENDİ, ADI DEĞİŞMEDİ. Aynı hesap artık
+     masaüstü üst şeridi (`.nav`) için de gerekiyor: sekme sayısı 11'e çıkınca
+     şerit 1280px altında kaydırılabilir hâle geldi ve aktif sekme görüntünün
+     dışında kalabiliyor. Mantık tek yerde duruyor; ikinci bir kopya, ikisinin
+     er ya da geç ayrışması demekti.
+     ⚠️ FONKSİYON ADI BİLEREK KORUNDU ("tabbar" artık dar geliyor olsa da): bir
+        nöbetçi adı ve gövdesini pinliyor (test/panel-mobil-uyum.js) ve o dosya
+        bu turun kapsamı dışında. Yeniden adlandırma ayrı bir tur işi. */
+  function tabbarAktifiGoster(aktif, kapSecici){
     if (!aktif) return;
-    const cubuk = aktif.closest('.tabbar');
+    const cubuk = aktif.closest(kapSecici || '.tabbar');
     if (!cubuk || !cubuk.clientWidth) return;
     if (cubuk.scrollWidth <= cubuk.clientWidth + 1) return;
     const hedef = aktif.offsetLeft - (cubuk.clientWidth - aktif.offsetWidth) / 2;
@@ -2263,7 +2340,20 @@ function wireOverview(){
     let found=false;
     r.querySelectorAll('.screen').forEach(function(s){ const m=s.getAttribute('data-screen')===key; if(m) found=true; s.style.display=m?'':'none'; });
     if(!found){ r.querySelectorAll('.screen').forEach(function(s){ s.style.display=(s.getAttribute('data-screen')==='soon')?'':'none'; }); }
-    r.querySelectorAll('.nav a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
+    /* ⚠️⚠️ ÜST ŞERİDİN AKTİF SEKMESİ DE GÖRÜNTÜYE GETİRİLİYOR (09-06). Şerit
+       11 sekmeyle 1280px altında kaydırılabilir oldu (gerekçe ve ölçüm nav
+       markup'ının başında). Kaydırma yapılmazsa derin bağlantıyla ya da
+       çekmeceden açılan bir ekranın sekmesi görüntünün dışında kalır ve şerit
+       nerede olduğunu söylemek yerine YANLIŞ söyler.
+       ⚠️ Şerit sığıyorsa (masaüstü) fonksiyon hiçbir şey yapmıyor: içeriden
+          `scrollWidth <= clientWidth` kapısı var. */
+    let navAktif = null;
+    r.querySelectorAll('.nav a[data-screen]').forEach(function(a){
+      const secili = a.getAttribute('data-screen')===key;
+      a.classList.toggle('active', secili);
+      if (secili) navAktif = a;
+    });
+    tabbarAktifiGoster(navAktif, '.nav');
     r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
     /* ⚠️ ALT ÇUBUK DA SENKRONLANIYOR (08-29). Yalnız markup'a `active` yazmak
        yetmez: kullanıcı çekmeceden "Rakipler"e geçtiğinde alt çubuk hâlâ
@@ -2320,6 +2410,15 @@ function wireOverview(){
     }
     if (key === 'strateji' && found && typeof stratejiYukle === 'function'){
       stratejiYukle(selectedTenantId);
+    }
+    /* ⚠️⚠️ SOHBET DE EKRAN AÇILINCA YÜKLENİYOR ve bu satır olmadan ekran
+       sonsuza kadar "Yükleniyor…" gösterir. Aynı kusur `komutaYukle` ile bir
+       kez CANLIYA çıktı: yükleyici tanımlıydı ama açılış yolu hiç yoktu.
+       ⚠️ Yalnız KONU LİSTESİ çekiliyor; soru kendiliğinden sorulmuyor. Ekran
+          açılışında bir soru göndermek, kullanıcının istemediği bir okumayı
+          tetiklemek olurdu. */
+    if (key === 'sohbet' && found && typeof sohbetYukle === 'function'){
+      sohbetYukle(selectedTenantId);
     }
     if (sub && found){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');

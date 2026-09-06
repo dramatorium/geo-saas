@@ -120,13 +120,19 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
      09-04: `strateji` eklendi (Strateji Hafızası), 8 -> 9.
      09-05: `dagitim` eklendi (takvim + gönderi taslakları + kampanyalar +
             bağlantılar), 9 -> 10. Dördü için dört ayrı ekran nav'ı şişirirdi
-            ve hiçbiri tek başına bir ekranı doldurmuyor. */
+            ve hiçbiri tek başına bir ekranı doldurmuyor.
+     09-06: `sohbet` eklendi, 10 -> 11. Ekran soruyu ölçülmüş veriye bağlıyor
+            (onay/harcama/çalışma/takvim/yetenek/bağlantı) ve cevapları hesaba
+            özel; o yüzden FREE listesine de aynı turda yazıldı. Sayının elle
+            pinli olması tam bunun içindi: nav büyürken paket kapısı sessizce
+            geride kalmasın. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 10, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 11, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
   assert.ok(nav.includes('komuta'), 'komuta navbarda yok');
   assert.ok(nav.includes('strateji'), 'strateji navbarda yok');
   assert.ok(nav.includes('dagitim'), 'dagitim navbarda yok');
+  assert.ok(nav.includes('sohbet'), 'sohbet navbarda yok');
 });
 
 test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {
