@@ -77,9 +77,23 @@ const IZINLI_SEMALAR = Object.freeze(['http:', 'https:', 'mailto:', 'tel:']);
  *    kılabiliyor (ayrı bir denetim bulgusu), `class` müşterinin tema
  *    kurallarını değiştirebiliyor.
  */
+/**
+ * Sayfayı ya da içeriği GİZLEYEN öznitelikler.
+ *
+ * ⚠️⚠️ AYRI BİR DENETİM BULGUSU (09-06, ölçüldü). Kademe 0 bir öznitelik
+ *    yazımı `<main hidden>` ya da `style="display:none"` ile sayfayı görünmez
+ *    kılabiliyordu ve İKİ sağlık kapısı da (`belgeSagligi` ve `saglikOlc`)
+ *    bunu `SAGLIKLI` görüyordu; ikisi de uzunluk ve iskelet ölçüyor, görünürlük
+ *    ölçmüyor. `risk.js` kademe 0 için "yanlış olsa bile sayfa çalışmaya devam
+ *    eder" diyor; gizleme o cümleyi yalanlıyor.
+ * ⚠️ Bu öznitelikleri bizim hiçbir düzeltmemiz YAZMIYOR, yani yasak ürün
+ *    yeteneğinden bir şey eksiltmiyor.
+ */
+const GIZLEYEN_OZNITELIKLER = Object.freeze(['hidden', 'inert', 'aria-hidden', 'style', 'class']);
+
 export function yasakOznitelikMi(ad) {
   const a = String(ad || '').toLowerCase();
-  return /^on/.test(a) || a === 'srcdoc' || a === 'style' || a === 'class';
+  return /^on/.test(a) || a === 'srcdoc' || GIZLEYEN_OZNITELIKLER.includes(a);
 }
 
 /** Adres güvenli mi (göreli adresler serbest). */

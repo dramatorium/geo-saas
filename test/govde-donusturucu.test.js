@@ -966,3 +966,58 @@ test('⚠️ astral harf SAĞ sınırda da tutuyor', () => {
   );
   assert.equal(r.degisiklikler.length, 0, 'astral harften ÖNCE kelime ortasından kesildi');
 });
+
+test('⚠️⚠️ BETİK/STİL GÖVDESİ METİN SAYILMIYOR (geri alma kapısı doğru ölçüyor)', () => {
+  /* ⚠️ 09-06 denetim bulgusu. `belgeSagligi`nin düz metin tanımı betik ve stil
+     gövdelerini metin sayıyordu; kardeşi (`sayfaSagligi.govdeMetni`) onları
+     bilerek siliyor ve yorumunda sebebini yazıyor. İki farklı tanım, geri
+     alma kararını veren kapının kardeşinin YANLIŞ diye ayıkladığı ölçüyü
+     kullanması demekti: görünür metni `<style>` içine sarmalayan bir dönüşüm
+     "sağlıklı" geçiyordu. */
+  const gorunur = 'Bu cumle musterinin sayfasinda gorunuyor ve yeterince uzundur. '.repeat(4);
+  const once = `<!doctype html><html><head><title>T</title></head><body><main><p>${gorunur}</p></main></body></html>`;
+  const sonra = `<!doctype html><html><head><title>T</title></head><body><main><style>${gorunur}</style></main></body></html>`;
+
+  const s = belgeSagligi(once, sonra);
+  assert.equal(s.saglikli, false, 'görünür metin stil içine gizlendi ama sağlıklı sayıldı');
+  assert.ok(s.gerekceler.includes('METIN_KAYBI') || s.gerekceler.includes('GOVDE_BOSALDI'),
+    `metin kaybı görülmedi: ${s.gerekceler.join(',')}`);
+
+  /* ⚠️ Uzunluk kapısına takılmıyor: belge neredeyse aynı uzunlukta. Yani
+     yakalayan şey METİN tanımı, uzunluk değil; mutasyon tam olarak burayı
+     hedefliyor. */
+  assert.ok(!s.gerekceler.includes('BELGE_KISALDI'),
+    'bu senaryo uzunluk kapısına takılıyor; metin tanımını ölçmüyor');
+});
+
+test('⚠️⚠️ İLK ADIM SAĞLIK KIYASI AYRIŞTIRILMIŞ HÂLLE YAPILIYOR', () => {
+  /* ⚠️ Eskiden ilk adımda "ham HTML" ile "parse5'in yeniden ürettiği HTML"
+     karşılaştırılıyordu ve bu iki dize karşılaştırılabilir değil. Ölçüldü:
+     bozuk şablonun aynı özniteliği tekrar tekrar bastığı bir sayfada parse5
+     fazlalıkları düşürüyor, uzunluk büyük oranda iniyor ve SAĞLAM bir sayfada
+     hiçbir değişiklik uygulanmayıp sebep olarak "belge bozuldu" yazılıyordu:
+     yanlış teşhis. */
+  const uzun = 'Bu sayfada yeterince metin var ve cumle devam ediyor. '.repeat(6);
+  const tekrarli = ' data-x="1"'.repeat(400);
+  const kaynak = `<!doctype html><html lang="tr"><head><title>T</title></head><body>`
+    + `<main><div class="kart"${tekrarli}><p>${uzun}</p></div></main></body></html>`;
+
+  const { $, kaynak: ham } = belgeAyristir(kaynak);
+  const d = oznitelikDegisikligi({
+    $, kaynak: ham, element: $('div.kart').get(0), ad: 'role', deger: 'region', tur: 'ANLAMLI_ETIKET',
+  });
+  const u = degisiklikleriUygula({ html: kaynak, degisiklikler: [d], kanal: 'EDGE', govdeAcik: true });
+
+  assert.equal(u.atlanan.length, 0,
+    `sağlam sayfada değişiklik atlandı: ${JSON.stringify(u.atlanan)}`);
+  assert.equal(u.uygulanan.length, 1, 'değişiklik uygulanamadı');
+});
+
+test('⚠️ hiç değişiklik yoksa girdi AYNEN dönüyor', () => {
+  /* İlk adım kıyası düzeltilirken bu davranışın bozulmadığını kilitliyoruz:
+     `degisti` bayrağı korumak zorunda, `anlik` değil. */
+  const kaynak = '<!doctype html>\n<html><body><p>metin</p></body></html>';
+  const u = degisiklikleriUygula({ html: kaynak, degisiklikler: [], kanal: 'EDGE', govdeAcik: true });
+  assert.equal(u.sonrasi, kaynak, 'değişiklik yokken belge yeniden serileştirilmiş');
+  assert.equal(u.degisti, false);
+});

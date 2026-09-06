@@ -98,7 +98,13 @@ test('⚠️⚠️ GERİ ALINAMAYAN SATIRLAR SAKLANMIYOR', async () => {
 });
 
 test('⚠️ onay bekleyen varsa düğme çıkıyor ve eylem SÖZLÜKTE', async () => {
-  await prisma.sayfaDegisikligi.create({ data: satir({ durum: 'ONERILDI' }) });
+  /* ⚠️ Kademe 2 satırı: "onay bekleyen" artık YALNIZ insan onayı isteyenleri
+     sayıyor (09-06 düzeltmesi). Kademe 0/1 satırı onay istemiyor ve panelde
+     "2 onay bekliyor" deyip tıklanacak bir şey bulunmaması tam olarak
+     düzeltilen hataydı. */
+  await prisma.sayfaDegisikligi.create({
+    data: satir({ durum: 'ONERILDI', tur: 'SCRIPT_DEFER', kademe: 2, hedef: 'head' }),
+  });
   const g = await degisiklikGorunumu({ tenantId: T });
   const dugme = g.gorunum.find((d) => d.tur === 'dugme');
   assert.ok(dugme, 'onay bekleyen varken düğme yok');
@@ -200,4 +206,18 @@ test('⚠️⚠️ ÖZET SATIRI İKİ SAYIYI TOPLAMIYOR', () => {
   const govde = panel.slice(bas, panel.indexOf('\nfunction ', bas + 10));
   assert.match(govde, /uygulandı · /, 'özet iki sayıyı ayrı göstermiyor');
   assert.ok(!/u \+ v|v \+ u/.test(govde), 'iki sayı toplanmış');
+});
+
+test('⚠️⚠️ ONAY İSTEMEYEN SATIR "ONAY BEKLİYOR" GÖSTERİLMİYOR', async () => {
+  /* Ölçüldü: bir `PRECONNECT` (kademe 0) ve bir `GORSEL_LAZY` (kademe 1)
+     yazıldığında panel "2 onay bekliyor" gösteriyor ve tıklanacak bir şey
+     bulunmuyordu. Alanın kendi yorumu zaten "insan onayı isteyen" diyordu. */
+  await prisma.sayfaDegisikligi.create({ data: satir({ durum: 'ONERILDI', tur: 'PRECONNECT', kademe: 0, hedef: 'head' }) });
+  await prisma.sayfaDegisikligi.create({ data: satir({ durum: 'ONERILDI', tur: 'GORSEL_LAZY', kademe: 1, sayfaUrl: 'https://a.com/y' }) });
+
+  const g = await degisiklikGorunumu({ tenantId: T });
+  assert.equal(g.ozet.onayBekleyen, 0, 'onay istemeyen satırlar onay bekliyor sayıldı');
+  /* Ama görünmez de olmuyorlar: uygulanmayı bekliyorlar ve o ayrı bir sayı. */
+  assert.equal(g.ozet.uygulamaBekleyen, 2, 'uygulanmayı bekleyen satırlar hiç sayılmıyor');
+  assert.ok(!turleri(g).includes('dugme'), 'yapacak onay yokken düğme gösteriliyor');
 });

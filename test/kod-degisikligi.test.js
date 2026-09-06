@@ -786,3 +786,50 @@ test('⚠️⚠️ TEKİLLEŞTİRİLEN SATIR "YENİ" SAYILMIYOR', async () => {
   assert.equal(ikinci.yeni, false, 'tekilleştirilen satır yeni gibi bildiriliyor');
   assert.equal(ilk.id, ikinci.id);
 });
+
+/* ───────────────── toplu uygulama: yan etkiden önce denetim ───────────────── */
+
+test('⚠️⚠️ UYGUN OLMAYAN TEK SATIR VARSA HİÇBİRİ UYGULANMIYOR', async () => {
+  /* ⚠️ 09-06 denetim bulgusu, ölçüldü. Fonksiyonun kendi başlığı bu iddiayı
+     taşıyordu ama yalnız KADEME kapısı yan etkiden önceydi; durum makinesi,
+     insan onayı ve kanal kapıları döngünün İÇİNDE denetleniyordu, yani ilk
+     satırlar zaten uygulanmış oluyordu. Ölçüm: üç kademe 0 satırından
+     ortadaki `REDDEDILDI` iken sonuç `uygulanan: 2, atlanan: 1` idi. */
+  await kur();
+  const a = await degisiklikYaz(ekleyen({ secici: 'head' }));
+  const b = await degisiklikYaz(ekleyen({ secici: 'head > meta' }));
+  const c = await degisiklikYaz(ekleyen({ secici: 'head > title' }));
+  await durumGecir({ tenantId: T, degisiklikId: b.id, yeniDurum: DURUM.REDDEDILDI });
+
+  await assert.rejects(
+    () => topluUygula({ tenantId: T, idler: [a.id, b.id, c.id] }),
+    /hiçbiri uygulanmadı/,
+  );
+  for (const id of [a.id, c.id]) {
+    const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id } });
+    assert.equal(kayit.durum, DURUM.ONERILDI, 'yan etki denetimden önce oluşmuş');
+  }
+});
+
+test('⚠️⚠️ ZATEN UYGULANMIŞ SATIR FIRLATMIYOR (kuyruk yeniden denemesi)', async () => {
+  /* Ön denetim ile idempotans birlikte durmak zorunda: ikinci deneme
+     fırlatırsa kuyruk işi kalıcı olarak başarısız olur, oysa istenen sonuç
+     zaten sağlanmış. */
+  await kur();
+  const a = await degisiklikYaz(ekleyen());
+  await topluUygula({ tenantId: T, idler: [a.id] });
+  const tekrar = await topluUygula({ tenantId: T, idler: [a.id] });
+  assert.equal(tekrar.uygulanan.length, 0);
+  assert.equal(tekrar.atlanan.length, 1);
+});
+
+test('⚠️⚠️ ONAYSIZ KADEME 2 TOPLU YOLDA DA YAN ETKİDEN ÖNCE DURDURULUYOR', async () => {
+  await kur();
+  const a = await degisiklikYaz(ekleyen({ secici: 'head' }));
+  const b = await degisiklikYaz(yurutme());
+  /* Kademe kapısı zaten kademe 2'yi toplu yola sokmuyor; bu iddia o kapının
+     yerinde durduğunu ve yan etkiden ÖNCE olduğunu kilitliyor. */
+  await assert.rejects(() => topluUygula({ tenantId: T, idler: [a.id, b.id] }));
+  const kayit = await prisma.sayfaDegisikligi.findUnique({ where: { id: a.id } });
+  assert.equal(kayit.durum, DURUM.ONERILDI, 'ilk satır zaten uygulanmış');
+});

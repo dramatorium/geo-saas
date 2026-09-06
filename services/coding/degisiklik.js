@@ -589,6 +589,38 @@ export async function topluUygula({ tenantId, idler, govdeAcik = null, db = pris
     );
   }
 
+  /* ⚠️⚠️ DURUM VE ONAY KAPILARI DA YAN ETKİDEN ÖNCE (09-06 denetim bulgusu).
+     Eskiden yalnız kademe kapısı döngünün dışındaydı; durum makinesi, insan
+     onayı ve kanal kapıları döngünün İÇİNDE denetleniyordu, yani ilk satırlar
+     zaten uygulanmış oluyordu. Ölçüldü: üç kademe 0 satırından ortadaki
+     `REDDEDILDI` (terminal) iken sonuç `uygulanan: 2, atlanan: 1` idi ve
+     fonksiyonun kendi başlığı "uygun olmayan tek satır varsa HİÇBİRİ
+     uygulanmaz" diyordu. İddia ile davranış ayrışıyordu.
+     ⚠️ Bu bir ÖN DENETİM, kilit değil: iki eşzamanlı çağrı hâlâ araya
+        girebilir ve o durumda `durumGecir`in koşullu yazımı tutuyor. Ama tek
+        çağrının kendi içinde tutarsız kalması artık mümkün değil. */
+  const uygunsuz = [];
+  for (const s of satirlar) {
+    /* ⚠️⚠️ ZATEN UYGULANMIŞ SATIR "UYGUNSUZ" DEĞİL, İDEMPOTANS. Kuyruk işleri
+       yeniden deneniyor ve ikinci deneme fırlatırsa iş kalıcı olarak
+       başarısız olur; oysa istenen sonuç zaten sağlanmış. O satırlar
+       aşağıdaki döngüde `atlanan` olarak raporlanıyor. */
+    if (UYGULANMIS_DURUMLAR.includes(s.durum)) continue;
+    if (!(GECISLER[s.durum] || []).includes(DURUM.UYGULANDI)) {
+      uygunsuz.push({ id: s.id, kod: 'IZINSIZ_GECIS', sebep: `Durumu "${s.durum}" olan satır uygulanamaz.` });
+      continue;
+    }
+    const kapi = uygulamaKapisi(s, govdeAcik);
+    if (!kapi.gecti) uygunsuz.push({ id: s.id, kod: kapi.kod, sebep: kapi.sebep });
+  }
+  if (uygunsuz.length) {
+    throw new AppError(
+      'Seçilenlerin arasında şu anda uygulanamayacak değişiklikler var; hiçbiri uygulanmadı.',
+      409,
+      { kod: 'TOPLU_UYGUN_DEGIL', ayrinti: uygunsuz },
+    );
+  }
+
   const uygulanan = [];
   const atlanan = [];
   for (const s of satirlar) {
@@ -744,6 +776,16 @@ export async function ozet({ tenantId, db = prisma } = {}) {
   const durumlar = Object.fromEntries(Object.values(DURUM).map((d) => [d, 0]));
   for (const g of durumGruplari) durumlar[g.durum] = g._count?._all ?? 0;
 
+  /* ⚠️ Onay bekleyenleri saymak için satırların KADEMESİNE bakmak gerekiyor;
+     durum grupları bunu vermiyor. Yalnız `ONERILDI` satırları okunuyor ve
+     tavan uygulanıyor: özet sorgusu bütün defteri belleğe almasın. */
+  const onerilenler = await db.sayfaDegisikligi.findMany({
+    where: { tenantId, durum: DURUM.ONERILDI },
+    select: { tur: true, kademe: true },
+    take: 5000,
+  });
+  const onayBekleyenSayisi = onerilenler.filter((s) => POLITIKA[kademeCoz(s)].insanOnayi).length;
+
   const kademeler = Object.fromEntries(Object.values(KADEME).map((k) => [k, 0]));
   for (const g of kademeGruplari) kademeler[g.kademe] = g._count?._all ?? 0;
 
@@ -751,8 +793,18 @@ export async function ozet({ tenantId, db = prisma } = {}) {
     toplam,
     durumlar,
     kademeler,
-    /* Onay bekleyen: karar verilmemiş ve insan onayı isteyen satırlar. */
-    onayBekleyen: durumlar[DURUM.ONERILDI],
+    /* ⚠️⚠️ ONAY BEKLEYEN = KARAR VERİLMEMİŞ **VE İNSAN ONAYI İSTEYEN**
+       (09-06 denetim bulgusu). Eskiden `ONERILDI` durumundaki HER satır
+       sayılıyordu; ölçüldü: bir `PRECONNECT` (kademe 0) ve bir `GORSEL_LAZY`
+       (kademe 1) yazıldığında panel "2 onay bekliyor" gösteriyor ve
+       tıklanacak bir şey bulunmuyordu. Alanın kendi yorumu zaten "insan onayı
+       isteyen" diyordu; davranış onunla ayrışmıştı.
+       ⚠️ Kademe `kademeCoz` ile çözülüyor (tür ile kolonun BÜYÜĞÜ), ham kolon
+          değil: ne sözlük ne kolon tek başına kapıyı gevşetebilsin. */
+    onayBekleyen: onayBekleyenSayisi,
+    /* ⚠️ Onay istemeyen ama henüz uygulanmamış satırlar AYRI: onlar da bir iş,
+       ama "onay" değil "uygulama" bekliyorlar. */
+    uygulamaBekleyen: durumlar[DURUM.ONERILDI] - onayBekleyenSayisi + durumlar[DURUM.ONAYLI],
     /* Yazıldı ama canlıda ölçülmedi. */
     dogrulamaBekleyen: durumlar[DURUM.UYGULANDI],
     geriAlinamayan,

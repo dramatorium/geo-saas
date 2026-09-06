@@ -567,9 +567,22 @@ export function oznitelikDegisikligi({
 }
 
 /** Belgenin düz metnini verir (sağlık kıyası için). */
+/**
+ * Düz metin: geri alma kararını veren kapının okuduğu şey.
+ *
+ * ⚠️⚠️ BETİK/STİL GÖVDESİ METİN DEĞİL (09-06 denetim bulgusu). Bu fonksiyon
+ *    onları sayıyordu, kardeşi (`sayfaSagligi.govdeMetni`) ise bilerek
+ *    SİLİYOR ve yorumunda sebebini yazıyor: minify edilmiş bir JS dosyası tek
+ *    başına sayfanın metin hacmini ikiye katlıyor. İki farklı tanım, geri
+ *    alma kararını veren kapının kardeşinin yanlış diye ayıkladığı ölçüyü
+ *    kullanması demekti; ölçüldü: görünür metni `<style>` içine sarmalayan bir
+ *    dönüşüm buradan `SAGLIKLI` geçiyordu.
+ */
 function duzMetin(html) {
   try {
-    return cheerio.load(String(html || ''), null, belgeMi(html)).root().text().replace(/\s+/g, ' ').trim();
+    const $ = cheerio.load(String(html || ''), null, belgeMi(html));
+    $('script, style, noscript, template').remove();
+    return $.root().text().replace(/\s+/g, ' ').trim();
   } catch {
     return '';
   }
@@ -713,7 +726,16 @@ export function degisiklikleriUygula({
   }
 
   let { $ } = belgeAyristir(kaynak);
-  let anlik = kaynak;
+  /* ⚠️⚠️ İLK ADIMIN SAĞLIK KIYASI DA AYRIŞTIRILMIŞ HÂLLE YAPILIYOR (09-06
+     denetim bulgusu). Eskiden `anlik = kaynak` idi, yani ilk adımda "ham HTML"
+     ile "parse5'in yeniden ürettiği HTML" karşılaştırılıyordu ve bu iki dize
+     karşılaştırılabilir değil. Ölçüldü: bozuk şablonun aynı özniteliği tekrar
+     tekrar bastığı bir sayfada parse5 fazlalıkları düşürüyor, uzunluk 4559'dan
+     183'e iniyor ve SAĞLAM bir sayfada hiçbir değişiklik uygulanmayıp sebep
+     olarak "belge bozuldu" yazılıyordu; yanlış teşhis.
+     ⚠️ "Hiç değişiklik yoksa girdiyi AYNEN döndür" davranışı bozulmuyor: onu
+        `degisti` bayrağı koruyor, `anlik` değil. */
+  let anlik = $.html();
   const uygulanan = [];
   const atlanan = [];
   const dizeTabanli = DIZE_TABANLI_KANALLAR.includes(kanal);
