@@ -383,7 +383,11 @@ var KILAVUZLAR = {
         '<b>Tüm oturumları kapat.</b> Parolanın ele geçtiğinden şüphelenirsen her yerde çıkış yapar; bu cihaz dâhil yeniden giriş gerekir.',
       ] },
       { t: 'Bildirimler', m: [
-        'Hangi olaylarda e-posta almak istediğini anahtarlarla seçersin (tarama bitti, iyileştirme doğrulandı, uyarılar).',
+        /* Eskiden burada "tarama bitti" anahtari da sayiliyordu; oyle bir anahtar
+   YOK. Gercek dort tercih: weeklyReport, anomalyAlerts, boostVerified,
+   productUpdates (panel/07-admin.js). Olmayan bir ozelligi var gostermek,
+   urunun geri kalaninin dogrulugunu da supheli yapar. */
+        'Hangi olaylarda e-posta almak istediğini anahtarlarla seçersin: haftalık rapor, uyarılar, iyileştirme doğrulandı ve ürün güncellemeleri.',
       ] },
       { t: 'Ekip', m: [
         'E-posta ile davet gönderirsin; davet edilen kişi bağlantıyla hesabını açar ve ekibine katılır. Davetler süreli ve tek kullanımlıktır.',

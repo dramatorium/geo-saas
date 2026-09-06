@@ -762,3 +762,26 @@ test('bindContent satırı GERÇEKTEN bağlıyor (ins.contentBlock → kap)', ()
   bindContent(root, null, '');
   assert.equal(gelen, null, 'insights yokken (sıfır siteli / hata dalı) blok satırı temizlenmiyor.');
 });
+
+test('⚠️ kılavuz OLMAYAN bir bildirim anahtarı vaat etmiyor', () => {
+  /* Kılavuz "tarama bitti" e-postası seçilebilir diyordu; öyle bir anahtar yok.
+     Gerçek dört tercih `notificationPrefs` içinde ve panelde onlar çiziliyor.
+     Olmayan bir özelliği var göstermek, ürünün geri kalanının doğruluğunu da
+     şüpheli yapar (depo kuralı). */
+  /* YORUMLAR ELENIYOR, sonra aranıyor. İlk yazımda elenmiyordu ve nöbetçi
+     KENDİ açıklama yorumumdaki "tarama bitti" ifadesine takılıp ürün doğruyken
+     kırmızı verdi. Bu, depoda tekrar eden bir test zayıflığı: kaynakta metin
+     arayan nöbetçi yorumları da tarar. */
+  const ham = readFileSync(path.join(process.cwd(), 'panel/03-kilavuz.js'), 'utf8');
+  const kilavuz = ham.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const bildirim = kilavuz.slice(kilavuz.indexOf("t: 'Bildirimler'"), kilavuz.indexOf("t: 'Ekip'"));
+  assert.ok(bildirim.length > 0, 'Bildirimler bölümü bulunamadı');
+  assert.ok(!/tarama bitti/i.test(bildirim),
+    'kılavuz var olmayan bir bildirim anahtarı vaat ediyor');
+
+  const admin = readFileSync(path.join(process.cwd(), 'panel/07-admin.js'), 'utf8');
+  const anahtarlar = admin.match(/const nkeys = \[([^\]]+)\]/);
+  assert.ok(anahtarlar, 'bildirim anahtarları listesi bulunamadı');
+  assert.equal((anahtarlar[1].match(/'/g) || []).length / 2, 4,
+    'anahtar sayısı değişmiş: kılavuz cümlesi de güncellenmeli');
+});
