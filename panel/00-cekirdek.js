@@ -966,6 +966,40 @@ function motorlardaMetni() {
   return n ? `${n} AI motorunda` : 'AI motorlarında';
 }
 
+/* OTONOM SERIT: Komuta, Strateji, Dagitim ve Sohbet ekranlarinin ortak
+   alt-sekmesi.
+
+   UYARI: BU DORTLU UST MENUDE ARTIK TEK GIRIS. Menude 11 kalem vardi ve
+   1280px altinda ilki kirpiliyordu ("AI Gorunurluk" -> "luk"). Dordu birden
+   ayni ise bakiyor: sistemin senin adina ne yaptigi ve onu nasil yonlendirdigin.
+
+   UYARI 2: DORT BOLUM TEK <section> ICINDE BIRLESTIRILMEDI, bilerek. Her ekran
+   kendi dosyasinda kendi markup'ini uretiyor ve kendi `data-screen` anahtarina
+   sahip; birlestirmek dort dosyayi da yeniden yazmak VE mevcut derin baglantilari
+   (adres yolu, tarayici gecmisi, ekran ici kisayollar) kirmak demekti.
+   `ovSwitch` basindaki uyari tam bu tuzagi anlatiyor. Serit ayri bir gezinme
+   katmani; anahtarlar oldugu gibi duruyor.
+
+   UYARI 3: Tiklama icin YENI dinleyici yok. Baglantilar `data-screen` tasiyor
+   ve panelin var olan delege dinleyicisi onlari zaten isliyor. */
+function otonomSeridi(aktif){
+  var sekmeler = [
+    ['komuta',   'Komuta',   '<path d="M12 3v3"/><circle cx="12" cy="12" r="4"/><path d="M12 18v3M3 12h3M18 12h3"/>'],
+    ['strateji', 'Strateji', '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M7.6 8.9 11 15M16.4 8.9 13 15M8.5 7h7"/>'],
+    ['dagitim',  'Dağıtım',  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3"/>'],
+    ['sohbet',   'Sohbet',   '<path d="M20.5 12.5c0 4-3.8 7-8.5 7-1 0-2-.15-2.9-.42L4 20.5l1.5-3.6C4.05 15.7 3.5 14.2 3.5 12.5c0-4 3.8-7 8.5-7s8.5 3 8.5 7z"/>'],
+  ];
+  return '<nav class="oto-serit" aria-label="Komuta bölümleri">'
+    + sekmeler.map(function(t){
+      var seciliMi = t[0] === aktif;
+      return '<a href="#" class="oto-sekme' + (seciliMi ? ' active' : '') + '"'
+        + ' data-screen="' + t[0] + '"' + (seciliMi ? ' aria-current="page"' : '') + '>'
+        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">'
+        + t[2] + '</svg>' + t[1] + '</a>';
+    }).join('')
+    + '</nav>';
+}
+
 /* Marka kuralı: Google'ın kendi işareti ve "Google ile devam et" metni.
    ⚠️ Düğme bir `<a>`, `<button>` DEĞİL: akış tam sayfa yönlendirme
       (`GET /api/auth/google` → Google). Form içindeki bir `<button>` yanlışlıkla

@@ -31,6 +31,8 @@ function dagitimScreenHtml(){
       </div>
     </div></section>
 
+    ${otonomSeridi('dagitim')}
+
     <div class="card" id="dagTakvim">
       <div class="card-h"><h3>İçerik takvimi</h3><span class="muted" id="dagTakvimOzet"></span></div>
       <div id="dagTakvimGovde" class="muted">Yükleniyor…</div>

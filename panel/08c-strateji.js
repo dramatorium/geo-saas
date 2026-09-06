@@ -45,6 +45,8 @@ function stratejiScreenHtml(){
       </div>
     </div></section>
 
+    ${otonomSeridi('strateji')}
+
     <div class="card">
       <div class="card-h"><h3>Durum</h3></div>
       <div id="stratejiBulgular" class="muted">Yükleniyor…</div>

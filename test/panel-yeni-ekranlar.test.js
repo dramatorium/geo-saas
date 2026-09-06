@@ -55,11 +55,19 @@ test('⚠️⚠️ EKRAN YÜKLEYİCİSİ GERÇEKTEN ÇAĞRILIYOR (tanımlı olma
 });
 
 test('⚠️ dağıtım ekranı üç gezinme yüzeyinde de var', () => {
-  /* Üst nav, yan çekmece ve alt tab çubuğu: birinde eksik kalırsa ekran o
-     cihazda ulaşılamaz olur. */
+  /* ⚠️⚠️ KURAL AYNI, MEKANİZMA DEĞİŞTİ (2026-09-06). Komuta, Strateji, Dağıtım
+     ve Sohbet üst menüde artık TEK giriş ("Komuta"); aralarındaki geçiş dört
+     ekranın içindeki ortak şeritten (`otonomSeridi`, panel/00-cekirdek.js)
+     yapılıyor. Menüde 11 kalem vardı ve 1280px altında ilki kırpılıyordu.
+     Korunan değer değişmedi: ekran ULAŞILAMAZ kalmamalı. Test artık üç nav
+     yüzeyini değil, ERİŞİM ZİNCİRİNİ ölçüyor: ekran şeritte var mı, şerit dört
+     ekranda da var mı, ve zincirin başı menüde mi. */
+  const cekirdek = readFileSync(path.join(PANEL, '00-cekirdek.js'), 'utf8');
+  assert.match(cekirdek, /'dagitim',\s*'Dağıtım'/, 'dağıtım ortak şeritte yok');
+  const ekran = readFileSync(path.join(PANEL, '08e-dagitim.js'), 'utf8');
+  assert.match(ekran, /otonomSeridi\('dagitim'\)/, 'dağıtım ekranı şeridi taşımıyor');
   const src = readFileSync(path.join(PANEL, '05-genel-bakis.js'), 'utf8');
-  const sayi = [...src.matchAll(/data-screen="dagitim"/g)].length;
-  assert.ok(sayi >= 4, `dağıtım gezinmede eksik (${sayi} yer); nav + çekmece + tabbar + ekran gerekli`);
+  assert.match(src, /data-screen="komuta">Komuta/, 'zincirin başı menüde yok');
 });
 
 test('⚠️ dağıtım ekranı kılavuzlu', () => {

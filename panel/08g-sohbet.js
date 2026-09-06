@@ -51,6 +51,8 @@ function sohbetScreenHtml(){
       </div>
     </div></section>
 
+    ${otonomSeridi('sohbet')}
+
     <div class="card" id="sohbetSorKart">
       <div class="card-h"><h3>Soru sor</h3><span class="muted" id="sohbetDurum"></span></div>
       <label class="muted" for="sohbetSoru">Sorunu kendi cümlelerinle yazabilirsin.</label>

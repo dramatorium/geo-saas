@@ -100,10 +100,11 @@ function renderOverview(){
         <a href="#" data-screen="content">İçerik</a>
         <a href="#" data-screen="studio">Studio</a>
         <a href="#" data-screen="competitors">Rakipler</a>
+        <!-- Komuta, Strateji, Dagitim ve Sohbet ust menude TEK giris. Menude 11
+             kalem vardi ve 1280px altinda ilki kirpiliyordu. Dordu arasindaki
+             gecis ekran icindeki serit (otonomSeridi). UYARI: bu yoruma TERS
+             TIRNAK koyma. -->
         <a href="#" data-screen="komuta">Komuta</a>
-        <a href="#" data-screen="strateji">Strateji</a>
-        <a href="#" data-screen="dagitim">Dağıtım</a>
-        <a href="#" data-screen="sohbet">Sohbet</a>
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -168,9 +169,6 @@ function renderOverview(){
     <a href="#" data-screen="studio">Studio</a>
     <a href="#" data-screen="competitors">Rakipler</a>
     <a href="#" data-screen="komuta">Komuta</a>
-    <a href="#" data-screen="strateji">Strateji</a>
-    <a href="#" data-screen="dagitim">Dağıtım</a>
-    <a href="#" data-screen="sohbet">Sohbet</a>
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -217,15 +215,6 @@ function renderOverview(){
     <a href="#" data-screen="komuta">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="12" r="4"/><path d="M12 18v3M3 12h3M18 12h3"/></svg>
       <span>Komuta</span></a>
-    <a href="#" data-screen="strateji">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M7.6 8.9 11 15M16.4 8.9 13 15M8.5 7h7"/></svg>
-      <span>Strateji</span></a>
-    <a href="#" data-screen="dagitim">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v3M16 2.5v3"/></svg>
-      <span>Dağıtım</span></a>
-    <a href="#" data-screen="sohbet">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20.5 12.5c0 4-3.8 7-8.5 7-1 0-2-.15-2.9-.42L4 20.5l1.5-3.6C4.05 15.7 3.5 14.2 3.5 12.5c0-4 3.8-7 8.5-7s8.5 3 8.5 7z"/></svg>
-      <span>Sohbet</span></a>
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
@@ -2055,21 +2044,28 @@ function wireOverview(){
         gösteriyor (sunucu kapsamı `req.user.workspaceId`). Paket kapısı ayrı
         (`PAKET_GIZLI_EKRANLAR`). */
   {
+    /* ⚠️⚠️ SEÇİCİ `.screen[data-screen=...]`, ÇIPLAK `[data-screen=...]` DEĞİL.
+       Çıplak seçici GEZİNME BAĞLANTILARINI da yakalıyor. 09-06'da tam bu oldu:
+       Komuta ekranının içine dört bölümün ortak şeridi eklendi, şeritte
+       `data-screen="dagitim"` taşıyan bir bağlantı var ve kontrol onu EKRAN
+       sanıp Dağıtım, Strateji ve Sohbet ekranlarını hiç enjekte etmedi; üçü de
+       "Ekran bulunamadı" verdi. Bu depoda aynı sınıf daha önce de yakalandı
+       (bkz. panel/08g-sohbet.js ve 08b-komuta.js dinleyici seçicileri). */
     const _kscr = view().querySelector('#screens');
-    if (_kscr && !_kscr.querySelector('[data-screen="komuta"]')) {
+    if (_kscr && !_kscr.querySelector('.screen[data-screen="komuta"]')) {
       _kscr.insertAdjacentHTML('beforeend', komutaScreenHtml());
       komutaDinleyicileriTak();
     }
-    if (_kscr && !_kscr.querySelector('[data-screen="dagitim"]')) {
+    if (_kscr && !_kscr.querySelector('.screen[data-screen="dagitim"]')) {
       _kscr.insertAdjacentHTML('beforeend', dagitimScreenHtml());
     }
-    if (_kscr && !_kscr.querySelector('[data-screen="strateji"]')) {
+    if (_kscr && !_kscr.querySelector('.screen[data-screen="strateji"]')) {
       _kscr.insertAdjacentHTML('beforeend', stratejiScreenHtml());
     }
     /* ⚠️ Sohbet ekranı da burada enjekte ediliyor ve dinleyicileri HEMEN
        takılıyor (Komuta ile aynı desen): düğmeler ekran markup'ıyla birlikte
        doğuyor, dinleyici sonraya bırakılırsa ilk tıklama ölü olur. */
-    if (_kscr && !_kscr.querySelector('[data-screen="sohbet"]')) {
+    if (_kscr && !_kscr.querySelector('.screen[data-screen="sohbet"]')) {
       _kscr.insertAdjacentHTML('beforeend', sohbetScreenHtml());
       sohbetDinleyicileriTak();
     }
@@ -2351,14 +2347,23 @@ function wireOverview(){
        nerede olduğunu söylemek yerine YANLIŞ söyler.
        ⚠️ Şerit sığıyorsa (masaüstü) fonksiyon hiçbir şey yapmıyor: içeriden
           `scrollWidth <= clientWidth` kapısı var. */
+    /* ⚠️⚠️ ALT EKRANLAR ÜST MENÜDE EBEVEYNİNİ AKTİF GÖSTERİYOR (09-06).
+       Komuta, Strateji, Dağıtım ve Sohbet menüde TEK giris ("Komuta") olarak
+       duruyor; aralarındaki geçiş ekran içindeki şeritten yapılıyor. Bu eşleme
+       olmadan Strateji'deyken menüde HİÇBİR sekme aktif olmuyor ve şerit
+       "neredesin" sorusunu cevaplamak yerine cevapsız bırakıyor. Aynı dosyada
+       birkaç satır yukarıda yazan kural: şerit yanlış söylemektense doğru
+       söylemeli. */
+    const ustEkran = { strateji: 'komuta', dagitim: 'komuta', sohbet: 'komuta' };
+    const navKey = ustEkran[key] || key;
     let navAktif = null;
     r.querySelectorAll('.nav a[data-screen]').forEach(function(a){
-      const secili = a.getAttribute('data-screen')===key;
+      const secili = a.getAttribute('data-screen')===navKey;
       a.classList.toggle('active', secili);
       if (secili) navAktif = a;
     });
     tabbarAktifiGoster(navAktif, '.nav');
-    r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===key); });
+    r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===navKey); });
     /* ⚠️ ALT ÇUBUK DA SENKRONLANIYOR (08-29). Yalnız markup'a `active` yazmak
        yetmez: kullanıcı çekmeceden "Rakipler"e geçtiğinde alt çubuk hâlâ
        "Genel"i vurgulu gösterir ve nerede olduğunu YANLIŞ söyler.
@@ -2366,7 +2371,9 @@ function wireOverview(){
           anlatmıyor. */
     let tabbarAktif = null;
     r.querySelectorAll('.tabbar a[data-screen]').forEach(function(a){
-      const secili = a.getAttribute('data-screen')===key;
+      /* Alt çubuk da ebeveyni gösteriyor: telefonda Strateji'deyken hiçbir
+         sekmenin yanmaması, çubuğun asıl işini (neredesin) yapmaması demek. */
+      const secili = a.getAttribute('data-screen')===navKey;
       a.classList.toggle('active', secili);
       if (secili){ a.setAttribute('aria-current','page'); tabbarAktif = a; }
       else a.removeAttribute('aria-current');

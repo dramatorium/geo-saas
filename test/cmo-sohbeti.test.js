@@ -462,11 +462,20 @@ test('⚠️⚠️ PANEL CEVABI textContent İLE BASIYOR: innerHTML YOK', () => 
 });
 
 test('⚠️⚠️ EKRAN DÖRT GEZİNME YÜZEYİNDE + ekranın kendisi', () => {
-  /* Üst nav, yan çekmece, alt çubuk ve footer: birinde eksik kalırsa ekran o
-     cihazda ulaşılamaz olur. */
+  /* ⚠️⚠️ KURAL AYNI, MEKANİZMA DEĞİŞTİ (2026-09-06). Komuta, Strateji, Dağıtım
+     ve Sohbet üst menüde artık TEK giriş ("Komuta"); aralarındaki geçiş dört
+     ekranın içindeki ortak şeritten (`otonomSeridi`, panel/00-cekirdek.js)
+     yapılıyor. Menüde 11 kalem vardı ve 1280px altında ilki kırpılıyordu.
+     Korunan değer değişmedi: ekran ULAŞILAMAZ kalmamalı. Test artık üç nav
+     yüzeyini değil, ERİŞİM ZİNCİRİNİ ölçüyor: ekran şeritte var mı, şerit dört
+     ekranda da var mı, ve zincirin başı menüde mi. */
+  const cekirdek = oku('panel/00-cekirdek.js');
+  assert.match(cekirdek, /'sohbet',\s*'Sohbet'/, 'sohbet ortak şeritte yok: hiçbir ekrandan ulaşılamaz');
+  for (const dosya of ['08b-komuta.js', '08c-strateji.js', '08e-dagitim.js', '08g-sohbet.js']) {
+    assert.match(oku('panel/' + dosya), /otonomSeridi\('/, dosya + ' şeridi taşımıyor: zincir kopuk');
+  }
   const gb = oku('panel/05-genel-bakis.js');
-  const sayi = [...gb.matchAll(/data-screen="sohbet"/g)].length;
-  assert.ok(sayi >= 3, `sohbet gezinmede eksik (${sayi} yer); nav + çekmece + alt çubuk gerekli`);
+  assert.match(gb, /<a href="#" data-screen="komuta">Komuta<\/a>/, 'zincirin başı menüde yok');
   assert.match(oku('panel/08g-sohbet.js'), /data-screen="sohbet"/, 'ekran markup"u yok');
 });
 

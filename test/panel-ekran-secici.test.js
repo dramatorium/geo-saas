@@ -31,11 +31,31 @@ const oku = (p) => readFileSync(path.join(KOK, p), 'utf8');
 const yorumsuz = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
 
 /** Şablon dizesini ayıklar: `function X(){ return `...`; }` */
+/* ⚠️⚠️ ORTAK ŞERİT GERÇEKTEN ÇİZİLİYOR, silinmiyor (2026-09-06). Şablondaki
+   `${...}` ifadeleri kaba biçimde siliniyordu ve bu, `${otonomSeridi('sohbet')}`
+   çağrısını da siliyordu: test DOM'unda şerit HİÇ yoktu, yani bu dosyanın
+   ölçtüğü şey (kapsamsız seçici hangi elemanı buluyor) gerçek panelden farklı
+   bir DOM üzerinde ölçülüyordu. Tam da o fark yüzünden gerçek bir hata kaçtı:
+   kapsamsız `[data-screen="dagitim"]` şeritteki bağlantıyı ekran sanıp üç
+   ekranı hiç enjekte etmedi. Düzenek artık şeridi gerçek fonksiyondan üretiyor. */
+const SERIT_KAYNAK = oku('panel/00-cekirdek.js');
+
+function seritUret(aktif) {
+  const bas = SERIT_KAYNAK.indexOf('function otonomSeridi');
+  const son = SERIT_KAYNAK.indexOf('\nfunction ', bas + 10);
+  // eslint-disable-next-line no-new-func
+  const fn = new Function(`${SERIT_KAYNAK.slice(bas, son)}; return otonomSeridi;`)();
+  return fn(aktif);
+}
+
 function sablon(kaynak, fnAdi) {
   const bas = kaynak.indexOf(`function ${fnAdi}(`);
   if (bas === -1) return null;
   const m = kaynak.slice(bas).match(/return\s+`([\s\S]*?)`;/);
-  return m ? m[1].replace(/\$\{[^}]*\}/g, '') : null;
+  if (!m) return null;
+  return m[1]
+    .replace(/\$\{otonomSeridi\('([^']+)'\)\}/g, (_, ad) => seritUret(ad))
+    .replace(/\$\{[^}]*\}/g, '');
 }
 
 /** Genel bakış şablonu + ekran bölümleri: gerçek DOM'a en yakın hâl. */
@@ -70,10 +90,19 @@ test('⚠️⚠️ ÖLÇÜM: kapsamsız `[data-screen]` seçicisi NAV BAĞLANTIS
      bir varsayım değil, ölçülmüş bir gerçek. Panel yapısı değişip de nav
      bağlantısı kalkarsa bu test kırmızıya döner ve o zaman kural yeniden
      düşünülür; sessizce geçerli kalmaz. */
+  /* ⚠️⚠️ SAYILAR DEĞİŞTİ, KURAL GÜÇLENDİ (2026-09-06). Bu dörtlü üst menüde
+     tek girişe indi; Sohbet ve Dağıtım artık nav+çekmece+çubukta DEĞİL, dört
+     ekranın içindeki ortak şeritte. Yani bağlantı sayısı azaldı ama kapsamsız
+     seçicinin tehlikesi AZALMADI: ölçüldü, tam bu değişiklikte kapsamsız
+     `_kscr.querySelector('[data-screen="dagitim"]')` ŞERİTTEKİ BAĞLANTIYI ekran
+     sanıp Dağıtım, Strateji ve Sohbet ekranlarını hiç enjekte etmedi ve üçü de
+     "Ekran bulunamadı" verdi. Testin kendi notu doğru çıktı: yapı değişince
+     kural yeniden ölçüldü, sessizce geçerli kalmadı. */
   const $ = belge();
+  const enAz = { komuta: 3, sohbet: 2, dagitim: 2 };
   for (const ad of ['komuta', 'sohbet', 'dagitim']) {
     const hepsi = $(`[data-screen="${ad}"]`);
-    assert.ok(hepsi.length >= 3, `${ad}: beklenenden az yüzey (${hepsi.length})`);
+    assert.ok(hepsi.length >= enAz[ad], `${ad}: beklenenden az yüzey (${hepsi.length})`);
     assert.equal(hepsi.get(0).tagName, 'a',
       `${ad}: ilk eşleşme artık <a> değil; kapsamsız seçici kuralı yeniden ölçülmeli`);
   }

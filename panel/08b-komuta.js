@@ -40,6 +40,8 @@ function komutaScreenHtml(){
       </div>
     </div></section>
 
+    ${otonomSeridi('komuta')}
+
     <div class="card" id="komutaOnaylar">
       <div class="card-h"><h3>Onay bekleyenler</h3><span class="muted" id="komutaOnaySayi"></span></div>
       <div id="komutaOnayGovde" class="muted">Yükleniyor…</div>

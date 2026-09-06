@@ -26,6 +26,10 @@ function parcayiCalistir() {
     esc: (s) => String(s),
     api: async () => ({}),
     toast: () => {},
+    /* Dört ekranın ortak gezinme şeridi (panel/00-cekirdek.js). Bu test tek
+       parçayı yalıtılmış kapsamda koşturuyor, o yüzden sahteleniyor; şeridin
+       kendi nöbetçisi test/otonom-serit.test.js içinde. */
+    otonomSeridi: () => '<nav class="oto-serit"></nav>',
     console,
   };
   vm.createContext(kapsam);

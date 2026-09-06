@@ -2310,6 +2310,24 @@
   .okp .seeall{ font-size:12.5px; font-weight:600; color:var(--accent); cursor:pointer; }
   .okp .seeall:hover{ text-decoration:underline; }
 
+  /* OTONOM SERIT: dort ekranin (Komuta, Strateji, Dagitim, Sohbet) ortak
+     alt-sekmesi. Ust menude bu dortlu TEK giris ("Komuta") olarak duruyor;
+     aralarinda gecis buradan yapiliyor.
+     UYARI: `.subnav` KOPYALANMADI. O kenar cubugu DIKEY ve `vis-layout`
+     icinde yasiyor (`position:sticky`, kolon duzeni); yatay bir seride
+     zorlamak, iki kullanim birbirini bozacak sekilde ayni siniflari
+     paylasmasi demekti. */
+  .okp .oto-serit{ display:flex; gap:4px; overflow-x:auto; -webkit-overflow-scrolling:touch;
+    scrollbar-width:none; background:var(--card); border:1px solid var(--hair);
+    border-radius:14px; padding:6px; margin:0 0 18px; }
+  .okp .oto-serit::-webkit-scrollbar{ display:none; }
+  .okp .oto-sekme{ display:inline-flex; align-items:center; gap:8px; white-space:nowrap;
+    font-size:13.5px; font-weight:600; color:var(--sub); text-decoration:none;
+    padding:8px 14px; border-radius:10px; border:1px solid transparent; transition:.15s; }
+  .okp .oto-sekme:hover{ background:var(--inset); color:var(--ink); }
+  .okp .oto-sekme.active{ background:var(--inset); color:var(--ink); border-color:var(--rule); }
+  .okp .oto-sekme svg{ width:15px; height:15px; flex-shrink:0; }
+
   /* TARAMA SERIDI: calisan taramanin durumu (bkz. panel/09-yonlendirme.js).
      Renkler panelin kendi belirteclerinden; yeni palet acilmadi. */
   .okp .tr-serit{ background:var(--card); border:1px solid var(--hair); border-radius:var(--r-card);

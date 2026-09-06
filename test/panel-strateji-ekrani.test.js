@@ -26,6 +26,9 @@ function parcayiCalistir() {
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     window: {},
     esc: (s) => String(s),
+    /* Dört ekranın ortak gezinme şeridi (panel/00-cekirdek.js). Bu test tek
+       parçayı yalıtılmış kapsamda koşturuyor, o yüzden sahtelemek gerekiyor. */
+    otonomSeridi: () => '',
     api: async () => ({}),
     toast: () => {},
     Math,
