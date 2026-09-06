@@ -2310,6 +2310,28 @@
   .okp .seeall{ font-size:12.5px; font-weight:600; color:var(--accent); cursor:pointer; }
   .okp .seeall:hover{ text-decoration:underline; }
 
+  /* ONAY SATIRI (kompakt). Eskiden her onay ~245 piksel kapliyordu ve uc onay
+     ekrani dolduruyordu; dugmeler kendi satirindaydi, gecerlilik tam tarihle
+     yaziliyordu. Simdi dugmeler basligin yaninda, meta tek satirda.
+     UYARI: RISK NOTU KENDI SATIRINDA BIRAKILDI ve amber; onay kararinin asil
+     girdisi o, meta icine gomulmedi. */
+  .okp .onay-satir{ display:flex; align-items:flex-start; gap:14px;
+    padding:11px 0; border-top:1px solid var(--hair); }
+  .okp .onay-satir:first-child{ border-top:0; padding-top:4px; }
+  .okp .onay-govde{ flex:1; min-width:0; }
+  .okp .onay-baslik{ font-size:13.5px; font-weight:600; line-height:1.35; }
+  .okp .onay-meta{ font-size:12.5px; color:var(--sub); margin-top:3px; line-height:1.45; }
+  .okp .onay-risk{ font-size:12.5px; color:var(--warn); margin-top:3px; line-height:1.45; }
+  .okp .onay-dugmeler{ display:flex; gap:6px; flex-shrink:0; }
+  /* Liste ici kompakt dugme: `.btn` varsayilani sayfa duzeyinde bir eylem icin
+     olculmus; satir icinde ayni yukseklik satiri iki katina cikariyordu. */
+  .okp .btn.btn-kck{ padding:5px 12px; font-size:12.5px; border-radius:8px; }
+  @media (max-width:640px){
+    .okp .onay-satir{ flex-direction:column; gap:8px; }
+    .okp .onay-dugmeler{ width:100%; }
+    .okp .onay-dugmeler .btn{ flex:1; justify-content:center; }
+  }
+
   /* OTONOM SERIT: dort ekranin (Komuta, Strateji, Dagitim, Sohbet) ortak
      alt-sekmesi. Ust menude bu dortlu TEK giris ("Komuta") olarak duruyor;
      aralarinda gecis buradan yapiliyor.

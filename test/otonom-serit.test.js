@@ -95,3 +95,66 @@ test('⚠️ şerit ÇEKİRDEKTE tanımlı, kardeş bir ekranın dosyasında de�
   assert.ok(!/function otonomSeridi\(/.test(oku('panel/08b-komuta.js')),
     'şerit hâlâ Komuta dosyasında: bağımlılık yönü ters');
 });
+
+/* ══════════════ onay satırı: kompakt düzen ══════════════ */
+
+test('⚠️⚠️ düğmeler BAŞLIĞIN YANINDA, kendi satırında değil', () => {
+  /* Ölçüldü (canlı panel, 1280px): üç onay 577 pikselden 266 piksele indi.
+     Eski düzende düğmeler kendi satırındaydı ve her onaya ~50 piksel ekliyordu. */
+  const k = oku('panel/08b-komuta.js');
+  const fn = k.slice(k.indexOf('function komutaOnayKarti'), k.indexOf('function komutaCiz'));
+  assert.match(fn, /onay-dugmeler/, 'düğme kabı yok');
+  assert.match(fn, /btn-kck/, 'liste içi kompakt düğme sınıfı kullanılmıyor');
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.onay-satir\{[^}]*display:flex/,
+    'satır yatay düzende değil: düğmeler yine alta iner');
+});
+
+test('⚠️ geçerlilik TAM TARİH değil KALAN SÜRE', () => {
+  /* "13.09.2026 22:35" üç satırda birebir aynı görünüyordu ve karara giren
+     bilgi tam an değil, acele etmeli miyim. */
+  const k = oku('panel/08b-komuta.js');
+  const fn = k.slice(k.indexOf('function komutaOnayKarti'), k.indexOf('function komutaCiz'));
+  assert.match(fn, /komutaKalanGun\(o\.sonKullanma\)/, 'kalan süre hesaplanmıyor');
+  assert.ok(!/komutaTarih\(o\.sonKullanma\)/.test(fn), 'tam tarih geri gelmiş');
+});
+
+test('⚠️⚠️ AŞIRI SIKIŞTIRMA YOK: risk notu hâlâ kendi satırında ve amber', () => {
+  /* Onay kararının asıl girdisi risk notu. Meta satırının içine gömüp
+     kısaltmak, kullanıcının okumadan onaylamasını kolaylaştırırdı. */
+  const k = oku('panel/08b-komuta.js');
+  const fn = k.slice(k.indexOf('function komutaOnayKarti'), k.indexOf('function komutaCiz'));
+  assert.match(fn, /onay-risk/, 'risk notu ayrı satırdan çıkarılmış');
+  assert.ok(!/meta\.push\([^)]*riskNotu/.test(fn), 'risk notu meta satırına gömülmüş');
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.onay-risk\{[^}]*var\(--warn\)/, 'risk notu artık amber değil');
+});
+
+test('⚠️ karara giren diğer bilgiler de duruyor', () => {
+  const k = oku('panel/08b-komuta.js');
+  const fn = k.slice(k.indexOf('function komutaOnayKarti'), k.indexOf('function komutaCiz'));
+  for (const alan of ['o.ozet', 'o.gerekce', 'o.planlananAn', 'o.sonKullanma']) {
+    assert.ok(fn.includes(alan), `${alan} kompaktlaştırma sırasında düşürülmüş`);
+  }
+  assert.match(fn, /data-komuta-onayla/, 'onayla düğmesi kaybolmuş');
+  assert.match(fn, /data-komuta-reddet/, 'reddet düğmesi kaybolmuş');
+});
+
+test('⚠️ telefonda satır dikey yığılıyor (düğmeler taşmıyor)', () => {
+  const css = oku('public/app.html');
+  assert.match(css, /@media \(max-width:640px\)\{[\s\S]{0,220}\.okp \.onay-satir\{ flex-direction:column/,
+    'dar ekranda satır dikeye geçmiyor: başlık ve düğmeler sıkışır');
+});
+
+test('komutaKalanGun: eşikleri makul ve süresi dolanı söylüyor', () => {
+  const k = oku('panel/00-cekirdek.js') + oku('panel/08b-komuta.js');
+  const bas = k.indexOf('function komutaKalanGun');
+  // eslint-disable-next-line no-new-func
+  const fn = new Function(`${k.slice(bas, k.indexOf('\nfunction ', bas + 10))}; return komutaKalanGun;`)();
+  const ileri = (ms) => new Date(Date.now() + ms).toISOString();
+  assert.equal(fn(ileri(-1000)), 'süresi doldu');
+  assert.equal(fn(ileri(30 * 60 * 1000)), 'bir saatten az');
+  assert.equal(fn(ileri(5 * 3600 * 1000)), '5 saat');
+  assert.equal(fn(ileri(7 * 24 * 3600 * 1000)), '7 gün');
+  assert.equal(fn(null), '');
+});

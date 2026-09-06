@@ -137,21 +137,44 @@ function komutaDurumRozeti(kosum){
    UYARI 2: ALAN SILINMEDI. `tahminiMaliyetMikroUsd` sunucudan gelmeye devam
    ediyor (`komutaOzeti.js`) ve butce/cuzdan mantiginda kullaniliyor; burada
    yalniz GOSTERIM kalkti. */
-function komutaOnayKarti(o){
-  var satirlar = [];
-  if (o.gerekce)  satirlar.push('<div class="muted" style="margin-top:6px">' + esc(o.gerekce) + '</div>');
-  if (o.riskNotu) satirlar.push('<div style="margin-top:6px;color:var(--warn)">Dikkat: ' + esc(o.riskNotu) + '</div>');
-  if (o.planlananAn) {
-    satirlar.push('<div class="muted">Planlanan zaman: ' + esc(komutaTarih(o.planlananAn)) + '</div>');
-  }
-  satirlar.push('<div class="muted">Geçerlilik bitişi: ' + esc(komutaTarih(o.sonKullanma)) + '</div>');
+/* Kalan sureyi KISA yazar: "13.09.2026 22:35" bir onay satirinda tam tarih
+   olarak yer kapliyordu ve uc satirda birebir ayni goruntuyu tekrarliyordu.
+   Karara giren bilgi tam an degil, ACELE ETMELI MIYIM. */
+function komutaKalanGun(deger){
+  if (!deger) return '';
+  var fark = new Date(deger).getTime() - Date.now();
+  if (!Number.isFinite(fark)) return '';
+  if (fark <= 0) return 'süresi doldu';
+  var saat = Math.floor(fark / 3600000);
+  if (saat < 1) return 'bir saatten az';
+  if (saat < 48) return saat + ' saat';
+  return Math.round(saat / 24) + ' gün';
+}
 
-  return '<div class="okp-row" data-onay="' + esc(o.id) + '" style="padding:12px 0;border-top:1px solid var(--line)">'
-    + '<div style="font-weight:600">' + esc(o.ozet) + '</div>'
-    + satirlar.join('')
-    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'
-    + '<button class="btn btn-ink" data-komuta-onayla="' + esc(o.id) + '">Onayla</button>'
-    + '<button class="btn btn-ghost-d" data-komuta-reddet="' + esc(o.id) + '">Reddet</button>'
+function komutaOnayKarti(o){
+  /* KOMPAKT DUZEN. Eskiden her onay ~245 piksel kapliyordu: baslik, gerekce,
+     risk, tam tarihli gecerlilik ve KENDI SATIRINDA iki buyuk dugme. Uc onay
+     ekrani dolduruyordu.
+     UYARI: KISALTMA BILGI SILEREK YAPILMADI. Karara giren ne varsa duruyor;
+     yalniz tam tarih kalan sureye indi ve dugmeler basligin YANINA tasindi.
+     UYARI 2: RISK NOTU HALA KENDI SATIRINDA ve amber. Onay kararinin asil
+     girdisi o; gerekcenin icine gomup kisaltmak, kullanicinin okumadan
+     onaylamasini kolaylastirirdi. */
+  var meta = [];
+  if (o.gerekce) meta.push(esc(o.gerekce));
+  if (o.planlananAn) meta.push('Planlanan: ' + esc(komutaTarih(o.planlananAn)));
+  var kalan = komutaKalanGun(o.sonKullanma);
+  if (kalan) meta.push(esc(kalan) + ' geçerli');
+
+  return '<div class="okp-row onay-satir" data-onay="' + esc(o.id) + '">'
+    + '<div class="onay-govde">'
+    + '<div class="onay-baslik">' + esc(o.ozet) + '</div>'
+    + (meta.length ? '<div class="onay-meta">' + meta.join(' · ') + '</div>' : '')
+    + (o.riskNotu ? '<div class="onay-risk">Dikkat: ' + esc(o.riskNotu) + '</div>' : '')
+    + '</div>'
+    + '<div class="onay-dugmeler">'
+    + '<button class="btn btn-ink btn-kck" data-komuta-onayla="' + esc(o.id) + '">Onayla</button>'
+    + '<button class="btn btn-ghost-d btn-kck" data-komuta-reddet="' + esc(o.id) + '">Reddet</button>'
     + '</div></div>';
 }
 
