@@ -78,7 +78,7 @@ function frenYazimiTopla(toplayici, p) {
   return guvenli;
 }
 
-async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN, frenYazimlari = null, uyku = undefined }) {
+async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN, frenYazimlari = null, uyku = undefined, kosuBitti = null }) {
   const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
   const engineRuns = [];
   let tamamlandi = false;
@@ -107,6 +107,16 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
         // D1 — olgusal doğruluk: yanıttaki iddiaları tenant gerçekleriyle kıyasla.
         const factFlags = factSet ? checkAnswerFactuality(answer, factSet, { mentioned: r.mentioned }) : [];
         stat.totalRuns += 1;
+        /* ⚠️⚠️ İLERLEME BİRİMİ "KOŞU", "MOTOR" DEĞİL (2026-09-06). Motor sayınca
+           çubuk sekiz motorlu bir taramada dakikalarca hiç kıpırdamıyor, sonra
+           birden %12 atlıyor; kullanıcı donduğunu sanıyor. Koşu (sorgu × tekrar)
+           gerçek iş birimi ve toplamı çağrı ANINDA biliniyor.
+           ⚠️ Haber POSTGRES'E DEĞİL, çağırana gidiyor: sıcak yola veritabanı
+              yazımı eklemek bu özelliğin bedeli olamazdı. Çağıran (işlemci)
+              bunu BullMQ'nun Redis'teki ilerleme alanına yazıyor.
+           ⚠️ Geri çağırım PATLARSA tarama düşmemeli: ölçüm asıl iş, ilerleme
+              gösterimi süs. `try` bilerek burada, çağırana bırakılmadı. */
+        if (kosuBitti) { try { kosuBitti(); } catch { /* ilerleme ölçümü bozamaz */ } }
         if (r.cited) stat.cited += 1;
         if (r.mentioned) stat.mentioned += 1;
         if (visible) stat.visible += 1;
@@ -214,6 +224,9 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
  */
 export async function runBrandScan({
   brand, queries, runsPerQuery = 1, engines, factSet = null, fren = VARSAYILAN_FREN,
+  /* İlerleme geri çağırımı: her tamamlanan koşudan sonra
+     `{ tamamlanan, toplam }` ile çağrılıyor. Verilmezse hiçbir maliyeti yok. */
+  ilerleme = null,
   /* ⚠️ Yalnız TEST için enjekte ediliyor. Üretimde `undefined` kalıyor ve
      `withRetry` kendi gerçek `setTimeout` uykusunu kullanıyor. Enjeksiyon
      olmasaydı, geçici hata (429) fırlatan her test 9 saniye UYUYARAK geçerdi. */
@@ -232,6 +245,20 @@ export async function runBrandScan({
     if (!seritler.has(anahtar)) seritler.set(anahtar, []);
     seritler.get(anahtar).push(i);
   });
+
+  /* ⚠️ TOPLAM ÇAĞRI ANINDA BİLİNİYOR ve bu, ilerlemenin dürüst olmasının şartı:
+     yüzde, sonradan öğrenilen bir paydaya göre değil, baştan bilinen paydaya
+     göre hesaplanıyor. Payda sonradan değişseydi çubuk geri gidebilirdi.
+     ⚠️ Frenli şerit de bu paydanın içinde: atlanan motorun koşuları hiç
+        yapılmıyor, yani çubuk %100'e ULAŞMAYABİLİR. Bu bir kusur değil, ölçümün
+        eksik kaldığının kendisi; tamamlanma sinyali işin DURUMUNDAN geliyor,
+        çubuğun dolmasından değil. */
+  const toplamKosu = active.length * queries.length * runsPerQuery;
+  let tamamlananKosu = 0;
+  /* Tek iş parçacığı: paralel şeritler bu sayacı yarışsız artırıyor. */
+  const kosuBitti = ilerleme
+    ? function(){ tamamlananKosu += 1; ilerleme({ tamamlanan: tamamlananKosu, toplam: toplamKosu }); }
+    : null;
 
   const sonuclar = new Array(active.length);
   /* `motorTara` kendi hatasını yutuyor, yani buradaki Promise.all reddedemez;
@@ -266,7 +293,7 @@ export async function runBrandScan({
         return;
       }
       for (const i of indeksler) {
-        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren, frenYazimlari, uyku });
+        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren, frenYazimlari, uyku, kosuBitti });
       }
     }),
   );

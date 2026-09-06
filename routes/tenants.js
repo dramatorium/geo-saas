@@ -20,6 +20,7 @@ import {
   getTenant,
   updateTenantProfile,
   triggerScan,
+  getScanStatus,
   triggerComparison,
 } from '../controllers/tenantController.js';
 import {
@@ -140,6 +141,15 @@ router.post(
   }),
   asyncHandler(triggerScan)
 );
+/* Tarama durumu: OKUMA ucu, kota YOK ve plan kapısı YOK, bilerek.
+   ⚠️ Kapı koymak, planı AI ölçümü içermeyen müşteriye "taraman atlandı, çünkü
+      paketin kapsamıyor" cümlesini GÖSTEREMEMEK demekti; oysa `SKIPPED`
+      gerekçesini görmesi gereken tam olarak o kullanıcı.
+   ⚠️ `writeLimiter` değil okuma limiti: panel bunu saniyede değil birkaç
+      saniyede bir yokluyor ve yazma limiti paylaşılırsa tarama tetikleme
+      hakkını yiyordu. */
+router.get('/:id/scan-durumu', requireTenantAccess((req) => req.params.id), asyncHandler(getScanStatus));
+
 router.post(
   '/:id/compare',
   writeLimiter,

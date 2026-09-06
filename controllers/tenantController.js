@@ -9,7 +9,9 @@ import prisma from '../services/db/prisma.js';
 import { Prisma } from '@prisma/client';
 import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { enqueueOnboarding, enqueueCitationScan, enqueueComparison } from '../services/queue/index.js';
+import { enqueueOnboarding, enqueueCitationScan, enqueueComparison, citationQueue } from '../services/queue/index.js';
+import { taramaDurumu, gecmisOrtancaSuresi } from '../services/citation/taramaDurumu.js';
+import { summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
 import { detectQuerySetDrift, comparableScoreSeries, buildEngineTrends } from '../services/citation/measurement.js';
@@ -680,12 +682,124 @@ export async function triggerScan(req, res) {
       error: false,
       message: 'Atıf taraması kuyruğa alındı.',
       jobId: job.id,
+      /* ⚠️ İZLEYİCİ KİMLİĞİ DE DÖNÜYOR (2026-09-06). `jobId` BullMQ kimliği ve
+         panelin hiçbir işine yaramıyordu: durum, kapsam ve atlama gerekçesi
+         `JobQueueTracker` satırında yaşıyor. Panel artık hangi taramayı
+         izlediğini biliyor ve `GET /:id/scan-durumu` ile eşleştirebiliyor.
+         ⚠️ Tekilleştirme yüzünden dönen İŞ, az önce eklenen iş OLMAYABİLİR;
+            kimlik işin verisinden okunuyor, çağrının yerel değişkeninden
+            değil, yoksa panel var olmayan bir izleyiciyi yoklardı. */
+      trackerId: job?.data?.trackerId || null,
       usageReservationId: req.usageReservation?.id || null,
     });
   } catch (err) {
     await releaseRequestReservation(req, `enqueue-failed:citation-scan:${err.message}`);
     throw err;
   }
+}
+
+/**
+ * GET /api/tenants/:id/scan-durumu -> "şu an ne oluyor ve ne kadar kaldı".
+ *
+ * ⚠️⚠️ NEDEN VAR: panel bugüne kadar taramanın bittiğini işin KENDİSİNDEN değil
+ *    `lastScanAt` üzerinden okuyordu ve o alan `latestCompleteMetric()` ile
+ *    süzüldüğü için EKSİK KAPSAMLI tarama bittiğinde HİÇ DEĞİŞMİYOR. Sonuç:
+ *    bir motor düştüğünde tarama bitiyor, panel 3 dakika bekleyip "hâlâ
+ *    sürüyor olabilir" diyordu. Bu uç durumu izleyiciden okuyor.
+ *
+ * ⚠️⚠️ İLERLEME REDIS'TEN, YENİ KOLON AÇILMADI. İzleyici satırı BullMQ iş
+ *    kimliğini tutmuyor; eşleme için şema değiştirmek yerine AKTİF işler
+ *    taranıyor. Aktif küme eşzamanlılıkla sınırlı (tek haneli), yani bu tarama
+ *    ucuz; bekleyen kuyruğu taramak olsaydı haftalık nöbette binlerce satır
+ *    olurdu ve o yüzden sıra uzunluğu Postgres'ten sayılıyor.
+ *
+ * ⚠️ `errorLog` DIŞARI VERİLMİYOR (kardeş uç `getStudioJobStatus` ile aynı
+ *    karar): o kolon hata kanalı ve dahili ayrıntı taşıyabilir. Panelin
+ *    ihtiyacı durum, kapsam, ilerleme ve atlama gerekçesi.
+ */
+export async function getScanStatus(req, res) {
+  const tenantId = req.params.id;
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, workspaceId: true } });
+  if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
+
+  const tracker = await prisma.jobQueueTracker.findFirst({
+    where: { tenantId, jobType: 'CITATION_SCAN' },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true, status: true, context: true, skipCode: true, skipReason: true,
+      startedAt: true, createdAt: true, updatedAt: true,
+    },
+  });
+  if (!tracker) {
+    return res.status(200).json({ error: false, tarama: { durum: 'YOK' } });
+  }
+
+  /* Geçmiş süre YALNIZ bu kiracının kendi taramalarından: farklı paketlerde
+     motor sayısı farklı (2 ile 8 arası) ve global bir ortanca, iki motorlu
+     bir müşteriye sekiz motorluların süresini gösterirdi. */
+  const [gecmis, sonMetrik] = await Promise.all([
+    prisma.jobQueueTracker.findMany({
+      where: { tenantId, jobType: 'CITATION_SCAN', status: 'COMPLETED', startedAt: { not: null } },
+      orderBy: { createdAt: 'desc' }, take: 10,
+      select: { startedAt: true, updatedAt: true },
+    }),
+    tracker.status === 'COMPLETED'
+      ? prisma.citationMetric.findFirst({
+        where: { tenantId }, orderBy: { scannedAt: 'desc' },
+        select: { selfMentions: true, scannedAt: true },
+      })
+      : null,
+  ]);
+
+  /* ⚠️⚠️ SIRA UZUNLUĞU BİLEREK SORULMUYOR. İlk yazımda "önünde N iş var" için
+     kiracı kapsamı OLMAYAN bir `jobQueueTracker.count` vardı ve izolasyon
+     nöbetçisi (`test/kiraci-izolasyon-invariant.test.js`) onu yakaladı. Nöbetçi
+     iki kez haklıydı: o sayı platform yükünü dışarı açıyordu VE yanlıştı,
+     çünkü kuyruk FIFO değil öncelikli. Gerekçenin tamamı
+     `services/citation/taramaDurumu.js` içinde, `SIRADA` dalında. */
+
+  /* ⚠️ Kapsam `null` KALABİLİR ve bu iddiasızlık bilerek: metrik yoksa ya da
+     eski biçimdeyse "tam ölçüldü" de "eksik" de denmiyor. */
+  let kapsamTam = null;
+  let kapsam = null;
+  if (sonMetrik) {
+    const ozet = summarizeMetricCoverage(sonMetrik);
+    kapsamTam = ozet.complete;
+    kapsam = {
+      tam: ozet.complete,
+      olculen: (ozet.completedEngines || []).length,
+      etkin: (ozet.configuredEngines || []).length,
+      dusenler: ozet.failedEngines || [],
+    };
+  }
+
+  let isIlerlemesi = null;
+  if (tracker.status === 'ACTIVE') {
+    try {
+      const aktifler = await citationQueue.getActive();
+      const is = aktifler.find((j) => j?.data?.trackerId === tracker.id);
+      const p = is?.progress;
+      if (p && typeof p === 'object' && Number.isFinite(Number(p.toplam))) {
+        isIlerlemesi = { tamamlanan: Number(p.tamamlanan) || 0, toplam: Number(p.toplam) };
+      }
+    } catch (err) {
+      /* Redis erişilemiyorsa durum yine dönüyor, yalnız yüzde eksik kalıyor:
+         göstergenin arızası taramanın durumunu gizlememeli. */
+      logger.warn('[citation] ilerleme okunamadı', { tenantId, error: err.message });
+    }
+  }
+
+  const durum = taramaDurumu({
+    tracker,
+    isIlerlemesi,
+    kapsamTam,
+    gecmisOrtanca: gecmisOrtancaSuresi(gecmis),
+  });
+
+  return res.status(200).json({
+    error: false,
+    tarama: { ...durum, izleyiciId: tracker.id, baglam: tracker.context || null, kapsam },
+  });
 }
 
 /** POST /api/tenants/:id/compare -> rakip karşılaştırmayı kuyruğa alır (202). */
@@ -763,5 +877,6 @@ export default {
   listTenants,
   getTenant,
   triggerScan,
+  getScanStatus,
   triggerComparison,
 };

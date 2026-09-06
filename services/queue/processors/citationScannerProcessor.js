@@ -566,12 +566,26 @@ export async function processCitationScan(job, {
   const { motorlar: kullanilacakMotorlar, motorTavani, daraltildi: motorDaraltildi } =
     motorlariTavanaKes(getEnabledEngines(), kapi.limits);
 
+  /* ⚠️⚠️ İLERLEME REDIS'E YAZILIYOR, POSTGRES'E DEĞİL (2026-09-06). Kullanıcı
+     çubuk ve "kaç dakika kaldı" istedi; bunun bedeli taramanın SICAK YOLUNA
+     periyodik veritabanı yazımı olamazdı. BullMQ'nun `updateProgress`i işin
+     ilerlemesini zaten Redis'te tutuyor ve API süreci `citationQueue.getJob`
+     ile okuyabiliyor: yeni bir tablo, kuyruk ya da doğruluk kaynağı yok.
+     ⚠️ Ölçülen yük: 2 motor × 5 sorgu × 2 tekrar = 20 koşu, yani ~6 dakikada
+        20 Redis yazımı. Sekiz motorda 120. İhmal edilebilir.
+     ⚠️ YAZIM PATLARSA TARAMA DÜŞMÜYOR: `job` testlerde sahte olabiliyor ve
+        `updateProgress` taşımayabiliyor; ölçüm asıl iş, gösterge süs. */
+  const ilerlemeBildir = typeof job?.updateProgress === 'function'
+    ? (durum) => { job.updateProgress(durum).catch(() => {}); }
+    : null;
+
   const { runs: engineRuns, byEngine, enabledEngineIds, motorKunye } = await scanFn({
     brand,
     queries,
     runsPerQuery,
     engines: kullanilacakMotorlar,
     factSet: buildFactSet(tenant),
+    ilerleme: ilerlemeBildir,
   });
   const total = engineRuns.length;
   const expectedRunsPerEngine = queries.length * runsPerQuery;
