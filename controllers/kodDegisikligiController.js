@@ -32,6 +32,7 @@ import {
 } from '../services/coding/degisiklik.js';
 import { icBaglantiOner } from '../services/coding/icBaglantiKosumu.js';
 import { degisiklikGorunumu } from '../services/coding/degisiklikGorunumu.js';
+import { betikErtelemeOner } from '../services/coding/betikErtelemeKosumu.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** İstek gövdesinden id listesi okur. */
@@ -254,8 +255,28 @@ export async function gorunumHandler(req, res) {
   });
 }
 
+/**
+ * POST /api/v1/kod-degisikligi/:tenantId/oner/betik-erteleme
+ *
+ * ⚠️⚠️⚠️ ÜRÜNÜN EN RİSKLİ DEĞİŞİKLİK TÜRÜNÜ ÖNERİYOR. `SCRIPT_DEFER` kademe 2:
+ *    betik yürütme sırasını değiştiriyor ve yanlışsa SAYFA ÇALIŞMAZ. Bu uç
+ *    yalnız ÖNERİ açıyor; uygulama insan onayı istiyor ve toplu uygulamaya
+ *    hiçbir koşulda girmiyor.
+ *
+ * ⚠️ Sayfa çekiyor, o yüzden yazma sınırlayıcısında ve `POST`.
+ */
+export async function betikErtelemeOnerHandler(req, res) {
+  const g = req.body && typeof req.body === 'object' ? req.body : {};
+  const sonuc = await betikErtelemeOner({
+    tenantId: req.params.tenantId,
+    kanal: typeof g.kanal === 'string' ? g.kanal : 'WORDPRESS',
+  });
+  return res.status(200).json({ error: false, ...sonuc });
+}
+
 export default {
   gorunumHandler,
+  betikErtelemeOnerHandler,
   ozetHandler, sayfaHandler, yazHandler, onaylaHandler, reddetHandler,
   uygulaHandler, tekUygulaHandler, geriAlmaPlaniHandler, geriAlHandler,
   icBaglantiOnerHandler,

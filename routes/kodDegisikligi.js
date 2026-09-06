@@ -6,6 +6,7 @@
  *  GET  /api/v1/kod-degisikligi/:tenantId/sayfa?sayfa=...
  *  POST /api/v1/kod-degisikligi/:tenantId
  *  POST /api/v1/kod-degisikligi/:tenantId/oner/ic-baglanti          (öneri üretir)
+ *  POST /api/v1/kod-degisikligi/:tenantId/oner/betik-erteleme       (öneri üretir, kademe 2)
  *  POST /api/v1/kod-degisikligi/:tenantId/onayla
  *  POST /api/v1/kod-degisikligi/:tenantId/reddet
  *  POST /api/v1/kod-degisikligi/:tenantId/uygula                 (toplu, yalnız kademe 0)
@@ -40,6 +41,7 @@ import {
   geriAlmaPlaniHandler,
   geriAlHandler,
   icBaglantiOnerHandler,
+  betikErtelemeOnerHandler,
   gorunumHandler,
 } from '../controllers/kodDegisikligiController.js';
 
@@ -60,6 +62,7 @@ router.post('/:tenantId', writeLimiter, asyncHandler(yazHandler));
    sınırlayıcısında. Yol `/oner/...` altında ve `:degisiklikId` deseninden
    ÖNCE tanımlı olmak zorunda, yoksa "oner" bir değişiklik kimliği sanılır. */
 router.post('/:tenantId/oner/ic-baglanti', writeLimiter, asyncHandler(icBaglantiOnerHandler));
+router.post('/:tenantId/oner/betik-erteleme', writeLimiter, asyncHandler(betikErtelemeOnerHandler));
 router.post('/:tenantId/onayla', writeLimiter, asyncHandler(onaylaHandler));
 router.post('/:tenantId/reddet', writeLimiter, asyncHandler(reddetHandler));
 router.post('/:tenantId/uygula', writeLimiter, asyncHandler(uygulaHandler));
