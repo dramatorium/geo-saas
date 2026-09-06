@@ -33,6 +33,7 @@ import {
 import { icBaglantiOner } from '../services/coding/icBaglantiKosumu.js';
 import { degisiklikGorunumu } from '../services/coding/degisiklikGorunumu.js';
 import { betikErtelemeOner } from '../services/coding/betikErtelemeKosumu.js';
+import { canliDogrulamaKosumu } from '../services/coding/canliDogrulamaKosumu.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** İstek gövdesinden id listesi okur. */
@@ -274,9 +275,27 @@ export async function betikErtelemeOnerHandler(req, res) {
   return res.status(200).json({ error: false, ...sonuc });
 }
 
+/**
+ * POST /api/v1/kod-degisikligi/:tenantId/dogrula
+ *
+ * ⚠️⚠️ "UYGULANDI"YI "DOĞRULANDI"YA ÇEVİREN TEK YOL BU ve ölçümle çeviriyor.
+ *    Defterdeki geçiş eskiden ölçüm YAPMADAN damga vuruyordu, yani "canlıda
+ *    doğrulandı" sayısı çağıranın sözüne dayanan bir iddiaydı.
+ *
+ * ⚠️⚠️ ÖLÇEMEDİĞİMİZ SATIR `UYGULANDI` KALIYOR. "Doğrulayamadık" bir sonuç
+ *    değil, bir bekleme durumu; bir sonraki koşumda yeniden denenir.
+ *
+ * ⚠️ Canlı sayfa çekiyor, o yüzden yazma sınırlayıcısında ve `POST`.
+ */
+export async function canliDogrulaHandler(req, res) {
+  const sonuc = await canliDogrulamaKosumu({ tenantId: req.params.tenantId });
+  return res.status(200).json({ error: false, ...sonuc });
+}
+
 export default {
   gorunumHandler,
   betikErtelemeOnerHandler,
+  canliDogrulaHandler,
   ozetHandler, sayfaHandler, yazHandler, onaylaHandler, reddetHandler,
   uygulaHandler, tekUygulaHandler, geriAlmaPlaniHandler, geriAlHandler,
   icBaglantiOnerHandler,

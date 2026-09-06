@@ -113,7 +113,7 @@ function turTanimli(tur) {
  *    kaldırılmış bir türü taşıyan eski satır yüzünden panelin 500 vermesi,
  *    o satırı okunamaz yapardı; okunamayan satır da geri alınamaz.
  */
-function kademeCoz(satir) {
+export function kademeCoz(satir) {
   let turKademe = KADEME.YURUTME;
   if (turTanimli(satir?.tur)) turKademe = turKademesi(satir.tur);
   const kolon = Number.isInteger(satir?.kademe) ? satir.kademe : KADEME.YURUTME;

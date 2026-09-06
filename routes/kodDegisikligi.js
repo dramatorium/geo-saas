@@ -7,6 +7,7 @@
  *  POST /api/v1/kod-degisikligi/:tenantId
  *  POST /api/v1/kod-degisikligi/:tenantId/oner/ic-baglanti          (öneri üretir)
  *  POST /api/v1/kod-degisikligi/:tenantId/oner/betik-erteleme       (öneri üretir, kademe 2)
+ *  POST /api/v1/kod-degisikligi/:tenantId/dogrula                   (canlı ölçüm)
  *  POST /api/v1/kod-degisikligi/:tenantId/onayla
  *  POST /api/v1/kod-degisikligi/:tenantId/reddet
  *  POST /api/v1/kod-degisikligi/:tenantId/uygula                 (toplu, yalnız kademe 0)
@@ -42,6 +43,7 @@ import {
   geriAlHandler,
   icBaglantiOnerHandler,
   betikErtelemeOnerHandler,
+  canliDogrulaHandler,
   gorunumHandler,
 } from '../controllers/kodDegisikligiController.js';
 
@@ -63,6 +65,9 @@ router.post('/:tenantId', writeLimiter, asyncHandler(yazHandler));
    ÖNCE tanımlı olmak zorunda, yoksa "oner" bir değişiklik kimliği sanılır. */
 router.post('/:tenantId/oner/ic-baglanti', writeLimiter, asyncHandler(icBaglantiOnerHandler));
 router.post('/:tenantId/oner/betik-erteleme', writeLimiter, asyncHandler(betikErtelemeOnerHandler));
+/* ⚠️ `/dogrula` da `:degisiklikId` deseninden ÖNCE: yoksa "dogrula" bir
+   değişiklik kimliği sanılır. */
+router.post('/:tenantId/dogrula', writeLimiter, asyncHandler(canliDogrulaHandler));
 router.post('/:tenantId/onayla', writeLimiter, asyncHandler(onaylaHandler));
 router.post('/:tenantId/reddet', writeLimiter, asyncHandler(reddetHandler));
 router.post('/:tenantId/uygula', writeLimiter, asyncHandler(uygulaHandler));
