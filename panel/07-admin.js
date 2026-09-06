@@ -1100,7 +1100,13 @@ async function bindIletisim(root){
   /* Kimden gittiğini göster: kullanıcı ne gönderdiğini görmeden onaylamamalı.
      ⚠️ Adres alınamazsa cümle genel kalıyor, uydurma adres yazılmıyor. */
   try {
-    const me = await api('/api/v1/auth/me');
+    /* ⚠️ ADRES `/api/auth/me` (09-06 duzeltmesi). Burada `/api/v1/auth/me`
+       yaziliydi ve auth router `/api/auth` altina mount edilmis; cagri HER
+       ZAMAN 404 aliyordu. Asagidaki sessiz `catch` yuzunden hicbir yerde
+       gorunmuyordu: "Mesajiniz X adresiyle iletilecek" cumlesi hic
+       cikmiyordu ve kimse fark etmedi. Ayni dosyanin diger on cagrisi dogru
+       adresi kullaniyor, yani tek harflik bir sapma. */
+    const me = await api('/api/auth/me');
     const adres = me && (me.email || (me.user && me.user.email));
     if (adres && kimden) kimden.textContent = 'Mesajınız ' + adres + ' adresiyle iletilecek; yanıt da oraya gelir.';
   } catch (err) { /* sessiz: form yine çalışıyor */ }
