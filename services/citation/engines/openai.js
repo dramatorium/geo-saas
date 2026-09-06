@@ -13,11 +13,6 @@ import axios from 'axios';
 import env from '../../../config/env.js';
 
 const API_URL = 'https://api.openai.com/v1/chat/completions';
-const MAX_RETRIES = 2;
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** OpenAI annotation listesinden {uri,title} kaynaklarını çıkarır. */
 function extractSources(message) {
@@ -60,32 +55,29 @@ export default {
       ],
     };
 
-    let lastErr;
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
-      try {
-        const { data } = await axios.post(API_URL, body, {
-          timeout: 30_000,
-          headers: {
-            Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        const message = data?.choices?.[0]?.message || {};
-        const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
-        return { answer, sources: extractSources(message), raw: data };
-      } catch (err) {
-        lastErr = err;
-        const status = err.response?.status;
-        const code = err.response?.data?.error?.code;
-        // insufficient_quota kalıcıdır (bakiye yok) -> tekrar deneme, hemen fırlat.
-        const retriable = (status === 429 || status >= 500) && code !== 'insufficient_quota';
-        if (retriable && attempt < MAX_RETRIES) {
-          await sleep(3_000 * 2 ** attempt); // 3s, 6s
-          continue;
-        }
-        throw err;
-      }
-    }
-    throw lastErr;
+    /* ⚠️⚠️ BURADA TEKRAR YOK, BİLEREK (2026-09-06 ölçümü). Eskiden bu gövdede
+       429/5xx için 3s ve 6s bekleyen kendi tekrar döngüsü vardı. Ama bu motoru
+       çağıran `motorTara` sonucu zaten `withRetry(retries: 2)` ile SARIYOR ve
+       iki katman ÇARPILIYORDU: ölçülen sonuç TEK sorgu için 9 API çağrısı ve
+       28 saniye, oysa tasarlanan bütçe 3 çağrıydı. (Aynı hata Gemini
+       bağdaştırıcısında 12 çağrı / 106 saniyeye çıkıyordu.)
+       ⚠️ Zararı yalnız yavaşlık değil: hız sınırı olayının tam ortasında
+          sağlayıcıya üç kat fazla vurmak sınırı uzatıyor.
+       ⚠️ Hiçbir dayanıklılık KAYBEDİLMEDİ, tersine genişledi: `withRetry`
+          `insufficient_quota`yı buradaki kontrolün aynısıyla kalıcı sayıyor
+          (`err.response.data.error.code` dahil), üstelik ETIMEDOUT/ECONNRESET
+          gibi ağ hatalarını da kapsıyor ve `Retry-After` başlığını okuyor.
+       ⚠️ Bu, depo kuralının doğrudan uygulaması: "aynı işi yapan ikinci bir
+          sistem kurma, önce mevcut karşılığını ara ve onu genişlet." */
+    const { data } = await axios.post(API_URL, body, {
+      timeout: 30_000,
+      headers: {
+        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    const message = data?.choices?.[0]?.message || {};
+    const answer = String(message.content || '').replace(/\s+/g, ' ').trim();
+    return { answer, sources: extractSources(message), raw: data };
   },
 };

@@ -40,6 +40,12 @@ function is(data, { attemptsMade = 0, attempts = 5 } = {}) {
   return { data, attemptsMade, opts: { attempts } };
 }
 
+/* ⚠️ Etiket üretimi TEK YERDE. Alarm metni artık düşen motorun `label`ını
+   taşıyor (2026-09-06), yani sahte taramanın yazdığı etiket ile beklenen
+   metnin türetildiği etiket AYNI olmak zorunda. Ayrı ayrı yazılsalardı dedupe
+   testi ürün doğruyken kırmızı olurdu; nitekim bir kez öyle oldu. */
+const etiket = (id) => id.toUpperCase();
+
 /** `runBrandScan` yerine geçen seam: hangi motorların TAMAMLADIĞINI belirler. */
 function sahteTarama(tamamlayanlar, hataMetni = 'quota exhausted (429)') {
   return async ({ queries, runsPerQuery }) => {
@@ -49,12 +55,12 @@ function sahteTarama(tamamlayanlar, hataMetni = 'quota exhausted (429)') {
     for (const id of MOTORLAR) {
       if (tamamlayanlar.includes(id)) {
         byEngine[id] = {
-          label: id.toUpperCase(), totalRuns: beklenen, cited: 1, mentioned: 1, visible: 1, score: 20,
+          label: etiket(id), totalRuns: beklenen, cited: 1, mentioned: 1, visible: 1, score: 20,
         };
         for (let i = 0; i < beklenen; i += 1) {
           runs.push({
             engineId: id,
-            engineLabel: id.toUpperCase(),
+            engineLabel: etiket(id),
             query: queries[i % queries.length],
             cited: false,
             mentioned: i === 0,
@@ -64,7 +70,7 @@ function sahteTarama(tamamlayanlar, hataMetni = 'quota exhausted (429)') {
           });
         }
       } else {
-        byEngine[id] = { label: id.toUpperCase(), totalRuns: 0, score: 0, error: hataMetni };
+        byEngine[id] = { label: etiket(id), totalRuns: 0, score: 0, error: hataMetni };
       }
     }
     return { runs, byEngine, enabledEngineIds: MOTORLAR };
@@ -74,7 +80,7 @@ function sahteTarama(tamamlayanlar, hataMetni = 'quota exhausted (429)') {
 /* Beklenen açıklama ÜRETİM FONKSİYONUNDAN türetiliyor: metin elle yazılsaydı
    ürün metnini değiştiren biri testi sessizce anlamsızlaştırırdı. */
 const KOTA_ACIKLAMASI = buildScanFailureAnomaly(
-  MOTORLAR, ['openai'], { openai: { error: 'quota exhausted (429)' } },
+  MOTORLAR, ['openai'], { openai: { label: etiket('openai'), error: 'quota exhausted (429)' } },
 ).description;
 
 const motorAlarmlari = async () => (await prisma.anomalyLog.findMany({ where: { tenantId: TENANT } }))
@@ -237,4 +243,57 @@ test('anomali yazımı patlarsa tarama yine tamamlanıyor (best-effort)', async 
   }
   const metrikler = await prisma.citationMetric.findMany({ where: { tenantId: TENANT } });
   assert.equal(metrikler.length, 1, 'metrik yazılmamış: best-effort alarm taramayı düşürdü');
+});
+
+/* ==========================================================================
+   MOTOR ADI ALARMIN İÇİNDE (2026-09-06). Alarm eskiden yalnız SAYI taşıyordu
+   ("1/2 motor ölçüm yapamadı") ve adı öğrenmek için her seferinde veritabanına
+   inmek gerekiyordu; oysa `byEngine[id].label` çağrı anında hazırdı.
+   ========================================================================== */
+
+test('⚠️⚠️ alarm HANGİ motorun düştüğünü söylüyor (sayı tek başına eyleme dönüşmüyor)', () => {
+  const a = buildScanFailureAnomaly(
+    ['gemini', 'openai'], ['openai'],
+    { openai: { label: 'ChatGPT', error: 'You exceeded your current quota' } },
+  );
+  assert.match(a.description, /ChatGPT/, 'düşen motorun adı alarmda olmalı');
+  assert.doesNotMatch(a.description, /Gemini/, 'ölçümü TAMAMLAYAN motor suçlanmamalı');
+});
+
+test('⚠️ müşteriye ETİKET gösteriliyor, teknik kimlik değil (görünür jargon yasağı)', () => {
+  const a = buildScanFailureAnomaly(
+    ['gemini', 'openai'], ['openai'],
+    { openai: { label: 'ChatGPT', error: 'quota' } },
+  );
+  assert.doesNotMatch(a.description, /\bopenai\b/, 'ham motor kimliği müşteriye gösterilmemeli');
+});
+
+test('⚠️ etiket yoksa kimliğe düşülüyor: adsız kalmak sayıya geri dönmek demek', () => {
+  const a = buildScanFailureAnomaly(['x', 'y'], ['x'], { x: { error: 'boom' } });
+  assert.match(a.description, /\(x\)/);
+});
+
+test('⚠️ uzun liste kırpılıyor: alarm motor kataloğuna dönmüyor', () => {
+  const motorlar = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const dusen = motorlar.slice(0, 7);
+  const by = Object.fromEntries(dusen.map((k, i) => [k, { label: `Motor${i + 1}`, error: '429' }]));
+  const a = buildScanFailureAnomaly(motorlar, dusen, by);
+  assert.match(a.description, /Motor1, Motor2, Motor3 ve 4 motor daha/);
+  assert.doesNotMatch(a.description, /Motor5/, 'kırpma çalışmalı');
+});
+
+test('⚠️ ad ve sebep TEK parantezde: iki ayrı parantez cümleyi okunmaz yapıyordu', () => {
+  const a = buildScanFailureAnomaly(
+    ['gemini', 'openai'], ['openai'],
+    { openai: { label: 'ChatGPT', error: 'quota' } },
+  );
+  assert.doesNotMatch(a.description, /\)\s*\(/, 'yan yana iki parantez olmamalı');
+  assert.match(a.description, /\(ChatGPT; kota\/oran sınırı olabilir/);
+});
+
+test('⚠️ dedupe DARALDI: farklı motor düşünce farklı alarm yazılabilmeli', () => {
+  const bir = buildScanFailureAnomaly(['gemini', 'openai'], ['openai'], { openai: { label: 'ChatGPT', error: 'quota' } });
+  const iki = buildScanFailureAnomaly(['gemini', 'openai'], ['gemini'], { gemini: { label: 'Gemini', error: 'quota' } });
+  assert.notEqual(bir.description, iki.description,
+    'aynı metin olsaydı ikinci arıza birincinin gölgesinde 6 saat susardı');
 });

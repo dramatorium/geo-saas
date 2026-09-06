@@ -22,6 +22,16 @@ import { frenliMi, hataKaydet, basariKaydet } from '../saglayiciFreni.js';
    (bkz. test/setup.js). Enjeksiyon olmadan her tarama testi Redis bağlantısı
    açardı ve süreç kapanmazdı. */
 const VARSAYILAN_FREN = { frenliMi, hataKaydet, basariKaydet };
+
+/**
+ * Geçici hatada ilk bekleme (ms). 2 tekrarla gerçekleşen bekleme: 3sn, 6sn.
+ *
+ * ⚠️ Eski değer 400 ms idi ve o zaman doğruydu, çünkü motor bağdaştırıcıları
+ *    kendi içlerinde ASIL backoff'u yapıyordu. O iç döngüler kaldırıldı
+ *    (çarpım bug'ı, 2026-09-06); backoff'un tek sahibi burası olduğu için
+ *    değer hız sınırına anlamlı gelen aralığa çekildi.
+ */
+const TEKRAR_TABAN_MS = 3_000;
 import { sanitizeSources } from '../sourceGap.js';
 import { withRetry } from '../../withRetry.js';
 import gemini from './gemini.js';
@@ -68,18 +78,28 @@ function frenYazimiTopla(toplayici, p) {
   return guvenli;
 }
 
-async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN, frenYazimlari = null }) {
+async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren = VARSAYILAN_FREN, frenYazimlari = null, uyku = undefined }) {
   const stat = { label: engine.label, totalRuns: 0, cited: 0, mentioned: 0, visible: 0 };
   const engineRuns = [];
   let tamamlandi = false;
   try {
     for (const query of queries) {
       for (let i = 0; i < runsPerQuery; i += 1) {
-        // Dayanıklılık: geçici hatada (429/5xx/timeout) üstel backoff'la 2 kez daha dene
-        // → daha az "incomplete" metrik. Kalıcı hatada (kötü anahtar) hemen düşer.
+        /* Dayanıklılık: geçici hatada (429/5xx/timeout/ağ) üstel backoff'la 2 kez
+           daha dene → daha az "incomplete" metrik. Kalıcı hatada (kötü anahtar,
+           insufficient_quota) hemen düşer.
+           ⚠️⚠️ BU, TÜM ATIF YOLUNDAKİ TEK TEKRAR KATMANI (2026-09-06). Motor
+              bağdaştırıcılarının kendi iç döngüleri vardı ve bu katmanla
+              ÇARPILIYORDU; ölçüldü: tek sorgu için Gemini 12 çağrı / 106 saniye,
+              OpenAI 9 çağrı / 28 saniye. Gerekçenin tamamı o iki bağdaştırıcının
+              `runQuery` başında. Buraya ikinci bir tekrar katmanı EKLEME.
+           ⚠️ `baseDelayMs` 400'den 3000'e çıkarıldı: iç döngüler kapanınca
+              backoff'un tek sahibi burası kaldı ve 400 ms bir hız sınırına karşı
+              beklemek sayılmaz. Yeni bütçe 3 çağrı / ~9 saniye, yani eski
+              TASARIM niyetiyle aynı, eski DAVRANIŞIN dörtte biri. */
         const { answer, sources } = await withRetry(
           () => engine.runQuery(query, { locale: 'tr' }),
-          { retries: 2, baseDelayMs: 400 },
+          { retries: 2, baseDelayMs: TEKRAR_TABAN_MS, sleep: uyku },
         );
         const storedSources = sanitizeSources(sources);
         const r = detectBrand({ answer, sources: storedSources, brand });
@@ -192,7 +212,13 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
  * @param {object[]} [args.engines]     override (vars. getEnabledEngines())
  * @returns {Promise<{enabledEngineIds:string[], runs:object[], byEngine:object, motorKunye:object}>}
  */
-export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, factSet = null, fren = VARSAYILAN_FREN } = {}) {
+export async function runBrandScan({
+  brand, queries, runsPerQuery = 1, engines, factSet = null, fren = VARSAYILAN_FREN,
+  /* ⚠️ Yalnız TEST için enjekte ediliyor. Üretimde `undefined` kalıyor ve
+     `withRetry` kendi gerçek `setTimeout` uykusunu kullanıyor. Enjeksiyon
+     olmasaydı, geçici hata (429) fırlatan her test 9 saniye UYUYARAK geçerdi. */
+  uyku = undefined,
+} = {}) {
   /** Bu taramanın fren yazımları; tarama dönmeden topluca bekleniyor. */
   const frenYazimlari = [];
   const active = engines || getEnabledEngines();
@@ -240,7 +266,7 @@ export async function runBrandScan({ brand, queries, runsPerQuery = 1, engines, 
         return;
       }
       for (const i of indeksler) {
-        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren, frenYazimlari });
+        sonuclar[i] = await motorTara({ engine: active[i], brand, queries, runsPerQuery, factSet, fren, frenYazimlari, uyku });
       }
     }),
   );

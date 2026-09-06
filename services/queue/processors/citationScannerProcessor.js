@@ -89,13 +89,38 @@ export function buildScanFailureAnomaly(enabledEngineIds, incompleteEngines, byE
   const failed = Array.isArray(incompleteEngines) ? incompleteEngines.length : 0;
   if (!total || !failed) return null;
   const quota = incompleteEngines.some((id) => /quota|rate.?limit|too many|\b429\b/i.test(byEngine?.[id]?.error || ''));
+  /* ⚠️⚠️ HANGİ MOTORUN DÜŞTÜĞÜ ARTIK ALARMIN İÇİNDE (2026-09-06). Eskiden yalnız
+     SAYI vardı ("1/2 motor ölçüm yapamadı") ve motor adı `byEngine` içinde hazır
+     dururken kullanılmıyordu. Sonucu ölçüldü: alarmı gören kişi hangi motorun
+     düştüğünü öğrenmek için her seferinde veritabanına inmek zorunda kalıyordu.
+     Sayı tek başına eyleme dönüştürülemez; "ChatGPT" ile "Gemini" düştüğünde
+     yapılacak iş farklı (hangi sağlayıcının kotasına bakılacağı değişiyor).
+     ⚠️ ETİKET kullanılıyor (`label`), teknik kimlik değil: bu metin müşteriye
+        görünüyor ve depo kuralı görünür jargonu yasaklıyor. Etiket yoksa
+        kimliğe düşülüyor, çünkü adsız kalmak sayıya geri dönmek demek.
+     ⚠️ LİSTE KIRPILIYOR: sekiz motorun yedisi düştüğünde alarm bir motor
+        kataloğuna dönmesin diye ilk üç ad yazılıp gerisi sayılıyor.
+     ⚠️ Bu metin dedupe anahtarının parçası (aşağıda `description` ile
+        sorgulanıyor). Ad eklemek dedupe'u DARALTIYOR ve bu doğru: önce Gemini,
+        sonra ChatGPT düştüğünde artık iki ayrı alarm yazılıyor; eskiden ikincisi
+        birincinin gölgesinde susuyordu. */
+  const etiketler = incompleteEngines.map((id) => byEngine?.[id]?.label || id);
+  const adlar = etiketler.length
+    ? `${etiketler.slice(0, 3).join(', ')}${etiketler.length > 3 ? ` ve ${etiketler.length - 3} motor daha` : ''}`
+    : '';
   const severity = (failed >= total || quota) ? 'CRITICAL' : 'WARNING';
   /* ⚠️ Uzun tire (em dash) YASAK (depo kuralı) ve bu metin MÜŞTERİYE görünüyor
      (AnomalyLog -> panel uyarı kutusu -> haftalık e-posta). Noktalı virgüle
      çevrildi; metin dedupe anahtarının parçası olduğu için deploy sonrası 6
      saat boyunca eski açıklamayla bir kez daha eşleşmeyebilir, kabul edildi. */
-  const reason = quota ? ' (kota/oran sınırı olabilir; API kotanızı kontrol edin)' : '';
-  return { severity, description: `AI tarama: ${failed}/${total} motor ölçüm yapamadı${reason}.` };
+  const reason = quota ? 'kota/oran sınırı olabilir, API kotanızı kontrol edin' : '';
+  /* Tek parantez: ad ve sebep ayrı ayrı parantezlenirse cümle okunmaz hâle
+     geliyordu ("... yapamadı (ChatGPT) (kota/oran ...)"). */
+  const parantez = [adlar, reason].filter(Boolean).join('; ');
+  return {
+    severity,
+    description: `AI tarama: ${failed}/${total} motor ölçüm yapamadı${parantez ? ` (${parantez})` : ''}.`,
+  };
 }
 
 /** Motor sonuçlarını CitationMetric JSON alanı için küçük ve geriye uyumlu biçime çevirir. */
