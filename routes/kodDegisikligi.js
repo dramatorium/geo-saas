@@ -2,6 +2,7 @@
  * Kod değişikliği uçları (müşterinin sayfasındaki değişikliklerin defteri).
  *
  *  GET  /api/v1/kod-degisikligi/:tenantId/ozet
+ *  GET  /api/v1/kod-degisikligi/:tenantId/gorunum                 (panel çizimi)
  *  GET  /api/v1/kod-degisikligi/:tenantId/sayfa?sayfa=...
  *  POST /api/v1/kod-degisikligi/:tenantId
  *  POST /api/v1/kod-degisikligi/:tenantId/oner/ic-baglanti          (öneri üretir)
@@ -39,6 +40,7 @@ import {
   geriAlmaPlaniHandler,
   geriAlHandler,
   icBaglantiOnerHandler,
+  gorunumHandler,
 } from '../controllers/kodDegisikligiController.js';
 
 const router = Router();
@@ -49,6 +51,7 @@ router.use(authenticate);
 router.use('/:tenantId', requireTenantAccess((req) => req.params.tenantId));
 
 router.get('/:tenantId/ozet', dashboardLimiter, asyncHandler(ozetHandler));
+router.get('/:tenantId/gorunum', dashboardLimiter, asyncHandler(gorunumHandler));
 router.get('/:tenantId/sayfa', dashboardLimiter, asyncHandler(sayfaHandler));
 router.get('/:tenantId/:degisiklikId/geri-alma-plani', dashboardLimiter, asyncHandler(geriAlmaPlaniHandler));
 

@@ -46,6 +46,11 @@ function dagitimScreenHtml(){
       <div id="dagKampanyaGovde" class="muted">Yükleniyor…</div>
     </div>
 
+    <div class="card" id="dagDuzeltme">
+      <div class="card-h"><h3>Sayfa düzeltmeleri</h3><span class="muted" id="dagDuzeltmeOzet"></span></div>
+      <div id="dagDuzeltmeGovde" class="muted">Yükleniyor…</div>
+    </div>
+
     <div class="card" id="dagBaglanti">
       <div class="card-h"><h3>Bağlantılar</h3><span class="muted" id="dagBaglantiSayi"></span></div>
       <div id="dagBaglantiGovde" class="muted">Yükleniyor…</div>
@@ -192,6 +197,40 @@ function dagKampanyaCiz(ugc, inf){
 
 /* BAGLANTILAR: "hazir" ile "planlanan" AYNI RENKTE DEGIL ve planlanan olanda
    NEYIN eksik oldugu yaziyor. "Yakinda" bilgi vermez. */
+/* SAYFA DUZELTMELERI: sunucunun URETTIGI duzen tarifiyle ciziliyor.
+   UYARI 1: Cizim `uretkenCiz` ile (panel/08d-uretken.js), yani bu kartin
+     icerigi elle yazilmis HTML degil, sunucuda DOGRULANMIS bir bilesen agaci.
+     Yeni bir olcum turu eklendiginde panel dosyasina dokunmak gerekmiyor.
+     Ayni kalip `panel/08b-komuta.js` ariza taramasi kartinda da kullaniliyor.
+   UYARI 2: YUKLENIYOR / HATA / BOS ayri yaziliyor. Veri gelmeden "duzeltme
+     yok" yazmak, gelmeyen veriyi "temiz" diye okutur; bu urunde en pahali
+     hata sinifi bu.
+   UYARI 3: Ozet satiri "uygulandi" ile "canli dogrulandi" sayilarini AYRI
+     gosteriyor. Ikisini toplamak, canlida hic olculmemis bir yazimi olculmus
+     gibi sunmak olurdu. */
+function dagDuzeltmeCiz(d){
+  var govde = document.getElementById('dagDuzeltmeGovde');
+  var ozet = document.getElementById('dagDuzeltmeOzet');
+  if (!govde) return;
+  if (ozet) ozet.textContent = '';
+
+  if (!d) {
+    govde.className = 'muted';
+    govde.textContent = 'Düzeltme kaydı okunamadı. Sayfayı yenileyip tekrar deneyin.';
+    return;
+  }
+  govde.className = '';
+  uretkenCiz(govde, d.gorunum, { atilan: d.gorunumAtilan, kirpildi: d.gorunumKirpildi });
+
+  if (ozet && d.ozet) {
+    var u = d.ozet.durumlar && d.ozet.durumlar.UYGULANDI ? d.ozet.durumlar.UYGULANDI : 0;
+    var v = d.ozet.durumlar && d.ozet.durumlar.DOGRULANDI ? d.ozet.durumlar.DOGRULANDI : 0;
+    ozet.textContent = d.ozet.toplam
+      ? (u + ' uygulandı · ' + v + ' sitede doğrulandı')
+      : '';
+  }
+}
+
 function dagBaglantiCiz(k){
   var govde = document.getElementById('dagBaglantiGovde');
   var sayi = document.getElementById('dagBaglantiSayi');
@@ -230,16 +269,18 @@ async function dagitimYukle(tenantId){
   var yol = function(p){ return '/api/v1/' + p.replace('{t}', encodeURIComponent(tid)); };
   var sessiz = function(){ return null; };
 
-  const [takvim, sosyal, ugc, inf, katalog] = await Promise.all([
+  const [takvim, sosyal, ugc, inf, katalog, duzeltme] = await Promise.all([
     api(yol('studio/{t}/takvim')).catch(sessiz),
     api(yol('social/{t}')).catch(sessiz),
     api(yol('campaigns/{t}/ugc')).catch(sessiz),
     api(yol('campaigns/{t}/influencer')).catch(sessiz),
     api(yol('studio/{t}/entegrasyonlar')).catch(sessiz),
+    api(yol('kod-degisikligi/{t}/gorunum')).catch(sessiz),
   ]);
 
   dagTakvimCiz(takvim);
   dagSosyalCiz(sosyal);
   dagKampanyaCiz(ugc, inf);
   dagBaglantiCiz(katalog);
+  dagDuzeltmeCiz(duzeltme);
 }

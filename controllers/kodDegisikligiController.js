@@ -31,6 +31,7 @@ import {
   DURUM,
 } from '../services/coding/degisiklik.js';
 import { icBaglantiOner } from '../services/coding/icBaglantiKosumu.js';
+import { degisiklikGorunumu } from '../services/coding/degisiklikGorunumu.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 /** İstek gövdesinden id listesi okur. */
@@ -232,7 +233,29 @@ export async function icBaglantiOnerHandler(req, res) {
   return res.status(200).json({ error: false, ...sonuc });
 }
 
+/**
+ * GET /api/v1/kod-degisikligi/:tenantId/gorunum
+ *
+ * ⚠️⚠️ HTML DEĞİL, DOĞRULANMIŞ BİR BİLEŞEN AĞACI dönüyor. Panel onu
+ *    `createElement` ile çiziyor; sunucudan HTML göndermek panelin
+ *    `innerHTML` kullanmasını gerektirirdi ve o yol bu üründe kapalı.
+ *
+ * ⚠️ `atilan` ve `kirpildi` GİZLENMİYOR: bir düğüm şemadan geçemediyse ekran
+ *    eksik çiziliyor demektir ve kullanıcı bunu görmeli.
+ */
+export async function gorunumHandler(req, res) {
+  const g = await degisiklikGorunumu({ tenantId: req.params.tenantId });
+  return res.status(200).json({
+    error: false,
+    gorunum: g.gorunum,
+    gorunumAtilan: g.atilan,
+    gorunumKirpildi: g.kirpildi,
+    ozet: g.ozet,
+  });
+}
+
 export default {
+  gorunumHandler,
   ozetHandler, sayfaHandler, yazHandler, onaylaHandler, reddetHandler,
   uygulaHandler, tekUygulaHandler, geriAlmaPlaniHandler, geriAlHandler,
   icBaglantiOnerHandler,
