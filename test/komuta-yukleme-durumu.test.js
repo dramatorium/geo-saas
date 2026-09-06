@@ -45,17 +45,50 @@ test('⚠️ elle tetiklenen onarım kartı listede DEĞİL (denenmemiş tarama 
     'onarım kartı elle tetikleniyor; oraya hata yazmak yapılmamış bir işi başarısız gösterirdi');
 });
 
-test('⚠️⚠️ ÇALIŞMA ALANI YOKSA KIRMIZI GÖSTERİLMİYOR (arıza değil, durum)', () => {
+test('⚠️⚠️ ÇALIŞMA ALANI YOKSA TEK BİLDİRİM, dokuz kart dolusu tekrar değil', () => {
+  /* ⚠️⚠️ BU TEST BİR AŞIRI DÜZELTMENİN KARŞILIĞI. Hata dalı önce yalnız DÖRT
+     karta yazıyordu ve kalan beş kart sonsuza kadar "Yükleniyor" kalıyordu;
+     dokuza çıkarıldı ve bu sefer AYNI iki satırlık paragraf DOKUZ KEZ basıldı.
+     Canlı ekranda ölçüldü. Kural doğruydu (gelmeyen veriyi yokmuş gibi
+     okutma), uygulaması aşırıya kaçtı: ekranın tamamı için geçerli bir durum
+     bir kez söylenir. */
   const govde = KODSUZ.slice(KODSUZ.indexOf('async function komutaYukle'), KODSUZ.indexOf('async function ozOnarimTara'));
-  const dal = govde.slice(govde.indexOf("WORKSPACE_REQUIRED"));
-  assert.match(dal, /bilgi:\s*true/,
-    'çalışma alanı olmaması bir bozukluk değil; kırmızıya boyamak kullanıcıyı olmayan bir arızayı aramaya gönderir');
+  const dal = govde.slice(govde.indexOf('WORKSPACE_REQUIRED'), govde.indexOf('} else {'));
+  assert.match(dal, /komutaTekBildirim\(/, 'durum hâlâ her karta ayrı ayrı yazılıyor');
+  assert.ok(!/komutaHata\(/.test(dal), 'kartlara tek tek yazan yol geri gelmiş');
+  assert.ok(!/bilgi:\s*true/.test(dal), 'eski toplu yazma seçeneği hâlâ kullanılıyor');
+});
+
+test('⚠️⚠️ tek bildirim KARTLARI GİZLİYOR ve durum düzelince GERİ AÇIYOR', () => {
+  /* Geri açma olmadan, alan bağlandıktan sonra ekran boş kalırdı. */
+  /* Sınır SONRAKİ fonksiyona göre alınıyor, ada göre DEĞİL: `komutaOnayKarti`
+     dosyada `komutaBildirimiKaldir`dan ÖNCE tanımlı ve ada göre dilimlemek ters
+     (boş) bir dilim veriyordu. Bu oturumda aynı hata birkaç kez yapıldı. */
+  const govdeAl = (ad) => {
+    const bas = KODSUZ.indexOf(`function ${ad}`);
+    assert.ok(bas > 0, `${ad} bulunamadı`);
+    const son = KODSUZ.indexOf('\nfunction ', bas + 10);
+    return KODSUZ.slice(bas, son > 0 ? son : undefined);
+  };
+  const tek = govdeAl('komutaTekBildirim');
+  assert.match(tek, /k\.hidden = true/, 'kartlar gizlenmiyor: paragraf yine tekrar eder');
+  assert.match(tek, /\.screen\[data-screen="komuta"\]/, 'ekran seçicisi kapsamsız');
+  const kaldir = govdeAl('komutaBildirimiKaldir');
+  assert.match(kaldir, /k\.hidden = false/, 'kartlar geri açılmıyor');
+  assert.match(kaldir, /kap\.remove\(\)/, 'bildirim kaldırılmıyor');
+  const yukle = KODSUZ.slice(KODSUZ.indexOf('async function komutaYukle'));
+  assert.match(yukle, /komutaBildirimiKaldir\(\);\s*\n\s*komutaCiz\(ozet\)/,
+    'başarılı yükleme bildirimi kaldırmıyor: veri gelse de ekran boş kalır');
 });
 
 test('⚠️ çalışma alanı mesajı NE OLDUĞUNU açıklıyor, yalnız "yok" demiyor', () => {
   const govde = KODSUZ.slice(KODSUZ.indexOf('async function komutaYukle'), KODSUZ.indexOf('async function ozOnarimTara'));
   assert.match(govde, /onay kuyruğu/, 'ekranın ne işe yaradığı söylenmeli');
   assert.match(govde, /harcama sınırı/i);
+  /* Açıklama TEK YERDE: kaynakta iki kez geçmesi, ekranda iki kez basılmasının
+     ilk adımı olurdu. */
+  const kac = (govde.match(/çalışma alanına \(ekip\) bağlı çalışır/g) || []).length;
+  assert.equal(kac, 1, `açıklama kaynakta ${kac} kez geçiyor`);
 });
 
 test('gerçek hata (ağ/500) HÂLÂ kırmızı: iki durum karıştırılmıyor', () => {

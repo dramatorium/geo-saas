@@ -331,6 +331,44 @@ function komutaHata(mesaj, secenek){
   });
 }
 
+/* TEK BILDIRIM: ekranin TAMAMI icin gecerli bir durum varsa kartlarin her
+   birine ayni paragrafi basmak yerine bir kez soyleniyor ve kartlar gizleniyor.
+
+   UYARI: BU DUZELTME BENIM ONCEKI DUZELTMEMIN SONUCU. Hata dali once yalniz
+   DORT karta yaziyordu ve kalan bes kart sonsuza kadar "Yukleniyor" kaliyordu;
+   dokuza cikardim ve bu sefer AYNI iki satirlik paragraf dokuz kez basildi.
+   Canli ekranda olculdu: dokuz tekrar, ekranin tamami. Kural dogruydu (gelmeyen
+   veriyi yokmus gibi okutma), uygulamasi asiriya kacti.
+
+   UYARI 2: KARTLAR GIZLENIYOR AMA BILGI SILINMIYOR. Bildirim ekranin ne ise
+   yaradigini ve neden bos oldugunu soyluyor; dokuz bos baslik ayni seyi
+   soylemiyor, yalnizca tekrar ediyor. Durum duzelince kartlar geri geliyor. */
+function komutaTekBildirim(baslik, mesaj){
+  var ekran = document.querySelector('.screen[data-screen="komuta"]');
+  if (!ekran) return;
+  ekran.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = true; });
+  var kap = ekran.querySelector('.komuta-bildirim');
+  if (!kap){
+    kap = document.createElement('div');
+    kap.className = 'card komuta-bildirim';
+    var serit = ekran.querySelector('.oto-serit');
+    if (serit && serit.parentNode) serit.parentNode.insertBefore(kap, serit.nextSibling);
+    else ekran.appendChild(kap);
+  }
+  kap.hidden = false;
+  kap.innerHTML = '<div class="card-h"><h3>' + esc(baslik) + '</h3></div>'
+    + '<div class="muted">' + esc(mesaj) + '</div>';
+}
+
+/** Bildirimi kaldirir ve kartlari geri acar. */
+function komutaBildirimiKaldir(){
+  var ekran = document.querySelector('.screen[data-screen="komuta"]');
+  if (!ekran) return;
+  var kap = ekran.querySelector('.komuta-bildirim');
+  if (kap) kap.remove();
+  ekran.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = false; });
+}
+
 /* Yuzdeyi okunur metne cevirir. `null` "0" DEGIL: olculemeyen oran gosterilmez.
    UYARI: bu ayrim urunun kendisi. Iki kosumdan "%50 basarisizlik" yazmak
      olmayan bir oruntu uydurmaktir; sunucu o yuzden `null` donuyor. */
@@ -566,6 +604,7 @@ async function komutaYukle(tenantId){
       api('/api/v1/agents/performans').catch(function(){ return null; }),
       api('/api/v1/skills').catch(function(){ return null; }),
     ]);
+    komutaBildirimiKaldir();
     komutaCiz(ozet);
     komutaCuzdanCiz(cuzdan && cuzdan.cuzdan);
     komutaPerfCiz(perf);
@@ -573,11 +612,11 @@ async function komutaYukle(tenantId){
   } catch (e) {
     var kod = e && e.code;
     if (kod === 'WORKSPACE_REQUIRED') {
-      komutaHata(
+      komutaTekBildirim(
+        'Bu hesap bir çalışma alanına bağlı değil',
         'Komuta Merkezi bir çalışma alanına (ekip) bağlı çalışır: onay kuyruğu, '
-        + 'harcama sınırı ve otomatik işler o alana aittir. Bu hesap henüz bir '
-        + 'çalışma alanına bağlı değil, o yüzden gösterilecek bir kayıt yok.',
-        { bilgi: true },
+        + 'harcama sınırı ve otomatik işler o alana aittir. Alan bağlanınca bu '
+        + 'ekrandaki kartlar dolar.',
       );
     } else {
       komutaHata('Bilgiler yüklenemedi. Sayfayı yenileyip tekrar deneyin.');
