@@ -211,7 +211,7 @@ function komutaCiz(ozet){
     bg.className = baglar.length ? '' : 'muted';
     bg.innerHTML = baglar.length
       ? baglar.map(komutaBaglantiSatiri).join('')
-      : 'Bagli bir site yok.';
+      : 'Bağlı bir site yok.';
   }
 
   var mg = document.getElementById('komutaMaliyetGovde');

@@ -57,7 +57,10 @@ function stratejiScreenHtml(){
           style="width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px"
           role="img" aria-label="Strateji kayıtlarının bağlantı haritası. Aynı bilgi aşağıdaki listede de var."></canvas>
       </div>
-      <div class="muted" style="margin-top:10px;font-size:13px">
+      <!-- Cizgi aciklamasi: harita GERCEKTEN cizildiginde gorunur. Bos tuvalin
+           altinda durdugunda, var olmayan bir haritanin sembollerini anlatan bir
+           metin oluyordu. UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div id="stratejiEfsane" class="muted" style="margin-top:10px;font-size:13px;display:none">
         Düz çizgi onaylanmış bağ, kesik çizgi öneri. Halkalı kayıt kilitli, otomatik değiştirilemez.
         Kırmızı kayıt hiçbir şeye bağlı değil.
       </div>
@@ -129,15 +132,28 @@ function stratejiCizGraf(graf){
 
   var dugumler = graf.dugumler || [];
   var kenarlar = graf.kenarlar || [];
+  var efsane = document.getElementById('stratejiEfsane');
   if (!dugumler.length){
-    ctx.fillStyle = renkSilik;
-    ctx.font = '15px system-ui, sans-serif';
-    ctx.textAlign = 'center';
     /* UYARI: BOS TUVAL "kopuk" DEMIYOR. Hafiza kurulmadiginda bu bir kusur
-       degil, henuz yapilmamis bir is. */
-    ctx.fillText('Strateji hafızası henüz kurulmadı.', en / 2, boy / 2);
+       degil, henuz yapilmamis bir is.
+       UYARI 2: 440 piksellik tuval ve cizgi aciklamasi ARTIK GIZLENIYOR
+       (2026-09-06). Bos tuval ekranin yarisini kaplayan olu bir alan
+       birakiyordu ve altindaki aciklama, var olmayan bir haritanin
+       sembollerini anlatiyordu. Yerine tek cumle kaliyor. */
+    c.style.display = 'none';
+    if (efsane) efsane.style.display = 'none';
+    var kap = document.getElementById('stratejiTuvalKap');
+    if (kap && !kap.querySelector('.strateji-bos')){
+      kap.insertAdjacentHTML('beforeend',
+        '<div class="strateji-bos muted" style="font-size:13px">'
+        + 'İlk iki kayıt girilince harita burada çizilir. Şimdilik gösterilecek bağ yok.</div>');
+    }
     return;
   }
+  c.style.display = 'block';
+  if (efsane) efsane.style.display = '';
+  var eskiBos = document.querySelector('.strateji-bos');
+  if (eskiBos) eskiBos.remove();
 
   var yer = stratejiYerlesimHesapla(dugumler, kenarlar, en, boy);
   stratejiYerlesim = yer;

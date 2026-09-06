@@ -64,7 +64,6 @@ export async function degisiklikGorunumu({ tenantId, db = undefined } = {}) {
      bilinmeyen sebebi VARSAYILANA DÜŞÜRMÜYOR, düğümü reddediyor. */
   if (!o.toplam) {
     return paketle([
-      { tur: 'baslik', metin: 'Sayfa düzeltmeleri' },
       {
         tur: 'bosDurum',
         baslik: 'Henüz düzeltme kaydı yok',
@@ -74,8 +73,15 @@ export async function degisiklikGorunumu({ tenantId, db = undefined } = {}) {
     ], o);
   }
 
+  /* ⚠️⚠️ BAŞLIK DÜĞÜMÜ YOK, BİLEREK (2026-09-06). Bu görünümün tek tüketicisi
+     panelin Dağıtım ekranındaki kart ve o kart başlığı ZATEN basıyor
+     (`panel/08e-dagitim.js` → `<h3>Sayfa düzeltmeleri</h3>`); buraya da
+     koymak ekranda aynı başlığı ÜST ÜSTE İKİ KEZ yazdırıyordu (canlı ekran
+     görüntüsüyle ölçüldü).
+     ⚠️ Kaldırılan taraf SUNUCU, panel değil: kartın kendi başlığı `card-h`
+        düzenini ve yanındaki özet alanını taşıyor; onu silmek kartı kardeş
+        kartlardan görsel olarak koparırdı. */
   const dugumler = [
-    { tur: 'baslik', metin: 'Sayfa düzeltmeleri' },
     { tur: 'paragraf', metin: o.not },
   ];
 

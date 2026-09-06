@@ -71,10 +71,20 @@ test('liste düğümün bütün köken alanlarını gösteriyor', () => {
 
 /* ───────────────── dürüstlük ───────────────── */
 
-test('⚠️⚠️ BOŞ hafıza "kopuk" DEĞİL "kurulmadı" diye anlatılıyor', () => {
+test('⚠️⚠️ BOŞ hafıza ARIZA gibi anlatılmıyor', () => {
+  /* Kural KELİMEYE değil NİYETE bağlı (2026-09-06'da güncellendi). Eskiden
+     "Strateji hafızası henüz kurulmadı" cümlesinin birebir varlığı aranıyordu;
+     o cümle boş TUVALE yazılıyordu ve tuval artık boşken hiç çizilmiyor (440
+     piksellik ölü alan bırakıyordu). Cümle değişti, kural değişmedi: boş durum
+     yapılmamış bir işi anlatır, bozulmuş bir şeyi değil. */
   const kod = yorumsuz(KAYNAK);
-  assert.match(kod, /Strateji hafızası henüz kurulmadı/);
-  assert.ok(!/kopuk/i.test(kod), 'boş hafıza "kopuk" diye sunulmuş');
+  assert.ok(!/kopuk|bozuk|arıza|başarısız/i.test(kod),
+    'boş hafıza arıza sözcükleriyle sunulmuş');
+  /* Boş durumda kullanıcı BİR ŞEY okumalı: sessiz boşluk da kabul değil. */
+  assert.match(kod, /gösterilecek bağ yok/,
+    'boş haritada kullanıcıya hiçbir şey söylenmiyor');
+  assert.match(kod, /Henüz kayıt yok/,
+    'boş listede kullanıcıya hiçbir şey söylenmiyor');
 });
 
 test('⚠️⚠️ BULGULAR SUNUCUDAN, panelde YENİDEN HESAPLANMIYOR', () => {
