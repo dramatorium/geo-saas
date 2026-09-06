@@ -2322,7 +2322,9 @@
      UYARI 2: Ozgulluk `.okp .yogun .card` (0,3,0) > `.okp .card` (0,2,0);
      blok genel kuraldan SONRA yazili, yani hem ozgulluk hem sira dogru. */
   .okp .yogun .card{ padding:14px 16px; border-radius:14px; }
-  .okp .yogun .card + .card{ margin-top:12px; }
+  /* Aralik `.screen-body`nin KENDI flex `gap`inden geliyor (varsayilan 20px);
+     ustune `margin-top` koymak ikisini toplardi (20+12=32). Tek mekanizma. */
+  .okp .yogun .screen-body{ gap:12px; padding-bottom:28px; }
   .okp .yogun .card-h{ margin-bottom:9px; }
   .okp .yogun .card-h h3{ font-size:14px; }
   @media (max-width:640px){ .okp .yogun .card{ padding:12px 13px; } }

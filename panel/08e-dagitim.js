@@ -31,6 +31,13 @@ function dagitimScreenHtml(){
       </div>
     </div></section>
 
+    <!-- Kartlar panelin STANDART kabinda: screen-body (1600px tavan + 26px yan
+         dolgu). Bu dort ekran onu kullanmiyordu ve kartlar pencerenin tamamini
+         kaplayip iki yandan kenara dayaniyordu; panelin geri kalani boyle degil.
+         UYARI: bu yoruma TERS TIRNAK koyma. Sablon bir template literal ve ters
+         tirnak dizeyi ORADA kapatiyor; tam bu hata yapildi ve ekran hic
+         yuklenmedi (ReferenceError: body is not defined). -->
+    <div class="screen-body">
     ${otonomSeridi('dagitim')}
 
     <div class="card" id="dagTakvim">
@@ -56,6 +63,7 @@ function dagitimScreenHtml(){
     <div class="card" id="dagBaglanti">
       <div class="card-h"><h3>Bağlantılar</h3><span class="muted" id="dagBaglantiSayi"></span></div>
       <div id="dagBaglantiGovde" class="muted">Yükleniyor…</div>
+    </div>
     </div>
   </section>`;
 }

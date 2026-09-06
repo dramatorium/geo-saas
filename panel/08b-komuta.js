@@ -40,6 +40,13 @@ function komutaScreenHtml(){
       </div>
     </div></section>
 
+    <!-- Kartlar panelin STANDART kabinda: screen-body (1600px tavan + 26px yan
+         dolgu). Bu dort ekran onu kullanmiyordu ve kartlar pencerenin tamamini
+         kaplayip iki yandan kenara dayaniyordu; panelin geri kalani boyle degil.
+         UYARI: bu yoruma TERS TIRNAK koyma. Sablon bir template literal ve ters
+         tirnak dizeyi ORADA kapatiyor; tam bu hata yapildi ve ekran hic
+         yuklenmedi (ReferenceError: body is not defined). -->
+    <div class="screen-body">
     ${otonomSeridi('komuta')}
 
     <div class="card" id="komutaOnaylar">
@@ -97,6 +104,7 @@ function komutaScreenHtml(){
     <div class="card" id="komutaAjanlar">
       <div class="card-h"><h3>Otomasyonlar</h3><span class="muted" id="komutaAjanSayi"></span></div>
       <div id="komutaAjanGovde" class="muted">Yükleniyor…</div>
+    </div>
     </div>
   </section>`;
 }
@@ -346,14 +354,18 @@ function komutaHata(mesaj, secenek){
 function komutaTekBildirim(baslik, mesaj){
   var ekran = document.querySelector('.screen[data-screen="komuta"]');
   if (!ekran) return;
-  ekran.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = true; });
+  /* Kartlar `.screen-body` kabinin ICINDE (panelin standart kabi); ekranin
+     DOGRUDAN cocugu degiller. `:scope > .card` yazmak hicbir karti bulmuyordu
+     ve bildirim gorunurken kartlar da altta duruyordu. */
+  var kap0 = ekran.querySelector('.screen-body') || ekran;
+  kap0.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = true; });
   var kap = ekran.querySelector('.komuta-bildirim');
   if (!kap){
     kap = document.createElement('div');
     kap.className = 'card komuta-bildirim';
     var serit = ekran.querySelector('.oto-serit');
     if (serit && serit.parentNode) serit.parentNode.insertBefore(kap, serit.nextSibling);
-    else ekran.appendChild(kap);
+    else kap0.appendChild(kap);
   }
   kap.hidden = false;
   kap.innerHTML = '<div class="card-h"><h3>' + esc(baslik) + '</h3></div>'
@@ -366,7 +378,8 @@ function komutaBildirimiKaldir(){
   if (!ekran) return;
   var kap = ekran.querySelector('.komuta-bildirim');
   if (kap) kap.remove();
-  ekran.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = false; });
+  var govde = ekran.querySelector('.screen-body') || ekran;
+  govde.querySelectorAll(':scope > .card').forEach(function(k){ k.hidden = false; });
 }
 
 /* Yuzdeyi okunur metne cevirir. `null` "0" DEGIL: olculemeyen oran gosterilmez.

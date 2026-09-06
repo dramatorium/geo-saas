@@ -51,6 +51,13 @@ function sohbetScreenHtml(){
       </div>
     </div></section>
 
+    <!-- Kartlar panelin STANDART kabinda: screen-body (1600px tavan + 26px yan
+         dolgu). Bu dort ekran onu kullanmiyordu ve kartlar pencerenin tamamini
+         kaplayip iki yandan kenara dayaniyordu; panelin geri kalani boyle degil.
+         UYARI: bu yoruma TERS TIRNAK koyma. Sablon bir template literal ve ters
+         tirnak dizeyi ORADA kapatiyor; tam bu hata yapildi ve ekran hic
+         yuklenmedi (ReferenceError: body is not defined). -->
+    <div class="screen-body">
     ${otonomSeridi('sohbet')}
 
     <div class="card" id="sohbetSorKart">
@@ -71,6 +78,7 @@ function sohbetScreenHtml(){
     <div class="card" id="sohbetKonuKart">
       <div class="card-h"><h3>Neyi ölçüyorum</h3><span class="muted" id="sohbetKonuSayi"></span></div>
       <div id="sohbetKonular" class="muted">Yükleniyor…</div>
+    </div>
     </div>
   </section>`;
 }

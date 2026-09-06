@@ -168,7 +168,11 @@ test('⚠️⚠️ yoğunluk DÖRT EKRANA KAPSANDI, genel kart kuralı değişme
   assert.match(css, /\.okp \.card\{[^}]*padding:20px/,
     'genel kart dolgusu değişmiş: değişiklik dört ekrana kapsanmalıydı');
   assert.match(css, /\.okp \.yogun \.card\{[^}]*padding:14px 16px/);
-  assert.match(css, /\.okp \.yogun \.card \+ \.card\{[^}]*margin-top:12px/);
+  /* Aralık artık `.screen-body`nin KENDİ flex gap'inden; `margin-top` ile ikisi
+     toplanıyordu (20+12=32). Tek mekanizma. */
+  assert.match(css, /\.okp \.yogun \.screen-body\{[^}]*gap:12px/);
+  assert.ok(!/\.okp \.yogun \.card \+ \.card\{[^}]*margin-top:1[0-9]px/.test(css),
+    'hem gap hem margin var: aralık iki kez sayılır');
 });
 
 test('⚠️ dört ekranın dördü de `yogun` sınıfını taşıyor', () => {
@@ -202,4 +206,48 @@ test('⚠️ özgüllük ve sıra doğru: yoğun kural genel kuraldan SONRA', ()
   const css = oku('public/app.html');
   assert.ok(css.indexOf('.okp .yogun .card{') > css.indexOf('.okp .card{'),
     'yoğun blok genel kuraldan önce: sessizce ezilir');
+});
+
+
+test('⚠️⚠️ kartlar panelin STANDART kabında (iki yandan boşluk)', () => {
+  /* Dört ekran `.screen-body`yi kullanmıyordu; kartlar pencerenin tamamını
+     kaplayıp iki yandan kenara dayanıyordu. Ölçüldü (1280px): sol 0 / sağ 0
+     iken sol 31 / sağ 31 oldu, panelin geri kalanıyla aynı. */
+  const dosya = ['08b-komuta.js', '08c-strateji.js', '08e-dagitim.js', '08g-sohbet.js'];
+  for (const f of dosya) {
+    const s = oku('panel/' + f);
+    assert.match(s, /<div class="screen-body">/,
+      f + ' standart kabı kullanmıyor: kartlar kenara dayanır');
+  }
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.screen-body\{[^}]*max-width:var\(--maxw\)/);
+  assert.match(css, /\.okp \.screen-body\{[^}]*padding:0 26px/);
+});
+
+test('⚠️⚠️ ŞABLONLARDA TERS TIRNAK YOK (dize orada kapanır)', () => {
+  /* Ekran şablonları template literal. Yoruma ters tırnak koyunca dize orada
+     kapandı ve kalan metin KOD olarak okundu; dört ekran da hiç yüklenmedi
+     (ReferenceError: body is not defined). Dosyaların kendi uyarısı bunu
+     söylüyordu ve yine de yapıldı, o yüzden nöbetçiye bağlandı. */
+  const hedef = { komuta: '08b-komuta.js', strateji: '08c-strateji.js',
+    dagitim: '08e-dagitim.js', sohbet: '08g-sohbet.js' };
+  for (const [ad, f] of Object.entries(hedef)) {
+    const s = oku('panel/' + f);
+    const bas = s.indexOf('return `<section class="screen yogun" data-screen="' + ad + '"');
+    assert.ok(bas > 0, ad + ' şablonu bulunamadı');
+    const son = s.indexOf('</section>`;', bas);
+    const govde = s.slice(bas + 'return `'.length, son);
+    assert.equal(govde.split('`').length - 1, 0,
+      ad + ' şablonunda ters tırnak var: dize orada kapanır ve ekran yüklenmez');
+  }
+});
+
+test('⚠️ bildirim kartları DOĞRU kapta arıyor (bir seviye içeride)', () => {
+  /* Kartlar `.screen-body` içine alınınca ekranın doğrudan çocuğu olmaktan
+     çıktılar; `:scope > .card` hiçbir kart bulmuyordu ve bildirim görünürken
+     kartlar da altta duruyordu. */
+  const k = oku('panel/08b-komuta.js');
+  const bas = k.indexOf('function komutaTekBildirim');
+  const fn = k.slice(bas, k.indexOf('\nfunction ', bas + 10));
+  assert.match(fn, /querySelector\('\.screen-body'\)/, 'kap seçicisi güncellenmemiş');
 });
