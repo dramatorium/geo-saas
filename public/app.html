@@ -2310,6 +2310,35 @@
   .okp .seeall{ font-size:12.5px; font-weight:600; color:var(--accent); cursor:pointer; }
   .okp .seeall:hover{ text-decoration:underline; }
 
+  /* YOGUN EKRAN: Komuta, Strateji, Dagitim ve Sohbet. Bu dortlu LISTE ekrani;
+     her biri 5-10 kart tasiyor ve kartlarin cogu tek satirlik durum bildiriyor.
+     Panelin varsayilan kart olculeri (20px dolgu, 20px yaricap, 24px aralik)
+     ic ic bir iki karti olan olcum ekranlari icin secilmis; burada kartin
+     KENDISI icerikten cok yer kapliyordu.
+     UYARI: `.okp .card` GENEL KURALI DEGISTIRILMEDI, bilerek. O kural panelin
+     butun ekranlarinda gecerli ve tek satir degistirmek 20 ekrani birden
+     etkilerdi; degisiklik bu dort ekrana kapsandi. Panel geneline yayilmasi
+     ayri bir karar.
+     UYARI 2: Ozgulluk `.okp .yogun .card` (0,3,0) > `.okp .card` (0,2,0);
+     blok genel kuraldan SONRA yazili, yani hem ozgulluk hem sira dogru. */
+  .okp .yogun .card{ padding:14px 16px; border-radius:14px; }
+  .okp .yogun .card + .card{ margin-top:12px; }
+  .okp .yogun .card-h{ margin-bottom:9px; }
+  .okp .yogun .card-h h3{ font-size:14px; }
+  @media (max-width:640px){ .okp .yogun .card{ padding:12px 13px; } }
+
+  /* Baslik blogu ve serit de daraltiliyor: olculdu, ilk karta kadar 220 piksel
+     harcaniyordu (baslik 136 + serit 62 + 22 bosluk). Liste ekraninda o alan
+     hicbir sey soylemiyor.
+     UYARI: BASLIK KALDIRILMADI, kucultuldu. Ekranin adi ve alt basligi
+     "neredeyim" sorusunun cevabi; silmek yer kazandirir ama derin baglantiyla
+     gelen kullaniciyi baglamsiz birakir. */
+  .okp .yogun .hero{ padding:14px 0 10px; }
+  .okp .yogun .hero h1{ font-size:22px; }
+  .okp .yogun .hero .sub{ font-size:13px; }
+  .okp .yogun .oto-serit{ padding:4px; margin-bottom:12px; }
+  .okp .yogun .oto-sekme{ padding:6px 12px; font-size:13px; }
+
   /* ONAY SATIRI (kompakt). Eskiden her onay ~245 piksel kapliyordu ve uc onay
      ekrani dolduruyordu; dugmeler kendi satirindaydi, gecerlilik tam tarihle
      yaziliyordu. Simdi dugmeler basligin yaninda, meta tek satirda.

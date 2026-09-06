@@ -158,3 +158,48 @@ test('komutaKalanGun: eşikleri makul ve süresi dolanı söylüyor', () => {
   assert.equal(fn(ileri(7 * 24 * 3600 * 1000)), '7 gün');
   assert.equal(fn(null), '');
 });
+
+/* ══════════════ yoğun ekran ══════════════ */
+
+test('⚠️⚠️ yoğunluk DÖRT EKRANA KAPSANDI, genel kart kuralı değişmedi', () => {
+  /* `.okp .card` panelin BÜTÜN ekranlarında geçerli; tek satır değiştirmek
+     yirmi ekranı birden etkilerdi. Ölçüm bu dört liste ekranı içindi. */
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.card\{[^}]*padding:20px/,
+    'genel kart dolgusu değişmiş: değişiklik dört ekrana kapsanmalıydı');
+  assert.match(css, /\.okp \.yogun \.card\{[^}]*padding:14px 16px/);
+  assert.match(css, /\.okp \.yogun \.card \+ \.card\{[^}]*margin-top:12px/);
+});
+
+test('⚠️ dört ekranın dördü de `yogun` sınıfını taşıyor', () => {
+  const dosya = {
+    komuta: 'panel/08b-komuta.js', strateji: 'panel/08c-strateji.js',
+    dagitim: 'panel/08e-dagitim.js', sohbet: 'panel/08g-sohbet.js',
+  };
+  for (const [ad, p] of Object.entries(dosya)) {
+    assert.match(oku(p), new RegExp(`class="screen yogun" data-screen="${ad}"`),
+      `${ad} yoğun kipte değil: kardeşlerinden farklı sıkılıkta görünür`);
+  }
+});
+
+test('⚠️⚠️ BAŞLIK KALDIRILMADI, küçültüldü', () => {
+  /* Ekranın adı ve alt başlığı "neredeyim" sorusunun cevabı; derin bağlantıyla
+     gelen kullanıcıyı bağlamsız bırakmamak için duruyor. */
+  const css = oku('public/app.html');
+  assert.match(css, /\.okp \.yogun \.hero\{[^}]*padding:14px 0 10px/);
+  assert.match(css, /\.okp \.yogun \.hero h1\{[^}]*font-size:22px/);
+  assert.ok(!/\.okp \.yogun \.hero\{[^}]*display:none/.test(css),
+    'başlık gizlenmiş: ekran adı kaybolur');
+  for (const p of ['panel/08b-komuta.js', 'panel/08c-strateji.js']) {
+    assert.match(oku(p), /<h1>/, 'ekran başlığı markup"tan silinmiş');
+    assert.match(oku(p), /class="sub"/, 'alt başlık silinmiş');
+  }
+});
+
+test('⚠️ özgüllük ve sıra doğru: yoğun kural genel kuraldan SONRA', () => {
+  /* `.okp .yogun .card` (0,3,0) > `.okp .card` (0,2,0); ayrıca blok sonra
+     yazılı. Bu dosyada aynı sınıf bir kez sessizce ezilmişti. */
+  const css = oku('public/app.html');
+  assert.ok(css.indexOf('.okp .yogun .card{') > css.indexOf('.okp .card{'),
+    'yoğun blok genel kuraldan önce: sessizce ezilir');
+});

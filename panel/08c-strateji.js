@@ -37,7 +37,7 @@ var STRATEJI_TUR_ADI = {
 };
 
 function stratejiScreenHtml(){
-  return `<section class="screen" data-screen="strateji" style="display:none">
+  return `<section class="screen yogun" data-screen="strateji" style="display:none">
     <section class="hero"><div class="greet">
       <div style="display:flex;align-items:center;gap:14px">
         <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>

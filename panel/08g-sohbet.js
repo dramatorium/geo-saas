@@ -43,7 +43,7 @@ var sohbetSeciliTenant = null;
 var sohbetKonulari = null;
 
 function sohbetScreenHtml(){
-  return `<section class="screen" data-screen="sohbet" style="display:none">
+  return `<section class="screen yogun" data-screen="sohbet" style="display:none">
     <section class="hero"><div class="greet">
       <div style="display:flex;align-items:center;gap:14px">
         <button class="backbtn" data-screen="overview" aria-label="Geri dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
