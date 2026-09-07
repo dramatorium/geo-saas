@@ -30,6 +30,7 @@ import {
   metricQuerySet,
 } from '../services/citation/measurement.js';
 import { algilayiciAyni } from '../services/citation/protokol.js';
+import { motorEtiketi } from '../services/citation/engines/index.js';
 import { correlateCrawlToCitation } from '../services/attribution/agentAnalytics.js';
 import { buildCrawlerAdvisory } from '../services/attribution/crawlerAdvisory.js';
 import { weightedVisibility, hasCustomWeights } from '../services/citation/weighting.js';
@@ -1092,7 +1093,11 @@ export async function getInsights(req, res) {
   const headline = aiKilitli
     ? `${aiKilit.packageName || 'Bu paket'} AI görünürlük ölçümü içermiyor; bu ekranda SEO ölçümleri (teknik tarama, SERP sırası, rakip SEO) gösteriliyor.`
     : !measurement.complete && latestAttempt
-      ? `Son tarama eksik kapsamlıydı; ${measurement.failedEngines.join(', ')} ölçülemedi. Genel görünürlük skoru yayınlanmadı.`
+      /* ⚠️ ETİKET, KİMLİK DEĞİL. Burada `failedEngines` HAM kimlik dizisi
+         (`aiOverview`, `ai_mode`) ve doğrudan cümleye basılıyordu; müşteri
+         "aiOverview ölçülemedi" okuyordu. Görünür jargon yasak ve aynı
+         dönüşüm tarama şeridinde zaten yapılıyor (`getScanStatus`). */
+      ? `Son tarama eksik kapsamlıydı; ${measurement.failedEngines.map(motorEtiketi).join(', ')} ölçülemedi. Genel görünürlük skoru yayınlanmadı.`
       : topRival && clientScore !== null
         ? `Markanız AI yanıtlarının %${clientScore}'inde anılıyor; ${topRival.name} ise %${topRival.baselineScore}'inde.`
         : clientScore !== null

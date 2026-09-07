@@ -33,6 +33,39 @@ const VARSAYILAN_FREN = { frenliMi, hataKaydet, basariKaydet };
  *    değer hız sınırına anlamlı gelen aralığa çekildi.
  */
 const TEKRAR_TABAN_MS = 3_000;
+
+/**
+ * Tarama yolunda `Retry-After`a uyulabilecek EN UZUN süre.
+ *
+ * ⚠️⚠️ VARSAYILAN TAVAN (20 sn) BURADA TERS TEPİYORDU. `withRetry` sağlayıcı
+ *    tavandan uzun bekleme isterse HİÇ tekrar etmiyor. Bunun sonucu bir uçurum:
+ *      sunucu "20 sn bekle" derse -> bekleyip 3 çağrı yapıyoruz,
+ *      sunucu "21 sn bekle" derse -> HİÇ beklemeden 1 çağrıda pes ediyoruz.
+ *    Bir saniyelik fark ölçüm çabasını üçte bire indiriyordu ve ters yönde:
+ *    sağlayıcı biraz daha fazla sabır isteyince biz daha ÇABUK vazgeçiyorduk.
+ *
+ * ⚠️⚠️ AYNI BORUDA ZATEN 65 SANİYE BEKLENİYOR. Önleyici jeton bütçesi
+ *    (`services/citation/jetonButcesi.js`, `EN_UZUN_BEKLEME_MS`) pencere
+ *    dolduğunda 65 saniyeye kadar bekliyor ve bu kabul edilmiş bir bedel.
+ *    Tepkisel yolun 21 saniyeyi reddetmesi kendi borusuyla çelişiyordu.
+ *
+ * ⚠️⚠️ EN KÖTÜ HÂL MOTOR BAŞINA 2 x TAVAN VE BU DOĞAL SINIR ÖLÇÜLDÜ. İlk
+ *    yazımda "5 sorgu x 3 tekrar x 2 uyku x 60 sn = 30 dakika" diye korkulup
+ *    ayrı bir bekleme bütçesi eklenmişti; ölçüm bunu çürüttü. `motorTara` bir
+ *    koşu kalıcı olarak düşünce motorun TAMAMINI bırakıyor (`motor hatası ->
+ *    atlandı`), yani döngü sonraki sorgulara HİÇ geçmiyor. Sahte 429 ile
+ *    ölçülen gerçek davranış:
+ *      Retry-After 21 sn -> 3 çağrı, 42 sn bekleme
+ *      Retry-After 45 sn -> 3 çağrı, 90 sn bekleme
+ *      Retry-After 90 sn -> 1 çağrı, 0 sn bekleme (tavanı aşıyor, kısa kesiliyor)
+ *    Ayrı bir bütçe bu sınırın üstüne İKİNCİ bir mekanizma koyardı ve hiç
+ *    devreye girmezdi; eklenmedi.
+ *
+ * ⚠️ YALNIZ KUYRUK YOLU. `withRetry` varsayılanı (20 sn) DEĞİŞMEDİ: aynı
+ *    yardımcı senkron HTTP uçlarında da kullanılıyor ve orada 60 saniyelik
+ *    bir bekleme müşterinin isteğini asardı.
+ */
+const TEKRAR_TAVAN_MS = 60_000;
 import { sanitizeSources } from '../sourceGap.js';
 import { withRetry } from '../../withRetry.js';
 import gemini from './gemini.js';
@@ -119,7 +152,7 @@ async function motorTara({ engine, brand, queries, runsPerQuery, factSet, fren =
              uclarinda da cagriliyor ve orada 60 saniyelik bir bekleme istegi
              asardi. Gerekce `engines/openai.js` icinde. */
           () => engine.runQuery(query, { locale: 'tr', uyku, butceBekle: true }),
-          { retries: 2, baseDelayMs: TEKRAR_TABAN_MS, sleep: uyku },
+          { retries: 2, baseDelayMs: TEKRAR_TABAN_MS, maxDelayMs: TEKRAR_TAVAN_MS, sleep: uyku },
         );
         const storedSources = sanitizeSources(sources);
         const r = detectBrand({ answer, sources: storedSources, brand });

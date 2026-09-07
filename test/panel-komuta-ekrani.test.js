@@ -9,6 +9,7 @@
  */
 
 import { test } from 'node:test';
+import { fonksiyonGovdesi } from './helpers/govde.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -176,22 +177,15 @@ test('⚠️⚠️ EKRAN AÇILINCA VERİ YÜKLENİYOR (yoksa sonsuza kadar "Yük
      kırmızı hem yanlış yeşil üretebilir; sınır artık bir sonraki üst düzey
      fonksiyonda. */
   const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
-  const bas = genel.indexOf('function ovSwitch');
-  assert.ok(bas > 0, 'ovSwitch bulunamadı, desen eskimiş');
   /* ⚠️⚠️ SINIR YİNE BOZUKTU (2026-09-07, ölçüldü). `ovSwitch`, bu dosyadaki SON
      iki boşluk girintili fonksiyon; `indexOf('\n  function ', bas+20)` bu
-     yüzden HER ZAMAN -1 dönüyor ve yedek yol devreye giriyordu, yani sınır
-     hiçbir zaman "bir sonraki fonksiyon" değil, sabit bir pencereydi.
-     `govde.length` de her zaman tam 12000 çıkıyor, dolayısıyla `> 3000`
-     bekçisi bu düşüşü ASLA göremiyordu. Gövde bugün 12.728 karakter, yani
-     pencere fonksiyonun sonunu zaten kesiyordu.
-     Sınır artık fonksiyonun KENDİ kapanış parantezi ve bulunamazsa test
-     açıkça kırmızıya dönüyor (sessiz yedek yol yok). */
-  const kapanis = genel.indexOf('\n  }\n', bas);
-  assert.ok(kapanis > bas, 'ovSwitch gövdesinin kapanışı bulunamadı: girinti düzeni değişmiş');
-  const govde = genel.slice(bas, kapanis);
+     yüzden HER ZAMAN -1 dönüyor ve sessiz yedek yol (sabit 12.000 karakter)
+     devreye giriyordu. `govde.length` de her zaman tam 12.000 çıktığı için
+     `> 3000` bekçisi bu düşüşü ASLA göremiyordu; gövde gerçekte 7.745
+     karakter, yani pencere fonksiyonun ~4.250 karakter DIŞINA taşıyordu.
+     Sınır artık ortak yardımcıda ve bulunamazsa fırlatıyor. */
+  const govde = fonksiyonGovdesi(genel, 'ovSwitch', { girinti: 2 });
   assert.ok(govde.length > 3000, 'ovSwitch gövdesi beklenenden kısa: dilim sınırı bozuk');
-  assert.ok(govde.length < 40_000, `ovSwitch gövdesi beklenenden uzun (${govde.length}): sınır kaymış`);
   assert.match(
     govde,
     /key === 'komuta'[\s\S]{0,160}komutaYukle\(/,

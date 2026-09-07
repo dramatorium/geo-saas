@@ -228,8 +228,14 @@ function taramaSeridiCiz(d){
     const yuzdeVar = d.yuzde != null;
     bar = '<div class="tr-bar' + (yuzdeVar ? '' : ' belirsiz') + '"><i'
         + (yuzdeVar ? ' style="width:' + d.yuzde + '%"' : '') + '></i></div>';
+    /* ⚠️⚠️ "ÖLÇÜM BİTTİ" FAZLA ŞEY İDDİA EDİYORDU. Sayaç KOŞU başına artıyor
+       (`engines/index.js` -> `kosuBitti`), ama bir motor sonradan düşerse o
+       motorun koşuları skora HİÇ katılmıyor (`stat.totalRuns = 0`). Yani
+       çubuk %67 gösterirken kayda geçen ölçüm sıfır olabiliyordu. Sorulan
+       soru sayısı ise her hâlükârda doğru: sorduk. Kaç ölçümün SAYILDIĞI
+       tarama bitince kapsam cümlesinde söyleniyor. */
     alt = yuzdeVar
-      ? (d.tamamlanan + '/' + d.toplam + ' ölçüm bitti. ' + trGecen(d.gecenSaniye || 0) + ' sürdü.')
+      ? (d.tamamlanan + '/' + d.toplam + ' soru soruldu. ' + trGecen(d.gecenSaniye || 0) + ' sürdü.')
       : ('Tarama sürüyor. İlerleme şu an okunamıyor, ' + trGecen(d.gecenSaniye || 0) + ' sürdü.');
     if (d.kalanSaniye == null && !yuzdeVar) alt += ' Kalan süre için <b>dayanak yok</b>.';
     kalan = d.kalanSaniye != null ? (trSure(d.kalanSaniye) + ' kaldı') : '';

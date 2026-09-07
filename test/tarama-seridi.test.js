@@ -79,7 +79,12 @@ test('⚠️⚠️ yüzde BİLİNMİYORSA sahte dolum YOK, belirsiz hareket var'
 test('⚠️⚠️ kalan süre YOKSA hiçbir dakika yazılmıyor', () => {
   const { html } = ciz({ durum: 'OLCULUYOR', yuzde: 10, tamamlanan: 2, toplam: 20, gecenSaniye: 40, kalanSaniye: null });
   assert.ok(!/kaldı/.test(html), 'dayanak yokken kalan süre iddia edilemez');
-  assert.match(html, /2\/20 ölçüm bitti/, 'bunun yerine ölçülen gerçek yazılmalı');
+  /* ⚠️ "ölçüm bitti" DEĞİL "soru soruldu": sayaç KOŞU başına artıyor ama bir
+     motor sonradan düşerse o koşular skora hiç katılmıyor, yani çubuk %67
+     gösterirken kayda geçen ölçüm sıfır olabiliyor. Sorulan soru sayısı her
+     hâlükârda doğru. */
+  assert.match(html, /2\/20 soru soruldu/, 'bunun yerine ölçülen gerçek yazılmalı');
+  assert.ok(!/ölçüm bitti/.test(html), 'sayılmayabilecek koşular "ölçüm bitti" diye sunulamaz');
 });
 
 test('kalan süre varsa yazılıyor ve kaba (kesin dakika iddiası yok)', () => {

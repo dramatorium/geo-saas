@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { fonksiyonGovdesi } from './helpers/govde.js';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KAYNAK = readFileSync(path.join(KOK, 'panel/08c-strateji.js'), 'utf8');
@@ -185,9 +186,13 @@ test('⚠️⚠️ ekran açılınca veri yükleniyor ve SEÇİLİ SİTEYE bağl
      nöbetçi bu parça için de yazıldı.
      ⚠️ Strateji hafızası kiracı başına: kanca `selectedTenantId` geçmezse
         ekran her sitede aynı şeyi gösterir. */
+  /* ⚠️⚠️ SABİT PENCERE KALDIRILDI (2026-09-07). Sınır `bas + 7000` idi ve
+     `ovSwitch` gövdesine tek bir yorum eklemek bu testi YANLIŞ KIRMIZIYA
+     çevirdi: aranan satır pencerenin dışında kaldı. Aynı sınıf kardeş testte
+     yanlış YEŞİL üretiyordu. Sınır artık fonksiyonun kendi kapanışı ve
+     bulunamazsa yardımcı fırlatıyor. */
   const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
-  const bas = genel.indexOf('function ovSwitch');
-  const govde = genel.slice(bas, bas + 7000);
+  const govde = fonksiyonGovdesi(genel, 'ovSwitch', { girinti: 2 });
   assert.match(govde, /key === 'strateji'[\s\S]{0,200}stratejiYukle\(selectedTenantId\)/,
     'ekran açılışında seçili siteyle yükleme yok');
 });

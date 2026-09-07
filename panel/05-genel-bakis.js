@@ -2331,8 +2331,19 @@ function wireOverview(){
        yolu (`/dashboard` üstündeki derin bağlantılar) ve tarayıcı geçmişi aynı
        ekrana götürebiliyor. FREE hesapta kilitli bir ekran istenirse Genel
        Bakış'a düşülüyor.
-       ⚠️ Sunucu kapısının YERİNE geçmiyor, onu tamamlıyor: buradaki iş
-          kullanıcıyı boş bir ekranda bırakmamak. */
+       ⚠️⚠️ BU YORUM "sunucu kapısının yerine geçmiyor, onu TAMAMLIYOR" diyordu
+          ve o cümle YANLIŞTI (2026-09-07, yerelde ölçüldü). Bu dört ekranın
+          uçlarında (`routes/agents.js`, `routes/skills.js`,
+          `routes/strategy.js`) plan kapısı YOK: yalnız `authenticate` +
+          hız sınırı + rol/kiracı kontrolü var. Doğrulanmış bir FREE hesapla
+          ölçüldü, beş ucun beşi de 200 döndü (`/agents/ozet`,
+          `/agents/cuzdan`, `/agents/performans`, `/skills`,
+          `/strategy/:id/graf`). Yani buradaki gizleme ŞU AN TEK kapı ve
+          kozmetik: adresi bilen bir FREE hesap veriye erişiyor.
+          Kapının sunucuya taşınması PAKET kararı (hangi bayrak, hangi paket)
+          ve kullanıcıya ayrıca soruldu; yorum o karar verilene kadar
+          gerçeği söylüyor. Buradaki işin kendisi değişmedi: kullanıcıyı boş
+          bir ekranda bırakmamak. */
     if (gizliEkranlar().indexOf(key) !== -1){
       key = 'overview'; sub = null;
     }
