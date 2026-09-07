@@ -172,7 +172,13 @@ export function Nav() {
       <div className="relative mx-auto w-[calc(100%-var(--gutter)*2)] md:w-fit">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-[-3px] top-[7px] bottom-[-7px] rounded-[24px] bg-[#d9dfee]"
+        /* ⚠️ Alta taşma 7px -> 18px (kullanıcı: "sadece o ikinci katmanı
+           uzat"). Yanlara taşma 3px'te KALDI: onu da büyütmek katmanı hapın
+           çevresine halka gibi sarar ve "arkadaki ikinci kart" okuması bozulur;
+           istenen şey aşağı doğru derinlik.
+           ⚠️ Köşe yarıçapı da büyüdü (24 -> 28): katman uzayınca 24px köşe
+              alt tarafta fazla sıkı duruyordu. */
+        className="pointer-events-none absolute inset-x-[-3px] top-[7px] bottom-[-18px] rounded-[28px] bg-[#d9dfee]"
       />
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
@@ -200,15 +206,14 @@ export function Nav() {
           backgroundColor: lifted
             ? "rgba(255,255,255,0.97)"
             : "rgba(255,255,255,0.92)",
-          /* ⚠️⚠️ BULANIK HALE BIRAKILDI (kullanıcı: "şu hafif ışık değil ya").
-             Üç tur boyunca `box-shadow` bulanıklığı büyütüldü ve yanlış yoldu:
-             referans görselde hapın arkasında KENDİ KENARI BELLİ, soluk
-             mavi-gri İKİNCİ BİR KATMAN var, dağılan bir ışık değil. Katman
-             artık gerçek bir öge (aşağıda `aria-hidden` kardeş div) ve burada
-             yalnız hapı sayfaya oturtan kısa koyu gölge kaldı. */
-          boxShadow: lifted
-            ? "0 6px 16px -4px rgba(0,0,0,0.55)"
-            : "0 4px 12px -4px rgba(0,0,0,0.45)",
+          /* ⚠️⚠️ `box-shadow` HİÇ YOK, bilerek (kullanıcı: "ışığı kaldır sadece
+             o ikinci katmanı uzat"). Önce bulanık bir hale denendi ve üç turda
+             büyütüldü; yanlış yoldu, çünkü referanstaki şey dağılan bir ışık
+             değil KENDİ KENARI OLAN ikinci bir yüzey. Sonra kısa bir koyu
+             gölge bırakılmıştı, o da kaldırıldı: derinliği artık yalnız
+             aşağıdaki katman veriyor ve iki mekanizma birbirini kirletmiyor.
+             ⚠️ Gölge geri eklemek istersen önce şunu sor: katman zaten
+                ayrışmayı sağlıyor mu? Sağlıyorsa gölge yalnız gürültü. */
         }}
         transition={ease}
         /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
