@@ -376,9 +376,37 @@ async function aiOlcumKapisi({ tenantId, competitorId, scheduled = false }, { db
  * ⚠️ TAVAN, ETKİN MOTOR SAYISINDAN BÜYÜKSE daraltma YOK: anahtarı olmayan
  *    motor zaten listede değil ve onu "paket daralttı" diye raporlamak yalan
  *    olurdu (2026-06-17 olayının tam tersi hata).
+ *
+ * ⚠️⚠️ AÇIK LİSTE (`limits.motorlar`) TAVANI EZER (2026-09-07 kullanıcı kararı:
+ *    "ücretsiz planda google ai mod da olsun"). Tavan yalnız "ilk N" diyebilir
+ *    ve `ai_mode` öncelik sırasında 6. sırada; ücretsiz pakete onu vermenin
+ *    tavanla tek yolu 6 motor açmaktı, yani istenmeyen beş motor daha.
+ *    ⚠️ SIRAYI DEĞİŞTİRMEK ÇÖZÜM DEĞİLDİ: `ai_mode`ı 3. sıraya almak ÜCRETLİ
+ *       paketlerin içeriğini de değiştirirdi (SEO paketi Perplexity'yi
+ *       kaybederdi). Açık liste yalnız kendi paketini etkiliyor.
+ *    ⚠️ İKİNCİ MEKANİZMA DEĞİL, AYNI FONKSİYONUN İKİNCİ İFADE BİÇİMİ: dönüş
+ *       sözleşmesi (`motorlar`/`motorTavani`/`daraltildi`) aynı, yani metrik,
+ *       panel ve rapor tarafında hiçbir şey değişmiyor.
+ *    ⚠️ LİSTEDEKİ MOTORUN ANAHTARI YOKSA SESSİZCE DÜŞER ve bu doğru davranış:
+ *       `etkinMotorlar` zaten anahtarı olanlar. Ölçümün gerçek kapsamı metriğe
+ *       `enabledEngines`/`completedEngines` olarak yazılıyor, yani "verdik"
+ *       ile "ölçebildik" karışmıyor.
  */
 export function motorlariTavanaKes(etkinMotorlar, limits) {
   const liste = Array.isArray(etkinMotorlar) ? etkinMotorlar : [];
+
+  const acikListe = Array.isArray(limits?.motorlar) ? limits.motorlar : null;
+  if (acikListe && acikListe.length) {
+    /* Sıra ETKİN LİSTEDEN alınıyor, paketin yazım sırasından değil: kayıtta
+       motor sırasının her pakette aynı olması kıyaslamayı kolaylaştırıyor. */
+    const secili = liste.filter((m) => acikListe.includes(m.id));
+    return {
+      motorlar: secili,
+      motorTavani: acikListe.length,
+      daraltildi: secili.length < liste.length,
+    };
+  }
+
   const tavan = Number(limits?.motorTavani);
   if (!Number.isFinite(tavan) || tavan <= 0 || tavan >= liste.length) {
     return { motorlar: liste, motorTavani: Number.isFinite(tavan) && tavan > 0 ? tavan : null, daraltildi: false };

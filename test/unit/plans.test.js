@@ -39,13 +39,18 @@ test('listBillingPackages returns copies, not catalog references', () => {
 
 test('plan limits match the subscription-only product model', () => {
   assert.deepEqual(getPlanLimits('FREE'), {
-    /* ⚠️⚠️ MOTOR TAVANI (09-03 kullanıcı kararı): ücretsiz kademe 8 motorun
-       ilk 2'siyle ölçüyor. Daha önce REDDEDİLMİŞ bir daraltma ve gerekçesi
-       hâlâ geçerli (paket değiştiren müşterinin skoru ölçüm setine göre
-       değişiyor, gerçek görünürlük değişimi değil); bilerek alındı ve
-       `enginesNarrowedByPlan` ile panelde SÖYLENİYOR. Sessiz daraltma bu
-       üründe kabul edilemez. */
-    motorTavani: 2,
+    /* ⚠️⚠️ MOTOR SETİ (09-03 kullanıcı kararı, 09-07'de genişletildi): ücretsiz
+       kademe Gemini, ChatGPT ve Google AI Mode ile ölçüyor. Daha önce
+       REDDEDİLMİŞ bir daraltma ve gerekçesi hâlâ geçerli (paket değiştiren
+       müşterinin skoru ölçüm setine göre değişiyor, gerçek görünürlük değişimi
+       değil); bilerek alındı ve `enginesNarrowedByPlan` ile panelde
+       SÖYLENİYOR. Sessiz daraltma bu üründe kabul edilemez.
+       ⚠️⚠️ TAVAN DEĞİL AÇIK LİSTE, çünkü `ai_mode` öncelik sırasında 6. ve
+          tavan yalnız "ilk N" diyebiliyor; tavanla vermek ücretsiz pakete altı
+          motor açmak olurdu. Sırayı değiştirmek de elendi: ücretli paketlerin
+          içeriğini değiştirirdi. */
+    motorTavani: 3,
+    motorlar: ['gemini', 'openai', 'ai_mode'],
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',

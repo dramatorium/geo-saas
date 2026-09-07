@@ -192,7 +192,23 @@ export const PLAN_LIMITS = Object.freeze({
        ⚠️ SIRA ANLAMLI: `ALL_ENGINES` öncelik sırasında ve tavan o sırayı
           kesiyor. Sırayı değiştiren, hangi paketin hangi motoru gördüğünü de
           değiştirir. */
-    motorTavani: 2,
+    motorTavani: 3,
+    /* ⚠️⚠️ AÇIK LİSTE, TAVAN DEĞİL (2026-09-07 kullanıcı kararı: "ücretsiz
+       planda google ai mod da olsun"). Tavan yalnız "öncelik sırasının ilk
+       N'i" diyebiliyor ve `ai_mode` o sırada 6.; tavanla vermenin tek yolu
+       ücretsiz pakete altı motor açmaktı.
+       ⚠️ SIRAYI DEĞİŞTİRMEK ELENDİ: `ai_mode`ı yukarı almak ÜCRETLİ paketlerin
+          içeriğini de değiştirirdi (SEO paketi Perplexity'yi kaybederdi).
+       ⚠️ `motorTavani` LİSTEYLE TUTARLI KALMAK ZORUNDA (3 = liste uzunluğu):
+          o sayı siteye ve fiyat matrisine birebir yansıyor
+          (`test/landing-motor-sayisi.test.js`) ve nöbetçi tutarlılığı da
+          kolluyor.
+       ⚠️⚠️ MALİYET UYARISI: `ai_mode` SerpApi üzerinden çalışıyor ve o hesap
+          `ai_overview` + `copilot` ile PAYLAŞILIYOR, yani ücretsiz kayıtlar
+          ücretli müşterilerle aynı kotayı yiyor. Ömür boyu 1 tarama x 5 sorgu
+          x 3 tekrar = kayıt başına 15 SerpApi çağrısı. `saglayiciFreni.js`
+          zaten bu sağlayıcı için yazılmıştı. */
+    motorlar: ['gemini', 'openai', 'ai_mode'],
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',

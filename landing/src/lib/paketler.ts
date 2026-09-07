@@ -87,7 +87,10 @@ export const PAKETLER = [
        ve ücretsiz kademe artık 2 motor kullanıyor: satılan ile verilen ayrışıyordu.
        Sayı `config/plans.js` -> `motorTavani` ile birebir olmak zorunda;
        `test/landing-motor-sayisi.test.js` bunu kolluyor. */
-    ozet: ["2 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
+    /* ⚠️ 2026-09-07: 2 -> 3. Ücretsiz pakete Google AI Mode eklendi (kullanıcı
+       kararı); `config/plans.js` -> FREE `motorlar` listesi açık liste, sayı da
+       o listenin uzunluğu. */
+    ozet: ["3 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
        bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor
        (`config/plans.js` → `competitorDiscovery`, FREE'de false). Ücretsiz

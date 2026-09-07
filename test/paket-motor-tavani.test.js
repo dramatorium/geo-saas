@@ -31,8 +31,15 @@ const kod = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, 
 /* ═══ 1) KADEME VE PAKET TAVANLARI ═══ */
 
 test('⚠️⚠️ tavanlar kullanıcının verdiği sayılarla birebir', () => {
-  /* "ücretsiz 2, seoda 3, geo 1. paket 4, geo 2. paket hepsi" */
-  assert.equal(getPlanLimits('FREE').motorTavani, 2, 'ücretsiz kademe tavanı değişmiş');
+  /* "ücretsiz 2, seoda 3, geo 1. paket 4, geo 2. paket hepsi" (09-03)
+     ⚠️⚠️ ÜCRETSİZ 2 -> 3 (2026-09-07 kullanıcı kararı: "ücretsiz planda google
+        ai mod da olsun"). Ücretsiz paket artık TAVANLA değil AÇIK LİSTEYLE
+        tanımlı, çünkü `ai_mode` öncelik sırasında 6. ve tavan yalnız "ilk N"
+        diyebiliyor. Sayı listenin uzunluğu; ikisi ayrışırsa site satmadığı
+        kapsamı vaat eder, o yüzden aşağıda ayrıca kilitli. */
+  assert.equal(getPlanLimits('FREE').motorTavani, 3, 'ücretsiz kademe tavanı değişmiş');
+  assert.deepEqual(getPlanLimits('FREE').motorlar, ['gemini', 'openai', 'ai_mode'],
+    'ücretsiz paketin motor listesi değişmiş');
   assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').motorTavani, 3, 'SEO Paketi tavanı değişmiş');
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').motorTavani, 4, 'SEO + AI SEO Paketi tavanı değişmiş');
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').motorTavani, ALL_ENGINES.length,
@@ -138,4 +145,74 @@ test('⚠️ motor daraltması `narrowedByPlan`dan AYRI alan', () => {
      getirirdi ve ikisi kıyaslanabilirlik açısından farklı şeyler. */
   assert.match(INS, /narrowedByPlan: Boolean\(/, 'tekrar daraltması bayrağı kaybolmuş');
   assert.ok(/engineCap:/.test(INS), 'motor tavanı ayrı alan olarak yayınlanmıyor');
+});
+
+test('⚠️⚠️ AÇIK LİSTE ile SAYI ayrışamaz (satılan = verilen)', () => {
+  /* `motorTavani` siteye ve fiyat matrisine birebir yansıyor
+     (`test/landing-motor-sayisi.test.js`). Liste ile sayı ayrışırsa site
+     satmadığı kapsamı vaat eder ya da verdiğinden azını gösterir. */
+  for (const kademe of ['FREE', 'PRO']) {
+    const l = getPlanLimits(kademe);
+    if (!Array.isArray(l.motorlar)) continue;
+    assert.equal(l.motorTavani, l.motorlar.length,
+      `${kademe}: liste ${l.motorlar.length} motor, tavan ${l.motorTavani} diyor`);
+  }
+});
+
+test('⚠️⚠️ LİSTEDEKİ HER MOTOR GERÇEKTEN VAR (hayalet kimlik yok)', () => {
+  /* Yanlış yazılmış bir kimlik (`ai-mode`, `aiMode`) sessizce düşer: paket bir
+     motor vaat eder, tarama onu hiç koşturmaz ve kimse fark etmez. */
+  const gecerli = new Set(ALL_ENGINES.map((m) => m.id));
+  for (const kademe of ['FREE', 'PRO']) {
+    const l = getPlanLimits(kademe);
+    if (!Array.isArray(l.motorlar)) continue;
+    const hayalet = l.motorlar.filter((id) => !gecerli.has(id));
+    assert.deepEqual(hayalet, [],
+      `${kademe} listesinde karşılığı olmayan motor: ${hayalet.join(', ')}`);
+  }
+});
+
+test('⚠️⚠️ ÜCRETSİZ PAKET GERÇEKTEN Google AI Mode ÖLÇÜYOR (yapılandırma değil, SEÇİM)', () => {
+  /* ⚠️⚠️ BU TESTİN NEDEN GEREKTİĞİ ÖLÇÜLDÜ. Açık liste dalı
+     (`motorlariTavanaKes` içindeki `limits.motorlar`) devre dışı bırakılınca
+     seçim sessizce tavana düşüyor ve ücretsiz paket Gemini + ChatGPT +
+     PERPLEXITY alıyor, yani `ai_mode` HİÇ koşmuyor. Bu mutasyon 4876 testin
+     hepsini yeşil bırakıyordu: yapılandırmayı okuyan testler doğru cevabı
+     görüyor ama SEÇİMİ kimse ölçmüyordu.
+     Kullanıcı kararı "ücretsiz planda google ai mod da olsun" tam olarak bu
+     seçim; iddia da onun üstünde olmalı. */
+  const secim = motorlariTavanaKes(ALL_ENGINES, getPlanLimits('FREE'));
+  assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai', 'ai_mode'],
+    'ücretsiz paketin ölçtüğü motorlar değişmiş');
+  assert.equal(secim.motorTavani, 3);
+  assert.equal(secim.daraltildi, true, 'daraltma SÖYLENMELİ: sessiz daraltma bu üründe kabul edilemez');
+});
+
+test('⚠️ açık liste ÖNCELİK SIRASINI koruyor (kayıtta motor sırası pakete göre değişmiyor)', () => {
+  /* Liste yazım sırası ne olursa olsun seçim `ALL_ENGINES` sırasında dönüyor;
+     iki paketin metriği yan yana konduğunda motor sırası aynı olsun diye. */
+  const secim = motorlariTavanaKes(ALL_ENGINES, { motorlar: ['ai_mode', 'gemini', 'openai'], motorTavani: 3 });
+  assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai', 'ai_mode']);
+});
+
+test('⚠️ listedeki motorun ANAHTARI YOKSA vaat edilmiyor (etkin olandan seçiliyor)', () => {
+  /* SerpApi anahtarı yoksa `ai_mode` etkin listede değildir; o durumda ücretsiz
+     paket iki motorla ölçer ve kayıt bunu `completedEngines` ile söyler.
+     "Verdik" ile "ölçebildik" karışmamalı. */
+  const anahtarsiz = ALL_ENGINES.filter((m) => m.provider !== 'serpapi');
+  const secim = motorlariTavanaKes(anahtarsiz, getPlanLimits('FREE'));
+  assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai'],
+    'etkin olmayan motor seçime sızmış');
+  assert.equal(secim.daraltildi, true);
+});
+
+test('⚠️ açık listesi OLMAYAN paketler eski tavan kuralında kalıyor', () => {
+  /* Yeni dal yalnız listesi olan pakete dokunmalı; ücretli paketlerin içeriği
+     bu değişiklikten etkilenmemeli. */
+  const seo = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'seo-danismanlik'));
+  assert.deepEqual(seo.motorlar.map((m) => m.id), ['gemini', 'openai', 'perplexity'],
+    'SEO paketinin motor seti değişmiş: açık liste dalı ücretli pakete sızmış');
+  const kurumsal = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'kurumsal-danismanlik'));
+  assert.equal(kurumsal.motorlar.length, ALL_ENGINES.length, 'Pro paketi tüm motorları almıyor');
+  assert.equal(kurumsal.daraltildi, false);
 });

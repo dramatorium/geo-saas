@@ -156,7 +156,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      satmadığı kapsamı vaat eder; `test/landing-motor-sayisi.test.js` kolluyor.
      ⚠️ Skorlar farklı motor sayılarıyla alındığında birebir karşılaştırılamaz;
         panel bunu "paketinizin kapsamı" notuyla söylüyor. */
-  { ad: "Ölçümde kullanılan AI motoru", d: ["2", "3", "4", "8", "8"] },
+  { ad: "Ölçümde kullanılan AI motoru", d: ["3", "3", "4", "8", "8"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
      (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde
