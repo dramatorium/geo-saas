@@ -474,8 +474,18 @@ test('⚠️⚠️ EKRAN DÖRT GEZİNME YÜZEYİNDE + ekranın kendisi', () => {
   for (const dosya of ['08b-komuta.js', '08c-strateji.js', '08e-dagitim.js', '08g-sohbet.js']) {
     assert.match(oku('panel/' + dosya), /otonomSeridi\('/, dosya + ' şeridi taşımıyor: zincir kopuk');
   }
+  /* ⚠️⚠️ KURAL TERSİNE DÖNDÜ (2026-09-07, kullanıcı kararı: "bunlar daha hazır
+     değil"). Komuta girişi ÜÇ nav yüzeyinden de kaldırıldı. Ölçülen gerekçe:
+     Strateji hafızasını üründe HİÇBİR ŞEY okumuyor (içerik üretimi, onay üreten
+     ajanlar ve dışa açılan besleme okumuyor), Dağıtım hiçbir yere yayın
+     yapmıyor. Yani üçü de çalışıyor görünüp işe yaramıyordu.
+     KORUNAN DEĞER: ekranlar ve şerit zinciri SİLİNMEDİ. Hazır olduklarında geri
+     açılacak şey üç bağlantı; bu test o zincirin bozulmadığını kilitliyor,
+     yani "kaldırdık" ile "çürüttük" karışmıyor. */
   const gb = oku('panel/05-genel-bakis.js');
-  assert.match(gb, /<a href="#" data-screen="komuta">Komuta<\/a>/, 'zincirin başı menüde yok');
+  const gbKodsuz = gb.replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/data-screen="komuta"[^>]*>\s*Komuta/.test(gbKodsuz),
+    'Komuta girişi gezinmeye geri gelmiş: ekranlar henüz hazır değil');
   assert.match(oku('panel/08g-sohbet.js'), /data-screen="sohbet"/, 'ekran markup"u yok');
 });
 

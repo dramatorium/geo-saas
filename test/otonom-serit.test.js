@@ -27,11 +27,20 @@ test('⚠️⚠️ ekran ENJEKSİYON kontrolü `.screen[data-screen=...]` kullan
     'çıplak seçici geri gelmiş');
 });
 
-test('⚠️ üst menüde dörtlüden YALNIZ biri var', () => {
-  const nav = GENEL.slice(GENEL.indexOf('<nav class="nav">'), GENEL.indexOf('</nav>'));
+test('⚠️⚠️ üst menüde dörtlüden HİÇBİRİ yok (yayından kaldırıldı)', () => {
+  /* ⚠️⚠️ KURAL TERSİNE DÖNDÜ (2026-09-07, kullanıcı kararı: "bunlar daha hazır
+     değil"). Komuta girişi ÜÇ nav yüzeyinden de kaldırıldı. Ölçülen gerekçe:
+     Strateji hafızasını üründe HİÇBİR ŞEY okumuyor (içerik üretimi, onay üreten
+     ajanlar ve dışa açılan besleme okumuyor), Dağıtım hiçbir yere yayın
+     yapmıyor. Yani üçü de çalışıyor görünüp işe yaramıyordu.
+     KORUNAN DEĞER: ekranlar ve şerit zinciri SİLİNMEDİ. Hazır olduklarında geri
+     açılacak şey üç bağlantı; bu test o zincirin bozulmadığını kilitliyor,
+     yani "kaldırdık" ile "çürüttük" karışmıyor. */
+  const nav = GENEL.slice(GENEL.indexOf('<nav class="nav">'), GENEL.indexOf('</nav>'))
+    .replace(/<!--[\s\S]*?-->/g, '');
   const bulunan = DORTLU.filter((ad) => nav.includes(`data-screen="${ad}"`));
-  assert.deepEqual(bulunan, ['komuta'],
-    `menüde ${bulunan.length} giriş var; dördü tek girişte toplanmalıydı`);
+  assert.deepEqual(bulunan, [],
+    `menüde ${bulunan.length} giriş var; dördü de yayından kaldırılmıştı`);
 });
 
 test('⚠️ çekmece ve alt çubuk da tek girişe indi', () => {

@@ -53,7 +53,9 @@ const SABIT: { yol: SayfaYolu; oncelik: number; siklik: MetadataRoute.Sitemap[nu
   { yol: "/danismanlik", oncelik: 0.8, siklik: "monthly" },
   { yol: "/basari-hikayeleri", oncelik: 0.7, siklik: "monthly" },
   { yol: "/blog", oncelik: 0.5, siklik: "weekly" },
-  { yol: "/degisiklikler", oncelik: 0.4, siklik: "weekly" },
+  /* ⚠️ `/degisiklikler` site haritasından çıkarıldı (2026-09-07 kullanıcı
+     kararı): sayfa duruyor ve adresle açılıyor, ama arama motoruna da
+     tanıtılmıyor. Hero ve footer bağlantıları aynı turda kaldırıldı. */
   { yol: "/kvkk", oncelik: 0.3, siklik: "yearly" },
   { yol: "/gizlilik", oncelik: 0.3, siklik: "yearly" },
   { yol: "/cerezler", oncelik: 0.3, siklik: "yearly" },

@@ -66,8 +66,18 @@ test('⚠️ dağıtım ekranı üç gezinme yüzeyinde de var', () => {
   assert.match(cekirdek, /'dagitim',\s*'Dağıtım'/, 'dağıtım ortak şeritte yok');
   const ekran = readFileSync(path.join(PANEL, '08e-dagitim.js'), 'utf8');
   assert.match(ekran, /otonomSeridi\('dagitim'\)/, 'dağıtım ekranı şeridi taşımıyor');
-  const src = readFileSync(path.join(PANEL, '05-genel-bakis.js'), 'utf8');
-  assert.match(src, /data-screen="komuta">Komuta/, 'zincirin başı menüde yok');
+  /* ⚠️⚠️ KURAL TERSİNE DÖNDÜ (2026-09-07, kullanıcı kararı: "bunlar daha hazır
+     değil"). Komuta girişi ÜÇ nav yüzeyinden de kaldırıldı. Ölçülen gerekçe:
+     Strateji hafızasını üründe HİÇBİR ŞEY okumuyor (içerik üretimi, onay üreten
+     ajanlar ve dışa açılan besleme okumuyor), Dağıtım hiçbir yere yayın
+     yapmıyor. Yani üçü de çalışıyor görünüp işe yaramıyordu.
+     KORUNAN DEĞER: ekranlar ve şerit zinciri SİLİNMEDİ. Hazır olduklarında geri
+     açılacak şey üç bağlantı; bu test o zincirin bozulmadığını kilitliyor,
+     yani "kaldırdık" ile "çürüttük" karışmıyor. */
+  const src = readFileSync(path.join(PANEL, '05-genel-bakis.js'), 'utf8')
+    .replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/data-screen="komuta">\s*Komuta/.test(src),
+    'Komuta girişi gezinmeye geri gelmiş: ekranlar henüz hazır değil');
 });
 
 test('⚠️ dağıtım ekranı kılavuzlu', () => {

@@ -132,13 +132,14 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
      ⚠️ SEKME AZALDI AMA EKRAN AZALMADI: üçü hâlâ var ve hâlâ kilitlenebilir
         olmalı; aşağıdaki kapsam testinin notuna bak. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 8, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 7, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
-  assert.ok(nav.includes('komuta'), 'komuta navbarda yok');
-  /* Üçü navbarda DEĞİL, bilerek: Komuta girişinin altındaki ortak şeritten
-     açılıyorlar. Navbarda aranmaları eski yapının kalıntısı olurdu. */
-  for (const ad of ['strateji', 'dagitim', 'sohbet']) {
-    assert.ok(!nav.includes(ad), `${ad} navbara geri dönmüş: dörtlü tek girişte olmalı`);
+  /* ⚠️⚠️ DÖRDÜ DE NAVBARDA DEĞİL (2026-09-07 kullanıcı kararı: "bunlar daha
+     hazır değil"). Ekranlar duruyor ve derin bağlantıyla açılabiliyor, yani
+     paket kapısında KALMAK ZORUNDALAR (aşağıdaki kapsam testine bak).
+     Navbarda aranmaları eski yapının kalıntısı olurdu. */
+  for (const ad of ['komuta', 'strateji', 'dagitim', 'sohbet']) {
+    assert.ok(!nav.includes(ad), `${ad} navbara geri dönmüş: dördü de yayından kaldırılmıştı`);
   }
 });
 
@@ -264,11 +265,21 @@ test('KAPSAM: her liste yalniz GERCEK navbar ekranlarini sayiyor', () => {
         yani paket kapısında KALMAK ZORUNDALAR. Ölçütü navbara bağlı bırakmak
         "temizlik" adına o üç ekranı FREE hesaba açardı; kapı `ovSwitch` içinde
         `gizliEkranlar()` üzerinden çalışıyor ve navbarı hiç okumuyor. */
+  /* ⚠️⚠️ DÖRTLÜ ARTIK ELLE YAZILMIYOR, ŞERİTTEN TÜRETİLİYOR (2026-09-07).
+     Eskiden `['strateji','dagitim','sohbet']` elle sabitti ve mutasyon
+     denetimi haklı olarak şüphelendi: o üç ad her koşulda "ulaşılabilir"
+     sayıldığı için ekranlardan biri panelden tamamen silinse bile paket
+     listesindeki ölü kayıt kırmızıya dönmezdi. Ölçüt artık gerçek yüzeye
+     bağlı: `otonomSeridi` hangi ekranları taşıyorsa onlar ulaşılabilir. */
   const { PAKET_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
   const dom = domKur();
+  const serit = fonksiyonKaynagi('function otonomSeridi');
+  const seritEkranlari = [...serit.matchAll(/\['([a-z]+)',/g)].map((m) => m[1]);
+  assert.ok(seritEkranlari.length >= 4,
+    `şeritte beklenenden az ekran (${seritEkranlari.length}): nöbetçi hedefini kaybetmiş olabilir`);
   const ulasilabilir = new Set([
     ...dom.kalanlar('.nav'),
-    ...['strateji', 'dagitim', 'sohbet'],
+    ...seritEkranlari,
   ]);
   for (const [ad, liste] of Object.entries(PAKET_GIZLI_EKRANLAR)) {
     const hayalet = liste.filter((k) => !ulasilabilir.has(k));

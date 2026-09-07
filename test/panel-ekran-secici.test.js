@@ -98,14 +98,29 @@ test('⚠️⚠️ ÖLÇÜM: kapsamsız `[data-screen]` seçicisi NAV BAĞLANTIS
      sanıp Dağıtım, Strateji ve Sohbet ekranlarını hiç enjekte etmedi ve üçü de
      "Ekran bulunamadı" verdi. Testin kendi notu doğru çıktı: yapı değişince
      kural yeniden ölçüldü, sessizce geçerli kalmadı. */
+  /* ⚠️⚠️ TEST KENDİ SÖZÜNÜ TUTTU (2026-09-07). Yukarıdaki not "nav bağlantısı
+     kalkarsa bu test kırmızıya döner ve kural yeniden düşünülür" diyordu; tam
+     olarak bu oldu. Komuta girişi üç nav yüzeyinden de kaldırılınca
+     `[data-screen="komuta"]` artık ÖNCE ekranın kendisini döndürüyor.
+     KURAL DEĞİŞMEDİ, KAPSAMI DARALDI: kapsamsız seçici hâlâ tehlikeli, çünkü
+     Sohbet ve Dağıtım'da ilk eşleşme HÂLÂ bir bağlantı. Komuta bugün rastlantı
+     eseri doğru sonuç veriyor ve bu, kapsamsız seçiciyi güvenli yapmıyor;
+     bağlantılar geri geldiği gün tehlike de geri gelir. Üretim kodunun
+     kapsamsız seçici kullanmadığı ayrıca `test/otonom-serit.test.js` içinde
+     kilitli. */
   const $ = belge();
-  const enAz = { komuta: 3, sohbet: 2, dagitim: 2 };
+  const enAz = { komuta: 1, sohbet: 2, dagitim: 2 };
+  const ilkEsIsim = { komuta: 'section', sohbet: 'a', dagitim: 'a' };
   for (const ad of ['komuta', 'sohbet', 'dagitim']) {
     const hepsi = $(`[data-screen="${ad}"]`);
     assert.ok(hepsi.length >= enAz[ad], `${ad}: beklenenden az yüzey (${hepsi.length})`);
-    assert.equal(hepsi.get(0).tagName, 'a',
-      `${ad}: ilk eşleşme artık <a> değil; kapsamsız seçici kuralı yeniden ölçülmeli`);
+    assert.equal(hepsi.get(0).tagName, ilkEsIsim[ad],
+      `${ad}: ilk eşleşme değişti; kapsamsız seçici kuralı yeniden ölçülmeli`);
   }
+  /* Kuralın hâlâ yaşadığının ölçüsü: EN AZ BİR ekranda ilk eşleşme bağlantı. */
+  const baglantiOncelikli = ['sohbet', 'dagitim'].filter((ad) => $(`[data-screen="${ad}"]`).get(0)?.tagName === 'a');
+  assert.ok(baglantiOncelikli.length >= 1,
+    'hiçbir ekranda ilk eşleşme artık bağlantı değil: kapsamsız seçici kuralı yeniden değerlendirilmeli');
 });
 
 test('⚠️⚠️ `.screen` KAPSAMLI SEÇİCİ GERÇEKTEN EKRAN BÖLÜMÜNÜ BULUYOR', () => {

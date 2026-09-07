@@ -9,7 +9,7 @@
  */
 
 import { test } from 'node:test';
-import { fonksiyonGovdesi } from './helpers/govde.js';
+import { fonksiyonKaynagi } from './helpers/panelKaynak.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -184,8 +184,12 @@ test('⚠️⚠️ EKRAN AÇILINCA VERİ YÜKLENİYOR (yoksa sonsuza kadar "Yük
      `> 3000` bekçisi bu düşüşü ASLA göremiyordu; gövde gerçekte 7.745
      karakter, yani pencere fonksiyonun ~4.250 karakter DIŞINA taşıyordu.
      Sınır artık ortak yardımcıda ve bulunamazsa fırlatıyor. */
-  const govde = fonksiyonGovdesi(genel, 'ovSwitch', { girinti: 2 });
-  assert.ok(govde.length > 3000, 'ovSwitch gövdesi beklenenden kısa: dilim sınırı bozuk');
+  /* ⚠️ Yardımcı `panelKodu()` üzerinden çalışıyor, yani YORUMLAR ELENMİŞ:
+     gövde yorumlu hâlde 7.745, yorumsuz 2.919 karakter. Alt sınır ölçülen
+     değere göre kondu; amacı dilimin bir gün boşa düşüp iddiaları sessizce
+     yalancı-yeşile çevirmesini engellemek. */
+  const govde = fonksiyonKaynagi('function ovSwitch');
+  assert.ok(govde.length > 1500, `ovSwitch gövdesi beklenenden kısa (${govde.length}): dilim sınırı bozuk`);
   assert.match(
     govde,
     /key === 'komuta'[\s\S]{0,160}komutaYukle\(/,

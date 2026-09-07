@@ -75,7 +75,9 @@ const COLS = [
     links: [
       { t: "Rehber", h: "/rehber" },
       { t: "Blog", h: "/blog" },
-      { t: "Güncellemeler", h: "/degisiklikler" },
+      /* ⚠️ "Güncellemeler" girişi 2026-09-07'de kullanıcı kararıyla kaldırıldı;
+         sayfa duruyor, ziyaretçiye tanıtılmıyor. Hero'daki eşi de aynı turda
+         kaldırıldı (gerekçe Hero.tsx içinde). */
       /* ⚠️ Vaka sayfası bu kolonda, "Şirket"te DEĞİL: ziyaretçi için bu bir
          kaynak (karar verirken okunur), kurumsal bilgi değil. */
       { t: "Başarı hikayeleri", h: "/basari-hikayeleri" },

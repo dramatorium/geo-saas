@@ -100,11 +100,18 @@ function renderOverview(){
         <a href="#" data-screen="content">İçerik</a>
         <a href="#" data-screen="studio">Studio</a>
         <a href="#" data-screen="competitors">Rakipler</a>
-        <!-- Komuta, Strateji, Dagitim ve Sohbet ust menude TEK giris. Menude 11
-             kalem vardi ve 1280px altinda ilki kirpiliyordu. Dordu arasindaki
-             gecis ekran icindeki serit (otonomSeridi). UYARI: bu yoruma TERS
-             TIRNAK koyma. -->
-        <a href="#" data-screen="komuta">Komuta</a>
+        <!-- KOMUTA GIRISI YAYINDAN KALDIRILDI (2026-09-07, kullanici karari:
+             "bunlar daha hazir degil"). Komuta, Strateji, Dagitim ve Sohbet
+             ekranlari DURUYOR; kaldirilan sey uc nav yuzeyindeki baglanti.
+             Gerekce olculdu: Strateji hafizasini urunde HICBIR SEY okumuyor
+             (icerik uretimi, onay ureten ajanlar ve disa acilan besleme
+             okumuyor), Dagitim hicbir yere yayin yapmiyor. Yani ucu de bugun
+             calisiyor gorunup ise yaramiyordu.
+             UYARI: EKRANLAR SILINMEDI, sekme seridi ve testler duruyor;
+             hazir olduklarinda geri acilacak sey bu uc baglanti.
+             UYARI 2: ADRES HALA CALISIYOR (hicbir yerden baglanti verilmiyor).
+             Tamamen kapatmak uc kapisi ister, o ayri bir karar.
+             UYARI 3: bu yoruma TERS TIRNAK koyma. -->
         <a href="#" data-screen="setup">Kurulum</a>
       </nav>
       <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
@@ -168,7 +175,7 @@ function renderOverview(){
     <a href="#" data-screen="content">İçerik</a>
     <a href="#" data-screen="studio">Studio</a>
     <a href="#" data-screen="competitors">Rakipler</a>
-    <a href="#" data-screen="komuta">Komuta</a>
+    <!-- Komuta girisi yayindan kaldirildi; gerekce ust navbarda. -->
     <a href="#" data-screen="setup">Kurulum</a>
   </aside>
 
@@ -212,9 +219,7 @@ function renderOverview(){
     <a href="#" data-screen="competitors">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg>
       <span>Rakipler</span></a>
-    <a href="#" data-screen="komuta">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="12" r="4"/><path d="M12 18v3M3 12h3M18 12h3"/></svg>
-      <span>Komuta</span></a>
+    <!-- Komuta girisi yayindan kaldirildi; gerekce ust navbarda. -->
     <a href="#" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>

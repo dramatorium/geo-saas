@@ -528,26 +528,21 @@ export function Hero() {
 
             ⚠️ `min-h-11` (44px) dokunmatik hedef kuralı için — mobilde bu
                bağlantının asıl işi var, küçültme. */}
-        {/* ⚠️ İKİ BAĞLANTI ALT ALTA, YAN YANA DEĞİL (kullanıcı isteği 08-10:
-            "fiyatları incele kısmının altına son güncellemeler"). Yan yana
-            koyarsan ikisi eşit ağırlıkta okunuyor; fiyat asıl dönüşüm adımı,
-            değişiklik günlüğü ikincil — sıra ve renk farkı bunu söylüyor.
-            ⚠️ İkincil bağlantı t3 DEĞİL t2/60: t3 bu zemin üstünde AA altına
-               düşüyor (yukarıdaki nota bak), opaklıkla kısmak ölçülebilir
-               kalıyor. */}
+        {/* ⚠️⚠️ "SON GÜNCELLEMELER" BAĞLANTISI YAYINDAN KALDIRILDI (2026-09-07,
+            kullanıcı kararı). 08-10'da hero'ya bu bağlantı eklenmişti; sayfa
+            (`/degisiklikler`) DURUYOR ve panelden yazılmaya devam ediyor,
+            kaldırılan şey ziyaretçiye gösterilen giriş.
+            ⚠️ Footer'daki "Güncellemeler" girişi ve sitemap kaydı da aynı
+               turda kaldırıldı: biri kalsaydı sayfa yine tanıtılıyor olurdu
+               ve karar yarım uygulanmış olurdu.
+            ⚠️ Tek bağlantı kaldığı için `flex-col` sarmalayıcı da gereksizdi;
+               kalan bağlantı kendi hizasını koruyor. */}
         <div className="mt-5 flex flex-col items-center gap-1">
           <a
             href="/#fiyat"
             className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-t2 transition-colors duration-200 hover:text-t1"
           >
             Fiyatları incele
-            <ArrowRight className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-          </a>
-          <a
-            href="/degisiklikler"
-            className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-t2/70 transition-colors duration-200 hover:text-t1"
-          >
-            Son güncellemeler
             <ArrowRight className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
           </a>
         </div>
