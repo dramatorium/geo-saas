@@ -133,3 +133,64 @@ test('⚠️ sunucu ALANI göndermeye devam ediyor (bütçe mantığı ona bağl
   assert.match(ozet, /tahminiMaliyetMikroUsd/,
     'alan sunucudan da silinmiş: kaldırılan şey GÖSTERİM olmalıydı, veri değil');
 });
+
+/* ══════════════ seçici GERÇEK İŞARETLEMEYE karşı ══════════════ */
+
+test('⚠️⚠️ kart seçicisi EKRANDAKİ kartları GERÇEKTEN buluyor', async () => {
+  /* ⚠️⚠️ NEDEN GEREKLİ (2026-09-07, mutasyonla ölçüldü). Yukarıdaki nöbetçiler
+     KABI (`.screen-body`) ve `k.hidden` yazımını kilitliyor ama ÇOCUK
+     SEÇİCİSİNİ kilitlemiyordu: `':scope > .card'` -> `':scope > .kart'`
+     yapıldığında 4843 testin 4843'ü yeşil kaldı. O mutasyon ekranı tam olarak
+     düzeltilmeden önceki hâline döndürüyor: tek bildirim görünür AMA dokuz
+     kart hâlâ "Yükleniyor…" ile altta durur. Kaynağın kendi yorumu bu hatayı
+     anlatıyor (`:scope > .card` yazmak hiçbir kartı bulmuyordu), yani nöbetçi
+     tam da anlattığı hataya karşı korumasızdı.
+
+     ⚠️ İDDİA KENDİ KENDİNE REFERANS DEĞİL: seçici KAYNAKTAN okunuyor,
+        işaretleme ise ekranın GERÇEK şablonundan üretiliyor. İkisi
+        uyuşmazsa kırmızı. */
+  const { load } = await import('cheerio');
+  const vm = await import('node:vm');
+
+  const kapsam = {
+    document: {
+      getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+      createElement: () => ({ style: {} }), documentElement: {}, addEventListener() {},
+    },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    window: { addEventListener() {} },
+    esc: (s) => String(s ?? ''),
+    otonomSeridi: () => '<div class="oto-serit"></div>',
+    api: async () => ({}), toast: () => {}, setTimeout: () => 0, clearTimeout: () => {},
+    Math, Date, JSON, console,
+  };
+  vm.createContext(kapsam);
+  vm.runInContext(KOD, kapsam);
+  assert.equal(typeof kapsam.komutaScreenHtml, 'function', 'komutaScreenHtml bulunamadı');
+
+  const $ = load(`<div class="screen" data-screen="komuta">${kapsam.komutaScreenHtml()}</div>`);
+
+  /** Kaynaktaki bir fonksiyondan kap + çocuk seçicisini çıkarır. */
+  const seciciler = (ad) => {
+    const bas = KODSUZ.indexOf(`function ${ad}`);
+    assert.ok(bas > 0, `${ad} bulunamadı`);
+    const son = KODSUZ.indexOf('\nfunction ', bas + 10);
+    assert.ok(son > bas, `${ad} gövdesinin sonu bulunamadı: dilim sınırı bozuk`);
+    const govde = KODSUZ.slice(bas, son);
+    const kap = govde.match(/querySelector\('(\.screen-body[^']*)'\)/);
+    const cocuk = govde.match(/querySelectorAll\('(:scope > [^']+)'\)/);
+    assert.ok(kap, `${ad} kap seçicisi okunamadı`);
+    assert.ok(cocuk, `${ad} kart seçicisi okunamadı`);
+    return { kap: kap[1], cocuk: cocuk[1].replace(':scope > ', '') };
+  };
+
+  for (const ad of ['komutaTekBildirim', 'komutaBildirimiKaldir']) {
+    const { kap, cocuk } = seciciler(ad);
+    const kapEl = $(kap);
+    assert.equal(kapEl.length, 1, `${ad}: "${kap}" ekranda bulunamadı (kap seçicisi yanlış)`);
+    const kartlar = kapEl.children(cocuk);
+    assert.ok(kartlar.length >= 8,
+      `${ad}: "${kap} > ${cocuk}" ekranda ${kartlar.length} kart buluyor. `
+      + 'Seçici işaretlemeyle uyuşmuyor: bildirim görünür ama kartlar altta "Yükleniyor…" kalır.');
+  }
+});

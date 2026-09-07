@@ -32,12 +32,33 @@ test('⚠️ müşteriye görünen metinde Türkçe karakter eksiği yok (bağla
   assert.match(panel, /Bağlı bir site yok/);
 });
 
+/**
+ * `stratejiCizGraf` gövdesini dilimler.
+ *
+ * ⚠️⚠️ ESKİ SINIR BOZUKTU VE SESSİZCE BOZUKTU (2026-09-07, mutasyon testiyle
+ *    ölçüldü). Üst sınır olarak `function stratejiListeCiz` aranıyordu; ÖYLE
+ *    BİR FONKSİYON YOK (gerçek ad `stratejiListeHtml`). `indexOf` -1 dönünce
+ *    `slice(bas, -1)` DOSYANIN TAMAMINI alıyor: hedeflenen ~2.100 karakter
+ *    yerine 6.153 karakter. Sonuç, iki mutasyonun birden kaçması. Bu depoda
+ *    aynı sınıf ("dilim sınırı bulunamadı, nöbetçi hedefini kaybetti") bu
+ *    oturumda üç ayrı testte yakalandı; sınır artık AÇIKÇA doğrulanıyor.
+ */
+function cizimGovdesi() {
+  const s = oku('panel/08c-strateji.js');
+  const bas = s.indexOf('function stratejiCizGraf');
+  const son = s.indexOf('function stratejiListeHtml');
+  assert.ok(bas > 0, 'stratejiCizGraf bulunamadı');
+  assert.ok(son > bas, 'üst sınır (stratejiListeHtml) bulunamadı: fonksiyon adı değişmiş');
+  const govde = s.slice(bas, son);
+  assert.ok(govde.length < 4000,
+    `çizim gövdesi beklenenden uzun (${govde.length}): dilim sınırı yine kaymış olabilir`);
+  return govde;
+}
+
 test('⚠️⚠️ boş haritada tuval ve çizgi açıklaması GİZLENİYOR', () => {
   /* 440 piksellik boş tuval ekranın yarısını kaplayan ölü alandı; altındaki
      açıklama ise var olmayan bir haritanın sembollerini anlatıyordu. */
-  const s = oku('panel/08c-strateji.js');
-  const ciz = s.slice(s.indexOf('function stratejiCizGraf'), s.indexOf('function stratejiListeCiz'));
-  assert.ok(ciz.length > 0, 'çizim fonksiyonu bulunamadı');
+  const ciz = cizimGovdesi();
   /* Sınır DİKKATLE seçildi: `ciz.indexOf('return;')` fonksiyonun EN BAŞINDAKİ
      erken çıkışı (`if (!c || !c.getContext) return;`) yakalıyor ve dilim boş
      dalı hiç kapsamıyordu. Boş dalın sonu, dolu yolun ilk satırı. */
@@ -51,10 +72,20 @@ test('⚠️⚠️ boş haritada tuval ve çizgi açıklaması GİZLENİYOR', ()
 });
 
 test('⚠️ harita DOLUYKEN tuval ve açıklama geri geliyor (aşırı gizleme yok)', () => {
-  const s = oku('panel/08c-strateji.js');
-  const ciz = s.slice(s.indexOf('function stratejiCizGraf'), s.indexOf('function stratejiListeCiz'));
-  assert.match(ciz, /c\.style\.display = 'block'/, 'dolu haritada tuval geri açılmıyor');
-  assert.match(ciz, /strateji-bos'\)/, 'boş durum notu temizlenmiyor: dolu haritanın altında kalır');
+  /* ⚠️ İDDİALAR DOLU YOLA KAPSANDI. Eskiden gövdenin TAMAMINDA `strateji-bos')`
+     aranıyordu ve o dize BOŞ DALDA da geçiyor (`kap.querySelector`), yani
+     temizleme kodu silindiğinde bile test yeşil kalıyordu (ölçüldü). */
+  const ciz = cizimGovdesi();
+  const bas = ciz.indexOf("c.style.display = 'block'");
+  assert.ok(bas > 0, 'dolu yolun başı bulunamadı');
+  const doluYol = ciz.slice(bas);
+  assert.match(doluYol, /c\.style\.display = 'block'/, 'dolu haritada tuval geri açılmıyor');
+  assert.match(doluYol, /efsane\.style\.display = ''/,
+    'çizgi açıklaması geri açılmıyor: bir kez gizlendikten sonra bir daha görünmez');
+  assert.match(doluYol, /document\.querySelector\('\.strateji-bos'\)/,
+    'boş durum notu aranmıyor');
+  assert.match(doluYol, /\.remove\(\)/,
+    'boş durum notu temizlenmiyor: "gösterilecek bağ yok" dolu haritanın altında kalır');
 });
 
 test('⚠️ çizgi açıklaması varsayılan olarak KAPALI başlıyor', () => {

@@ -178,9 +178,20 @@ test('⚠️⚠️ EKRAN AÇILINCA VERİ YÜKLENİYOR (yoksa sonsuza kadar "Yük
   const genel = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
   const bas = genel.indexOf('function ovSwitch');
   assert.ok(bas > 0, 'ovSwitch bulunamadı, desen eskimiş');
-  const sonrakiFn = genel.indexOf('\n  function ', bas + 20);
-  const govde = genel.slice(bas, sonrakiFn > bas ? sonrakiFn : bas + 12000);
+  /* ⚠️⚠️ SINIR YİNE BOZUKTU (2026-09-07, ölçüldü). `ovSwitch`, bu dosyadaki SON
+     iki boşluk girintili fonksiyon; `indexOf('\n  function ', bas+20)` bu
+     yüzden HER ZAMAN -1 dönüyor ve yedek yol devreye giriyordu, yani sınır
+     hiçbir zaman "bir sonraki fonksiyon" değil, sabit bir pencereydi.
+     `govde.length` de her zaman tam 12000 çıkıyor, dolayısıyla `> 3000`
+     bekçisi bu düşüşü ASLA göremiyordu. Gövde bugün 12.728 karakter, yani
+     pencere fonksiyonun sonunu zaten kesiyordu.
+     Sınır artık fonksiyonun KENDİ kapanış parantezi ve bulunamazsa test
+     açıkça kırmızıya dönüyor (sessiz yedek yol yok). */
+  const kapanis = genel.indexOf('\n  }\n', bas);
+  assert.ok(kapanis > bas, 'ovSwitch gövdesinin kapanışı bulunamadı: girinti düzeni değişmiş');
+  const govde = genel.slice(bas, kapanis);
   assert.ok(govde.length > 3000, 'ovSwitch gövdesi beklenenden kısa: dilim sınırı bozuk');
+  assert.ok(govde.length < 40_000, `ovSwitch gövdesi beklenenden uzun (${govde.length}): sınır kaymış`);
   assert.match(
     govde,
     /key === 'komuta'[\s\S]{0,160}komutaYukle\(/,

@@ -112,6 +112,21 @@ test('ön koşul: sahte anahtarlar env\'e gerçekten girdi (yoksa aşağısı sa
     'ANTHROPIC_API_KEY', 'SERPAPI_KEY', 'XAI_API_KEY']) {
     assert.ok(env[k], `${k} boş: istemci axios'a hiç gitmez ve bütçe 0 ölçülür`);
   }
+  /* ⚠️⚠️ ESKİ İDDİA TOTOLOJİYDİ. `MOTORLAR` bu dosyada ELLE yazılı bir liste ve
+     uzunluğunu 8 ile karşılaştırmak yalnız kendi listesini ölçüyordu; üretime
+     kendi iç tekrar döngüsü olan DOKUZUNCU bir motor eklendiğinde nöbetçi
+     18/18 yeşil kaldı (mutasyonla ölçüldü) ve o motor sorgu başına 9 çağrı
+     harcamaya başladı. Liste ELLE kalıyor (gerekçe yukarıda: yeni motor bu
+     dosyanın açılmasını zorlamalı) ama SAPMA artık ölçülüyor. */
+  const { ALL_ENGINES } = await import('../services/citation/engines/index.js');
+  const uretimdeki = new Set(ALL_ENGINES.map((m) => m.id));
+  const sinanan = new Set(MOTORLAR.map((m) => m.id));
+  const kapsamDisi = [...uretimdeki].filter((id) => !sinanan.has(id));
+  assert.deepEqual(kapsamDisi, [],
+    `üretimde olup bu nöbetçinin kapsamında olmayan motor(lar): ${kapsamDisi.join(', ')}. `
+    + 'Tekrar bütçesi ölçülmeyen bir motor, sorgu başına çağrıyı sessizce katlar.');
+  const oluKayit = [...sinanan].filter((id) => !uretimdeki.has(id));
+  assert.deepEqual(oluKayit, [], `üretimde olmayan motor sınanıyor: ${oluKayit.join(', ')}`);
   assert.equal(MOTORLAR.length, 8, 'sekiz motorun hepsi sınanmalı');
 });
 

@@ -97,6 +97,12 @@ test('maliyet hiç ölçülmediyse varsayılan tahmin kullanılıyor', () => {
     simdi: AN,
   });
   assert.equal(beklemeSuresi(b, { simdi: AN }), 10_000 + EMNIYET_PAYI_MS);
+  /* ⚠️ MUTLAK ALT SINIR. Yukarıdaki kurulum `VARSAYILAN_MALIYET`ten türetiliyor,
+     yani sabit 1 yapıldığında test yine yeşildi ve kapı hiç beklemiyordu
+     (mutasyonla ölçüldü). Ölçülen gerçek maliyet ~17.500 jeton. */
+  assert.ok(VARSAYILAN_MALIYET >= 10_000,
+    `varsayılan maliyet tahmini ${VARSAYILAN_MALIYET}'e düşmüş: bir tarama sorgusu `
+    + 'ölçülen 17.500 jeton, düşük tahmin kapıyı hiç bekletmez ve 429 yenir');
 });
 
 test('⚠️ pencere zaten geçtiyse beklenmiyor', () => {
@@ -116,8 +122,17 @@ test('⚠️ bekleme TAVANLI: bozuk başlık taramayı dakikalarca kilitleyemez'
     veri: { usage: { total_tokens: 17500 } },
     simdi: AN,
   });
-  assert.equal(beklemeSuresi(b, { simdi: AN }), EN_UZUN_BEKLEME_MS,
+  /* ⚠️⚠️ MUTLAK SAYI, SABİTİN KENDİSİ DEĞİL. Bu iddia `EN_UZUN_BEKLEME_MS`
+     ile karşılaştırılıyordu, yani sabit büyüdükçe test onunla birlikte
+     büyüyordu: 65 sn -> 300 sn yapıldığında test hâlâ yeşildi ve başlığındaki
+     "dakikalarca kilitleyemez" sözü tam olarak yalanlanıyordu (mutasyonla
+     ölçüldü). Sekiz motorlu bir taramada motor başına beş dakika sessiz
+     bekleme kuyruk işini kilitler. */
+  assert.equal(beklemeSuresi(b, { simdi: AN }), 65_000,
     '360 saniye beklemek yerine deneyip 429 görmek daha az zarar; fren arkada duruyor');
+  assert.ok(EN_UZUN_BEKLEME_MS <= 90_000,
+    `bekleme tavanı ${EN_UZUN_BEKLEME_MS} ms'ye çıkmış: bir TPM penceresi en fazla 60 sn, `
+    + 'bundan uzun bekleme taramayı sebepsiz kilitler');
 });
 
 /* ══════════════ fail-open ══════════════ */
