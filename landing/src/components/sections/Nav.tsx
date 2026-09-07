@@ -189,10 +189,13 @@ export function Nav() {
              Uzatma Y KAYMASI + BULANIKLIK ile yapılıyor, YAYILMA (spread) ile
              değil: pozitif yayılma haleyi dört yana birden büyütür ve çubuğun
              yanlarından taşıp hapın kenarını bulanıklaştırır. Negatif yayılma
-             korunuyor, böylece ışık yalnız alta düşüyor. */
+             korunuyor, böylece ışık yalnız alta düşüyor.
+             ⚠️ Uzunluk iki turda büyüdü (10/30 -> 26/62 -> 42/92); negatif
+                yayılma da onunla birlikte açıldı (-18 -> -22), yoksa hale
+                yanlardan taşmaya başlıyordu. */
           boxShadow: lifted
-            ? "0 34px 78px -18px rgba(150,170,215,0.50), 0 4px 12px -3px rgba(0,0,0,0.55)"
-            : "0 26px 62px -18px rgba(150,170,215,0.38), 0 3px 10px -3px rgba(0,0,0,0.45)",
+            ? "0 52px 110px -22px rgba(150,170,215,0.52), 0 4px 12px -3px rgba(0,0,0,0.55)"
+            : "0 42px 92px -22px rgba(150,170,215,0.40), 0 3px 10px -3px rgba(0,0,0,0.45)",
         }}
         transition={ease}
         /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
