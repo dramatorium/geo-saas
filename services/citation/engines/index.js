@@ -10,6 +10,7 @@
  */
 
 import env from '../../../config/env.js';
+import { ilerlemeYaz } from '../taramaDurumu.js';
 import logger from '../../logger.js';
 import { detectBrand } from '../detect.js';
 import { checkAnswerFactuality } from '../factCheck.js';
@@ -276,7 +277,7 @@ export async function runBrandScan({
   let tamamlananKosu = 0;
   /* Tek iş parçacığı: paralel şeritler bu sayacı yarışsız artırıyor. */
   const kosuBitti = ilerleme
-    ? function(){ tamamlananKosu += 1; ilerleme({ tamamlanan: tamamlananKosu, toplam: toplamKosu }); }
+    ? function(){ tamamlananKosu += 1; ilerleme(ilerlemeYaz(tamamlananKosu, toplamKosu)); }
     : null;
 
   const sonuclar = new Array(active.length);

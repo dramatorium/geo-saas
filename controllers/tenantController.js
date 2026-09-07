@@ -11,7 +11,7 @@ import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison, citationQueue } from '../services/queue/index.js';
 import { motorEtiketi } from '../services/citation/engines/index.js';
-import { taramaDurumu, gecmisOrtancaSuresi } from '../services/citation/taramaDurumu.js';
+import { taramaDurumu, gecmisOrtancaSuresi, ilerlemeOku } from '../services/citation/taramaDurumu.js';
 import { summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
@@ -845,10 +845,10 @@ export async function getScanStatus(req, res) {
       ]);
       if (!aktifler) throw new Error('ilerleme okuma zaman asimi');
       const is = aktifler.find((j) => j?.data?.trackerId === tracker.id);
-      const p = is?.progress;
-      if (p && typeof p === 'object' && Number.isFinite(Number(p.toplam))) {
-        isIlerlemesi = { tamamlanan: Number(p.tamamlanan) || 0, toplam: Number(p.toplam) };
-      }
+      /* ⚠️ Alan adları TEK YERDE (`taramaDurumu.ilerlemeOku`): yazan taraf
+         `services/citation/engines/index.js`, okuyan taraf burası. İkisini
+         ayrı ayrı yazmak, adlardan biri değişince sessiz donma üretiyordu. */
+      isIlerlemesi = ilerlemeOku(is?.progress);
     } catch (err) {
       /* Redis erişilemiyorsa durum yine dönüyor, yalnız yüzde eksik kalıyor:
          göstergenin arızası taramanın durumunu gizlememeli. */

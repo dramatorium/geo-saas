@@ -22,6 +22,32 @@
 /** İlerlemeye güvenmek için gereken en az koşu. Altında geçmişe düşülür. */
 export const GUVENILIR_KOSU_ESIGI = 3;
 
+/**
+ * İLERLEME SİNYALİNİN TEK BİÇİMİ. Yazan da okuyan da buradan geçiyor.
+ *
+ * ⚠️⚠️ NEDEN TEK YERDEN (2026-09-07, mutasyon testiyle ölçüldü). Sinyali
+ *    `services/citation/engines/index.js` üretiyor, `controllers/tenantController.js`
+ *    okuyor ve alan adları İKİ DOSYADA AYRI AYRI yazılıydı. Okuyan taraftaki
+ *    `p.tamamlanan` `p.bitmis` yapıldığında 4843 testin 4843'ü yeşil kaldı:
+ *    ilerleme sonsuza kadar donuyor, çubuk hiç ilerlemiyor, kimse görmüyor.
+ *    Bu, bu depoda daha önce `status.onboarding.state` ile yaşanan sınıfın
+ *    aynısı: olmayan bir alan okunur, `undefined` gelir, arıza sessizdir.
+ *
+ * ⚠️ Sayı UYDURULMUYOR: toplam bilinmiyorsa `null`, "0/0" değil.
+ */
+export function ilerlemeYaz(tamamlanan, toplam) {
+  return { tamamlanan, toplam };
+}
+
+/** BullMQ'dan gelen ham ilerlemeyi okur. Okunamazsa `null`. */
+export function ilerlemeOku(ham) {
+  if (!ham || typeof ham !== 'object') return null;
+  const toplam = Number(ham.toplam);
+  if (!Number.isFinite(toplam) || toplam <= 0) return null;
+  const tamamlanan = Number(ham.tamamlanan);
+  return { tamamlanan: Number.isFinite(tamamlanan) && tamamlanan > 0 ? tamamlanan : 0, toplam };
+}
+
 /** Panelin göreceği durumlar. İzleyicinin `JobStatus` değerlerinden türetilir. */
 export const DURUM = Object.freeze({
   SIRADA: 'SIRADA',
@@ -175,5 +201,6 @@ export function taramaDurumu({
 }
 
 export default {
-  DURUM, GUVENILIR_KOSU_ESIGI, gecmisOrtancaSuresi, durumCoz, kalanSure, taramaDurumu,
+  DURUM, GUVENILIR_KOSU_ESIGI, ilerlemeYaz, ilerlemeOku,
+  gecmisOrtancaSuresi, durumCoz, kalanSure, taramaDurumu,
 };
