@@ -166,10 +166,28 @@ export function Nav() {
            çevrilmişti; çubuk koyu kaldı, üstelik mürekkep koyuya döndüğü için
            marka yazısı kayboldu (tarayıcıda görüldü). Renk değiştirirken İKİSİ
            birden değişmeli. */
+        /* ⚠️⚠️ HALE (2026-09-07 kullanıcı isteği, referans görsel verdi: koyu
+           zeminde beyaz hapın arkasında soğuk tonlu yumuşak ışık).
+           İki katman birden, çünkü tek gölge iki işi birden yapamıyor:
+             1) SOĞUK HALE — hapı koyu sayfadan ayıran ve "ışık almış" gösteren
+                dış parıltı. Kaydırınca güçleniyor: çubuk içeriğin üstüne
+                bindiğinde ayrışması daha çok gerekiyor.
+             2) KOYU OTURTMA — kısa ve sıkı; parıltı tek başına hapı zeminden
+                KOPARIYOR, altına düşen koyu gölge onu sayfaya bağlıyor.
+           ⚠️ TON SOĞUK AMA DOYGUN DEĞİL. Sayfanın aksanı sıcak (#e8794a) ve
+              tek sıcak nokta olması bilerek korunuyor; doygun bir mavi ikinci
+              bir aksan kurardı. Buradaki mavi neredeyse gri, yalnız beyazın
+              soğuk tarafını gösteriyor.
+           ⚠️ `box-shadow` sınıfla değil ANIMASYONLA veriliyor: arka plan zaten
+              `animate` üzerinden geliyor ve ikisi ayrı yerden yönetilseydi
+              kaydırma durumunda biri güncellenip diğeri kalırdı. */
         animate={{
           backgroundColor: lifted
             ? "rgba(255,255,255,0.97)"
             : "rgba(255,255,255,0.92)",
+          boxShadow: lifted
+            ? "0 14px 40px -10px rgba(150,170,215,0.45), 0 3px 10px -3px rgba(0,0,0,0.55)"
+            : "0 10px 30px -10px rgba(150,170,215,0.32), 0 2px 8px -3px rgba(0,0,0,0.45)",
         }}
         transition={ease}
         /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
