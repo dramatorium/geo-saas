@@ -86,17 +86,20 @@ function kartlar() {
       yok: yok && yok[1] !== 'null' ? dizeler(yok[1]) : [],
     });
   }
-  assert.ok(out.length >= 5, `PAKETLER ayrıştırılamadı (${out.length} kart) — regex güncellenmeli`);
+  /* ⚠️ 5 -> 4 (2026-09-07): SEO Paketi kartı kaldırıldı. Sayı elle pinli ve
+     öyle kalmalı: kart sessizce eksilirse aşağıdaki iddialar o kartı HİÇ
+     görmeden yeşil kalır. */
+  assert.ok(out.length >= 4, `PAKETLER ayrıştırılamadı (${out.length} kart) — regex güncellenmeli`);
   return out;
 }
 
 /* Landing sütunu → katalogdaki ETKİN limitler (kademe + paket övergüsü).
-   ⚠️ `getPlanLimits(pkg.plan)` KULLANILMIYOR: üç paketin de kademesi PRO ve
-      kademeye bakmak `seo-danismanlik`in 3'e kısılmasını görmezden gelirdi;
-      tam da landing'in dört ay boyunca yaptığı hata bu. */
+   ⚠️ `getPlanLimits(pkg.plan)` KULLANILMIYOR: paketlerin kademesi PRO ve
+      kademeye bakmak paket övergüsünü (bugün AI SEO'nun motor tavanı 4)
+      görmezden gelirdi; tam da landing'in dört ay boyunca yaptığı hata bu.
+   ⚠️ "SEO Paketi" sütunu 2026-09-07'de düştü: paket satıştan kalktı. */
 const SUTUN_LIMITLERI = {
   'Test et': () => getPlanLimits('FREE'),
-  'SEO Paketi': () => getPaketLimitleri('PRO', 'seo-danismanlik'),
   'SEO + AI SEO Paketi': () => getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
   'SEO + AI SEO Paketi Pro': () => getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
   'Ajans Ortaklığı': () => getPlanLimits('AGENCY'),
@@ -239,10 +242,15 @@ test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 
       `SATILAN ≠ VERİLEN — "${sutun}" sütunu "${h[i]}" diyor, katalog "${beklenen}" veriyor.`,
     );
   });
-  assert.equal(
-    SUTUN_LIMITLERI['SEO Paketi']().manualScans, 2,
-    'Katalog değişmiş: SEO paketinin AI ölçüm kotası artık 2 değil; kart ve tablo birlikte güncellenmeli.',
-  );
+  /* ⚠️ Kaldırılan paketin kotasını (ayda 2) ölçen ek iddia 2026-09-07'de
+     düştü. Yerine ÖN KOŞUL: en az bir sütunun kotası kademeden KISILMIŞ
+     olmalı, yoksa bu test sütunları hiç ayırt etmeden yeşil kalır. */
+  const kisilmis = sutunlar().filter((sutun) => {
+    const L = SUTUN_LIMITLERI[sutun]();
+    return Number.isFinite(L.manualScans) && L.manualScans < getPlanLimits('PRO').manualScans;
+  });
+  assert.ok(kisilmis.length >= 1,
+    'hiçbir sütunun ölçüm kotası kademeden farklı değil: tablo paketleri ayırt etmiyor');
 });
 
 test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR', () => {
@@ -259,40 +267,20 @@ test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR
       assert.equal(h[i], false, `"${sutun}": otomatik AI taraması satılıyor ama katalogda kapalı.`);
     }
   });
-  assert.equal(
-    SUTUN_LIMITLERI['SEO Paketi']().otomatikAiTaramasi, false,
-    'Katalog değişmiş: SEO paketinde haftalık AI nöbeti açılmış (haftada ~240 sağlayıcı çağrısı).',
-  );
+  /* ⚠️ Kaldırılan paketin "nöbet AI taraması açmamalı" iddiası 2026-09-07'de
+     düştü. Yerine ÖN KOŞUL: en az bir sütunda otomatik AI taraması KAPALI
+     olmalı (bugün ücretsiz kademe), yoksa `else` dalı hiç koşmaz ve testin
+     yarısı ölü kalır. */
+  const kapali = sutunlar().filter((sutun) => SUTUN_LIMITLERI[sutun]().otomatikAiTaramasi !== true);
+  assert.ok(kapali.length >= 1,
+    'hiçbir sütunda otomatik AI taraması kapalı değil: testin `else` dalı ölü');
 });
 
-test('SEO kartı NE OLMADIĞINI da yazıyor (otomatik AI taraması + rakip AI ölçümü)', () => {
-  const seo = kartlar().find((k) => k.ad === 'SEO Paketi');
-  assert.ok(seo, 'SEO Paketi kartı bulunamadı');
-  assert.ok(
-    seo.yok.some((y) => /otomatik AI/i.test(y)),
-    `SEO kartı otomatik AI taramasının olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}). `
-    + 'Müşteri haftalık AI takibi satın aldığını sanır.',
-  );
-  /* ⚠️⚠️ İDDİA 09-03'TE DEĞİŞTİ VE SEBEBİ KAYDA GEÇMELİ. Eskiden kart "siteye
-     yayınlama yok" demek ZORUNDAYDI; kullanıcı kararıyla enjektör bu pakete
-     AÇILDI ve o cümle YALAN hâline geldi. "Ne olmadığını yaz" kuralı aynen
-     duruyor, yalnız eksik olan şey değişti: fark artık AI ölçümünde.
-     ⚠️ Eski cümle geri gelirse test kırmızı verir: satılan ile verilen
-        ayrışmasın. */
-  assert.ok(
-    !seo.yok.some((y) => /yayınlama yok/i.test(y)),
-    `SEO kartı hâlâ "yayınlama yok" diyor ama enjektör bu pakette AÇIK (yok: ${JSON.stringify(seo.yok)}).`,
-  );
-  assert.ok(
-    seo.yok.some((y) => /AI görünürlüğü ölçülmez|rakip/i.test(y)),
-    `SEO kartı rakip AI ölçümünün olmadığını söylemiyor (yok: ${JSON.stringify(seo.yok)}); `
-    + 'üst pakete geçme sebebi okunmaz.',
-  );
-  assert.ok(
-    seo.ozet.some((o) => /yayınlama/i.test(o)),
-    'SEO kartı artık yayınlamayı SATIYOR ama özet listesinde yazmıyor.',
-  );
-});
+/* ⚠️ "SEO kartı NE OLMADIĞINI da yazıyor" testi 2026-09-07'de kaldırıldı:
+   ölçtüğü kart (SEO Paketi) satıştan kalktı. Kural KALKMADI, kalan kartlar
+   için aşağıda ölçülmeye devam ediyor ("ücretsiz kart rakip KEŞFİNİN kapalı
+   olduğunu söylüyor" ve kardeşleri). */
+
 
 test('ücretsiz kart rakip KEŞFİNİN kapalı olduğunu söylüyor', () => {
   /* ⚠️ Kart adı 2026-08-28'de "Deneme" → "Test et" oldu (kullanıcı isteği).

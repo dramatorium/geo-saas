@@ -459,7 +459,7 @@ test('panel ham edge anahtarını yapıştırılabilir hiçbir metne gömmüyor'
 /**
  * ⚠️⚠️ BAŞLIK VE İDDİA 08-14'TE GÜNCELLENDİ: kapı artık KADEME değil SATIN
  *    ALINAN PAKET (`services/billing/planLimits.js`). Üç self-servis paketin de
- *    kademesi PRO ama `seo-danismanlik` injector'ı kapatıyor; "FREE planda
+ *    kademesi PRO ama `yapay-zeka-danismanlik` injector'ı kapatıyor; "FREE planda
  *    kullanılamaz" cümlesi o müşteriye YANLIŞ katmanı gösteriyordu ("zaten
  *    PRO'yum" diyor). Test artık metni değil SÖZLEŞMEYİ kilitliyor:
  *    (a) yetki sunucudan geliyor, (b) mesaj kademeyi suçlamıyor, (c) zip

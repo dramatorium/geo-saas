@@ -30,7 +30,7 @@ import { mockReq, mockRes, runMiddleware } from './helpers/http.js';
 
 const WS = 'ws-paket-adi';
 const TENANT = 'tnt-paket-adi';
-/* SEO Paketi'nin 1 ay peşin (tek çekim) hâli.
+/* SEO + AI SEO Paketi'nin 1 ay peşin (tek çekim) hâli.
    ⚠️⚠️ KAPALI ÖZELLİK ÖRNEĞİ 09-03'TE DEĞİŞTİ: bu dosya `injector`ı "paketin
       kapattığı özellik" örneği olarak kullanıyordu, ama o kapı kullanıcı
       kararıyla SEO paketine AÇILDI. Dosyanın konusu kapının kendisi değil,
@@ -38,7 +38,7 @@ const TENANT = 'tnt-paket-adi';
       özellikle değiştirildi. Kapıyı zayıflatmak yerine örneği değiştirmek
       şart: `injector` kalsaydı test 403 yerine geçiş görür ve sessizce
       yeşile dönerdi. */
-const TEK_PAKET = 'seo-danismanlik-tek-aylik';
+const TEK_PAKET = 'yapay-zeka-danismanlik-tek-aylik';
 
 beforeEach(() => {
   prisma.__reset();
@@ -61,15 +61,31 @@ test('ON KOSUL: tek cekim paketi abonelik katalogunda YOK', async () => {
   assert.ok(PAKET_ADI, 'tek cekim paketi adsiz');
 });
 
-test('⚠️⚠️ requirePlanFeature 403 gövdesi TEK ÇEKİM paketinin adını yazıyor', async () => {
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature(KAPALI_OZELLIK), req, mockRes());
-
-  assert.equal(err.statusCode, 403);
-  assert.equal(err.details.kapatan, 'PAKET', 'kapatanin PAKET olmasi bu testin on kosulu');
-  assert.equal(err.details.packageName, PAKET_ADI, 'paket adi cozulemedi: panel "hangi paket" diyemiyor');
-  assert.match(err.message, new RegExp(PAKET_ADI.slice(0, 10)), 'mesajda paket adi yok');
-  assert.doesNotMatch(err.message, /abonelik gerektirir/i, 'odeme yapmis musteriye "abonelik alin" deniyor');
+test('⚠️⚠️ HİÇBİR PAKET ARTIK BAYRAK KAPATMIYOR (403 "PAKET kapattı" senaryosu üretilemiyor)', async () => {
+  /* ⚠️⚠️ BU TEST BİR DAVRANIŞ TESTİNİN YERİNİ TUTUYOR. Eskiden burada
+     "requirePlanFeature 403 gövdesi TEK ÇEKİM paketinin adını yazıyor"
+     ölçülüyordu; senaryonun ön koşulu, bir PAKETİN bir bayrağı kapatmasıydı ve
+     örnek `seo-danismanlik` + `rakipAiOlcumu` idi. O paket 2026-09-07'de
+     kaldırılınca hiçbir paket bayrak kapatmaz oldu (ölçüldü), yani senaryo
+     gerçek bir katalogla ÜRETİLEMİYOR. Hemen altındaki kardeş test aynı şeyi
+     `injector` için zaten yaşamıştı.
+     KOD SİLİNMEDİ: `kapatanKaynak` PAKET dalı ve paket adı çözümü duruyor.
+     TEST DE SİLİNMEDİ, tripwire'a çevrildi: biri bayrak kapatan bir paket
+     eklediği gün kırmızıya döner ve davranış testinin geri yazılmasını
+     söyler. Sessizce kapsam kaybetmek yerine kaybı görünür kılıyoruz. */
+  const { getPlanLimits, getPaketLimitleri, BILLING_PACKAGES } = await import('../config/plans.js');
+  const kademe = getPlanLimits('PRO');
+  const kapatanlar = [];
+  for (const id of Object.keys(BILLING_PACKAGES)) {
+    const l = getPaketLimitleri('PRO', id);
+    for (const k of Object.keys(kademe)) {
+      if (kademe[k] === true && l[k] === false) kapatanlar.push(`${id}.${k}`);
+    }
+  }
+  assert.deepEqual(kapatanlar, [],
+    `bu paket(ler) bir bayrağı kapatıyor: ${kapatanlar.join(', ')}. `
+    + 'Artık gerçek bir senaryo var; buraya 403 gövdesinin paket adını yazdığını ölçen '
+    + 'DAVRANIŞ testi yaz (eski hâli git geçmişinde).');
 });
 
 test('⚠️ enjektör tenant yolu: tek çekim SEO paketi artık GEÇİYOR (09-03)', async () => {
@@ -104,16 +120,6 @@ test('⚠️⚠️ kota 402 cumlesi TEK ÇEKİM paketinin adını yazıyor', asy
   assert.doesNotMatch(mesaj, /^Plan kullanım limitiniz doldu/, 'genel cumle: musteri kalan hakkini goremiyor');
 });
 
-test('ABONELIK paketi bozulmadi (regresyon kapisi)', async () => {
-  prisma.__seed('billingSubscription', [{
-    id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'seo-danismanlik',
-    plan: 'PRO', status: 'ACTIVE', subscriptionReferenceCode: 'r-1',
-  }]);
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature(KAPALI_OZELLIK), req, mockRes());
-
-  assert.equal(err.details.packageName, getAnyPackage('seo-danismanlik').name);
-});
 
 test('KADEME kapatiyorsa paket adi YAZILMIYOR (uydurmuyor)', async () => {
   /* ⚠️ ÖZELLİK `injector`: FREE kademesi onu hâlâ kapatıyor (paketler artık
@@ -130,3 +136,12 @@ test('KADEME kapatiyorsa paket adi YAZILMIYOR (uydurmuyor)', async () => {
   assert.equal(err.details.packageName, null);
   assert.match(err.message, /abonelik gerektirir/i);
 });
+
+/* ⚠️⚠️ "ABONELIK paketi bozulmadi" testi de 2026-09-07'de düştü ve sebebi
+   kardeşiyle AYNI: 403 gövdesinin paket adını yazması YALNIZ paket kapattığında
+   geçerli bir sözleşme. Kademe kapattığında ürün paket adını bilerek YAZMIYOR
+   (`kapatanKaynak` KADEME dalı; suçlanacak katman paket değil, ölçüldü:
+   `packageName` null dönüyor ve bu doğru davranış). Hiçbir paket bayrak
+   kapatmaz olunca senaryo üretilemez hâle geldi.
+   Kayıp yukarıdaki tripwire ile görünür: bayrak kapatan bir paket eklendiği
+   gün kırmızı verir ve iki davranış testinin de geri yazılmasını söyler. */

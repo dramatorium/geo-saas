@@ -48,7 +48,7 @@ function yanit() {
 async function odemeVeFatura(id = 'pay-fop') {
   prisma.__seed('payment', [{
     id, workspaceId: WS, provider: 'iyzico', providerRef: `ref-${id}`,
-    packageId: 'seo-danismanlik', billingType: 'SUBSCRIPTION', amount: 9000,
+    packageId: 'yapay-zeka-danismanlik', billingType: 'SUBSCRIPTION', amount: 9000,
     currency: 'TRY', status: 'PAID', planGranted: 'PRO',
     billingSnapshot: SIRKET, paidAt: new Date(), createdAt: new Date(),
   }]);

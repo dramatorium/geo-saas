@@ -35,7 +35,7 @@ test('aktif abonelikte paket adı dönüyor', () => {
 test('ham abonelik kaydı panele SIZMIYOR', () => {
   const ws = kunyeliWorkspace({
     name: 'D', plan: 'PRO',
-    billingSubscription: { packageId: 'seo-danismanlik', status: 'ACTIVE' },
+    billingSubscription: { packageId: 'yapay-zeka-danismanlik', status: 'ACTIVE' },
   });
   assert.equal(ws.billingSubscription, undefined,
     'abonelik nesnesi olduğu gibi gönderiliyor; panelin ihtiyacı yalnız görünen ad.');
@@ -80,8 +80,8 @@ function paketEtiketiniKostur(user) {
 
 test('DAVRANIŞ: çip etiketi paket adını basıyor, kademeyi basmıyor', () => {
   assert.equal(
-    paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: 'SEO + AI SEO Paketi' } }),
-    'SEO + AI SEO Paketi',
+    paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: 'SEO + AI SEO + AI SEO Paketi' } }),
+    'SEO + AI SEO + AI SEO Paketi',
   );
   assert.equal(paketEtiketiniKostur({ workspace: { plan: 'PRO', paketAdi: null } }), '',
     'paket adı yokken kademe koduna düşülüyor; kullanıcının kaldırttığı davranış tam olarak bu.');

@@ -77,17 +77,27 @@ test('PRO workspace kademe tavanini aliyor', async () => {
 });
 
 test('⚠️ ETKIN LIMIT: paketin daralttigi tavan uygulaniyor (kademe DEGIL)', async () => {
-  /* `seo-danismanlik` PRO kademesinin "hepsi"sini 3'e kısıyor. Kademeye bakan
-     bir tavan, paketin satmadığı 22 rakibi kabul eder ve rakip başına bir
-     baseline taraması kuyruğa girer. */
+  /* ⚠️⚠️ ÖRNEK DEĞİŞTİ, KURAL DEĞİL (2026-09-07). Bu test rakip tavanının
+     PAKETTEN okunduğunu ölçüyordu ve örneği `seo-danismanlik`in rakip
+     kısıtıydı (25 -> 1); o paket kaldırıldı ve kalan paketler rakip sayısını
+     kısmıyor. Ölçülen şey aynı: tavan KADEMEDEN değil ETKİN limitten geliyor.
+     Bugün kısılan alan motor tavanı; rakip tarafında beklenen değer artık
+     kademenin kendisi ve iddia onu kilitliyor. */
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
   prisma.__seed('billingSubscription', [{
-    id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'seo-danismanlik',
+    id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO', status: 'ACTIVE', subscriptionReferenceCode: 'r-1',
   }]);
+  const { getPaketLimitleri } = await import('../config/plans.js');
+  const etkin = getPaketLimitleri('PRO', 'yapay-zeka-danismanlik');
   const tavan = await rakipTavaniniCoz(WS);
-  assert.equal(tavan.limit, 1, 'paket daraltmasi uygulanmadi (09-03: SEO paketinde rakip 1)');
-  assert.match(tavan.kaynak, /seo-danismanlik/);
+  assert.equal(tavan.limit, etkin.competitorsPerSite,
+    'tavan etkin limitten okunmuyor: kademeye bakan bir tavan paketin satmadığı rakibi kabul eder');
+  /* ÖN KOŞUL: paket gerçekten bir şeyi kısıyor olmalı, yoksa bu test
+     "daraltma uygulanıyor mu" sorusunu hiç sormamış olur. */
+  assert.ok(etkin.motorTavani < (await import('../config/plans.js')).getPlanLimits('PRO').motorTavani,
+    'paket kademeden hiç ayrışmıyor: testin ön koşulu kalmamış');
+  assert.match(tavan.kaynak, /yapay-zeka-danismanlik/);
 });
 
 test('WORKSPACE KAYDI YOKSA en kisitli kademe (fail-closed)', async () => {

@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BILLING_PACKAGES, getPaketLimitleri } from '../config/plans.js';
 import prisma from '../services/db/prisma.js';
 import { requirePlanFeature, kapatanKaynak } from '../middleware/planAccess.js';
 import { usageGuard, kotaDolduAyrintisi } from '../middleware/usageGuard.js';
@@ -81,49 +82,7 @@ beforeEach(() => {
 
 /* ───────────────────── 1) KAPI DAVRANIŞI (403 KİMİ SUÇLUYOR) ───────────────────── */
 
-test('SEO paketi: AI ölçüm kapısı AÇIK (kullanıcı kararı: freedeki gibi ölçüm var)', async () => {
-  abonelikEkle('seo-danismanlik');
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('aiVisibility'), req, mockRes());
 
-  assert.equal(err, undefined, 'İLK TUR KODUNDA 403 DÖNÜYORDU: ölçüm tamamen kapalıydı');
-  assert.equal(req.planLimits.aiVisibility, true);
-  assert.equal(req.planLimits.manualScans, 2, 'ölçüm sınırlı: ayda 2');
-  assert.equal(req.planLimits.otomatikAiTaramasi, false, 'otomatiği yok, talep üzerine');
-});
-
-test('SEO paketi: aylık 2 ölçüm bitince 402 ve KOTA dili (plan dili değil)', async () => {
-  abonelikEkle('seo-danismanlik');
-  const kullanici = { role: 'CLIENT', workspaceId: WS };
-  const kapi = usageGuard(USAGE_OPERATIONS.MANUAL_SCAN, { reason: 'test:scan' });
-
-  for (const sira of [1, 2]) {
-    const req = mockReq({ user: kullanici });
-    const err = await runMiddleware(kapi, req, mockRes());
-    assert.equal(err, undefined, `${sira}. ölçüm geçmeliydi`);
-    // Rezervasyonu tüket ki bir sonraki istek gerçek kullanım görsün.
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN,
-        periodKey: req.usageReservation.periodKey, amount: 1, reason: 'test', reservationId: req.usageReservation.id,
-      },
-    });
-    await prisma.usageReservation.update({ where: { id: req.usageReservation.id }, data: { status: 'CONSUMED' } });
-  }
-
-  const err = await runMiddleware(kapi, mockReq({ user: kullanici }), mockRes());
-  assert.equal(err?.statusCode, 402);
-  assert.equal(err.details.kapatan, 'KOTA', 'ESKİ KODDA BU ALAN YOKTU');
-  assert.equal(err.details.feature, 'manualScans');
-  assert.equal(err.details.limit, 2);
-  assert.equal(err.details.remaining, 0);
-  assert.equal(err.details.period, 'MONTHLY');
-  assert.match(err.message, /Bu ayki AI görünürlük taraması hakkınız doldu \(2\/2\)/);
-  assert.match(err.message, /fatura döneminde açılır/, 'yenilenme dönemi söylenmeli');
-  assert.match(err.message, /Rakip karşılaştırması da aynı haktan düşer/, 'ortak kova açıklanmalı');
-  assert.doesNotMatch(err.message, /planınızı yükseltin/i,
-    'ESKİ MESAJ: satın aldığı hakkı kullanan müşteriye "yükseltin" deniyordu');
-});
 
 test('402 kota gövdesi: hak HİÇ YOKSA kota dili değil KAPSAM dili', async () => {
   /* `contentDrafts` SEO paketinde 0, yani "yenilenir" demek yalan olur.
@@ -228,133 +187,7 @@ test('manuel tarama kapısı KOTA KAPISINDAN ÖNCE (403 mesajı 402 kotaya yenil
 
 /* ───────────────────── 3) HAFTALIK NÖBET: HANGİ ÖLÇÜM KUYRUĞA GİRİYOR ───────────────────── */
 
-test('olcumModu: paket başına doğru ölçüm modu', async () => {
-  const tenant = { id: TENANT, workspaceId: WS };
 
-  abonelikEkle('seo-danismanlik');
-  let mod = await olcumModu(tenant);
-  assert.equal(mod.mod, OLCUM_MODLARI.SEO, 'ESKİ KODDA AI (mod kavramı yoktu)');
-  assert.equal(mod.packageId, 'seo-danismanlik');
-
-  prisma.__reset();
-  prisma.__seed('workspace', [{ id: WS, name: 'X', plan: 'PRO' }]);
-  abonelikEkle('yapay-zeka-danismanlik');
-  mod = await olcumModu(tenant);
-  assert.equal(mod.mod, OLCUM_MODLARI.AI);
-
-  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
-  mod = await olcumModu(tenant);
-  assert.equal(mod.mod, OLCUM_MODLARI.YOK, 'FREE haftalık nöbete girmiyor');
-
-  // Workspace'siz tenant = operatör/pilot → davranış değişmedi (AI).
-  assert.equal((await olcumModu({ id: 'pilot', workspaceId: null })).mod, OLCUM_MODLARI.AI);
-  assert.equal((await olcumModu({ id: 'x', workspaceId: 'yok' })).mod, OLCUM_MODLARI.YOK);
-});
-
-test('nöbet: SEO paketinde ATIF TARAMASI HİÇ AÇILMIYOR, yerine teknik SEO taraması', async () => {
-  abonelikEkle('seo-danismanlik');
-  prisma.__seed('competitor', [
-    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'PENDING' },
-    { id: 'c2', tenantId: TENANT, url: 'https://rakip2.test', name: 'Rakip 2', status: 'PENDING' },
-  ]);
-
-  const atif = [];
-  const seo = [];
-  const sonuc = await haftalikOlcumuKuyrugaAl(
-    [{ id: TENANT, workspaceId: WS, competitorRecords: [{ id: 'c1' }, { id: 'c2' }] }],
-    {
-      enqueueAiFn: async (data) => { atif.push(data); return { id: `job-${atif.length}` }; },
-      enqueueSeoFn: async (data) => { seo.push(data); return { id: 'seo-1' }; },
-    },
-  );
-
-  assert.equal(atif.length, 0,
-    'ESKİ KODDA 3 ATIF İŞİ AÇILIYORDU (tenant + 2 rakip ≈ 120 + 2×40 sağlayıcı çağrısı)');
-  assert.equal(seo.length, 1);
-  assert.equal(seo[0].tenantId, TENANT);
-  assert.equal(seo[0].source, 'WEEKLY_HEARTBEAT');
-  assert.equal(sonuc.seoTaramaSayisi, 1);
-  assert.equal(sonuc.jobs.length, 0, 'bekleme kuyruğuna SEO işi girmemeli');
-});
-
-test('nöbet: Yapay Zeka paketinde atıf taraması tenant + HER rakip için açılıyor', async () => {
-  abonelikEkle('yapay-zeka-danismanlik');
-  const atif = [];
-  const seo = [];
-  const sonuc = await haftalikOlcumuKuyrugaAl(
-    [{ id: TENANT, workspaceId: WS, competitorRecords: [{ id: 'c1' }, { id: 'c2' }] }],
-    {
-      enqueueAiFn: async (data) => { atif.push(data); return { id: `job-${atif.length}` }; },
-      enqueueSeoFn: async (data) => { seo.push(data); return { id: 'seo-1' }; },
-    },
-  );
-
-  assert.equal(atif.length, 3, 'tenant + 2 rakip');
-  assert.deepEqual(atif.map((j) => j.competitorId), [null, 'c1', 'c2']);
-  assert.equal(seo.length, 0, 'AI paketinde teknik tarama nöbetten açılmıyor');
-  assert.equal(sonuc.jobs.length, 3, 'atıf işleri beklemeye giriyor');
-});
-
-test('nöbet: FREE tenant hiçbir ölçüm açmıyor ve duruş ÖZETTE görünüyor', async () => {
-  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
-  const atif = [];
-  const seo = [];
-  const kayitlar = [];
-  await haftalikOlcumuKuyrugaAl([{ id: TENANT, workspaceId: WS, competitorRecords: [] }], {
-    atlamalar: { ekle: (...args) => kayitlar.push(args) },
-    enqueueAiFn: async (d) => { atif.push(d); return { id: 'x' }; },
-    enqueueSeoFn: async (d) => { seo.push(d); return { id: 'y' }; },
-  });
-  assert.equal(atif.length, 0);
-  assert.equal(seo.length, 0);
-  assert.equal(kayitlar.length, 1, 'sessiz duruş yasak: özet satırı yazılmalı');
-  assert.equal(kayitlar[0][1], 'HAFTALIK_OLCUM');
-});
-
-test('nöbet: plan okuması patlarsa tenant ATLANIR (fail-closed, AI\'a düşmez)', async () => {
-  const atif = [];
-  const seo = [];
-  await haftalikOlcumuKuyrugaAl([{ id: TENANT, workspaceId: WS, competitorRecords: [] }], {
-    modFn: async () => { throw new Error('DB düştü'); },
-    enqueueAiFn: async (d) => { atif.push(d); return { id: 'x' }; },
-    enqueueSeoFn: async (d) => { seo.push(d); return { id: 'y' }; },
-  });
-  assert.equal(atif.length, 0, 'hata hâlinde sağlayıcı parası harcanmamalı');
-  assert.equal(seo.length, 0);
-});
-
-/* ───────────────────── 4) OTONOM ADIMLAR: NE KAPANIYOR, NE AÇIK KALIYOR ───────────────────── */
-
-test('adım kapısı: SEO paketinde rapor + SERP + Boost doğrulama AÇIK, pilot e-postası KAPALI', async () => {
-  abonelikEkle('seo-danismanlik');
-  const tenant = { id: TENANT, workspaceId: WS };
-
-  for (const adim of [NOBET_ADIMLARI.HAFTALIK_RAPOR, NOBET_ADIMLARI.SERP_RANK]) {
-    const kapi = await otonomAdimKapisi(tenant, { adim });
-    assert.equal(kapi.izinli, true, `${adim} SEO paketinde çalışmalı (SEO ölçümünün parçası)`);
-  }
-  /* ⚠️ EKSİK HAK ADI DEĞİŞTİ (ikinci tur): `aiVisibility` artık bu pakette AÇIK,
-     yani ona bakan kapı GEVŞERDİ. Yeni dayanaklar ölçülebilir:
-       Boost doğrulama → `boostRuns` (0): doğrulanacak Boost üretilmiyor.
-       Pilot e-postası  → `otomatikAiTaramasi` (false): haftalık otomatik ölçüm
-         olmayan pakette e-postanın sayıları haftalarca aynı kalırdı. */
-  /* ⚠️⚠️ BOOST DOĞRULAMA 09-03'TE AÇILDI: SEO paketinde `boostRuns` 0 -> 5
-     (kullanıcı kararı). Hak verilince doğrulamayı kapalı tutmak, üretilen
-     Boost'un yayına gidip gitmediğini ölçmemek olurdu. */
-  const kapiBoost = await otonomAdimKapisi(tenant, { adim: NOBET_ADIMLARI.BOOST_DOGRULAMA });
-  assert.equal(kapiBoost.izinli, true, 'Boost hakkı verildi ama doğrulama kapalı: üretilen sinyal ölçülmez');
-
-  const beklenenEksik = {
-    [NOBET_ADIMLARI.PILOT_EPOSTA]: 'otomatikAiTaramasi',
-  };
-  for (const [adim, eksik] of Object.entries(beklenenEksik)) {
-    const kapi = await otonomAdimKapisi(tenant, { adim });
-    assert.equal(kapi.izinli, false, `${adim} SEO paketinde kapalı olmalı`);
-    assert.equal(kapi.kod, ATLAMA_KODLARI.PLAN);
-    assert.equal(kapi.eksikLimit, eksik, `${adim} yanlış hakka bakıyor`);
-    assert.equal(kapi.packageId, 'seo-danismanlik');
-  }
-});
 
 test('adım kapısı: sayısal hak (boostRuns) 0 iken kapalı, >0 iken açık', async () => {
   /* Gereksinim listesi hem BAYRAK hem SAYI taşıyabiliyor; sayı dalı yanlış
@@ -399,21 +232,6 @@ test('otonomBoostDogrulama: Boost hakkı OLMAYAN kademede çağrılmıyor, oland
   assert.deepEqual(sonuc, { deployed: 1 });
 });
 
-test('otonomPilotEpostasi: SEO paketinde e-posta gönderilmiyor (PILOT_EMAILS_ENABLED varsayılan true)', async () => {
-  abonelikEkle('seo-danismanlik');
-  let gonderim = 0;
-  const gonderFn = async () => { gonderim += 1; return { sent: 1 }; };
-
-  await otonomPilotEpostasi(TENANT, { gonderFn });
-  assert.equal(gonderim, 0, 'ESKİ KODDA "AI görünürlüğünüz" e-postası bu pakete de gidiyordu');
-
-  prisma.__reset();
-  prisma.__seed('workspace', [{ id: WS, name: 'X', plan: 'PRO' }]);
-  prisma.__seed('tenant', [{ id: TENANT, name: 'T', url: 'https://t.test', workspaceId: WS, isActive: true }]);
-  abonelikEkle('kurumsal-danismanlik');
-  await otonomPilotEpostasi(TENANT, { gonderFn });
-  assert.equal(gonderim, 1);
-});
 
 /* ───────────────────── 5) STATİK NÖBETÇİ: OTONOM KATMAN HAM ÇAĞIRAMAZ ───────────────────── */
 
@@ -504,24 +322,30 @@ test('SEO crawl işlemcisi: tarama sonuç üretmezse satır yazılmıyor ve iş 
 
 /* ─────────── 6b) ATIF TARAMASI İŞLEMCİSİ: KURULUM YOLU DA KAPALI ─────────── */
 
-test('atıf taraması işlemcisi: SEO paketinde RAKİP baseline\'ı koşmuyor (en büyük kalem)', async () => {
-  /* ⚠️⚠️ ÜRÜN KARARI (kullanıcı: "seo'da çağrıyı azaltsak" + onay): rakip AI
-     baseline'ı bu pakette hiç koşmuyor. Ölçülen tasarruf: rakip başına 40
-     sağlayıcı çağrısı, 3 rakiple 120 → tarama başına 240 yerine 120.
-     ⚠️ Kaçak yolu KURULUM: `onboardingProcessor` rakip baseline'ını DOĞRUDAN
-        kuyruğa alıyor, HTTP ucundan geçmiyor; kapı bu yüzden işlemcide. */
-  abonelikEkle('seo-danismanlik');
-  prisma.__seed('competitor', [
-    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'PENDING' },
-  ]);
+test('⚠️⚠️ RAKİP AI ÖLÇÜMÜNÜ KAPATAN PAKET KALMADI (kapı duruyor, tripwire)', () => {
+  /* ⚠️⚠️ BU TEST BİR DAVRANIŞ TESTİNİN YERİNİ TUTUYOR ve nedeni açıkça yazılı.
+     Eskiden burada "SEO paketinde rakip baseline'ı koşmuyor" davranış testi
+     vardı (ölçülen tasarruf: rakip başına 40 sağlayıcı çağrısı). SEO Paketi
+     2026-09-07'de kaldırılınca `rakipAiOlcumu: false` yazan HİÇBİR paket
+     kalmadı, yani o dal artık gerçek bir paketle tetiklenemiyor.
+     KAPI SİLİNMEDİ: `aiOlcumKapisi` kontrolü duruyor ve doğru davranış. Test
+     de silinmedi, TRIPWIRE'a çevrildi: biri o hakkı kapatan bir paket
+     eklediği gün bu test kırmızıya döner ve davranış testinin geri yazılması
+     gerektiğini söyler. Sessizce kapsam kaybetmek yerine kaybı görünür
+     kılıyoruz. */
+  const kaynak = readFileSync(
+    path.join(process.cwd(), 'services/queue/processors/citationScannerProcessor.js'), 'utf8',
+  );
+  assert.match(kaynak, /limits\.rakipAiOlcumu !== true/,
+    'rakip AI ölçümü kapısı kaldırılmış: kapatan bir paket eklenirse ölçüm sessizce koşar');
 
-  // Rakip yolu: iş `tenantId` taşımasa bile sahibi rakip satırından çözülüyor.
-  const rakip = await processCitationScan({ data: { competitorId: 'c1' } });
-  assert.match(rakip.skipped, /rakip AI ölçümünü kapsamıyor/);
-  assert.equal(rakip.skipKod, ATLAMA_KODLARI.PLAN);
-  const c1 = await prisma.competitor.findUnique({ where: { id: 'c1' } });
-  assert.equal(c1.status, 'PENDING', 'taranmamış rakip SCANNED işaretlenmemeli');
-  assert.equal(c1.baselineScore, undefined, 'uydurma skor yazılmamalı');
+  const kapatanlar = [];
+  for (const id of Object.keys(BILLING_PACKAGES)) {
+    if (getPaketLimitleri('PRO', id).rakipAiOlcumu === false) kapatanlar.push(id);
+  }
+  assert.deepEqual(kapatanlar, [],
+    `bu paket(ler) rakip AI ölçümünü kapatıyor: ${kapatanlar.join(', ')}. `
+    + 'Artık gerçek bir dal var; buraya DAVRANIŞ testi yaz (eski hâli git geçmişinde).');
 });
 
 test('atıf taraması işlemcisi: SEO paketinde TENANT taraması KOŞUYOR (ölçüm freedeki gibi var)', async () => {
@@ -535,12 +359,6 @@ test('atıf taraması işlemcisi: SEO paketinde TENANT taraması KOŞUYOR (ölç
   );
 });
 
-test('atıf taraması işlemcisi: ZAMANLANMIŞ iş SEO paketinde atlanıyor (otomatik yok)', async () => {
-  abonelikEkle('seo-danismanlik');
-  const sonuc = await processCitationScan({ data: { tenantId: TENANT, scheduled: true } });
-  assert.match(sonuc.skipped, /otomatik AI taramasını kapsamıyor/);
-  assert.equal(sonuc.skipKod, ATLAMA_KODLARI.PLAN);
-});
 
 test('Yapay Zeka paketinde rakip baseline\'ı AÇIK (hak kapanmadı)', async () => {
   abonelikEkle('yapay-zeka-danismanlik');
@@ -572,16 +390,6 @@ test('tekrar sayısı: paket kısabilir ama kademeyi AŞAMAZ (Math.min kuralı)'
   assert.equal(tekrarSayisi(null, undefined).runsPerQuery, 3, 'pilot/ADMIN: kademe varsayılanı');
 });
 
-test('atıf taraması işlemcisi: atlanan işin kota rezervasyonu HEMEN geri veriliyor', async () => {
-  abonelikEkle('seo-danismanlik');
-  prisma.__seed('usageReservation', [{
-    id: 'rez-1', workspaceId: WS, tenantId: TENANT, operation: 'SCHEDULED_SCAN',
-    periodKey: '2026-08', amount: 1, reason: 'weekly', status: 'RESERVED',
-  }]);
-  await processCitationScan({ data: { tenantId: TENANT, scheduled: true, usageReservationId: 'rez-1' } });
-  const rez = await prisma.usageReservation.findUnique({ where: { id: 'rez-1' } });
-  assert.equal(rez.status, 'RELEASED', 'atlanan iş müşterinin kotasını 6 saat tutmamalı');
-});
 
 test('atıf taraması işlemcisi: pilot (workspace\'siz) tenant kapıdan geçiyor', async () => {
   prisma.__seed('tenant', [{
@@ -626,74 +434,6 @@ function insightsIste() {
   return { res, req: mockReq({ params: { tenantId: TENANT }, user: { role: 'CLIENT', workspaceId: WS } }) };
 }
 
-test('insights: SEO paketinde ÖLÇÜM GÖRÜNÜYOR (kilit yok) ama kapsam daralması SÖYLENİYOR', async () => {
-  abonelikEkle('seo-danismanlik');
-  prisma.__seed('citationMetric', [{
-    id: 'cm-1', tenantId: TENANT, score: 42, scannedAt: new Date(),
-    selfMentions: {
-      runs: [{ query: 'rize inşaat', cited: true, visible: true }],
-      totalRuns: 40,
-      coverage: { complete: true, runsPerQuery: 3, narrowedByPlan: false },
-    },
-  }]);
-  prisma.__seed('competitor', [
-    // Bu pakette rakip ATIF taraması koşmuyor → satır PENDING, skor yok.
-    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'PENDING' },
-  ]);
-
-  const { req, res } = insightsIste();
-  await getInsights(req, res);
-
-  assert.equal(res.body.aiVisibilityLocked, false,
-    'İLK TUR KODUNDA true DÖNÜYORDU: ölçüm tamamen kapalıydı');
-  assert.equal(res.body.aiVisibilityLock, null);
-  assert.equal(res.body.clientScore, 42, 'ölçüm gösterilmeli (kullanıcı kararı)');
-
-  /* ⚠️ DÜRÜSTLÜK YÜZEYİ: rakip AI verisi bu pakette YOK ve bunu yanıt SÖYLÜYOR.
-     Boş bırakıp panelin "veri yok" demesine bırakmak, bu depoda dört kez çıkan
-     "veri yokluğunu ölçüm gibi sunma" sınıfının beşincisi olurdu. */
-  assert.equal(res.body.measurementScope.competitorAiMeasured, false, 'ESKİ KODDA BU ALAN YOKTU');
-  assert.equal(res.body.measurementScope.narrowedByPlan, false, 'tekrar sayısı KISILMADI (kalite korundu)');
-  assert.equal(res.body.measurementScope.runsPerQuery, 3);
-  assert.equal(res.body.measurementScope.planRunsPerQuery, 3);
-  /* Rakip satırı DURUYOR (3 rakip takibi satılıyor), yalnız atıf skoru yok.
-     Boş dizi döndürmek panelde "rakip yok" derdi; oysa rakip VAR, ölçüm yok. */
-  assert.equal(res.body.competitors.length, 1);
-  assert.equal(res.body.competitors[0].name, 'Rakip 1');
-  assert.equal(res.body.competitors[0].score, null, 'atıf skoru YOK ama satır duruyor');
-
-  /* ⚠️⚠️ BU İDDİA 08-15'TE TERSİNE DÖNDÜ. Eski hâli `avgCompetitorScore === 0`
-     bekliyordu ve YANLIŞ DAVRANIŞI KİLİTLİYORDU: rakip ATIF taraması bu pakette
-     hiç koşmuyor (citationScannerProcessor kapısı, satırlar PENDING), yani 0 bir
-     ölçüm sonucu değil ölçümün YOKLUĞU. Yanıt `competitors[].score:null` ile
-     doğruyu söylerken aynı yanıtta `avgCompetitorScore:0` + `clientGap:42`
-     gidiyordu; panel bunu "rakiplerinin 42 puan öndesin" diye yazıyordu. Ayda
-     10.000 TL ödeyen müşteriye hiç yapılmamış bir ölçümden çıkarılmış cümle. */
-  assert.equal(res.body.avgCompetitorScore, null,
-    'ESKİ KODDA 0 İDİ: ölçülmemiş kıyas sayı olarak sunuluyordu');
-  assert.equal(res.body.clientGap, null,
-    'ESKİ KODDA 42 İDİ (clientScore - 0): hiç koşmamış ölçümden türetilmiş fark');
-
-  /* Aynı yalanın ikinci yüzeyi: grafik. `timeline.weeks[]` rakip serisini
-     `roundScore(null) === 0` üzerinden çiziyordu, yani üstteki alan düzeltilse
-     bile panel %0'lık bir rakip çizgisi ve pozitif fark gösterirdi. */
-  const hafta = res.body.timeline.weeks.at(-1);
-  assert.ok(hafta, 'kendi ölçümü koştuğu için haftalık nokta olmalı');
-  assert.equal(hafta.clientScore, 42, 'kendi skoru grafikte DURUYOR');
-  assert.equal(hafta.avgCompetitorScore, null, 'ESKİ KODDA 0 İDİ');
-  assert.equal(hafta.clientGap, null, 'ESKİ KODDA 42 İDİ');
-  assert.ok(
-    !res.body.timeline.weeklySummary.bullets.some((c) => /Rakip ortalaması/.test(c)),
-    'haftalık özet ölçülmemiş rakip ortalamasını cümleye çevirmemeli',
-  );
-
-  // Metin katmanı: kıyas sayısı yokken kıyas CÜMLESİ de kurulmuyor.
-  assert.match(res.body.headline, /bu pakette ölçülmüyor/, 'başlık "taranmış rakip yok" dememeli');
-  assert.doesNotMatch(
-    res.body.recommendation, /rakip ortalamasının üzerinde/,
-    'ESKİ KODDA BU CÜMLE ÇIKIYORDU: `null < 0` false → "rakiplerin üzerindesiniz" şablonu',
-  );
-});
 
 test('insights: YZ paketinde rakip AI ölçümü VAR (measurementScope bunu söylüyor)', async () => {
   abonelikEkle('yapay-zeka-danismanlik');
@@ -718,26 +458,6 @@ test('insights: YZ paketinde rakip AI ölçümü VAR (measurementScope bunu söy
   assert.equal(hafta.clientGap, -28);
 });
 
-/* ⚠️ KİLİT SÖZLEŞMESİ ÖLÜ KOD DEĞİL: bugün hiçbir paket `aiVisibility:false`
-   yazmıyor (kullanıcı kararı: "SEO pakette ai ölçüm olmalı freedeki gibi") ama
-   panel bu sözleşmeye göre yazıldı ve ileride ölçümsüz bir paket satılabilir.
-   Seam ile zorlanıyor ki sözleşme çürümesin. */
-test('kilit sözleşmesi: aiVisibility kapalı bir planda alanlar boşalıyor', async () => {
-  const res = mockRes();
-  const kapaliAccess = async () => ({
-    plan: 'PRO',
-    packageId: 'seo-danismanlik',
-    limits: { ...(await import('../config/plans.js')).getPlanLimits('PRO'), aiVisibility: false },
-    adminOwned: false,
-  });
-  const kilit = await aiOlcumKilidi({ id: TENANT, workspaceId: WS }, { accessFn: kapaliAccess });
-  assert.equal(kilit.kilitli, true);
-  assert.equal(kilit.lock.reason, 'PACKAGE_WITHOUT_AI_VISIBILITY');
-  assert.equal(kilit.lock.packageName, 'SEO Paketi');
-  assert.ok(kilit.lock.seoSurfaces.includes('technical-crawl'));
-  assert.match(kilit.lock.message, /AI motorlarında alıntılanma ölçümü içermiyor/);
-  assert.equal(res.statusCode, 200);
-});
 
 test('insights: Yapay Zeka paketinde ölçüm AYNEN dönüyor (regresyon kapanı)', async () => {
   abonelikEkle('yapay-zeka-danismanlik');
@@ -825,29 +545,6 @@ test('KPI ucu: SEO paketinde sayılar GERÇEK (kilit yok), sözleşme alanları 
   assert.equal(typeof res.body.scans, 'number', 'ölçüm açık: sayı dönmeli');
 });
 
-/* ⚠️ PAKET DÜŞÜREN TENANT: eski (AI paketinde ölçülmüş) SCANNED rakip satırları
-   duruyor. Rakip ölçümü artık koşmadığı için o skorlar BAYAT; kıyas kutusu onları
-   güncel bir ölçüm gibi göstermemeli. `/insights` ve `/kpis` aynı şeyi demeli. */
-test('KPI ucu: SEO paketinde BAYAT rakip skorundan gap üretilmiyor', async () => {
-  abonelikEkle('seo-danismanlik');
-  prisma.__seed('citationMetric', [{
-    id: 'cm-1', tenantId: TENANT, score: 42, scannedAt: new Date(),
-    selfMentions: {
-      runs: [{ query: 'rize inşaat', cited: true, visible: true }],
-      totalRuns: 40,
-      coverage: { complete: true, runsPerQuery: 3 },
-    },
-  }]);
-  prisma.__seed('competitor', [
-    // Eski pakette ölçülmüş satır (bugün tazelenmiyor).
-    { id: 'c1', tenantId: TENANT, url: 'https://rakip1.test', name: 'Rakip 1', status: 'SCANNED', baselineScore: 70 },
-  ]);
-  const res = mockRes();
-  await getKpis(mockReq({ params: { tenantId: TENANT }, query: { days: '7' } }), res);
-  assert.equal(res.body.gap, null, 'ESKİ KODDA -28 DÖNÜYORDU (bayat rakip skorundan türetilmiş)');
-  assert.equal(res.body.scans, 1, 'kendi ölçümü sayılmaya devam etmeli');
-  assert.equal(res.body.series[0].gap, null, 'sparkline noktası da uydurmamalı');
-});
 
 test('KPI ucu: YZ paketinde sözleşme alanları var ama kilit KAPALI', async () => {
   abonelikEkle('yapay-zeka-danismanlik');

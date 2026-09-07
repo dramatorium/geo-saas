@@ -20,7 +20,7 @@ afterEach(() => mock.restoreAll());
 const ABONELIK = {
   id: 'sub1',
   workspaceId: 'ws1',
-  packageId: 'seo-danismanlik',
+  packageId: 'yapay-zeka-danismanlik',
   provider: 'iyzico',
   status: 'ACTIVE',
   subscriptionReferenceCode: 'ref-1',

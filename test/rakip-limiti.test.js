@@ -1,6 +1,6 @@
 /**
  * RAKİP LİMİTİ: "FREE pakette sadece ilk 1 rakip görünmeli" (08-14 ürün kararı)
- * + paket bazlı tablo: FREE 1 · seo-danismanlik 3 · yapay-zeka/kurumsal "hepsi".
+ * + paket bazlı tablo: FREE 1 · yapay-zeka-danismanlik 3 · yapay-zeka/kurumsal "hepsi".
  *
  * ⚠️⚠️ ESKİ KODDA ÜÇ ŞEY BİRDEN YANLIŞTI (ölçüldü, tahmin değil):
  *   1. `config/plans.js` FREE `competitorsPerSite: 0` → `middleware/planAccess.js`
@@ -84,27 +84,30 @@ test('kademe tablosu: FREE 1 · PRO hepsi · AGENCY hepsi', () => {
   assert.equal(JSON.parse(JSON.stringify({ n: RAKIP_HEPSI })).n, RAKIP_HEPSI, 'Infinity olsaydı null olurdu');
 });
 
-test('paket tablosu: seo 1 · yapay-zeka hepsi · kurumsal hepsi', () => {
-  /* ⚠️ 09-03 kullanıcı kararı: SEO paketinde rakip 3 -> 1. Sayı iki kez
-     değişti (5 -> 3 -> 1); korunan kural paketin kademeyi DARALTABİLMESİ. */
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').competitorsPerSite, 1,
-    'ESKİ KODDA 5: paket kısıtlaması yoktu');
+test('paket tablosu: kalan iki paket de rakip sayısını kısmıyor', () => {
+  /* ⚠️⚠️ SATIR DEĞİŞTİ, KURAL DEĞİL (2026-09-07). Rakip sayısını kısan tek
+     paket `seo-danismanlik` idi (5 -> 3 -> 1, üç kullanıcı kararı) ve o paket
+     kaldırıldı. Korunan kural paketin kademeyi DARALTABİLMESİ; o kural bugün
+     motor tavanında yaşıyor ve `test/paket-motor-tavani.test.js` ile
+     `test/tek-cekim-paket-kisiti.test.js` içinde kilitli.
+     Buradaki iddia artık ters yönü kolluyor: kimse sessizce bir kısıt
+     eklemesin, çünkü rakip sayısı satılan paketin en görünür kalemi. */
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').competitorsPerSite, RAKIP_HEPSI);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, RAKIP_HEPSI);
 });
 
 /* ⚠️ Kademe TAVAN kuralının rakip tarafındaki ölçümü: FREE'ye düşürülmüş ama
-   ACTIVE `seo-danismanlik` satırı duran workspace 3 DEĞİL 1 almalı (Math.min).
+   ACTIVE `yapay-zeka-danismanlik` satırı duran workspace 3 DEĞİL 1 almalı (Math.min).
    Paket sayıyı yalnız DARALTIR; bu tur o dalın canlıdaki ilk kullanımı. */
-test('paket sayıyı genişletemez: FREE + ACTIVE seo-danismanlik → 1', () => {
-  assert.equal(getPaketLimitleri('FREE', 'seo-danismanlik').competitorsPerSite, 1);
+test('paket sayıyı genişletemez: FREE + ACTIVE yapay-zeka-danismanlik → 1', () => {
+  assert.equal(getPaketLimitleri('FREE', 'yapay-zeka-danismanlik').competitorsPerSite, 1);
   assert.equal(getPaketLimitleri('FREE', 'yapay-zeka-danismanlik').competitorsPerSite, 1);
   // Keşif bayrağı da açılamaz (kademe false, paket sessiz).
   assert.equal(getPaketLimitleri('FREE', 'kurumsal-danismanlik').competitorDiscovery, false);
 });
 
 test('etkin limitler workspace üzerinden de aynı: FREE + ACTIVE seo → 1', async () => {
-  abonelikEkle('seo-danismanlik');
+  abonelikEkle('yapay-zeka-danismanlik');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.plan, 'FREE');
   assert.equal(access.limits.competitorsPerSite, 1);
@@ -149,14 +152,19 @@ test('PRO "hepsi": 5 rakibin 5\'i de alınıyor', () => {
   assert.equal(competitorLimit.dropped, 0);
 });
 
-test('seo-danismanlik: 5 rakipten 1\'i alınıyor ve sebep pakete işaret ediyor', () => {
-  const limits = getPaketLimitleri('PRO', 'seo-danismanlik');
-  const { competitors, competitorLimit } = rakipTavaniUygula(RAKIPLER(5), limits.competitorsPerSite, {
-    plan: 'PRO', packageId: 'seo-danismanlik',
+test('⚠️ paket rakip sayısını kısarsa sebep PAKETE işaret ediyor (saf fonksiyon)', () => {
+  /* ⚠️⚠️ ARTIK SENTETİK TAVANLA ÖLÇÜLÜYOR (2026-09-07). Bu test gerçek bir
+     paketin kısıtını kullanıyordu (`seo-danismanlik`, site başına 1 rakip); o
+     paket kaldırıldı ve kalan paketlerin hiçbiri rakip sayısını kısmıyor.
+     Kısıtın KENDİSİ değil, kısıt varken kurulan CÜMLE ölçülüyor: destek bileti
+     "hangi pakette" diye sorar. `rakipTavaniUygula` saf bir fonksiyon, yani
+     tavanı doğrudan vermek gerçeği taklit etmekten uzaklaşmıyor. */
+  const { competitors, competitorLimit } = rakipTavaniUygula(RAKIPLER(5), 1, {
+    plan: 'PRO', packageId: 'yapay-zeka-danismanlik',
   });
   assert.equal(competitors.length, 1);
   assert.equal(competitorLimit.dropped, 4);
-  assert.equal(competitorLimit.packageId, 'seo-danismanlik', 'destek bileti hangi pakette olduğunu sorar');
+  assert.equal(competitorLimit.packageId, 'yapay-zeka-danismanlik', 'destek bileti hangi pakette olduğunu sorar');
   assert.match(competitorLimit.detail, /Paketinde site başına 1 rakip/);
 });
 

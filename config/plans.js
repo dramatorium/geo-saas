@@ -225,6 +225,12 @@ export const PLAN_LIMITS = Object.freeze({
        kuralının okunur hâli, ve bir gün FREE'ye nöbet açılırsa ücretli atıf
        taraması sessizce açılmasın. */
     otomatikAiTaramasi: false,
+    /* ⚠️ Haftalık nöbetin İKİNCİ ölçümü. `otomatikAiTaramasi` ile KARDEŞ ve
+       bilerek AYRI bayrak: nöbet ikisini bağımsız koşturabiliyor. FREE'de
+       zaten `scheduledScans:false`, yani döngü hiç dönmüyor; bayrak yine de
+       dürüst yazılıyor ("kademede tanımlı olmayan bayrak kapalı sayılır"
+       kuralının okunur hâli). */
+    otomatikSeoTaramasi: false,
     /* FREE'nin tek taraması RAKİPLİ: "rakibin %70, sen %20" karşılaştırması
        dönüşümü sağlayan şey ve ömürde bir kez oluyor (1 rakip × 40 çağrı). */
     rakipAiOlcumu: true,
@@ -252,6 +258,13 @@ export const PLAN_LIMITS = Object.freeze({
     /* Kademe TAVAN: `seo-danismanlik` bunu paket övergüsüyle false'a çekiyor
        (o pakette AI ölçümü var ama TALEP ÜZERİNE, nöbetten değil). */
     otomatikAiTaramasi: true,
+    /* ⚠️⚠️ HAFTALIK TEKNİK SEO TARAMASI ARTIK BU KADEMEDE DE AÇIK
+       (2026-09-07 kullanıcı kararı: "seo paketi kalksın ve tüm seo şeyleri
+       ai seo paketine geçsin"). Eskiden nöbet YA AI YA SEO koşturuyordu ve
+       teknik SEO taraması YALNIZ kalkan `seo-danismanlik` paketindeydi;
+       paket kalkınca o ölçüm hiçbir pakette kalmayacaktı. İki bayrak artık
+       bağımsız, nöbet ikisini birden koşturabiliyor. */
+    otomatikSeoTaramasi: true,
     rakipAiOlcumu: true,
     /* TAVAN: `seo-danismanlik` 2'ye kısıyor (`Math.min`). Büyütmek istersen
        BURAYI yükselt; paket satırına büyük sayı yazmak işe yaramaz. */
@@ -277,6 +290,7 @@ export const PLAN_LIMITS = Object.freeze({
     boostRuns: 300,
     aiVisibility: true,
     otomatikAiTaramasi: true,
+    otomatikSeoTaramasi: true,
     rakipAiOlcumu: true,
     taramaTekrari: 3,
     taramaSikligi: 'HAFTALIK',
@@ -331,120 +345,25 @@ export const PLAN_LIMITS = Object.freeze({
  * ⚠️ `indirimliTRY` landing'deki `AY_CARPAN` (0,9) ile birebir olmalı;
  *    `test/billing-landing-fiyat.test.js` bunu da doğruluyor. */
 export const BILLING_PACKAGES = Object.freeze({
-  'seo-danismanlik': Object.freeze({
-    id: 'seo-danismanlik',
-    name: 'SEO Paketi',
-    billingType: 'SUBSCRIPTION',
-    interval: 'MONTHLY',
-    plan: 'PRO',
-    priceTRY: 10000,
-    indirimliTRY: 9000,
-    indirimAySayisi: 3,
-    iyzicoGirisPlanRefEnv: 'IYZICO_SEO_GIRIS_PLAN_REFERENCE',
-    iyzicoListePlanRefEnv: 'IYZICO_SEO_LISTE_PLAN_REFERENCE',
-    /* Landing matrisi: genel SEO ✓ · yapısal sinyal deploy ✗ · haftalık tarama.
-       ⚠️ RAKİP 3 (08-14 ürün kararı: "seoda 3 rakip sadece"). Kademe (PRO)
-          `RAKIP_HEPSI` veriyor, bu satır onu 3'e kısıyor (`Math.min`). Övergü
-          TEK YÖNLÜ olduğu için burayı büyütmek hak AÇMAZ; büyütmek istersen
-          kademeyi yükselt. Bu, sayı dalının canlıda İLK kullanımı: 08-14'e
-          kadar hiçbir paket sayı övergülemiyordu ve `Math.min` dalı ölü koddu.
-
-       ⚠️⚠️ 08-14 ÜRÜN KARARI, İKİNCİ TUR: "SEO pakette ai ölçüm olmalı freedeki
-          gibi" (kullanıcının birebir sözü). BİR ÖNCEKİ TUR `aiVisibility:false`
-          ve `manualScans:0` yazmıştı, yani bu pakette AI ölçümü HİÇ yoktu; karar
-          reddedildi. Yeni kural: ÖLÇÜM VAR, SINIRLI; DÜZELTME YOK.
-          Kalan kilitler kullanıcının ilk kararının ("YZ ve kurumsalda verilen
-          hizmetler SEO'da kilitli olsun") karşılığı ve DEĞİŞMEDİ.
-
-          `manualScans:2`         AYDA 2 AI görünürlük ölçümü (kademe 30 →
-              `Math.min`). SAYININ GEREKÇESİ, ölçülerek:
-                · bir tarama = 120 sağlayıcı çağrısı → 2 × 120 = 240 çağrı/ay/site,
-                  3 site = 720/ay. Yapay Zeka paketi haftalık otomatik nöbetle
-                  ~1.030 çağrı/ay/site yakıyor (+30 manuel hak), yani üst pakete
-                  geçme sebebi (otomatik + trend + öncesi/sonrası) korunuyor.
-                · NEDEN 1 DEĞİL: kova `COMPARISON` ile PAYLAŞILIYOR
-                  (`services/billing/usageService.js` → `MANUAL_OPERATIONS`), yani
-                  tek bir rakip kıyası ayın TEK ölçümünü yerdi. Ölçülmüş tuzak,
-                  tahmin değil.
-                · NEDEN 4 DEĞİL: 4 × 120 × 3 site = 1.440 çağrı/ay, üst paketin
-                  otomatik hattına yaklaşır ve fark satılamaz hâle gelir.
-                · Dönem AYLIK (kademeden gelen `manualScanPeriod:'MONTHLY'`);
-                  FREE'nin LIFETIME'ı aylık abonelikte anlamsız olurdu.
-          `otomatikAiTaramasi:false`  Ölçüm TALEP ÜZERİNE. Haftalık nöbet bu
-              pakette atıf taraması AÇMIYOR, teknik SEO taraması koşturuyor
-              (`services/scheduler/nobetKapisi.js` → `olcumModu`). Açık olsaydı
-              haftada 240 ücretli çağrı = ayda ~1.030 olurdu; satılan sayı 2.
-              ⚠️ `aiVisibility` BURADA YOK (bilerek): bayrak kademeden `true`
-                 geliyor, yani manuel tarama / rakip atıf kıyası / insights'ın AI
-                 alanları AÇIK.
-          `rakipAiOlcumu:false`   Rakiplerin ATIF skoru ölçülmüyor (rakip başına
-              40 çağrı; 3 rakiple 120, yani tarama maliyetinin YARISI). Rakip
-              TAKİBİ duruyor (3 rakip) ve kıyas SEO tarafından geliyor:
-              `GET /api/v1/insights/:id/competitor-seo` (on-page + SERP + teknik
-              crawl, rakip başına 1 HTTP çekimi, LLM yok).
-              ⚠️ Kurulumdaki rakip baseline taraması da kapanıyor; işlemci kapısı
-                 (`citationScannerProcessor`) bunu ATLANDI olarak damgalıyor,
-                 rakip satırı `PENDING` kalıyor.
-          ⚠️ `taramaTekrari` ÖVERGÜSÜ BİLEREK YOK: kademe 3 aynen geçiyor. Kısma
-             kaldıracı ölçüldü (120 → 80 çağrı) ama kalite bedeli seçilmedi;
-             gerekçe yukarıdaki kaldıraç listesinde. Buraya `taramaTekrari: 2`
-             yazmak tek satırlık bir karar, ama panelin `measurementScope.
-             narrowedByPlan` yüzeyi olmadan YAPILMAMALI (daraltılmış ölçümü tam
-             ölçüm gibi sunmak bu deponun tekrarlayan hatası).
-          `boostRuns:0`          Boost/varlık ÜRETİMİ. Bu paket deploy satmıyor
-              (`injector:false`), yani üretilen JSON-LD/llms.txt yayınlanamıyor:
-              her hafta 1-2 LLM çağrısı + ~9 sayfa çekimi karşılıksız yanıyordu.
-              Ürün mantığı: bu paket "neyi kaybediyorsun"u ÖLÇER, DÜZELTMESİ üst
-              pakette.
-              ⚠️ KURULUMDAKİ İLK ÜRETİM ETKİLENMEZ: `source:'ONBOARDING'` kotadan
-                 MUAF (services/boost/boostQuota.js), müşteri llms.txt'i elle
-                 kullanabilsin diye bilerek bırakıldı. Kapanan şey HAFTALIK
-                 yeniden üretim.
-          `contentDrafts:0`      İçerik taslağı üretimi Yapay Zeka paketinin
-              vaadi ("Daha geniş içerik kapsamı" Kurumsal'ın). Landing SEO kartı
-              içerik VAAT ETMİYOR, yani bugün satılmayan bir şey kapanıyor. Aynı
-              "ölç ama düzeltme" ayrımı: taslak bir DÜZELTME aracı. */
-    limitler: Object.freeze({
-      /* ⚠️ 3 MOTOR (09-03 kullanıcı kararı). Kademe 8 veriyor, bu satır kısıyor
-         (`Math.min`, tek yönlü). Daraltma tarama kaydına ve panele yazılıyor;
-         gerekçe ve bedeli PLAN_LIMITS.FREE üstündeki notta. */
-      motorTavani: 3,
-      /* ⚠️⚠️ ENJEKTÖR AÇILDI (09-03 kullanıcı kararı). `injector: false` satırı
-         KALDIRILDI, yani paket kademenin (PRO) değerini miras alıyor. Sebep:
-         paket "sitendeki sorunları görürsün ama düzeltemezsin" diyordu; dört
-         SEO kapısının hepsi düzeltme tarafındaydı ve ekranın denetim uçlarının
-         hiçbiri zaten plana kapılı değildi.
-         ⚠️ Panelde iki kartı canlandırıyor: "WordPress bağlantısı" ve
-            "Yayın Kanalı". Kapalıyken ikisi de ölü duruyordu.
-         ⚠️ BOOST'LA BİRLİKTE ANLAM KAZANIYOR: üretilen JSON-LD/llms.txt siteye
-            enjektörle gidiyor. Biri açık diğeri kapalı olsaydı müşteri
-            "üretildi ama yayınlanamıyor" ekranı görürdü. */
-      taramaSikligi: 'HAFTALIK',
-      /* ⚠️ RAKİP 3 -> 1 (09-03 kullanıcı kararı: "seo paketinde rakip takibi
-         1 olsun"). Bu satır 08-14'te 3'e ("seoda 3 rakip sadece") çekilmişti;
-         aynı sınıf karar, yeni sayı. Kademe (PRO) `RAKIP_HEPSI` veriyor, övergü
-         `Math.min` ile kısıyor.
-         ⚠️ Ücretsiz kademe de 1 rakip veriyor; bu iki kademe artık bu alanda
-            eşit. Fark diğer kalemlerde (içerik 15, iyileştirme 5, site
-            bağlantısı, aylık 2 ölçüm) duruyor. */
-      competitorsPerSite: 1,
-      manualScans: 2,
-      otomatikAiTaramasi: false,
-      rakipAiOlcumu: false,
-      /* ⚠️ BOOST 0 -> 5 (09-03 kullanıcı kararı). Bir koşu JSON-LD + llms.txt +
-         meta etiketleri BİRLİKTE yazıyor, yani 5 koşu ayda 5 yayın turu demek.
-         Maliyet koşu başına 1-2 LLM çağrısı + 9 HTTP çekim.
-         ⚠️ AI paketi 30'da kalıyor: hacim farkı üst pakete geçme sebebi. */
-      boostRuns: 5,
-      /* ⚠️ İÇERİK ÜRETİMİ 0 -> 15 (09-03 kullanıcı kararı). Sayaç ÜRETİM
-         başına, taslak başına değil: bir üretim çağrısı en fazla
-         `TASLAK_URETIM_BASINA_TAVAN` (3) taslak yaratıyor, yani 15 üretim =
-         en fazla 45 taslak. Para üretim başına yanıyor (1 site çıkarımı +
-         1 LLM çağrısı), o yüzden sayaç orada.
-         ⚠️ AI paketi 30'da kalıyor. */
-      contentDrafts: 15,
-    }),
-  }),
+  /* ⚠️⚠️ SEO PAKETİ (₺10.000) 2026-09-07'DE KALDIRILDI (kullanıcı kararı:
+     "seo paketi olmasın bence" + "seo paketi kalksın ve tüm seo şeyleri ai seo
+     paketine geçsin").
+     ⚠️ ÖZELLİKLERİ KAYBOLMADI, TAŞINDI. Bu pakete ÖZEL tek şey haftalık
+        otomatik TEKNİK SEO taramasıydı; nöbet o güne kadar YA AI YA SEO
+        koşturuyordu (`nobetKapisi.olcumModu`) ve teknik tarama yalnız burada
+        vardı. Paketi silmek o ölçümü üründen tamamen düşürürdü. Artık
+        `otomatikSeoTaramasi` ayrı bir bayrak ve üst paketler ikisini birden
+        koşturuyor (`OLCUM_MODLARI.AI_VE_SEO`).
+     ⚠️ Kalan alanlarda AI SEO paketi zaten daha cömertti (ölçüldü: boostRuns
+        5->30, contentDrafts 15->30, elle tarama 2->30, motor 3->4, rakip AI
+        ölçümü kapalı->açık), yani "SEO'da olup AI SEO'da olmayan" başka bir
+        yetki yoktu.
+     ⚠️ ESKİ ABONELER: `HALEF_PAKETLER` kimliği AI SEO'ya çözüyor. Silmek tek
+        başına sessiz bir GENİŞLEME olurdu (paket bulunamayınca kademenin
+        tamamı dönüyor).
+     ⚠️ iyzico plan referansları (`IYZICO_SEO_*`) ortamda durabilir; katalogda
+        karşılığı olmadığı için yeni satış açılmıyor, mevcut abonelik
+        sağlayıcının kendi takviminde devam ediyor. */
   'yapay-zeka-danismanlik': Object.freeze({
     id: 'yapay-zeka-danismanlik',
     name: 'SEO + AI SEO Paketi',
@@ -809,7 +728,9 @@ export function getTestAbonelikPaketi() {
 
 export const ONE_TIME_PACKAGES = Object.freeze({
   ...Object.fromEntries(
-    ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
+    /* ⚠️ `seo-danismanlik` 2026-09-07'de listeden çıkarıldı (paket satıştan
+       kalktı); eski kimlikler `HALEF_PAKETLER` ile AI SEO'ya çözülüyor. */
+    ['yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
       [`${id}-tek-aylik`, tekCekimTuret(id, { donem: 'AYLIK', ayAdedi: 1 })],
       [`${id}-tek-yillik`, tekCekimTuret(id, { donem: 'YILLIK', ayAdedi: 12 })],
     ]),
@@ -835,8 +756,29 @@ export function getOneTimePackage(packageId) {
  *    çözülmezse, tek çekimle ödeyen müşteri paket övergüsünden kaçar ve
  *    kademenin TAMAMINI alır — 08-14'te kapatılan deliğin aynısı.
  */
+/**
+ * KALDIRILMIŞ PAKETLERİN HALEFİ.
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-09-07). `seo-danismanlik` satıştan kaldırıldı ve
+ *    katalogdan silindi. Silme TEK BAŞINA sessiz bir GENİŞLEME üretiyordu:
+ *    `getPaketLimitleri` paketi bulamayınca kademenin TAMAMINI döndürüyor,
+ *    yani eski bir SEO abonesi ölçüldüğü üzere motor 3 -> 8, elle tarama
+ *    2 -> 30 ile tam PRO'ya çıkıyordu. iyzico ise aboneliği kendi takviminde
+ *    çekmeye devam ediyor.
+ * ⚠️ Halef, kullanıcının kararının birebir karşılığı: "tüm seo şeyleri ai seo
+ *    paketine geçsin". Eski abone AI SEO paketinin yetkilerini alıyor.
+ * ⚠️ İKİNCİ KATALOG DEĞİL: yalnız kimlik eşlemesi. Paketin kendisi tek yerde
+ *    (`BILLING_PACKAGES`) tanımlı kalıyor.
+ */
+export const HALEF_PAKETLER = Object.freeze({
+  'seo-danismanlik': 'yapay-zeka-danismanlik',
+  'seo-danismanlik-tek-aylik': 'yapay-zeka-danismanlik-tek-aylik',
+  'seo-danismanlik-tek-yillik': 'yapay-zeka-danismanlik-tek-yillik',
+});
+
 export function getAnyPackage(packageId) {
-  const id = String(packageId || '').trim();
+  const ham = String(packageId || '').trim();
+  const id = HALEF_PAKETLER[ham] || ham;
   /* ⚠️ Test aboneliği `BILLING_PACKAGES`te DEĞİL (bayrağa bağlı), o yüzden
      ayrıca aranıyor. Buraya eklenmezse checkout paketi bulamaz ve makbuzda
      paket adı boş kalırdı. */

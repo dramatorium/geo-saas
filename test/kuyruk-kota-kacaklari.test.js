@@ -305,7 +305,7 @@ async function rezervasyonAc(id) {
 }
 
 test('tekilleştirme (iş HÂLÂ kuyrukta): rezervasyon HEMEN bırakılıyor, izleyici hiç açılmıyor', async () => {
-  /* ⚠️ ÖLÇÜLEN ETKİ: `seo-danismanlik` paketinde aylık AI ölçüm hakkı 2. Kazara
+  /* ⚠️ ÖLÇÜLEN ETKİ: `yapay-zeka-danismanlik` paketinde aylık AI ölçüm hakkı 2. Kazara
      çift tıklamada ikinci rezervasyon ne tüketiliyor ne bırakılıyordu, yani
      ayın hakkının yarısı `sweepStaleReservations`ın 6 saatlik penceresi
      dolana kadar kilitli kalıyordu. */

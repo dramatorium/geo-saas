@@ -877,7 +877,7 @@ test('İKİZ 14: ödeme özeti özellik listesi iki tarafta AYNI çıktıyı ver
 });
 
 test('⚠️⚠️ İKİZ 14b: özet, paketin SAHİP OLMADIĞI hiçbir şeyi vaat etmiyor', async () => {
-  /* 08-20 bulgusu: `seo-danismanlik` için özet "haftalık otomatik tarama, 6 AI
+  /* 08-20 bulgusu: `yapay-zeka-danismanlik` için özet "haftalık otomatik tarama, 6 AI
      motoru" ve "Öncesi ve sonrası ölçümü" diyordu; oysa o pakette
      `otomatikAiTaramasi:false`, `boostRuns:0`, `injector:false`.
      ⚠️ İddia METNE değil, metin ile LİMİT arasındaki bağa bakıyor: cümleyi

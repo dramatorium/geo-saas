@@ -34,7 +34,7 @@ test('⚠️⚠️ BAYRAK KAPALI: test paketi katalogda HIC YOK', async () => {
 
 test('BAYRAK KAPALI: gercek paketler etkilenmiyor', async () => {
   const m = await katalogYukle('false');
-  assert.equal(Object.keys(m.ONE_TIME_PACKAGES).length, 6);
+  assert.equal(Object.keys(m.ONE_TIME_PACKAGES).length, 4);
   assert.ok(m.getOneTimePackage('yapay-zeka-danismanlik-tek-aylik'));
 });
 

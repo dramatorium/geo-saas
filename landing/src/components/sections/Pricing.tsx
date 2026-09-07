@@ -125,7 +125,15 @@ const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
    (`test/landing-yeniden-adlandirma.test.js`). */
 const SUTUNLAR = [
   "Test et",
-  "SEO Paketi",
+  /* ⚠️⚠️ Kaldırılan paketin sütunu 2026-09-07'de buradan çıktı (paket satıştan
+     kalktı). Aşağıdaki her satırın İKİNCİ hücresi de aynı turda düştü; biri
+     kalsaydı matris kayardı ve her satır bir sonraki paketin değerini
+     gösterirdi.
+     ⚠️ BU YORUMA SÜTUN ADINI TIRNAK İÇİNDE YAZMA: nöbetçi
+        (`test/landing-paket-matrisi.test.js`) sütunları dizi içindeki dize
+        değişmezlerinden ayrıştırıyor ve yorumdaki tırnaklı adı da SÜTUN
+        sanıyor. Bu depoda tekrar eden kusur: nöbetçinin kendi açıklamasına
+        takılması. */
   "SEO + AI SEO Paketi",
   "SEO + AI SEO Paketi Pro",
   "Ajans Ortaklığı",
@@ -147,45 +155,52 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      seç ekranı müşteriye ZATEN "3 site" gösteriyor. İki yüzeyde farklı bilgi
      vermek, hiç vermemekten kötü.
      Kaynak: `getPlanLimits`/`getPaketLimitleri` → sites. */
-  { ad: "Takip edilen site", d: ["1", "3", "3", "3", "25"] },
+  { ad: "Takip edilen site", d: ["1", "3", "3", "25"] },
   /* ⚠️⚠️ ETİKETTEN "(8 motor)" KALDIRILDI (09-03): motor sayısı artık pakete
      bağlı ve tek bir sayı yazmak dört sütunun üçünde yalan olurdu. Sayı kendi
      satırına taşındı. */
-  { ad: "AI görünürlük ölçümü ve skoru", d: ["Ömür boyu 1", "Ayda 2", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  { ad: "AI görünürlük ölçümü ve skoru", d: ["Ömür boyu 1", "Ayda 30", "Ayda 30", "Ayda 300"] },
   /* ⚠️⚠️ KATALOGLA BİREBİR (`config/plans.js` -> `motorTavani`). Ayrışırsa site
      satmadığı kapsamı vaat eder; `test/landing-motor-sayisi.test.js` kolluyor.
      ⚠️ Skorlar farklı motor sayılarıyla alındığında birebir karşılaştırılamaz;
         panel bunu "paketinizin kapsamı" notuyla söylüyor. */
-  { ad: "Ölçümde kullanılan AI motoru", d: ["3", "3", "4", "8", "8"] },
+  { ad: "Ölçümde kullanılan AI motoru", d: ["3", "4", "8", "8"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
      (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde
      haftalık nöbet AI yerine teknik SEO taraması koşturuyor, o da alt satırda. */
-  { ad: "Otomatik AI taraması", d: [false, false, "Haftalık", "Günlük", "Haftalık"] },
+  { ad: "Otomatik AI taraması", d: [false, "Haftalık", "Günlük", "Haftalık"] },
   /* ⚠️ YALNIZ SEO SÜTUNUNDA ✓, ve bu bir eksiklik değil: üst paketlerin haftalık
      nöbeti AI taraması koşturuyor (ikisi aynı nöbette birlikte koşmuyor,
      `services/scheduler/agentHeartbeat.js` → mod SEO ya da AI). */
-  { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, false, false, false] },
+  /* ⚠️⚠️ SATIR TERSİNE DÖNDÜ (2026-09-07). Eskiden ✓ YALNIZ SEO Paketi
+     sütunundaydı ve gerekçesi "üst paketlerin haftalık nöbeti AI taraması
+     koşturuyor, ikisi aynı nöbette birlikte koşmuyor" idi. SEO Paketi
+     kalkarken o ölçümün üründen düşmemesi için nöbet ikisini birden
+     koşturur hâle geldi (`OLCUM_MODLARI.AI_VE_SEO`); artık `scheduledScans`
+     açık olan her pakette var. Kaynak: `config/plans.js` ->
+     `otomatikSeoTaramasi`. */
+  { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, true, true] },
   /* ⚠️ SAYI, ✓ DEĞİL: bu satır "var/yok" değil KAÇ TANE sorusunun cevabı ve
      kademeler arasındaki en somut fark. Gerekçe ve senkron kuralı yukarıda. */
-  { ad: "Takip edilen rakip (site başına)", d: ["1", "1", "25", "25", "25"] },
+  { ad: "Takip edilen rakip (site başına)", d: ["1", "25", "25", "25"] },
   /* ⚠️ Rakip TAKİBİ ile rakip KEŞFİ ayrı satır: ücretsiz kademede 1 rakip
      takip edilebiliyor ama adayları biz bulmuyoruz (arama destekli LLM
      çağrısı = ücretli). Tek satırda birleştirilirse ücretsiz kullanıcı ya
      hakkını ya da elle girmesi gerektiğini öğrenemiyor. */
-  { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true, true] },
-  { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
-  { ad: "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)", d: [false, false, true, true, true] },
-  { ad: "Öncesi ve sonrası", d: [false, false, true, true, true] },
+  { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true] },
+  { ad: "Genel SEO çalışması", d: [false, true, true, true] },
+  { ad: "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)", d: [false, true, true, true] },
+  { ad: "Öncesi ve sonrası", d: [false, true, true, true] },
   /* ⚠️ `contentDrafts` kotası: FREE 0, SEO 0, PRO 30, AGENCY 300. Ayırt edici
      ve matriste hiç yoktu; başarısız sorgular için içerik taslağı üretimi
      ücretli kademelerin somut bir çıktısı. */
-  { ad: "İçerik taslağı üretimi", d: [false, false, "Ayda 30", "Ayda 30", "Ayda 300"] },
-  { ad: "Daha geniş içerik kapsamı", d: [false, false, false, true, true] },
-  { ad: "Öncelikli destek", d: [false, false, false, true, true] },
-  { ad: "Çok kiracılı panel", d: [false, false, false, false, true] },
-  { ad: "Ekip & roller", d: [false, false, false, false, true] },
-  { ad: "White-label rapor", d: [false, false, false, false, true] },
+  { ad: "İçerik taslağı üretimi", d: [false, "Ayda 30", "Ayda 30", "Ayda 300"] },
+  { ad: "Daha geniş içerik kapsamı", d: [false, false, true, true] },
+  { ad: "Öncelikli destek", d: [false, false, true, true] },
+  { ad: "Çok kiracılı panel", d: [false, false, false, true] },
+  { ad: "Ekip & roller", d: [false, false, false, true] },
+  { ad: "White-label rapor", d: [false, false, false, true] },
 ];
 
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {

@@ -22,7 +22,7 @@ function kur({ planSource = 'ONE_TIME', kalanGun = 3, hatirlatma = undefined, ku
   const paidUntil = new Date(SIMDI.getTime() + kalanGun * GUN);
   prisma.__seed('workspace', [{
     id: 'w1', name: 'X', plan: 'PRO',
-    planSource, planPaidUntil: paidUntil, planPackageId: 'seo-danismanlik',
+    planSource, planPaidUntil: paidUntil, planPackageId: 'yapay-zeka-danismanlik',
     ...(hatirlatma === undefined ? {} : { planHatirlatma: hatirlatma }),
   }]);
   if (kullanici) prisma.__seed('user', [{ id: 'u1', email: 'a@b.c', workspaceId: 'w1' }]);

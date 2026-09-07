@@ -132,7 +132,9 @@ test('undefined övergü yok sayılır (kademe olduğu gibi kalır)', () => {
 
 test('katalog × kademe: her etkin limit kademeyle AYNI tipte ve hiçbiri kademeyi aşmıyor', () => {
   const paketler = Object.values(BILLING_PACKAGES);
-  assert.ok(paketler.length >= 3, 'katalog boşalmış');
+  /* ⚠️ 3 -> 2 (2026-09-07): SEO Paketi kaldırıldı. Alt sınır yine de PINLI:
+     katalog boşalırsa bu test hiçbir satır ölçmeden yeşil kalır. */
+  assert.ok(paketler.length >= 2, 'katalog boşalmış');
   let satir = 0;
   for (const plan of Object.keys(PLAN_LIMITS)) {
     const taban = PLAN_LIMITS[plan];

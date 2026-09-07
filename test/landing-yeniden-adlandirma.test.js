@@ -112,7 +112,7 @@ test('⚠️ paket KİMLİKLERİ değişmemiş (ad serbest, kimlik değil)', () 
   /* Kimlikler veritabanında, iyzico aboneliklerinde ve `/register?paket=`
      bağlantılarında geçiyor. Yeniden adlandırma turlarında bunlara dokunmak,
      ödeme kaydı olan müşterilerin planını kopartır. */
-  for (const kimlik of ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+  for (const kimlik of ['yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
     assert.ok(
       PAKETLER.includes(kimlik),
       `paket kimliği "${kimlik}" landing kataloğundan düşmüş; /register?paket= bağlantıları kırılır`,

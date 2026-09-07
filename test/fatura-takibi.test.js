@@ -35,7 +35,7 @@ const SIRKET = { ...BIREY, contactName: 'Örnek Ltd Şti', identityNumber: '1111
 function odemeEkle({ id = 'pay-1', status = 'PAID', snapshot = BIREY, amount = 9000, createdAt = new Date() } = {}) {
   prisma.__seed('payment', [{
     id, workspaceId: WS, provider: 'iyzico', providerRef: `ref-${id}`,
-    packageId: 'seo-danismanlik', billingType: 'SUBSCRIPTION', amount,
+    packageId: 'yapay-zeka-danismanlik', billingType: 'SUBSCRIPTION', amount,
     currency: 'TRY', status, planGranted: status === 'PAID' ? 'PRO' : null,
     billingSnapshot: snapshot, paidAt: status === 'PAID' ? createdAt : null, createdAt,
   }]);

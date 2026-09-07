@@ -127,6 +127,15 @@ function gereksinimKarsilandi(deger) {
 export const OLCUM_MODLARI = Object.freeze({
   AI: 'AI',     // atıf taraması (AI motorlarında alıntılanma)
   SEO: 'SEO',   // teknik SEO taraması + SERP takibi
+  /* ⚠️⚠️ ÜÇÜNCÜ MOD (2026-09-07 kullanıcı kararı: "seo paketi kalksın ve tüm
+     seo şeyleri ai seo paketine geçsin"). Mod bugüne kadar YA/YA idi ve teknik
+     SEO taraması YALNIZ kalkan `seo-danismanlik` paketinde koşuyordu; paket
+     kalkınca o ölçüm hiçbir pakette kalmayacaktı. Artık iki bayrak bağımsız
+     (`otomatikAiTaramasi`, `otomatikSeoTaramasi`) ve nöbet ikisini birden
+     koşturabiliyor.
+     ⚠️ ESKİ DEĞERLER KORUNDU: `=== OLCUM_MODLARI.SEO` diye bakan çağıran
+        "yalnız SEO" durumunu görmeye devam ediyor. */
+  AI_VE_SEO: 'AI_VE_SEO', // ikisi birden
   YOK: 'YOK',   // otonom döngü yok (FREE) ya da workspace okunamadı
 });
 
@@ -241,9 +250,17 @@ export async function olcumModu(tenant, { db = prisma } = {}) {
   if (access.limits?.scheduledScans !== true) {
     return { ...ortak, mod: OLCUM_MODLARI.YOK, sebep: 'plan otomatik taramayı kapsamıyor' };
   }
-  return access.limits?.otomatikAiTaramasi === true
-    ? { ...ortak, mod: OLCUM_MODLARI.AI, sebep: null }
-    : { ...ortak, mod: OLCUM_MODLARI.SEO, sebep: 'pakette otomatik AI taraması yok, ölçüm talep üzerine' };
+  /* İki ölçüm BAĞIMSIZ. Eskiden tek bayrağa bakılıyordu ve "AI yoksa SEO"
+     deniyordu; o kural teknik SEO taramasını AI paketlerinden dışlıyordu. */
+  const ai = access.limits?.otomatikAiTaramasi === true;
+  const seo = access.limits?.otomatikSeoTaramasi === true;
+  if (ai && seo) return { ...ortak, mod: OLCUM_MODLARI.AI_VE_SEO, sebep: null };
+  if (ai) return { ...ortak, mod: OLCUM_MODLARI.AI, sebep: null };
+  if (seo) return { ...ortak, mod: OLCUM_MODLARI.SEO, sebep: 'pakette otomatik AI taraması yok, ölçüm talep üzerine' };
+  /* ⚠️ İKİSİ DE KAPALIYKEN ÖLÇÜM YOK, "AI'a düş" YOK: satılmamış bir ölçümü
+     sağlayıcı parasıyla koşturmak olurdu (aynı gerekçe `agentHeartbeat`
+     içindeki fail-closed dalında). */
+  return { ...ortak, mod: OLCUM_MODLARI.YOK, sebep: 'pakette otomatik ölçüm yok' };
 }
 
 /**

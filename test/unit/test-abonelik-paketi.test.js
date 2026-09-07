@@ -89,8 +89,8 @@ test('KATALOG: getAnyPackage test aboneligini buluyor', async () => {
   /* Bulamazsa checkout paketi cozemez ve makbuzda paket adi bos kalir. */
   await katalogla(TAM, (m) => {
     assert.equal(m.getAnyPackage(m.TEST_ABONELIK_ID)?.billingType, 'SUBSCRIPTION');
-    assert.equal(m.getAnyPackage('seo-danismanlik')?.billingType, 'SUBSCRIPTION');
-    assert.equal(m.getAnyPackage('seo-danismanlik-tek-aylik')?.billingType, 'ONE_TIME');
+    assert.equal(m.getAnyPackage('yapay-zeka-danismanlik')?.billingType, 'SUBSCRIPTION');
+    assert.equal(m.getAnyPackage('yapay-zeka-danismanlik-tek-aylik')?.billingType, 'ONE_TIME');
   });
 });
 
@@ -100,6 +100,6 @@ test('KATALOG: test aboneligi GERCEK paket listesine SIZMIYOR', async () => {
   await katalogla(TAM, (m) => {
     const adlar = m.listBillingPackages().map((p) => p.id);
     assert.ok(!adlar.includes(m.TEST_ABONELIK_ID), 'test aboneligi gercek katalogda');
-    assert.equal(adlar.length, 3);
+    assert.equal(adlar.length, 2);
   });
 });

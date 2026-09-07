@@ -198,8 +198,8 @@ function tumYuzeyler(ins, yetki) {
 
 /* ═════════════ SENARYOLAR (sunucunun gerçek yükleriyle) ═════════════ */
 
-const SEO_LIMITLERI = getPaketLimitleri('PRO', 'seo-danismanlik');
-const SEO_YETKI = { plan: 'PRO', packageId: 'seo-danismanlik', limits: SEO_LIMITLERI };
+const SEO_LIMITLERI = getPaketLimitleri('PRO', 'yapay-zeka-danismanlik');
+const SEO_YETKI = { plan: 'PRO', packageId: 'yapay-zeka-danismanlik', limits: SEO_LIMITLERI };
 
 /* Sunucunun SEO paketinde gerçekten gönderdiği yük.
    UYARI: `avgCompetitorScore:0` ve `clientGap:42` BİLEREK BOZUK: sunucu tarafı ayrıca
@@ -244,15 +244,6 @@ const OLCULMUS_INS = Object.freeze({
 
 /* ═════════════ 1. KATALOG SÖZLEŞMESİ ═════════════ */
 
-test('SEO paketi katalogda rakip AI ölçümünü GERÇEKTEN kapatıyor (senaryonun dayanağı)', () => {
-  assert.equal(SEO_LIMITLERI.rakipAiOlcumu, false,
-    'Katalog değişmiş: bu dosyadaki senaryo artık gerçeği taklit etmiyor.');
-  /* ⚠️ 09-03 kullanıcı kararı: 3 -> 1. Korunan kural sayı değil, TAKİBİN
-     durması: ölçülmeyen şey yalnız rakibin AI skoru. 0 olsaydı bu dosyanın
-     senaryosu (rakip satırı var, skoru null) gerçeği taklit etmezdi. */
-  assert.ok(SEO_LIMITLERI.competitorsPerSite > 0,
-    'Rakip TAKİBİ duruyor olmalı; ölçülmeyen şey yalnız rakibin AI skoru.');
-});
 
 /* ═════════════ 2. ANA İDDİA: HİÇBİR YÜZEYDE YÜZDE VE FARK YOK ═════════════ */
 
@@ -319,25 +310,6 @@ test('insights HİÇ yokken rozet HÜKÜM KURMUYOR (arıza ölçüm durumu gibi 
   assert.equal(rozet.textContent, '—', 'Veri yokluğu ölçüm hükmüne çevriliyor.');
 });
 
-test('rakip kapsam cümlesi "sen başlatıyorsun" DEMİYOR (kullanıcı başlatamıyor)', () => {
-  const cumle = new Function(
-    '_panelYetki', 'store',
-    `${fonksiyonKaynagi('function panelLimiti(')}\n${fonksiyonKaynagi('function panelOzellikAcik(')}\n`
-    + `${fonksiyonKaynagi('function rakipSkoruTazeleniyorMu()')}\n${fonksiyonKaynagi('function rakipKapsamCumlesi()')}\n`
-    + 'return rakipKapsamCumlesi;',
-  )(SEO_YETKI, { role: 'CLIENT' })();
-  assert.ok(!/sen başlatıyorsun/.test(cumle),
-    'ÖLÇÜLMÜŞ KUSUR: bu pakette rakip ölçümünü kullanıcı BAŞLATAMIYOR '
-    + '(citationScannerProcessor competitorId taşıyan işi reddediyor, /scan ucu competitorId almıyor).');
-  assert.match(cumle, /AI skoru bu pakette ölçülmüyor/, 'Gerçek sebep söylenmiyor.');
-  /* ⚠️ Sayı KATALOGTAN türetiliyor, elle yazılmıyor (09-03'te 3 -> 1 oldu ve
-     elle yazılsaydı bu satır her sayı değişiminde kırılırdı). Korunan kural:
-     cümle rakip takibinin DURDUĞUNU söylüyor. */
-  assert.match(
-    cumle, new RegExp(`site başına ${SEO_LIMITLERI.competitorsPerSite} rakip`),
-    'Rakip takibi duruyor, cümle bunu da söylemeli.',
-  );
-});
 
 test('ölçüm AÇIK + nöbet kapalı pakette "tazelenmiyor" cümlesi DURUYOR', () => {
   const yetki = { limits: { ...SEO_LIMITLERI, rakipAiOlcumu: true, otomatikAiTaramasi: false } };

@@ -143,11 +143,6 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
   }
 });
 
-test('ON KOSUL: SEO paketi katalogda ve tek cekim kardesi de var', () => {
-  /* `paketKoku` indirgemesinin ölçecek bir şeyi olsun. */
-  assert.ok(getBillingPackage('seo-danismanlik'), 'abonelik SEO paketi yok');
-  assert.ok(getOneTimePackage('seo-danismanlik-tek-aylik'), 'tek cekim SEO paketi yok');
-});
 
 /* ─────────────── FREE ─────────────── */
 
@@ -163,36 +158,22 @@ test('⚠️ FREE: MOBIL CEKMECE ve FOOTER da temizleniyor', () => {
   assert.deepEqual(o.dom.kalanlar('.foot-col'), ['overview'], 'footer temizlenmemis');
 });
 
-/* ─────────────── SEO paketi ─────────────── */
+/* ⚠️⚠️ SEO PAKETİ BÖLÜMÜ 2026-09-07'DE KALDIRILDI (kullanıcı kararı: paket
+   satıştan kalktı ve katalogdan çıkarıldı). Buradaki dört test paketin nav
+   kısıtını ölçüyordu: "İçerik/Studio/Kurulum gizli", "AI Görünürlük ve
+   Rakipler açık kalıyor", "tek çekim kardeşi aynı kısıtı alıyor" ve katalog
+   ön koşulu.
+   KURAL KALKMADI: pakete göre nav gizleme mekanizması aynen duruyor ve FREE
+   üzerinden ölçülmeye devam ediyor; kaldırılan yalnız ARTIK VAR OLMAYAN bir
+   paketin örneği. Eski aboneler `HALEF_PAKETLER` ile AI SEO'ya çözülüyor ve
+   o paket hiçbir ekranı gizlemiyor.
+   ⚠️ Bir paket yeniden ekran gizlemeye başlarsa buraya kendi bölümü yazılmalı;
+      `PAKET_GIZLI_EKRANLAR` boşaldığında sessiz kalmasın diye aşağıdaki
+      kapsam testleri listeyi hâlâ kolluyor. */
 
-test('⚠️⚠️ SEO PAKETI: Icerik, Studio ve Kurulum gizli', () => {
-  const kalan = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
-  for (const gizli of ['content', 'studio', 'setup']) {
-    assert.ok(!kalan.includes(gizli), `${gizli} SEO paketinde hala gorunuyor`);
-  }
-});
 
-test('⚠️⚠️ SEO PAKETI: AI Gorunurluk ve Rakipler ACIK KALIYOR', () => {
-  /* Paket ayda 2 AI ölçümü ve 3 rakip veriyor; bu ekranlar gizlenirse
-     müşteri ödediği haklara ULAŞAMAZ ("Rakip ekle" yalnız Rakipler
-     ekranında). `config/plans.js`teki 08-14 kararının ("SEO pakette ai ölçüm
-     olmalı freedeki gibi") panel tarafındaki karşılığı bu test. */
-  const kalan = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
-  assert.ok(kalan.includes('visibility'), 'AI Gorunurluk gizlenmis; ayda 2 olcum ulasilamaz');
-  assert.ok(kalan.includes('competitors'), 'Rakipler gizlenmis; 3 rakip eklenemez');
-  assert.ok(kalan.includes('seo'), 'SEO ekrani gizlenmis');
-  assert.ok(kalan.includes('overview'), 'Genel Bakis gizlenmis');
-});
 
-test('⚠️⚠️ SEO TEK CEKIM kardesi AYNI kisiti aliyor', () => {
-  /* Banka kartıyla ödeyenin paket kimliği `-tek-aylik` ekliyle geliyor. Bu
-     indirgeme olmadan aynı parayı ödeyen iki müşteri farklı yüzey görürdü. */
-  const aylik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik-tek-aylik' });
-  const yillik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik-tek-yillik' });
-  const abonelik = navSonucu({ plan: 'PRO', packageId: 'seo-danismanlik' });
-  assert.deepEqual(aylik, abonelik, 'aylik tek cekim farkli yuzey goruyor');
-  assert.deepEqual(yillik, abonelik, 'yillik tek cekim farkli yuzey goruyor');
-});
+
 
 test('PAKET KOKU: yalniz tek cekim ekini soyuyor', () => {
   const { paketKoku } = ortamKur({ plan: 'PRO' });

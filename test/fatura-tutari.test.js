@@ -30,7 +30,7 @@ import { cekilenTutar, createCheckout, createOneTimeCheckout } from '../services
 
 const WS = 'ws-tutar';
 const USER = 'u-tutar';
-const SEO = getBillingPackage('seo-danismanlik');
+const SEO = getBillingPackage('yapay-zeka-danismanlik');
 
 const PROFIL = {
   contactName: 'Ad Soyad', gsmNumber: '+905551112233', identityNumber: '11111111111',
@@ -80,7 +80,7 @@ test('CEKILEN TUTAR: referans YOKSA liste (bilinmeyende AZ gosterme)', () => {
 });
 
 test('CEKILEN TUTAR: indirimsiz pakette her zaman liste', () => {
-  const tek = getOneTimePackage('seo-danismanlik-tek-aylik');
+  const tek = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
   assert.equal(cekilenTutar(tek, 'her-ne-ise'), tek.priceTRY);
 });
 
@@ -92,7 +92,7 @@ test('⚠️⚠️ ABONELIK KAYDI: LISTE fiyati DEGIL, cekilen tutar yaziliyor',
   const giris = env[SEO.iyzicoGirisPlanRefEnv];
   if (!giris) return; // referanssız ortamda akış zaten 503 veriyor
 
-  await createCheckout({ workspaceId: WS, userId: USER, packageId: 'seo-danismanlik', billingProfile: PROFIL });
+  await createCheckout({ workspaceId: WS, userId: USER, packageId: 'yapay-zeka-danismanlik', billingProfile: PROFIL });
 
   const kayit = await prisma.payment.findUnique({ where: { providerRef: 'tok-t' } });
   assert.equal(Number(kayit.amount), Number(SEO.indirimliTRY), 'kayda liste fiyati yazilmis');
@@ -101,7 +101,7 @@ test('⚠️⚠️ ABONELIK KAYDI: LISTE fiyati DEGIL, cekilen tutar yaziliyor',
 
 test('⚠️ TEK CEKIM KAYDI: liste fiyati DOGRU (indirim yok)', async () => {
   /* Abonelik düzeltmesini buraya taşıyan biri olmayan bir indirimi uygular. */
-  const tek = getOneTimePackage('seo-danismanlik-tek-aylik');
+  const tek = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
   await createOneTimeCheckout({
     workspaceId: WS, userId: USER, packageId: tek.id, billingProfile: PROFIL,
   });

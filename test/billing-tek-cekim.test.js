@@ -15,7 +15,7 @@ import { getOneTimePackage } from '../config/plans.js';
 
 const WS = 'ws-tek';
 const USER = 'u-tek';
-const PAKET = 'seo-danismanlik-tek-aylik';
+const PAKET = 'yapay-zeka-danismanlik-tek-aylik';
 
 beforeEach(() => {
   prisma.__reset();
@@ -56,7 +56,7 @@ test('BASLATMA: PENDING odeme kaydi ve form icerigi donuyor', async () => {
 
 test('BASLATMA: gecersiz paket reddediliyor', async () => {
   await assert.rejects(
-    () => createOneTimeCheckout({ workspaceId: WS, userId: USER, packageId: 'seo-danismanlik', billingProfile: PROFIL }),
+    () => createOneTimeCheckout({ workspaceId: WS, userId: USER, packageId: 'yapay-zeka-danismanlik', billingProfile: PROFIL }),
     /tek çekim paketi/i,
     'abonelik paketi tek cekim ucundan gecti',
   );
@@ -67,7 +67,7 @@ test('⚠️ BASLATMA: AKTIF ABONELIGI olan tek cekimle odeyemez', async () => {
      ama `planPaidUntil` hala ileri bir tarih gosterirdi. Hangisinin gecerli
      oldugu belirsizlesir ve iptal akisi sessizce delinir. */
   prisma.__seed('billingSubscription', [{
-    id: 'sub1', workspaceId: WS, provider: 'iyzico', packageId: 'seo-danismanlik',
+    id: 'sub1', workspaceId: WS, provider: 'iyzico', packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO', status: 'ACTIVE', subscriptionReferenceCode: 'r1', pricingPlanReferenceCode: 'p1',
   }]);
   await assert.rejects(() => odemeBaslat(), /aktif bir abonelik/i);
@@ -75,7 +75,7 @@ test('⚠️ BASLATMA: AKTIF ABONELIGI olan tek cekimle odeyemez', async () => {
 
 test('BASLATMA: IPTAL edilmis abonelik engel DEGIL', async () => {
   prisma.__seed('billingSubscription', [{
-    id: 'sub1', workspaceId: WS, provider: 'iyzico', packageId: 'seo-danismanlik',
+    id: 'sub1', workspaceId: WS, provider: 'iyzico', packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO', status: 'CANCELED', subscriptionReferenceCode: 'r1', pricingPlanReferenceCode: 'p1',
   }]);
   const sonuc = await odemeBaslat();
@@ -144,13 +144,13 @@ test('CALLBACK: bilinmeyen token 404, abonelik odemesi 409', async () => {
 
   prisma.__seed('payment', [{
     id: 'p-sub', workspaceId: WS, provider: 'iyzico', providerRef: 'tok-sub',
-    packageId: 'seo-danismanlik', billingType: 'SUBSCRIPTION', amount: '1', currency: 'TRY', status: 'PENDING',
+    packageId: 'yapay-zeka-danismanlik', billingType: 'SUBSCRIPTION', amount: '1', currency: 'TRY', status: 'PENDING',
   }]);
   await assert.rejects(() => processOneTimeCallback({ token: 'tok-sub' }), /tek çekim değil/i);
 });
 
 test('YILLIK: 12 ay ekleniyor ve tutar 12 kat', async () => {
-  const yillik = getOneTimePackage('seo-danismanlik-tek-yillik');
+  const yillik = getOneTimePackage('yapay-zeka-danismanlik-tek-yillik');
   iyzicoDoner({ token: 'tok-y', checkoutFormContent: '<x>' });
   await createOneTimeCheckout({ workspaceId: WS, userId: USER, packageId: yillik.id, billingProfile: PROFIL });
 

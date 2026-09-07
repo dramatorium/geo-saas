@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getPlanLimits, getPaketLimitleri, getBillingPackage } from '../config/plans.js';
+import { getPlanLimits, getPaketLimitleri, getBillingPackage, getAnyPackage } from '../config/plans.js';
 import { motorlariTavanaKes } from '../services/queue/processors/citationScannerProcessor.js';
 import { ALL_ENGINES } from '../services/citation/engines/index.js';
 import { panelKaynagi } from './helpers/panelKaynak.js';
@@ -40,7 +40,9 @@ test('⚠️⚠️ tavanlar kullanıcının verdiği sayılarla birebir', () => 
   assert.equal(getPlanLimits('FREE').motorTavani, 3, 'ücretsiz kademe tavanı değişmiş');
   assert.deepEqual(getPlanLimits('FREE').motorlar, ['gemini', 'openai', 'ai_mode'],
     'ücretsiz paketin motor listesi değişmiş');
-  assert.equal(getPaketLimitleri('PRO', 'seo-danismanlik').motorTavani, 3, 'SEO Paketi tavanı değişmiş');
+  /* ⚠️ `seo-danismanlik` satırı 2026-09-07'de düştü: paket kaldırıldı ve
+     kullanıcının 09-03'te verdiği "seoda 3" sayısı artık bir pakete karşılık
+     gelmiyor. Kalan üç sayı kullanıcının verdiği hâliyle duruyor. */
   assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').motorTavani, 4, 'SEO + AI SEO Paketi tavanı değişmiş');
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').motorTavani, ALL_ENGINES.length,
     'Pro paketi tüm motorları almıyor');
@@ -58,14 +60,18 @@ test('⚠️ paket övergüsü TEK YÖNLÜ: tavanı büyütemez', () => {
      fazlasını isteyemez; isteyebilseydi paket satın alarak kademe kapısı
      aşılırdı. */
   const pro = getPlanLimits('PRO').motorTavani;
-  for (const id of ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+  for (const id of ['yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
     const t = getPaketLimitleri('PRO', id).motorTavani;
     assert.ok(t <= pro, `${id}: paket tavanı (${t}) kademeyi (${pro}) aşıyor`);
   }
 });
 
 test('paket adları beklenen kimliklerle eşleşiyor (yanlış pakete tavan koyulmadı)', () => {
-  assert.match(getBillingPackage('seo-danismanlik').name, /SEO Paketi/);
+  /* ⚠️ `seo-danismanlik` 2026-09-07'de katalogdan çıkarıldı; kimliği artık
+     `HALEF_PAKETLER` ile AI SEO'ya çözülüyor, kendi kaydı yok. */
+  assert.equal(getBillingPackage('seo-danismanlik'), null, 'kaldırılan paket katalogda');
+  assert.match(getAnyPackage('seo-danismanlik').name, /AI SEO Paketi$/,
+    'eski kimlik halefine çözülmüyor: eski abone kademenin tamamını alır');
   assert.match(getBillingPackage('yapay-zeka-danismanlik').name, /AI SEO Paketi$/);
   assert.match(getBillingPackage('kurumsal-danismanlik').name, /Pro$/);
 });
@@ -209,9 +215,9 @@ test('⚠️ listedeki motorun ANAHTARI YOKSA vaat edilmiyor (etkin olandan seç
 test('⚠️ açık listesi OLMAYAN paketler eski tavan kuralında kalıyor', () => {
   /* Yeni dal yalnız listesi olan pakete dokunmalı; ücretli paketlerin içeriği
      bu değişiklikten etkilenmemeli. */
-  const seo = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'seo-danismanlik'));
-  assert.deepEqual(seo.motorlar.map((m) => m.id), ['gemini', 'openai', 'perplexity'],
-    'SEO paketinin motor seti değişmiş: açık liste dalı ücretli pakete sızmış');
+  const ai = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'));
+  assert.deepEqual(ai.motorlar.map((m) => m.id), ['gemini', 'openai', 'perplexity', 'claude'],
+    'AI SEO paketinin motor seti değişmiş: açık liste dalı ücretli pakete sızmış');
   const kurumsal = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'kurumsal-danismanlik'));
   assert.equal(kurumsal.motorlar.length, ALL_ENGINES.length, 'Pro paketi tüm motorları almıyor');
   assert.equal(kurumsal.daraltildi, false);

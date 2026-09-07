@@ -1773,7 +1773,11 @@ const PAKET_GIZLI_EKRANLAR = Object.freeze({
      sessiz olurdu. */
   FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji', 'dagitim', 'sohbet'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
-  'seo-danismanlik': ['content', 'studio', 'setup'],
+  /* ⚠️ `seo-danismanlik` kaydı 2026-09-07'de kaldırıldı: paket satıştan kalktı
+     ve katalogda karşılığı yok. Eski aboneler `HALEF_PAKETLER` ile AI SEO
+     paketine çözülüyor ve o paket bu ekranları GİZLEMİYOR, yani düzeltme
+     araçları onlara açılıyor. Ölü kayıt bırakmak, okuyanın bir şeyin
+     gizlendiğini sanmasına yol açardı. */
 });
 
 /**

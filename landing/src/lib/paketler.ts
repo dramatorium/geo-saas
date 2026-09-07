@@ -98,51 +98,14 @@ export const PAKETLER = [
        bunu söylüyor, yani iki yüzey aynı cümleyi kuruyor. */
     yok: ["Tanıtım kodlarını siteye yayınlama yok", "Rakipleri sizin yerinize bulma yok"],
   },
-  {
-    id: "seo-danismanlik",
-    ad: "SEO Paketi",
-    kitle: "Kuruluş aşamasındaki ekipler",
-    ayl: 10000,
-    ikon: "/img/plan-lego-2.webp",
-    cta: { et: "Hemen başla", href: "/register?paket=seo-danismanlik" },
-    /* ⚠️⚠️ İKİ TURDA İKİ FARKLI KARAR, BU İKİNCİSİ (kullanıcının birebir sözü:
-       "SEO pakette ai ölçüm olmalı freedeki gibi"). Birinci turda bu kart
-       "AI görünürlük ölçümü yok" diyordu ve `devam` kaldırılmıştı, çünkü
-       katalog o gün `aiVisibility:false` taşıyordu. Karar reddedildi: ₺0
-       Deneme ölçüp ₺10.000'lik paketin hiç ölçmemesi merdiveni ters çeviriyordu.
-       Bugünkü model: ÖLÇÜM VAR, SINIRLI (ayda 2, `config/plans.js` →
-       `seo-danismanlik.limitler.manualScans`) ve OTOMATİK DEĞİL
-       (`otomatikAiTaramasi:false`; haftalık nöbet bu pakette teknik SEO
-       taraması koşturuyor).
-       ⚠️ Bu yüzden "Deneme'deki her şey +" başlığı GERİ GELDİ ve doğru: Deneme
-          ömür boyu 1 ölçüm veriyor, bu paket ayda 2 veriyor. */
-    devam: "Test et'teki her şey",
-    ozet: [
-      "Genel SEO çalışması",
-      "Ayda 2 AI görünürlük ölçümü",
-      "Haftalık otomatik SEO taraması",
-      "1 rakip takibi",
-      "Rakipleri sizin yerinize bulma",
-      /* ⚠️ 09-03 kullanıcı kararı: içerik üretimi ve siteye yayınlama bu pakete
-         AÇILDI. Paket "sorunları görürsün ama düzeltemezsin" diyordu; kartın
-         `yok` listesindeki "yayınlama yok" satırı da aynı turda kalktı. */
-      "Ayda 15 içerik üretimi",
-      "Bulunan eksikleri sitenize yayınlama",
-    ],
-    /* ⚠️ DEPLOY YOK — kullanıcı açıkça belirtti. Bu kademe insan işi; yapısal
-       sinyal deploy'u (injector) GEO tarafı ve üst kademelerde.
-       ⚠️ OTOMATİK AI TARAMASI DA YOK: ölçüm talep üzerine çalışıyor. Bunu
-          yazmazsak müşteri haftalık AI takibi satın aldığını sanır; üst pakete
-          geçmenin başlıca sebebi tam olarak bu (haftalık nöbet + trend).
-       ⚠️ NE OLMADIĞINI DA YAZ: yazmazsak ₺5.000'lik farkın nedeni anlaşılmıyor.
-          Fark büyüdükçe bu kural daha da geçerli. */
-    /* ⚠️⚠️ "Tanıtım kodlarını siteye yayınlama yok" SATIRI KALDIRILDI (09-03):
-       enjektör bu pakete açıldı ve cümle yalan hâle gelmişti. Geri koymadan
-       önce `config/plans.js` -> `seo-danismanlik` övergüsüne bak.
-       ⚠️ NE OLMADIĞINI YAZMA KURALI DURUYOR: fark artık AI ölçümünde
-          (otomatik tarama + rakip AI ölçümü) ve üretim hacminde. */
-    yok: ["Otomatik AI taraması yok, ölçümü siz başlatırsınız", "Rakiplerinizin AI görünürlüğü ölçülmez"],
-  },
+  /* ⚠️⚠️ SEO PAKETİ (₺10.000) 2026-09-07'DE KALDIRILDI (kullanıcı kararı).
+     Özellikleri kaybolmadı, AI SEO paketine taşındı: bu pakete ÖZEL tek şey
+     haftalık otomatik teknik SEO taramasıydı ve o ölçüm artık üst paketlerde
+     de koşuyor (`config/plans.js` -> `otomatikSeoTaramasi`). Kalan alanlarda
+     AI SEO zaten daha cömertti.
+     ⚠️ Kart kaldırılırken `Pricing.tsx` matrisindeki SÜTUN da aynı turda
+        kaldırıldı; ikisi ayrışırsa site satmadığı paketi gösterir
+        (`test/landing-paket-matrisi.test.js` üçünü karşılaştırıyor). */
   {
     id: "yapay-zeka-danismanlik",
     ad: "SEO + AI SEO Paketi",

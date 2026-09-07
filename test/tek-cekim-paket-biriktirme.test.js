@@ -6,7 +6,7 @@
  *    Sonuç: ucuz+uzun paket alıp sonra pahalı+kısa paket alan müşteri, kalan
  *    TÜM süre boyunca pahalı paketin yetkisini kullanıyor.
  *
- *    Ölçülen: `seo-danismanlik-tek-yillik` (₺120.000, 12 ay, injector kapalı)
+ *    Ölçülen: `yapay-zeka-danismanlik-tek-yillik` (₺120.000, 12 ay, injector kapalı)
  *    + `kurumsal-danismanlik-tek-aylik` (₺20.000, 1 ay) = ₺140.000 ödeyip
  *    13 ay boyunca ₺260.000'lık hakkı kullanmak.
  *
@@ -34,7 +34,7 @@ import { getPaketLimitleri } from '../config/plans.js';
 
 const WS = 'ws-biriktirme';
 const USER = 'u-biriktirme';
-const UCUZ_UZUN = 'seo-danismanlik-tek-yillik';       // 12 ay, kısıtlı paket
+const UCUZ_UZUN = 'yapay-zeka-danismanlik-tek-yillik';       // 12 ay, kısıtlı paket
 const PAHALI_KISA = 'kurumsal-danismanlik-tek-aylik'; // 1 ay, geniş paket
 
 const PROFIL = {
@@ -60,12 +60,14 @@ test('ON KOSUL: iki paketin yetkileri GERCEKTEN farkli', () => {
   const ucuz = getPaketLimitleri('PRO', UCUZ_UZUN);
   const pahali = getPaketLimitleri('PRO', PAHALI_KISA);
   assert.notDeepEqual(ucuz, pahali, 'iki paketin limitleri ayni, test anlamsiz');
-  /* ⚠️ ÖRNEK ALAN 09-03'TE DEĞİŞTİ: `injector` iki pakette de AÇIK artık
-     (kullanıcı kararı, SEO paketine açıldı). İki paketi ayıran alan hâlâ
-     var ve ölçüm ona taşındı; `injector` bırakılsaydı bu ön koşul sessizce
-     yanlış olurdu. */
-  assert.equal(ucuz.rakipAiOlcumu, false);
-  assert.equal(pahali.rakipAiOlcumu, true);
+  /* ⚠️ ÖRNEK ALAN İKİ KEZ DEĞİŞTİ. Önce `injector` (09-03'te iki pakette de
+     açıldı), sonra `rakipAiOlcumu` (2026-09-07: onu kapatan tek paket olan
+     `seo-danismanlik` kaldırıldı). İki paketi ayıran alan hâlâ var ve ölçüm
+     ona taşındı: MOTOR TAVANI (AI SEO 4, Kurumsal 8). Eski alan bırakılsaydı
+     bu ön koşul sessizce yanlış olur ve altındaki testler ölçecek bir şey
+     bulamadan yeşil kalırdı. */
+  assert.equal(ucuz.motorTavani, 4);
+  assert.equal(pahali.motorTavani, 8);
 });
 
 test('⚠️⚠️ BIRIKTIRME: farkli paket ODEME ALINMADAN reddediliyor', async () => {
@@ -110,10 +112,10 @@ test('⚠️⚠️ BIRIKTIRME: kapi atlansa bile YETKI GENISLEMIYOR', async () =
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: PAHALI_KISA });
 
   const access = await getWorkspacePlanAccess(WS);
-  /* ⚠️ Ölçüm `injector`dan `rakipAiOlcumu`na taşındı (yukarıdaki ön koşul
-     notu): asıl kural "ucuz paketin süresine pahalı paketin yetkisi binmesin",
-     alan değil. */
-  assert.equal(access.limits.rakipAiOlcumu, false, 'ucuz paketin suresine pahali paketin yetkisi binmis');
+  /* ⚠️ Ölçüm alanı iki kez taşındı (`injector` -> `rakipAiOlcumu` ->
+     `motorTavani`); asıl kural "ucuz paketin süresine pahalı paketin yetkisi
+     binmesin", alan değil. Gerekçe yukarıdaki ön koşul notunda. */
+  assert.equal(access.limits.motorTavani, 4, 'ucuz paketin suresine pahali paketin yetkisi binmis');
   assert.equal(access.packageId, UCUZ_UZUN, `etkin paket ${access.packageId} olmus`);
 });
 

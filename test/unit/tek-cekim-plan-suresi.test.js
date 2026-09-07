@@ -159,7 +159,7 @@ test('⚠️⚠️ YETKI: tek cekim paketi abonelik kardesiyle AYNI limitleri ve
      SEO Danismanligi musterisi, kredi kartiyla odeyenin alamadigi injector'i
      acardi: 08-14'te olculerek kapatilan deligin birebir aynisi, bu sefer
      ODEME YONTEMINE gore. */
-  for (const kaynak of ['seo-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+  for (const kaynak of ['yapay-zeka-danismanlik', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
     const abonelik = getPaketLimitleri('PRO', kaynak);
     for (const donem of ['aylik', 'yillik']) {
       const tek = getPaketLimitleri('PRO', `${kaynak}-tek-${donem}`);
@@ -177,11 +177,14 @@ test('YETKI: tek cekim paketi kademeyi GENISLETEMIYOR', async () => {
   assert.ok(tek.manualScans <= free.manualScans, 'tek cekim FREE kademeyi genisletti');
 });
 
-test('KATALOG: alti tek cekim paketi var ve fiyatlari aboneligin katı', async () => {
-  assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 6);
-  const aylik = getOneTimePackage('seo-danismanlik-tek-aylik');
-  const yillik = getOneTimePackage('seo-danismanlik-tek-yillik');
-  assert.equal(aylik.priceTRY, 10000);
+test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', async () => {
+  /* ⚠️ ALTI -> DÖRT (2026-09-07): SEO Paketi kaldırılınca iki tek çekim
+     kardeşi de düştü. Sayı elle pinli, çünkü katalog sessizce eksilirse
+     aşağıdaki fiyat iddiaları o paketi hiç görmeden yeşil kalır. */
+  assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 4);
+  const aylik = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
+  const yillik = getOneTimePackage('yapay-zeka-danismanlik-tek-yillik');
+  assert.equal(aylik.priceTRY, 15000);
   /* ⚠️⚠️ ÇARPAN 12'DEN 9,6'YA İNDİ (2026-08-28, kullanıcı kararı: yıllık peşinde
      %20 indirim). Bu test o kararı YAKALADIĞI için doğru çalıştı: sabit `10000*12`
      yazılıydı ve fiyat sessizce değişemedi.
@@ -191,13 +194,13 @@ test('KATALOG: alti tek cekim paketi var ve fiyatlari aboneligin katı', async (
      ⚠️ Çarpanın landing ile aynı olduğunu ayrı bir nöbetçi kolluyor
         (`test/billing-landing-fiyat.test.js`); orada ayrışma ölçülmüştü. */
   assert.equal(YILLIK_AY_CARPANI, 9.6, 'yillik carpani degismis; bu bir FIYAT karari, sessizce yapilamaz');
-  assert.equal(yillik.priceTRY, Math.round(10000 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
+  assert.equal(yillik.priceTRY, Math.round(15000 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
   assert.equal(aylik.billingType, 'ONE_TIME');
-  assert.equal(aylik.plan, getAnyPackage('seo-danismanlik').plan, 'ayni hizmet farkli kademe veriyor');
+  assert.equal(aylik.plan, getAnyPackage('yapay-zeka-danismanlik').plan, 'ayni hizmet farkli kademe veriyor');
 });
 
 test('KATALOG: getAnyPackage her iki katalogda da buluyor', async () => {
-  assert.equal(getAnyPackage('seo-danismanlik').billingType, 'SUBSCRIPTION');
-  assert.equal(getAnyPackage('seo-danismanlik-tek-aylik').billingType, 'ONE_TIME');
+  assert.equal(getAnyPackage('yapay-zeka-danismanlik').billingType, 'SUBSCRIPTION');
+  assert.equal(getAnyPackage('yapay-zeka-danismanlik-tek-aylik').billingType, 'ONE_TIME');
   assert.equal(getAnyPackage('olmayan-paket'), null);
 });

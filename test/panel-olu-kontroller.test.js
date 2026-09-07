@@ -561,7 +561,7 @@ test('tenant\'a bağlı olmayan bağlayıcılar portföy hatasında da koşuyor'
 /**
  * ⚠️⚠️ KADEMEYE BAKMAK ARTIK YANLIŞ CEVAP VERİYOR. `services/billing/planLimits.js`
  *    yetkileri satın alınan PAKETE göre hesaplıyor: üç self-servis paketin de
- *    kademesi PRO ama `seo-danismanlik` (₺10.000) injector'ı kapatıyor. Panelde
+ *    kademesi PRO ama `yapay-zeka-danismanlik` (₺10.000) injector'ı kapatıyor. Panelde
  *    kalan her `plan === 'FREE'` kontrolü o müşteriye "ücretsiz kademedesin"
  *    diyor ve yanlış katmanı işaret ediyor.
  */

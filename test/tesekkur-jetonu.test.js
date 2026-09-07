@@ -118,8 +118,8 @@ function sahteRedis({ getdelPatlasin = false } = {}) {
 
 const ORNEK_MAKBUZ = {
   odemeKimligi: 'pay_ornek',
-  paket: 'SEO Paketi',
-  paketKimligi: 'seo-danismanlik',
+  paket: 'SEO + AI SEO Paketi',
+  paketKimligi: 'yapay-zeka-danismanlik',
   tutar: 9000,
   paraBirimi: 'TRY',
 };
@@ -131,7 +131,7 @@ async function odemeDonusu(id = 'pay-tesekkur') {
     workspaceId: WS,
     provider: 'iyzico',
     providerRef: `token-${id}`,
-    packageId: 'seo-danismanlik',
+    packageId: 'yapay-zeka-danismanlik',
     billingType: 'SUBSCRIPTION',
     /* ⚠️⚠️ 9.000, 10.000 DEĞİL (08-18). Burada LİSTE fiyatı yazılıydı ve o
        değer bir HATANIN taklidiydi: `createCheckout` kayda `priceTRY` yazıyor,
@@ -267,7 +267,7 @@ test('başarılı abonelik dönüşü /tesekkur adresine 303 ile gider ve panele
   assert.equal(dogrulama.kod, 200);
   assert.equal(dogrulama.govde.dogrulandi, true);
   assert.equal(dogrulama.govde.makbuz.odemeKimligi, 'pay-tesekkur');
-  assert.equal(dogrulama.govde.makbuz.paket, 'SEO Paketi');
+  assert.equal(dogrulama.govde.makbuz.paket, 'SEO + AI SEO Paketi');
   assert.equal(dogrulama.govde.makbuz.paraBirimi, 'TRY');
   /* ⚠️⚠️ 9000 = KARTTAN GERÇEKTEN ÇEKİLEN tutar (iyzico giriş planı
      `indirimliTRY` ile kurulu). Liste fiyatını (10.000) göndermek Ads'e
@@ -294,7 +294,7 @@ test('abonelik aktif değilse eski davranış korunur (başarısız dalı bu iş
     workspaceId: WS,
     provider: 'iyzico',
     providerRef: 'token-basarisiz',
-    packageId: 'seo-danismanlik',
+    packageId: 'yapay-zeka-danismanlik',
     billingType: 'SUBSCRIPTION',
     amount: '10000.00',
     currency: 'TRY',

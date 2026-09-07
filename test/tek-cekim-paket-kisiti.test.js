@@ -3,7 +3,7 @@
  *
  * ⚠️⚠️ NEDEN VAR (08-18). Depo 08-14'te şu para kaybını kapatmıştı: paketin
  *    `limitler` övergüsü tanımlıydı ama yetki kapıları kademeye bakıyordu, yani
- *    ₺10.000'lik SEO Paketi müşterisine pakette ✗ olan injector AÇILIYORDU.
+ *    ₺10.000'lik SEO + AI SEO Paketi müşterisine pakette ✗ olan injector AÇILIYORDU.
  *    Çözüm `getWorkspacePlanAccess`ti: kademe + paket övergüsü.
  *
  *    O çözüm paket kimliğini YALNIZ `BillingSubscription` satırından okuyor.
@@ -31,7 +31,7 @@ const WS = 'ws-tek-cekim-kisit';
 /* Paketin kademeden GERÇEKTEN farklı olduğu bir alan. Sabit 'injector' yazmak
    yerine katalogdan türetiyorum: paket kısıtı değişirse test kendi ölçtüğü
    alanı da değiştirsin, yanlış yerde yeşil kalmasın. */
-const SEO_TEK = 'seo-danismanlik-tek-aylik';
+const SEO_TEK = 'yapay-zeka-danismanlik-tek-aylik';
 
 function ayrisanAlanlar(packageId, plan) {
   const kademe = getPlanLimits(plan);
@@ -57,7 +57,10 @@ test('KATALOG ON KOSULU: tek cekim SEO paketi kademeden gercekten kisitli', () =
      ayrıştığı alan" örneği olarak kullanıyordu, ama o kapı kullanıcı kararıyla
      SEO paketine açıldı ve artık kademeyle AYNI. Testin konusu ayrışmanın
      KENDİSİ; örnek hâlâ ayrışan bir alanla değiştirildi. */
-  assert.ok(ayrisan.includes('manualScans'), `paket kisiti kaybolmus: ${ayrisan.join(',')}`);
+  /* ⚠️ ÖRNEK ALAN 2026-09-07'DE YİNE DEĞİŞTİ: `manualScans` kaldırılan SEO
+     paketinin kısıtıydı (30 -> 2). Bugün kademeden ayrışan alan MOTOR TAVANI
+     (8 -> 4). Testin konusu ayrışmanın KENDİSİ, örnek canlı tutuluyor. */
+  assert.ok(ayrisan.includes('motorTavani'), `paket kisiti kaybolmus: ${ayrisan.join(',')}`);
 });
 
 test('⚠️⚠️ TEK CEKIM: paket kisiti etkin limitlere UYGULANIYOR', async () => {
@@ -79,9 +82,15 @@ test('⚠️ TEK CEKIM: paket kisiti etkin limitlere uygulaniyor (AI olcumu)', a
      yolundaki kısıt denetimi korumasız kalırdı. */
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: SEO_TEK });
 
+  /* ⚠️ ÖLÇÜLEN ALAN 2026-09-07'DE YİNE TAŞINDI: `manualScans` ve
+     `rakipAiOlcumu` kaldırılan SEO paketinin kısıtlarıydı. Bugün tek çekim
+     paketinin kademeden ayrıştığı alan MOTOR TAVANI. Konu değişmedi: tek
+     çekimle alınan paketin kısıtı etkin limitlere gerçekten uygulanıyor mu. */
   const access = await getWorkspacePlanAccess(WS);
-  assert.equal(access.limits.manualScans, 2, 'tek cekim SEO musterisine kademe kotasi (30) acik');
-  assert.equal(access.limits.rakipAiOlcumu, false, 'tek cekim SEO musterisine rakip AI olcumu acik');
+  const kademe = getPlanLimits('PRO');
+  assert.ok(kademe.motorTavani > 4, 'ön koşul: kademe tavanı pakettekinden büyük olmalı');
+  assert.equal(access.limits.motorTavani, 4,
+    `tek çekim müşterisine kademe tavanı (${kademe.motorTavani}) açık: paket kısıtı uygulanmıyor`);
 });
 
 test('PAKETSIZ tek cekim (eski kayit) yalniz kademe limitleri aliyor', async () => {

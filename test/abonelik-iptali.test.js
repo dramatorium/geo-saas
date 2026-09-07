@@ -28,7 +28,7 @@ const REF = 'sub-ref-iptal';
 
 function abonelikEkle({ status = 'ACTIVE', canceledAt = null, endAt = new Date('2026-09-15T00:00:00.000Z') } = {}) {
   prisma.__seed('billingSubscription', [{
-    id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'seo-danismanlik',
+    id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO', status, subscriptionReferenceCode: REF,
     pricingPlanReferenceCode: 'plan-1', canceledAt, endAt,
   }]);

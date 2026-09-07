@@ -3,11 +3,11 @@
  *
  * ⚠️⚠️ NEDEN VAR (2026-08-22 ikinci tur denetimi). `routes/studio.js`teki 33
  *    rotanın YALNIZ BİRİNDE plan kapısı vardı. Panel Studio ekranını FREE ve
- *    `seo-danismanlik` paketlerinde gizliyor ve panelin kendi yorumu şöyle
+ *    `yapay-zeka-danismanlik` paketlerinde gizliyor ve panelin kendi yorumu şöyle
  *    diyor: "BU BİR GÜVENLİK KAPISI DEĞİL, GÖRÜNÜM KARARI. Asıl kapı sunucuda
  *    (`requirePlanFeature`)." O cümle `content`, `setup` ve `competitors` için
  *    doğruydu, STUDIO için DEĞİLDİ.
- *    Ölçüldü: `seo-danismanlik` müşterisi (₺10.000/ay, `injector:false`)
+ *    Ölçüldü: `yapay-zeka-danismanlik` müşterisi (₺10.000/ay, `injector:false`)
  *    geçerli bir JWT ile keşif, analiz, revizyon, hedef ve TESLİM uçlarının
  *    hepsini çağırabiliyordu. "Yapısal sinyal deploy" iki paket arasındaki
  *    ₺5.000'lik farkın satılan gerekçesi.
@@ -156,9 +156,9 @@ test('OKUMA uçları kapısız kalıyor (aşırı düzeltme yok)', () => {
         -const injectorGerekli = requirePlanFeature('injector');
         +const injectorGerekli = requirePlanFeature('aiVisibility');
       Süit 3246/3246 YEŞİL kaldı. Oysa FREE'de `injector:false` ama
-      `aiVisibility:true`, ve `seo-danismanlik` (₺10.000/ay) de kendi
+      `aiVisibility:true`, ve `yapay-zeka-danismanlik` (₺10.000/ay) de kendi
       `limitler` övergüsünde `injector:false` taşıyor: tek satır 12 Studio
-      yazma/altyapı ucunu hem FREE hesaplara hem SEO Paketi müşterilerine
+      yazma/altyapı ucunu hem FREE hesaplara hem SEO + AI SEO Paketi müşterilerine
       açıyordu. `controllers/studioController.js` içinde İKİNCİ bir injector
       doğrulaması YOK, tek kapı bu satır.
    ──────────────────────────────────────────────────────────────────────── */
@@ -195,7 +195,7 @@ test('⚠️ takma ad `enAz` övergüsü almıyor (sayısal kapı gibi davranmı
 /* ── DAVRANIŞSAL: kapı gerçekten 403 veriyor mu ──────────────────────────
    ⚠️ Yukarıdaki iki test METİN sabitliyor. Metin doğru olup davranış yanlış
       olabilir (`requirePlanFeature` bir gün bayrağı yanlış okursa). Bu blok
-      kapının FREE ve `seo-danismanlik` limitleriyle NE YAPTIĞINI ölçüyor ve
+      kapının FREE ve `yapay-zeka-danismanlik` limitleriyle NE YAPTIĞINI ölçüyor ve
       aynı zamanda mutasyonun neden para/güvenlik meselesi olduğunu gösteriyor:
       aynı workspace'te `aiVisibility` kapısı AÇIK. */
 
@@ -206,15 +206,15 @@ beforeEach(() => {
   prisma.__reset();
   prisma.__seed('workspace', [
     { id: WS_FREE, name: 'Free W', plan: 'FREE' },
-    { id: WS_SEO, name: 'SEO Paketi W', plan: 'PRO' },
+    { id: WS_SEO, name: 'SEO + AI SEO Paketi W', plan: 'PRO' },
   ]);
-  /* SEO Paketi: kademe PRO (injector:true) ama paket övergüsü injector:false.
+  /* SEO + AI SEO Paketi: kademe PRO (injector:true) ama paket övergüsü injector:false.
      Kapının kademeye değil ETKİN limite bakması gerekiyor. */
   prisma.__seed('billingSubscription', [{
     id: 'sub-studio-seo',
     workspaceId: WS_SEO,
     provider: 'iyzico',
-    packageId: 'seo-danismanlik',
+    packageId: 'yapay-zeka-danismanlik',
     plan: 'PRO',
     status: 'ACTIVE',
     subscriptionReferenceCode: 'ref-studio-seo',
@@ -244,28 +244,13 @@ test('⚠️⚠️ FREE workspace `aiVisibility` kapısından GEÇİYOR (mutasyo
   assert.equal(req.plan, 'FREE');
 });
 
-test('⚠️⚠️ SEO Paketi (₺10.000/ay): enjektör AÇIK, rakip AI ölçümü KAPALI', async () => {
-  /* ⚠️⚠️ BU TESTİN ÖNERMESİ 09-03'TE DEĞİŞTİ (kullanıcı kararı). Eskiden
-     "enjektör kapalı olmazsa iki paket arasındaki ₺5.000 farkı satılamaz"
-     diyordu. Kullanıcı paketin fazla içeriksiz kaldığına karar verdi ve
-     düzeltme araçlarını açtı; fark artık AI ÖLÇÜMÜNDE (rakip AI ölçümü,
-     otomatik tarama, ayda 30 vs 2 manuel tarama, 4 vs 3 motor) ve ÜRETİM
-     HACMİNDE (30 vs 15 içerik, 30 vs 5 Boost).
-     ⚠️ Fark tamamen kapanırsa bu test kırmızı verir: aşağıdaki satır iki
-        paketin hâlâ ayrıştığını kolluyor. */
-  const reddedilen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
-  const err = await runMiddleware(requirePlanFeature('rakipAiOlcumu'), reddedilen, mockRes());
-  assert.ok(err, 'SEO Paketi ile üst paket arasında hiçbir fark kalmamış: ₺5.000 farkı satılamaz');
-  assert.equal(err.statusCode, 403);
-  assert.equal(err.details.kapatan, 'PAKET', 'kademe değil PAKET kapatmalı (403 cümlesi buna bağlı)');
+/* ⚠️⚠️ "SEO Paketi (₺10.000/ay): enjektör AÇIK, rakip AI ölçümü KAPALI" testi
+   2026-09-07'de KALDIRILDI. Ölçtüğü şey iki paket arasındaki ₺5.000 farkının
+   yetkiye yansımasıydı; ucuz paket (`seo-danismanlik`) satıştan kalkıp
+   katalogdan çıkarıldı, yani karşılaştıracak iki paket kalmadı ve hiçbir paket
+   artık `rakipAiOlcumu`nu kapatmıyor.
+   KAPI SİLİNMEDİ: `requirePlanFeature('rakipAiOlcumu')` ve enjektör kapısı
+   duruyor, aşağıdaki FREE testleriyle ölçülmeye devam ediyor. Bir paket
+   yeniden bayrak kapatırsa `test/kapi-paket-adi-cozumu.test.js` içindeki
+   tripwire kırmızı verip bu testin geri yazılmasını söyler. */
 
-  /* Enjektör artık GEÇİYOR: üretilen sinyalin yayınlanabilmesi buna bağlı. */
-  const enjektor = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
-  assert.equal(await runMiddleware(requirePlanFeature('injector'), enjektor, mockRes()), undefined,
-    'enjektör geri kapanmış: müşteri üretilen sinyali yayınlayamaz');
-
-  const gecen = mockReq({ user: { role: 'CLIENT', workspaceId: WS_SEO } });
-  const err2 = await runMiddleware(requirePlanFeature('aiVisibility'), gecen, mockRes());
-  assert.equal(err2, undefined,
-    'SEO Paketi için `aiVisibility` kapandıysa varsayım eskidi (config/plans.js bunu bilerek açık bırakıyor)');
-});

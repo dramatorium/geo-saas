@@ -30,7 +30,7 @@ import { processOneTimeCallback } from '../services/payments/paymentService.js';
 import { getAnyPackage } from '../config/plans.js';
 
 const WS = 'ws-yaris';
-const PAKET = 'seo-danismanlik-tek-aylik';
+const PAKET = 'yapay-zeka-danismanlik-tek-aylik';
 const TOKEN = 'tok-yaris';
 
 /** Sağlayıcı yanıtı; `gecikmeMs` yarış penceresini taklit ediyor. */
@@ -124,7 +124,7 @@ test('⚠️ ABONELIK KARDESI de tekil kaliyor (kopyalanan kapi geride kalmasin)
   prisma.__seed('workspace', [{ id: WS, name: 'W', plan: 'FREE', planSource: 'MANUAL' }]);
   prisma.__seed('payment', [{
     id: 'pay-abone', workspaceId: WS, provider: 'iyzico', providerRef: 'tok-abone',
-    packageId: 'seo-danismanlik', billingType: 'SUBSCRIPTION', amount: 10000,
+    packageId: 'yapay-zeka-danismanlik', billingType: 'SUBSCRIPTION', amount: 10000,
     currency: 'TRY', status: 'PENDING', planGranted: null, paidAt: null,
   }]);
   mock.restoreAll();

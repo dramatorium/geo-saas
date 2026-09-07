@@ -226,7 +226,12 @@ export async function haftalikOlcumuKuyrugaAl(tenants, {
       continue;
     }
 
-    if (mod.mod === OLCUM_MODLARI.SEO) {
+    /* ⚠️⚠️ İKİ ÖLÇÜM ARTIK BİRLİKTE KOŞABİLİYOR (2026-09-07). Eskiden bu dal
+       `continue` ile bitiyordu, yani teknik SEO taraması koşan pakette ATIF
+       taraması hiç açılmıyordu ve tersi de geçerliydi. Teknik SEO taraması
+       YALNIZ kalkan `seo-danismanlik` paketindeydi; kullanıcı kararıyla
+       ("tüm seo şeyleri ai seo paketine geçsin") üst paketler de alıyor. */
+    if (mod.mod === OLCUM_MODLARI.SEO || mod.mod === OLCUM_MODLARI.AI_VE_SEO) {
       try {
         await enqueueSeoFn({
           tenantId: tenant.id,
@@ -240,6 +245,9 @@ export async function haftalikOlcumuKuyrugaAl(tenants, {
           tenantId: tenant.id, error: err.message,
         });
       }
+    }
+
+    if (mod.mod === OLCUM_MODLARI.SEO) {
       /* ⚠️ ATIF TARAMASI BU DALDA HİÇ AÇILMIYOR (para yakmasın): ölçülen tavan
          tenant için 5 sorgu × 3 tekrar × motor (prod'da 8 → 120 çağrı), her
          rakip için 5 × 1 × motor (40 çağrı). */

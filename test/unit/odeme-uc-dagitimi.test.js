@@ -50,7 +50,7 @@ function istek(packageId) {
 
 test('DAGITIM: TEK CEKIM paketi tek cekim akisina gidiyor', async () => {
   const { yanit, y } = sahteYanit();
-  await checkout(istek('seo-danismanlik-tek-aylik'), yanit);
+  await checkout(istek('yapay-zeka-danismanlik-tek-aylik'), yanit);
 
   assert.equal(y.kod, 201);
   assert.equal(y.govde.message, 'Ödeme başlatıldı.');
@@ -61,7 +61,7 @@ test('DAGITIM: TEK CEKIM paketi tek cekim akisina gidiyor', async () => {
 test('DAGITIM: ABONELIK paketi eski akista kaliyor', async () => {
   /* Regresyon kapisi: dallanma eklenirken mevcut yol bozulmamali. */
   const { yanit, y } = sahteYanit();
-  await checkout(istek('seo-danismanlik'), yanit);
+  await checkout(istek('yapay-zeka-danismanlik'), yanit);
 
   assert.equal(y.kod, 201);
   assert.equal(y.govde.message, 'Abonelik ödemesi başlatıldı.');
@@ -81,7 +81,7 @@ test('⚠️ DAGITIM: adres TIP BELIRLEMIYOR, katalog belirliyor', async () => {
      islenmeli. Adres bir niyet beyani, yetki degil; aksi halde istemci adres
      secerek odeme urununu belirlerdi. */
   const { yanit, y } = sahteYanit();
-  await oneTimeCheckout(istek('seo-danismanlik'), yanit);
+  await oneTimeCheckout(istek('yapay-zeka-danismanlik'), yanit);
 
   assert.equal(y.govde.message, 'Abonelik ödemesi başlatıldı.');
   const kayit = await prisma.payment.findUnique({ where: { providerRef: 'tok-x' } });
@@ -90,12 +90,12 @@ test('⚠️ DAGITIM: adres TIP BELIRLEMIYOR, katalog belirliyor', async () => {
 
 test('DAGITIM: iki uc de AYNI sonucu veriyor (tek uygulama)', async () => {
   const a = sahteYanit();
-  await checkout(istek('seo-danismanlik-tek-yillik'), a.yanit);
+  await checkout(istek('yapay-zeka-danismanlik-tek-yillik'), a.yanit);
   prisma.__reset();
   prisma.__seed('workspace', [{ id: WS, name: 'W', plan: 'FREE', planSource: 'MANUAL', planPaidUntil: null }]);
   prisma.__seed('user', [{ id: USER, email: 'a@b.com', workspaceId: WS }]);
   const b = sahteYanit();
-  await oneTimeCheckout(istek('seo-danismanlik-tek-yillik'), b.yanit);
+  await oneTimeCheckout(istek('yapay-zeka-danismanlik-tek-yillik'), b.yanit);
 
   assert.equal(a.y.govde.message, b.y.govde.message);
   assert.equal(a.y.kod, b.y.kod);

@@ -41,12 +41,15 @@ test('⚠️ kartın markup`ı ve kabı var (çizim yeri olmadan çekmek anlams�
   assert.ok(seoEkrani.includes('id="seoRakip"'), 'kart SEO ekranının dışında kalmış');
 });
 
-test('⚠️⚠️ `plans.js`in dayandığı gerekçe artık KARŞILIKSIZ DEĞİL', () => {
-  /* SEO paketi `rakipAiOlcumu:false` diyor ve karşılığını `competitor-seo`
-     olarak gösteriyor. O uç panelde görünmüyorsa gerekçe boşa düşer. */
-  assert.match(PLANS, /rakipAiOlcumu: false/, 'paket kuralı değişmiş, bu testin dayanağı da gözden geçirilmeli');
-  assert.match(PLANS, /competitor-seo/, 'plans.js artık bu uca dayanmıyor');
-  assert.match(KOD, /competitor-seo/, 'panel bu ucu hiç anmıyor: vaat karşılıksız');
+test('⚠️⚠️ RAKİP SEO YÜZEYİ PANELDE DURUYOR (vaat karşılıksız kalmasın)', () => {
+  /* ⚠️⚠️ DAYANAK DEĞİŞTİ (2026-09-07). Bu test `plans.js`in "SEO paketi rakip
+     AI ölçümünü kapatıyor ama karşılığında `competitor-seo` veriyor"
+     gerekçesine bağlıydı; o paket kaldırıldı ve hiçbir paket artık rakip AI
+     ölçümünü kapatmıyor, yani gerekçe cümlesi de katalogdan çıktı.
+     KORUNAN DEĞER AYNI: rakip SEO karşılaştırma yüzeyi panelde GERÇEKTEN
+     var olmalı. O yüzey bir paketin telafisi olmaktan çıktı, ürünün kendi
+     özelliği; iddia doğrudan onun üstünde duruyor. */
+  assert.match(KOD, /competitor-seo/, 'panel bu ucu hiç anmıyor: yüzey kaybolmuş');
 });
 
 test('rakip kapsam cümlesi kullanıcıyı GERÇEK ekrana yolluyor', () => {

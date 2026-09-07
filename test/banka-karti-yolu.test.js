@@ -59,16 +59,16 @@ test('⚠️⚠️ YILLIK kardeşler listelenMİYOR (iyzico işlem limiti 20.000
 /** Ödeme adımı içeriğini seçili kart tipiyle üretir. */
 function odemeAdimi(kartTipi, { kardesVar = true, abonelikAlinir = true, tekCekimAlinir = true } = {}) {
   const paketler = [
-    { id: 'seo-danismanlik', name: 'SEO Danışmanlık', priceTRY: 10000, indirimliTRY: 9000, indirimAySayisi: 3, available: abonelikAlinir },
+    { id: 'yapay-zeka-danismanlik', name: 'SEO Danışmanlık', priceTRY: 10000, indirimliTRY: 9000, indirimAySayisi: 3, available: abonelikAlinir },
   ];
-  if (kardesVar) paketler.push({ id: 'seo-danismanlik-tek-aylik', name: 'SEO Danışmanlık (aylık tek çekim)', priceTRY: 10000, available: tekCekimAlinir });
+  if (kardesVar) paketler.push({ id: 'yapay-zeka-danismanlik-tek-aylik', name: 'SEO Danışmanlık (aylık tek çekim)', priceTRY: 10000, available: tekCekimAlinir });
 
   /* ⚠️ GERÇEK `wizardStepContent()` ÇALIŞTIRILIYOR, kopyası değil. Ödeme dalı
      dışındaki adımların yardımcıları sahteleniyor; o dallara hiç girilmiyor
      (`odemeBekliyor` true ilk kapıda dönüyor) ama tanımsız isim `new Function`
      kurulurken değil ÇAĞRILIRKEN patlıyor, yani sahte yeterli. */
   const bagimliliklar = {
-    onboardingWizard: { odemeBekliyor: true, paket: 'seo-danismanlik', kartTipi, step: 4, signup: true },
+    onboardingWizard: { odemeBekliyor: true, paket: 'yapay-zeka-danismanlik', kartTipi, step: 4, signup: true },
     billingPaketleri: paketler,
     esc: (x) => String(x == null ? '' : x),
     tryPrice: (n) => `₺${Number(n).toLocaleString('tr-TR')}`,
@@ -92,8 +92,8 @@ test('⚠️⚠️ BANKA KARTI seçilince gönderilen paket TEK ÇEKİM kardeşi
      istemcinin tek kaldıracı gönderdiği paket kimliği. */
   const kredi = odemeAdimi('kredi');
   const banka = odemeAdimi('banka');
-  assert.match(kredi, /data-checkout-package="seo-danismanlik"/, 'kredi kartında abonelik paketi gitmiyor');
-  assert.match(banka, /data-checkout-package="seo-danismanlik-tek-aylik"/, 'banka kartında tek çekim paketi gitmiyor');
+  assert.match(kredi, /data-checkout-package="yapay-zeka-danismanlik"/, 'kredi kartında abonelik paketi gitmiyor');
+  assert.match(banka, /data-checkout-package="yapay-zeka-danismanlik-tek-aylik"/, 'banka kartında tek çekim paketi gitmiyor');
 });
 
 test('⚠️ seçim EKRANDA var ve iki seçenek de çiziliyor', () => {
@@ -109,7 +109,7 @@ test('⚠️⚠️ kardeş paket YOKSA seçim HİÇ basılmıyor (ölü düğme 
      Kardeş yoksa akış eski hâline düşüyor: yalnız abonelik. */
   const html = odemeAdimi('kredi', { kardesVar: false });
   assert.ok(!/name="kartTipi"/.test(html), 'kardeş yokken seçim yine de basılmış');
-  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+  assert.match(html, /data-checkout-package="yapay-zeka-danismanlik"/);
 });
 
 test('⚠️⚠️ kardeş yokken BANKA seçili kalsa bile abonelik paketi gidiyor', () => {
@@ -117,7 +117,7 @@ test('⚠️⚠️ kardeş yokken BANKA seçili kalsa bile abonelik paketi gidiy
      pakette var olmayan bir kimlik göndermemeli; sunucu 400 verir ve ödeme
      ekranı çıkmaza girer. */
   const html = odemeAdimi('banka', { kardesVar: false });
-  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+  assert.match(html, /data-checkout-package="yapay-zeka-danismanlik"/);
 });
 
 test('⚠️⚠️ banka kartında YENİLEME OLMADIĞI yazıyor, indirim vaadi YOK', () => {
@@ -200,7 +200,7 @@ test('⚠️⚠️ ABONELİK KAPALIYKEN banka kartı yolu KAYBOLMUYOR', () => {
      görünmez oluyordu. Ekranda kalan tek şey "Online abonelik şu anda kapalı"
      cümlesiydi ve müşteri ödeyemiyordu. */
   const html = odemeAdimi('kredi', { abonelikAlinir: false });
-  assert.match(html, /data-checkout-package="seo-danismanlik-tek-aylik"/,
+  assert.match(html, /data-checkout-package="yapay-zeka-danismanlik-tek-aylik"/,
     'abonelik kapalıyken tek çekim paketine geçilmiyor');
   assert.ok(!/Online abonelik şu anda kapalı/.test(html),
     'ödenebilir bir yol varken "kapalı" deniyor');
@@ -211,7 +211,7 @@ test('⚠️⚠️ ABONELİK KAPALIYKEN banka kartı yolu KAYBOLMUYOR', () => {
 test('⚠️ tek çekim de kapalıysa dürüst dal korunuyor (uydurma yol yok)', () => {
   const html = odemeAdimi('kredi', { abonelikAlinir: false, tekCekimAlinir: false });
   assert.match(html, /Online abonelik şu anda kapalı/);
-  assert.match(html, /data-checkout-package="seo-danismanlik"/);
+  assert.match(html, /data-checkout-package="yapay-zeka-danismanlik"/);
 });
 
 test('⚠️ seçici yalnız GERÇEK seçim varken çiziliyor (tek yol = radyo yok)', () => {

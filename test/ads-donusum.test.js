@@ -290,7 +290,7 @@ function sayfaOrtami({ jeton = '', yanit = null, httpOk = true, agHatasi = false
 }
 
 const MAKBUZ = {
-  odemeKimligi: 'pay-42', paket: 'SEO Paketi', paketKimligi: 'seo-danismanlik',
+  odemeKimligi: 'pay-42', paket: 'SEO + AI SEO Paketi', paketKimligi: 'yapay-zeka-danismanlik',
   tutar: 10000, paraBirimi: 'TRY',
 };
 const GECERLI_YANIT = { error: false, dogrulandi: true, makbuz: MAKBUZ };
@@ -324,7 +324,7 @@ test('geçerli jeton: özet gerçek değerlerle doluyor, panel bağlantısı hı
   assert.equal(o.dugumler.tkOnay.hidden, false);
   assert.equal(o.dugumler.tkBilgi.hidden, true);
   assert.equal(o.dugumler.tkYukleniyor.hidden, true);
-  assert.equal(o.dugumler.tkPaket.textContent, 'SEO Paketi');
+  assert.equal(o.dugumler.tkPaket.textContent, 'SEO + AI SEO Paketi');
   assert.match(o.dugumler.tkTutar.textContent, /10\.000,00/);
   assert.equal(o.dugumler.tkKimlik.textContent, 'pay-42');
   assert.equal(o.dugumler.tkKimlikSatir.hidden, false);
@@ -384,10 +384,10 @@ test('gönderilen transaction_id ödeme kimliğinin KENDİSİ (Ads tekilleştirm
 
 test('paket adı gelmezse paket kimliğine düşüyor, o da yoksa uydurulmuyor', async () => {
   const a = sayfaOrtami({
-    jeton: 'j', yanit: { dogrulandi: true, makbuz: { odemeKimligi: 'p', paket: null, paketKimligi: 'seo-danismanlik', tutar: 1 } },
+    jeton: 'j', yanit: { dogrulandi: true, makbuz: { odemeKimligi: 'p', paket: null, paketKimligi: 'yapay-zeka-danismanlik', tutar: 1 } },
   });
   await a.bekle();
-  assert.equal(a.dugumler.tkPaket.textContent, 'seo-danismanlik');
+  assert.equal(a.dugumler.tkPaket.textContent, 'yapay-zeka-danismanlik');
   const b = sayfaOrtami({ jeton: 'j', yanit: { dogrulandi: true, makbuz: { odemeKimligi: 'p', tutar: 1 } } });
   await b.bekle();
   assert.equal(b.dugumler.tkPaket.textContent, '—');
@@ -466,14 +466,14 @@ function donusIsleOrtami({ status, durum }) {
 }
 
 const DURUM_ODENDI = {
-  workspace: { plan: 'PRO', billingSubscription: { packageId: 'seo-danismanlik', status: 'ACTIVE', startedAt: '2026-08-14T10:00:00.000Z' } },
-  recentPayments: [{ id: 'pay-42', packageId: 'seo-danismanlik', amount: 10000, currency: 'TRY', status: 'PAID' }],
-  packages: [{ id: 'seo-danismanlik', priceTRY: 10000, indirimliTRY: 9000 }],
+  workspace: { plan: 'PRO', billingSubscription: { packageId: 'yapay-zeka-danismanlik', status: 'ACTIVE', startedAt: '2026-08-14T10:00:00.000Z' } },
+  recentPayments: [{ id: 'pay-42', packageId: 'yapay-zeka-danismanlik', amount: 10000, currency: 'TRY', status: 'PAID' }],
+  packages: [{ id: 'yapay-zeka-danismanlik', priceTRY: 10000, indirimliTRY: 9000 }],
 };
 
 test('panel ?status=success + aktif abonelikte dönüşüm GÖNDERMİYOR (tek kaynak /tesekkur)', async () => {
   const { fn, gonderimler } = donusIsleOrtami({ status: 'success', durum: DURUM_ODENDI });
-  fn({ paket: 'seo-danismanlik' });
+  fn({ paket: 'yapay-zeka-danismanlik' });
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(gonderimler, [],
     'ÇİFT SAYIM: onay sayfası da panel de aynı ödemeyi sayarsa Ads iki dönüşüm görür.');
@@ -481,7 +481,7 @@ test('panel ?status=success + aktif abonelikte dönüşüm GÖNDERMİYOR (tek ka
 
 test('panel doğrulama dalında da (parametre yok, abonelik aktif) dönüşüm göndermiyor', async () => {
   const { fn, gonderimler } = donusIsleOrtami({ status: '', durum: DURUM_ODENDI });
-  fn({ paket: 'seo-danismanlik' });
+  fn({ paket: 'yapay-zeka-danismanlik' });
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(gonderimler, []);
 });

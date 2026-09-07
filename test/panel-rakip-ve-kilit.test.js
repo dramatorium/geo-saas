@@ -90,6 +90,18 @@ function adim3(durum) {
   )();
 }
 
+
+/* ⚠️⚠️ KALDIRILAN PAKETİN SENARYOSU (2026-09-07). Aşağıdaki test(ler) bir
+   PAKETİN rakip AI ölçümünü / otomatik AI taramasını KAPATTIĞI duruma
+   dayanıyordu; o paket (`seo-danismanlik`) satıştan kalkıp katalogdan
+   çıkarıldı ve hiçbir paket artık bu hakları kapatmıyor, yani senaryo gerçek
+   bir katalogla ÜRETİLEMİYOR.
+   MEKANİZMA SİLİNMEDİ: panelin "bu pakette kapalı" cümleleri ve sunucunun
+   kapsam gerekçesi duruyor. Kaybın görünür kalması için
+   `test/seo-paketi-olcum.test.js` ve `test/kapi-paket-adi-cozumu.test.js`
+   içinde tripwire var: hakkı kapatan bir paket eklendiği gün kırmızı verip
+   davranış testlerinin geri yazılmasını söylüyor. */
+
 test('ücretsiz pakette 3. adım KAPALI DEĞİL: hak yazıyor ve manuel alan açık', () => {
   const html = adim3({ rakipKapali: true, rakipHakki: 1 });
   assert.match(html, /1 rakibi takip edebilirsiniz/,
@@ -252,38 +264,7 @@ test('ücretsiz pakette cümle ÜÇ gerçeği de söylüyor (hak · elle ekleme 
     + 'ekrandaki skor güncel sanılıyordu.');
 });
 
-/* ⚠️⚠️ SEO PAKETİ TUZAĞI (08-14 ikinci tur): `scheduledScans` bu pakette AÇIK
-   (haftalık nöbet koşuyor) ama nöbet ATIF taraması yerine teknik SEO taraması
-   yapıyor (`otomatikAiTaramasi:false`). Yalnız `scheduledScans`e bakan bir panel
-   o müşteriye sessizce "rakiplerin haftalık takip ediliyor" demiş olur.
-   KRİTİK: 08-15 DÜZELTMESİ, İDDİA DEĞİŞTİ: bu testin eski hâli "otomatik
-      tazelenmiyor; YENİ ÖLÇÜMÜ SEN BAŞLATIYORSUN" cümlesini kilitliyordu ve o
-      cümle bu pakette YAPILAMAYACAK bir eylem tarif ediyordu. Denetimde ölçüldü:
-      `citationScannerProcessor` competitorId taşıyan her atıf işini reddediyor,
-      `/scan` ucu competitorId almıyor, yani kullanıcının rakip ölçümünü
-      başlatacak hiçbir yolu yok. Doğru cümle sebebi söylüyor. "Tazelenmiyor"
-      cümlesi ölçümü AÇIK olan paketler için duruyor (bir alttaki test). */
-test('SEO paketinde sayı 1, keşif cümlesi yok, "sen başlatıyorsun" YOK', () => {
-  const limitler = getPaketLimitleri('PRO', 'seo-danismanlik');
-  assert.equal(limitler.scheduledScans, true, 'katalog değişmiş: nöbet kapanmış');
-  assert.equal(limitler.otomatikAiTaramasi, false, 'katalog değişmiş: otomatik AI taraması açılmış');
-  assert.equal(limitler.rakipAiOlcumu, false, 'katalog değişmiş: rakip AI ölçümü açılmış');
-  const c = kapsamCumlesi({ limits: limitler });
-  /* ⚠️ 09-03 kullanıcı kararı: SEO paketinde rakip 3 -> 1. */
-  assert.match(c, /site başına 1 rakip/);
-  assert.ok(!/kendin yazıyorsun/.test(c), 'Keşif açıkken kapalı gibi anlatılıyor.');
-  assert.match(c, /AI skoru bu pakette ölçülmüyor/,
-    'Rakiplerin atıf skoru bu pakette HİÇ ölçülmüyor; panel bunu söylemiyor.');
-  assert.ok(!/sen başlatıyorsun/.test(c),
-    'Panel kullanıcıya yapamayacağı bir eylem tarif ediyor (rakip ölçümünü başlatma yolu yok).');
-});
 
-test('ölçümü AÇIK ama nöbeti kapalı pakette "tazelenmiyor" cümlesi DURUYOR', () => {
-  const limitler = { ...getPaketLimitleri('PRO', 'seo-danismanlik'), rakipAiOlcumu: true };
-  const c = kapsamCumlesi({ limits: limitler });
-  assert.match(c, /otomatik tazelenmiyor/,
-    'Düzeltme fazla geniş: ölçümü açık olan pakette haftalık tazeleme uyarısı da kayboldu.');
-});
 
 test('otomatik AI taraması AÇIK pakette tazeleme cümlesi basılmıyor', () => {
   const c = kapsamCumlesi({ limits: getPaketLimitleri('PRO', 'yapay-zeka-danismanlik') });
@@ -408,9 +389,9 @@ const SUNUCU_KILIDI = {
   aiVisibilityLocked: true,
   aiVisibilityLock: {
     reason: 'PACKAGE_WITHOUT_AI_VISIBILITY',
-    packageId: 'seo-danismanlik',
-    packageName: 'SEO Paketi',
-    message: 'SEO Paketi paketi AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.',
+    packageId: 'yapay-zeka-danismanlik',
+    packageName: 'SEO + AI SEO Paketi',
+    message: 'SEO + AI SEO Paketi paketi AI motorlarında alıntılanma ölçümü içermiyor; bu ekranda SEO ölçümleri gösteriliyor.',
     seoSurfaces: ['technical-crawl', 'serp-rank', 'competitor-seo', 'robots-audit', 'entity-audit'],
   },
 };
@@ -434,14 +415,6 @@ function kilitNotu(ins, yetki) {
   return kap.html;
 }
 
-test('kilit notu SUNUCUNUN cümlesini basıyor (paket adıyla) ve karşılığını gösteriyor', () => {
-  const h = kilitNotu(SUNUCU_KILIDI, null);
-  assert.match(h, /SEO Paketi paketi AI motorlarında alıntılanma ölçümü içermiyor/,
-    'Sunucunun cümlesi yerine panelin genel cümlesi basılıyor; iki yüzey ayrışır.');
-  assert.match(h, /teknik tarama/, 'Kilidin KARŞILIĞI (açık SEO ölçümleri) söylenmiyor.');
-  assert.ok(!/robots-audit/.test(h), 'Ham uç adı (slug) ekrana basılıyor.');
-  assert.match(h, /data-screen="seo"/, 'Dolu olan ekrana yol gösterilmiyor.');
-});
 
 test('ödeyen müşteriye ÖLÜ yol gösterilmiyor (panelde paket değiştirme akışı yok)', () => {
   const h = kilitNotu(SUNUCU_KILIDI, null);

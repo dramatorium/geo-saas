@@ -25,7 +25,7 @@ import { odemeOnayiGonder, tutarYazisi, tarihYazisi } from '../services/billing/
 
 const WS = 'ws-bildirim';
 
-function odemeEkle({ id = 'pay-b', status = 'PAID', packageId = 'seo-danismanlik', amount = 9000 } = {}) {
+function odemeEkle({ id = 'pay-b', status = 'PAID', packageId = 'yapay-zeka-danismanlik', amount = 9000 } = {}) {
   prisma.__seed('payment', [{
     id, workspaceId: WS, provider: 'iyzico', providerRef: `ref-${id}`,
     packageId, billingType: 'SUBSCRIPTION', amount, currency: 'TRY',
@@ -50,11 +50,11 @@ beforeEach(() => {
 
 test('SABLON: paket, tutar, tarih ve odeme numarasi metinde', () => {
   const m = renderOdemeOnayEmail({
-    paketAdi: 'SEO Paketi', tutarYazi: '₺9.000',
+    paketAdi: 'SEO + AI SEO Paketi', tutarYazi: '₺9.000',
     tarihYazi: '18 Ağustos 2026', odemeKimligi: 'pay_abc',
   });
 
-  for (const parca of ['SEO Paketi', '₺9.000', '18 Ağustos 2026', 'pay_abc']) {
+  for (const parca of ['SEO + AI SEO Paketi', '₺9.000', '18 Ağustos 2026', 'pay_abc']) {
     assert.ok(m.text.includes(parca), `duz metinde eksik: ${parca}`);
     assert.ok(m.html.includes(parca), `HTML de eksik: ${parca}`);
   }

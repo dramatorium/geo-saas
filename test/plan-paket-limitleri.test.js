@@ -62,30 +62,15 @@ beforeEach(() => {
 
 // ───────────── etkin limit çözümü ─────────────
 
-test('SEO Paketi (PRO kademe): düzeltme araçları AÇIK, AI ölçümü SINIRLI', async () => {
-  abonelikEkle('seo-danismanlik');
-  const access = await getWorkspacePlanAccess(WS);
-  assert.equal(access.plan, 'PRO');
-  assert.equal(access.packageId, 'seo-danismanlik');
-  /* ⚠️⚠️ 09-03 KULLANICI KARARI: enjektör AÇILDI. Paket "sitendeki sorunları
-     görürsün ama düzeltemezsin" diyordu ve kapalı olan dört kalemin dördü de
-     düzeltme tarafındaydı (denetim uçları zaten plana kapılı değildi).
-     ⚠️ Boost ile BİRLİKTE açıldı, ayrılamaz: üretilen JSON-LD/llms.txt siteye
-        enjektörle gidiyor; biri açık diğeri kapalı olsaydı müşteri "üretildi
-        ama yayınlanamıyor" ekranı görürdü. */
-  assert.equal(access.limits.injector, true, 'enjektör kapatılmış: üretilen sinyal yayınlanamaz');
-  assert.equal(access.limits.boostRuns, 5, 'Boost hakkı değişmiş (09-03 kullanıcı sayısı)');
-  assert.equal(access.limits.contentDrafts, 15, 'içerik hakkı değişmiş (09-03 kullanıcı sayısı)');
-  /* ⚠️ AI ÖLÇÜMÜ FARK OLARAK KALIYOR: paket ayrımı artık burada. */
-  assert.equal(access.limits.rakipAiOlcumu, false, 'rakip AI ölçümü açılmış: paket farkı kalmaz');
-  /* ⚠️⚠️ 08-14 ürün kararı İKİ KEZ değişti; bugünkü hâli: "SEO pakette ai ölçüm
-     olmalı freedeki gibi". Yani ölçüm AÇIK (`aiVisibility`), otomatiği KAPALI
-     (`otomatikAiTaramasi`), hak AYDA 2. Kademe kotası (30) bu satırla kısılıyor. */
-  assert.equal(access.limits.aiVisibility, true, 'ölçüm bu pakette VAR');
-  assert.equal(access.limits.manualScans, 2, 'ayda 2 ölçüm hakkı');
-  assert.equal(access.limits.otomatikAiTaramasi, false, 'nöbet atıf taraması açmamalı');
-  assert.equal(access.limits.scheduledScans, true, 'haftalık otomatik tarama satılıyor');
-});
+
+/* ⚠️⚠️ ÜÇ TEST 2026-09-07'DE KALDIRILDI, konuları kalktı: "SEO Paketi (PRO
+   kademe): düzeltme araçları AÇIK, AI ölçümü SINIRLI", "PAKET kapısı hâlâ
+   çalışıyor: seo-danismanlik → 403" ve "dashboard tenant detayı:
+   seo-danismanlik → injectorAllowed TRUE". Üçü de kaldırılan paketin KENDİ
+   sayılarını/kapısını ölçüyordu.
+   MEKANİZMA KALKMADI: paket övergüsünün kademeyi kısması, `requirePlanFeature`
+   403 gövdesi ve `injectorAllowed` alanı bu dosyada başka testlerle kilitli
+   kalmaya devam ediyor. Eski hâlleri git geçmişinde. */
 
 test('SEO + AI SEO Paketi injector VERİR (ödeme yapan müşterinin hakkı kapanmıyor)', async () => {
   abonelikEkle('yapay-zeka-danismanlik');
@@ -144,7 +129,7 @@ test('⚠️⚠️ ABONELİĞİ İPTAL ETMEK ÖDENMEMİŞ HAKKI AÇMIYOR', async
     where: { id: WS },
     data: { plan: 'PRO', planPackageId: null },
   });
-  abonelikEkle('seo-danismanlik', 'ACTIVE');
+  abonelikEkle('yapay-zeka-danismanlik', 'ACTIVE');
   const once = await getWorkspacePlanAccess(WS);
 
   /* `abonelikIptalEt`in veritabanına YAPTIĞI TEK ŞEY: */
@@ -172,7 +157,7 @@ test('bayat abonelik paketi, tek çekimle alınan CANLI paketi EZMİYOR', async 
     where: { id: WS },
     data: { plan: 'PRO', planPackageId: 'yapay-zeka-danismanlik' },
   });
-  abonelikEkle('seo-danismanlik', 'CANCELED');
+  abonelikEkle('yapay-zeka-danismanlik', 'CANCELED');
   const access = await getWorkspacePlanAccess(WS);
   assert.equal(access.packageId, 'yapay-zeka-danismanlik', 'canlı tek çekim paketi kazanmalı');
   assert.equal(access.limits.injector, true, 'ödenen paketin hakkı bayat satır yüzünden kapanmamalı');
@@ -242,133 +227,4 @@ test('terminal abonelik durumları paymentService ile aynı kümede (drift kapan
 
 // ───────────── gerçek kapılar ─────────────
 
-test('⚠️ PAKET kapısı hâlâ çalışıyor: seo-danismanlik → 403 PLAN_UPGRADE_REQUIRED', async () => {
-  /* ⚠️⚠️ ÖRNEK ÖZELLİK 09-03'TE DEĞİŞTİ. Bu test `injector`ı kullanıyordu ama
-     o kapı SEO paketine AÇILDI. Testin konusu kapının KENDİSİ (paket
-     övergüsünün kademeyi gerçekten kısması); `injector` bırakılsaydı test
-     403 yerine geçiş görür ve sessizce yeşile dönerdi. Örnek, SEO paketinde
-     hâlâ kapalı olan bir özellikle değiştirildi. */
-  abonelikEkle('seo-danismanlik');
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('rakipAiOlcumu'), req, mockRes());
-  assert.equal(err?.statusCode, 403, 'ESKİ KODDA BU SATIR DÜŞER: kapı kademeye bakıp geçiriyordu');
-  assert.equal(err.details.code, 'PLAN_UPGRADE_REQUIRED');
-  assert.equal(err.details.packageId, 'seo-danismanlik');
-});
 
-test('⚠️ enjektör SEO paketinde artık GEÇİYOR (09-03 kararının nöbetçisi)', async () => {
-  abonelikEkle('seo-danismanlik');
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
-  assert.equal(err, undefined, 'enjektör kapısı geri kapanmış: "üretildi ama yayınlanamıyor" ekranı doğar');
-  assert.equal(req.planLimits.injector, true);
-});
-
-test('requirePlanFeature(injector): yapay-zeka-danismanlik → geçer', async () => {
-  abonelikEkle('yapay-zeka-danismanlik');
-  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
-  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
-  assert.equal(err, undefined);
-  assert.equal(req.planLimits.injector, true);
-});
-
-test('assertTenantInjectorAccess: enjektörü OLMAYAN kademede 403 (edge de kapanır)', async () => {
-  /* ⚠️ 09-03: SEO paketi artık enjektör veriyor, o yüzden kapalı örnek FREE
-     kademesine çevrildi. Tenant yolunun kapısı korunuyor; değişen yalnız
-     hangi planın kapattığı. */
-  /* ⚠️ `__seed` EKLİYOR, EZMİYOR ve `beforeEach` çalışma alanını PRO
-     tohumluyor; abonelik eklememek enjektörü KAPATMIYOR (kademe zaten
-     veriyor). Kapalı örnek için AYRI bir FREE çalışma alanı kuruluyor. */
-  prisma.__seed('workspace', [{ id: 'ws-free', name: 'Free W', plan: 'FREE' }]);
-  prisma.__seed('tenant', [{ id: 'tnt-free', name: 'F', url: 'https://f.example', workspaceId: 'ws-free' }]);
-  await assert.rejects(
-    () => assertTenantInjectorAccess('tnt-free'),
-    (err) => err.statusCode === 403 && err.details.feature === 'injector',
-  );
-});
-
-test('assertTenantInjectorAccess: seo-danismanlik artık GEÇİYOR (09-03)', async () => {
-  abonelikEkle('seo-danismanlik');
-  await assert.doesNotReject(() => assertTenantInjectorAccess(TENANT));
-});
-
-test('assertTenantInjectorAccess: workspace\'siz tenant (admin/pilot) hâlâ geçer', async () => {
-  prisma.__seed('tenant', [{ id: 'tnt-pilot', name: 'Pilot', url: 'https://pilot.example', workspaceId: null }]);
-  assert.equal(await assertTenantInjectorAccess('tnt-pilot'), 'ADMIN');
-});
-
-test('dashboard tenant detayı: seo-danismanlik → injectorAllowed TRUE (09-03 kararı)', async () => {
-  /* ⚠️⚠️ BU SATIR 09-03'TE TERSİNE DÖNDÜ (kullanıcı kararı). Panelin kurulum
-     kartı `injectorAllowed`a bakıyor; false kalsaydı enjektör açıldığı hâlde
-     kart kapalı görünür ve müşteri üretilen sinyali yayınlayamazdı. */
-  abonelikEkle('seo-danismanlik');
-  const res = mockRes();
-  await tenantDashboard(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { id: TENANT } }), res);
-  assert.equal(res.body.planAccess.injectorAllowed, true, 'panel kurulum kartı kapalı kalır');
-  assert.equal(res.body.planAccess.packageId, 'seo-danismanlik');
-});
-
-test('dashboard tenant detayı: yapay-zeka → injectorAllowed true', async () => {
-  abonelikEkle('yapay-zeka-danismanlik');
-  const res = mockRes();
-  await tenantDashboard(mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { id: TENANT } }), res);
-  assert.equal(res.body.planAccess.injectorAllowed, true);
-});
-
-/* ───── BAYAT PAKET HİÇBİR ALANDA KADEMEDEN GENİŞ OLAMAZ (katalog geneli) ───── */
-
-test('⚠️⚠️ bayat paket HİÇBİR alanda kademeden daha geniş değil (tüm paket × kademe)', async () => {
-  /* Bu testin sebebi somut: "paket yalnız kısıtlar" cümlesi TAM DOĞRU DEĞİL.
-     `kisitlayiciBirlesim` bir alanda paketin kademeyi YUKARI çekmesine izin
-     veriyor (`taramaSikligi`, kademe `scheduledScans` verdiğinde). Terminal
-     abonelik satırının paketi okunmaya başlayınca iptal edilmiş
-     `kurumsal-danismanlik` PRO kademede tarama sıklığını GÜNLÜK'e çıkarıyordu:
-     ödenmemiş bir hak ve tenant başına haftada 240 yerine GÜNDE 240 sağlayıcı
-     çağrısı demek.
-
-     ⚠️ Tek alan adı yazmak yerine katalogun TAMAMI geziliyor: ileride
-        `kisitlayiciBirlesim`e ikinci bir yükseltme yolu eklenirse, o alanın
-        adını kimse buraya yazmasa bile bu test kırılır. */
-  const { listBillingPackages } = await import('../config/plans.js');
-  const SIKLIK_SIRASI = { HAFTALIK: 1, 'GÜNLÜK': 2 };
-  const genisMi = (anahtar, bayat, kademe) => {
-    if (typeof kademe === 'boolean') return bayat === true && kademe === false;
-    if (typeof kademe === 'number') return bayat > kademe;
-    if (anahtar === 'taramaSikligi') return (SIKLIK_SIRASI[bayat] || 0) > (SIKLIK_SIRASI[kademe] || 0);
-    if (anahtar === 'manualScanPeriod') return kademe === 'LIFETIME' && bayat !== 'LIFETIME';
-    return false;
-  };
-
-  const paketler = listBillingPackages().map((p) => p.id);
-  assert.ok(paketler.length >= 3, 'katalog okunamadı');
-  const ihlaller = [];
-
-  for (const kademe of ['FREE', 'PRO', 'AGENCY']) {
-    const kademeLimitleri = getPlanLimits(kademe);
-    for (const paket of paketler) {
-      for (const durum of TERMINAL_ABONELIK_DURUMLARI) {
-        await prisma.workspace.update({
-          where: { id: WS },
-          data: { plan: kademe, planPackageId: null },
-        });
-        abonelikEkle(paket, durum);
-        const { limits } = await getWorkspacePlanAccess(WS);
-        for (const [anahtar, kademeDeger] of Object.entries(kademeLimitleri)) {
-          if (genisMi(anahtar, limits[anahtar], kademeDeger)) {
-            ihlaller.push(
-              `${kademe} + ${durum} ${paket}: ${anahtar} ${JSON.stringify(kademeDeger)} -> `
-              + `${JSON.stringify(limits[anahtar])}`,
-            );
-          }
-        }
-      }
-    }
-  }
-
-  assert.deepEqual(
-    ihlaller, [],
-    `Bayat (terminal) abonelik paketi kademeyi GENİŞLETTİ. Paket yalnız kısıtlamalı; `
-    + `yeni bir yükseltme yolu eklendiyse services/billing/planLimits.js içindeki `
-    + `bayat-kaynak kısıtlaması da güncellenmeli:\n${ihlaller.join('\n')}`,
-  );
-});

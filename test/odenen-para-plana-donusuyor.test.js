@@ -35,7 +35,7 @@ import { getAnyPackage } from '../config/plans.js';
 
 const WS = 'ws-odeme-gecis';
 const USER = 'u-odeme-gecis';
-const TEK_PAKET = 'seo-danismanlik-tek-aylik';
+const TEK_PAKET = 'yapay-zeka-danismanlik-tek-aylik';
 const ABONELIK_PAKETI = 'yapay-zeka-danismanlik';
 const TOKEN = 'tok-gecis';
 
@@ -278,7 +278,7 @@ test('⚠️ PAID SATIRA GELEN BASARISIZ BILDIRIM ODEMEYI FAILED YAPMIYOR', asyn
 
 /* ═══════════ 3) TEK ÇEKİMDEN ABONELİĞE: ÖDENMİŞ SÜRE SİLİNMİYOR ═══════════ */
 
-async function tekCekimSuresiVer({ ay = 12, packageId = 'seo-danismanlik-tek-yillik' } = {}) {
+async function tekCekimSuresiVer({ ay = 12, packageId = 'yapay-zeka-danismanlik-tek-yillik' } = {}) {
   const bitis = new Date();
   bitis.setMonth(bitis.getMonth() + ay);
   await prisma.workspace.update({
