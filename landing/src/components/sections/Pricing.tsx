@@ -244,7 +244,19 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
      küçük tutarları YUTUYOR: 1 TL'de `Math.round(1/50)*50` = 0, yani kart
      "₺0" gösteriyordu (08-12, 1 TL'lik test fiyatında görüldü). Küçük
      değerlerde titreşim zaten olmuyor çünkü sayaç birkaç birim ilerliyor. */
-  const metin = useTransform(mv, (v) => TL(v < 100 ? Math.round(v) : Math.round(v / 50) * 50));
+  /* ⚠️⚠️ SON KARE TAM SAYIYA OTURUYOR (2026-09-07). 50'lik adım sayarken
+     titreşimi engelliyor ama DURDUĞU yerde de yuvarlıyordu: fiyat 9.999'a
+     inince %10 indirim 8.999 oldu ve kart ₺9.000 gösterdi, yani ödenecek
+     tutardan 1 TL fazlası. Yukarıdaki not tam bunu uyarıyordu ("yeni
+     hedeflerin hepsi adıma tam bölünmeli, yoksa sayaç sessizce komşu rakamda
+     durur") ve fiyat kararı o koşulu bozdu.
+     Çözüm hedefi değiştirmek DEĞİL, son kareyi kesinleştirmek: sayaç hedefin
+     bir adım yakınına gelince tam değeri basıyor. Titreşim koruması
+     animasyonun ortasında aynen duruyor. */
+  const metin = useTransform(mv, (v) => {
+    if (Math.abs(hedef - v) < 50) return TL(hedef);
+    return TL(v < 100 ? Math.round(v) : Math.round(v / 50) * 50);
+  });
 
   useEffect(() => {
     if (reduce) {

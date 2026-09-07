@@ -372,8 +372,8 @@ export const BILLING_PACKAGES = Object.freeze({
     plan: 'PRO',
     /* 08-15: GEÇİCİ TEST FİYATI GERİ ALINDI. 08-12'de kullanıcı ödeme akışını
        gerçek bir tahsilatla denemek için bu paketi ₺1 yapmıştı; test bitti,
-       liste fiyatına dönüldü (priceTRY 15000, indirimliTRY 13500, landing
-       `ayl` 15000).
+       liste fiyatına dönüldü. ⚠️ Sayılar 2026-09-07'de güncellendi
+       (priceTRY 9990, indirimliTRY 8991, landing `ayl` 9990).
        ⚠️ GERİ ALMAYI TETİKLEYEN ŞEY: 08-14'te Google Ads dönüşümü bağlandı ve
           dönüşüm değeri katalogtan okunuyor (`makbuzHazirla` → `indirimliTRY`).
           Fiyat ₺1 kalsaydı o paketin her satışı Ads'e `value: 1` olarak
@@ -385,8 +385,15 @@ export const BILLING_PACKAGES = Object.freeze({
        ⚠️ Bir daha geçici fiyat konacaksa: iyzico plan referansları da
           (`IYZICO_AI_GIRIS_PLAN_REFERENCE`, `IYZICO_AI_LISTE_PLAN_REFERENCE`)
           o tutarla kurulmuş olmalı, yoksa abonelik yanlış tutarla çekilir. */
-    priceTRY: 15000,
-    indirimliTRY: 13500,
+    /* ⚠️⚠️ FİYAT 2026-09-07'DE DÜŞTÜ (kullanıcı kararı): 15.000 -> 9.990.
+       ⚠️⚠️ ÇEKİLEN TUTARI BU SATIR BELİRLEMİYOR. Abonelikte gerçek tahsilat
+          iyzico'daki PLANA bağlı (`iyzicoGirisPlanRefEnv` /
+          `iyzicoListePlanRefEnv` ile çözülen referans); buradaki sayı
+          GÖSTERİM ve makbuz metni. İyzico planı güncellenmezse site 9.990
+          yazar, kart 15.000 çeker. Bu depoda fiyat sürüklenmesi iki kez oldu
+          ve ikisi de sessizdi. */
+    priceTRY: 9990,
+    indirimliTRY: 8991,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_AI_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_AI_LISTE_PLAN_REFERENCE',
@@ -405,8 +412,10 @@ export const BILLING_PACKAGES = Object.freeze({
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
-    priceTRY: 20000,
-    indirimliTRY: 18000,
+    /* ⚠️ Fiyat 2026-09-07'de düştü (kullanıcı kararı): 20.000 -> 14.999.
+       Gerçek tahsilatın iyzico planından geldiği uyarısı kardeş pakette. */
+    priceTRY: 14999,
+    indirimliTRY: 13499,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_KURUMSAL_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_KURUMSAL_LISTE_PLAN_REFERENCE',
@@ -637,7 +646,14 @@ function tekCekimTuret(kaynakId, { donem, ayAdedi }) {
     interval: donem,
     ayAdedi,
     plan: kaynak.plan,
-    priceTRY: kaynak.priceTRY * carpan,
+    /* ⚠️⚠️ YUVARLAMA ŞART (2026-09-07). Çarpım `Math.round`suzdu ve bugüne
+       kadar görünmedi, çünkü liste fiyatları 9,6 çarpanıyla tam sayı veriyordu
+       (15.000 x 9,6 = 144.000). Fiyat 9.999'a inince 95.990,4 çıktı: kuruşun
+       altında bir tutar hem ekranda hem ödeme sağlayıcısına giden istekte
+       anlamsız. Nöbetçi de gizliyordu, çünkü BEKLENEN değeri `Math.round` ile
+       hesaplayıp ürünü yuvarlamadan karşılaştırıyordu; iki taraf da aynı tam
+       sayıya düştüğü sürece kusur görünmüyordu. */
+    priceTRY: Math.round(kaynak.priceTRY * carpan),
     /* ⚠️ Tek çekimde giriş indirimi YOK: o indirim aboneliğin ilk 3 ay
        kurgusuna bağlı (`recurrenceCount: 3`) ve tek çekimde karşılığı yok. */
     kaynakPaketId: kaynakId,

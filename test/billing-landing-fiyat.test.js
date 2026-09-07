@@ -93,7 +93,22 @@ test("07-26'nın yanlış rakamları geri sızmadı", () => {
   const ilanEdilen = landingPaketleri()
     .map((l) => l.ayl)
     .filter((v) => typeof v === 'number');
-  for (const bayat of [4999, 1999, 45000, 8000, 2990, 9990]) {
+  /* ⚠️⚠️ 9990 LİSTEDEN ÇIKARILDI (2026-09-07). O sayı 08-08'de JSON-LD'nin
+     yanlışlıkla ilan ettiği "Ajans ₺9.990" idi; bugün AI SEO paketinin
+     KULLANICI KARARIYLA belirlenmiş gerçek fiyatı. Bayat sayı listesi bir
+     güvenlik ağı, fiyat kararlarının önünde engel değil. */
+  const bayatlar = [4999, 1999, 45000, 8000, 2990];
+
+  /* ⚠️ LİSTE KENDİ KENDİNİ DENETLİYOR: bugünkü katalogda geçerli olan bir sayı
+     bayat listesinde duramaz, yoksa meşru bir fiyat kararını kilitler ve
+     kimse sebebini anlamaz. */
+  const gecerli = new Set(Object.values(BILLING_PACKAGES).map((p) => p.priceTRY));
+  const catisan = bayatlar.filter((b) => gecerli.has(b));
+  assert.deepEqual(catisan, [],
+    `bayat listesi bugünkü fiyatla çakışıyor: ${catisan.join(', ')}. `
+    + 'O sayı artık gerçek bir fiyat; listeden çıkar.');
+
+  for (const bayat of bayatlar) {
     assert.ok(
       !ilanEdilen.includes(bayat),
       `bayat fiyat geri gelmiş: ₺${bayat} (ilan edilenler: ${ilanEdilen.join(', ')})`,
@@ -171,5 +186,50 @@ test('⚠️⚠️ YILLIK çarpan landing ile katalogda AYNI', () => {
       Math.round(kaynak.priceTRY * YILLIK_AY_CARPANI),
       `"${pkg.id}": ₺${pkg.priceTRY}, çarpandan çıkan ₺${Math.round(kaynak.priceTRY * YILLIK_AY_CARPANI)}`,
     );
+  }
+});
+
+/* ——— GÖSTERİLEN TUTAR = ÖDENECEK TUTAR ———
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-09-07, canlıda görüldü). Fiyat kartındaki sayaç
+ *    titreşimi engellemek için 50'ye yuvarlıyordu ve DURDUĞU yerde de
+ *    yuvarlıyordu. Liste fiyatı 9.999'a inince %10 indirim 8.999 oldu ve kart
+ *    ₺9.000 gösterdi: ödenecek tutardan 1 TL fazlası. `Pricing.tsx`in kendi
+ *    notu bunu uyarıyordu ("yeni hedeflerin hepsi adıma tam bölünmeli") ama
+ *    hiçbir test koşulu ölçmüyordu, o yüzden fiyat kararı sessizce bozdu.
+ *
+ * ⚠️ Bu depoda fiyat sürüklenmesi ÜÇ kez oldu ve üçü de sessizdi; bu dosyanın
+ *    başındaki nota bak.
+ */
+test('⚠️⚠️ karttaki indirimli tutar katalogla BİREBİR (sayaç yuvarlaması yutmuyor)', () => {
+  /* ⚠️ İKİ AYRI DOSYA: çarpan katalog listesinde (`lib/paketler.ts`), sayaç
+     ise bileşende (`sections/Pricing.tsx`). İlk yazımda ikisi de `TSX`ten
+     okunuyordu ve adım hiç bulunamıyordu. */
+  const tsx = readFileSync(new URL(`../${TSX}`, import.meta.url), 'utf8');
+  const bilesen = readFileSync(
+    new URL('../landing/src/components/sections/Pricing.tsx', import.meta.url), 'utf8',
+  );
+  const carpan = Number(tsx.match(/const AY_CARPAN = ([\d.]+)/)?.[1]);
+  assert.ok(Number.isFinite(carpan), 'AY_CARPAN bulunamadı');
+
+  /* Sayacın adımı: son kare bu adıma yuvarlanırsa gösterilen tutar kayar. */
+  const adim = Number(bilesen.match(/Math\.round\(v \/ (\d+)\)/)?.[1]);
+  assert.ok(Number.isFinite(adim), 'sayaç adımı okunamadı: desen değişmiş olabilir');
+
+  /* ⚠️ İKİ KABUL EDİLEBİLİR DURUM VAR ve ikisi de ölçülüyor:
+       (a) sayaç son karede TAM değere oturuyor (bugünkü çözüm), ya da
+       (b) her hedef adıma tam bölünüyor (eski koşul).
+     Biri bile sağlanmıyorsa kart ödenmeyecek bir tutar gösterir. */
+  const sonKareKesin = /Math\.abs\(hedef - v\) < \d+\)\s*return TL\(hedef\)/.test(bilesen);
+
+  for (const pkg of Object.values(BILLING_PACKAGES)) {
+    const gosterilen = Math.round(pkg.priceTRY * carpan);
+    assert.equal(gosterilen, pkg.indirimliTRY,
+      `${pkg.id}: kartın hesapladığı ${gosterilen}, katalog ${pkg.indirimliTRY}`);
+    if (!sonKareKesin) {
+      assert.equal(Math.round(gosterilen / adim) * adim, gosterilen,
+        `${pkg.id}: indirimli tutar (${gosterilen}) sayaç adımına (${adim}) tam bölünmüyor ve `
+        + 'sayaç son karede tam değere oturmuyor: kart ödenmeyecek bir tutar gösterir.');
+    }
   }
 });

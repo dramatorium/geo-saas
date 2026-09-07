@@ -160,13 +160,31 @@ export function Nav() {
           "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda
           gutter kadar pay bırakıp kısalıyor. */}
       <motion.div
+        /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
+           `animate.backgroundColor`u SATIR İÇİ stile yazıyor ve satır içi stil
+           Tailwind sınıfını her zaman ezer. İlk denemede yalnız sınıf beyaza
+           çevrilmişti; çubuk koyu kaldı, üstelik mürekkep koyuya döndüğü için
+           marka yazısı kayboldu (tarayıcıda görüldü). Renk değiştirirken İKİSİ
+           birden değişmeli. */
         animate={{
           backgroundColor: lifted
-            ? "rgba(23,23,26,0.97)"
-            : "rgba(23,23,26,0.9)",
+            ? "rgba(255,255,255,0.97)"
+            : "rgba(255,255,255,0.92)",
         }}
         transition={ease}
-        className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-line-2 bg-raise/90 backdrop-blur-xl"
+        /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
+           Sayfa koyu tek temada; çubuk beyaza dönünce ÜSTÜNDEKİ HER ŞEYİN
+           mürekkebi de dönmek zorunda, yoksa beyaz üstünde beyaz metin kalır.
+           Aynı turda dönenler: marka yazısı, menü bağlantıları, "Giriş yap",
+           hamburger ve CTA düğmesi. Kenar da beyazda görünen bir tona
+           çevrildi (`border-line-2` %8 BEYAZ saydamdı, beyaz zeminde
+           kayboluyordu).
+           ⚠️ MOBİL ÇEKMECE KOYU KALDI, bilerek: o tam ekran bir yüzey
+              (`bg-bg`), çubuğun devamı değil. İçindeki marka yazısı ve
+              düğmeler bu yüzden `text-t1` kalıyor.
+           ⚠️ Saydamlık korundu (`/92` + blur): çubuk kaydıkça altındaki koyu
+              içerik hafifçe okunuyor ve bar sayfadan kopmuyor. */
+        className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-black/10 bg-white/92 backdrop-blur-xl"
       >
         <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
           {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
@@ -187,7 +205,7 @@ export function Nav() {
             />
             {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı).
                 Gerekçe ve maliyet notu layout.tsx içindeki Outfit kaydında. */}
-            <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-t1">
+            <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-bg">
               Okami
             </span>
           </a>
@@ -200,7 +218,7 @@ export function Nav() {
               <a
                 key={l.href}
                 href={l.href}
-                className="rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1"
+                className="rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg"
               >
                 {l.label}
               </a>
@@ -229,13 +247,13 @@ export function Nav() {
                    (aynı kural `LINKS` başındaki notta). */}
             <a
               href="/#fiyat"
-              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:bg-raise hover:text-t1 min-[360px]:inline-flex md:hidden"
+              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg min-[360px]:inline-flex md:hidden"
             >
               Fiyatlar
             </a>
             <a
               href="/login"
-              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-t2 transition-colors duration-200 hover:text-t1 md:inline-flex"
+              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:text-bg md:inline-flex"
             >
               Giriş yap
             </a>
@@ -315,7 +333,20 @@ export function Nav() {
               </Button>
             </span>
             <span className="hidden sm:inline-flex">
-              <Button href="/register" arrow size="sm">
+              {/* ⚠️⚠️ KOYU HAP, BEYAZ DEĞİL. `Button` birincil varyantı beyaz
+                  ve koyu zemin için tasarlandı; beyaz çubukta görünmez oluyordu.
+                  Sınıflar `!` ile eziliyor çünkü `Button` sınıfları düz metin
+                  birleştiriyor (`twMerge` yok) ve çakışan Tailwind sınıfları
+                  kaynak sırasına göre çözülüyor, string sırasına göre değil.
+                  ⚠️ Varyant EKLENMEDİ: `Button.tsx`e yeni bir koyu varyant
+                     koymak sayfadaki diğer beyaz düğmeleri de ilgilendiren bir
+                     karar olurdu; bu değişiklik yalnız nav'ı kapsıyor. */}
+              <Button
+                href="/register"
+                arrow
+                size="sm"
+                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev"
+              >
                 Hesap oluştur
               </Button>
             </span>
@@ -332,7 +363,7 @@ export function Nav() {
               aria-expanded={open}
               aria-controls="mobil-menu"
               aria-label="Menüyü aç"
-              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-t1 md:hidden"
+              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-black/10 text-bg md:hidden"
             >
               <Menu />
             </motion.button>

@@ -130,7 +130,7 @@ export const PAKETLER = [
           okunuyor, ₺1 kalsaydı her satış Ads'e `value: 1` gider ve teklif
           optimizasyonu ROAS'ı yanlış öğrenirdi. Gerekçenin tamamı
           `config/plans.js`teki aynı pakette yazılı. */
-    ayl: 15000,
+    ayl: 9990,
     ikon: "/img/plan-lego-3.webp",
     cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
     /* ⚠️⚠️ MERDİVEN BİR ÜST BASAMAĞA BAĞLI. Bu satır "SEO Paketi'ndeki her
@@ -174,7 +174,7 @@ export const PAKETLER = [
     id: "kurumsal-danismanlik",
     ad: "SEO + AI SEO Paketi Pro",
     kitle: "Büyük ve kurumsal şirketler",
-    ayl: 20000,
+    ayl: 14999,
     ikon: "/img/plan-lego-4.webp",
     cta: { et: "Hemen başla", href: "/register?paket=kurumsal-danismanlik" },
     /* ⚠️ "Günlük tarama" İDİ, neyin günlük olduğu belirsizdi; katalogda karşılığı

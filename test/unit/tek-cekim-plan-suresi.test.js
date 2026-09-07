@@ -184,7 +184,9 @@ test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', asy
   assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 4);
   const aylik = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
   const yillik = getOneTimePackage('yapay-zeka-danismanlik-tek-yillik');
-  assert.equal(aylik.priceTRY, 15000);
+  /* ⚠️ Fiyat 2026-09-07'de düştü (kullanıcı kararı, 15.000 -> 9.990). Sayı
+     ELLE PINLI: fiyat sessizce değişemesin, bu bir ticari karar. */
+  assert.equal(aylik.priceTRY, 9990);
   /* ⚠️⚠️ ÇARPAN 12'DEN 9,6'YA İNDİ (2026-08-28, kullanıcı kararı: yıllık peşinde
      %20 indirim). Bu test o kararı YAKALADIĞI için doğru çalıştı: sabit `10000*12`
      yazılıydı ve fiyat sessizce değişemedi.
@@ -194,7 +196,17 @@ test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', asy
      ⚠️ Çarpanın landing ile aynı olduğunu ayrı bir nöbetçi kolluyor
         (`test/billing-landing-fiyat.test.js`); orada ayrışma ölçülmüştü. */
   assert.equal(YILLIK_AY_CARPANI, 9.6, 'yillik carpani degismis; bu bir FIYAT karari, sessizce yapilamaz');
-  assert.equal(yillik.priceTRY, Math.round(15000 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
+  /* ⚠️⚠️ BU SATIR BİR ÜRÜN KUSURUNU GİZLİYORDU. Beklenen değeri `Math.round`
+     ile hesaplayıp ürünü yuvarlamadan karşılaştırıyordu; liste fiyatları 9,6
+     çarpanıyla tam sayı verdiği sürece (15.000 x 9,6 = 144.000) iki taraf
+     aynı sayıya düşüyor ve kusur görünmüyordu. Fiyat 9.999'a inince çarpım
+     95.990,4 çıktı, yani kuruşun altında bir tutar. Ürün artık yuvarlıyor
+     (`config/plans.js` -> `tekCekimTuret`) ve bu iddia da tam sayı olduğunu
+     AYRICA kolluyor. */
+  assert.equal(yillik.priceTRY, Math.round(9990 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
+  assert.ok(Number.isInteger(yillik.priceTRY),
+    `yillik fiyat tam sayi degil (${yillik.priceTRY}): kurusun altinda tutar odeme saglayicisina gonderilemez`);
+  assert.ok(Number.isInteger(aylik.priceTRY), 'aylik fiyat tam sayi degil');
   assert.equal(aylik.billingType, 'ONE_TIME');
   assert.equal(aylik.plan, getAnyPackage('yapay-zeka-danismanlik').plan, 'ayni hizmet farkli kademe veriyor');
 });
