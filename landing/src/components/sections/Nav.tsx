@@ -159,6 +159,21 @@ export function Nav() {
           üstten 6px, dolgu 6px 6px 6px 14px). Tam genişlik bar denenmişti; kullanıcı
           "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda
           gutter kadar pay bırakıp kısalıyor. */}
+      {/* ⚠️⚠️ KATMAN HAPIN ARKASINDA, GÖLGE DEĞİL (2026-09-08 kullanıcı
+          referansı). Beyaz hapın altından soluk mavi-gri, KENDİ yuvarlak
+          kenarı olan ikinci bir yüzey çıkıyor; kartın arkasına konmuş ikinci
+          bir kart gibi. Bulanık gölgeyle taklit edilemez, çünkü gölgenin
+          kenarı yok.
+          ⚠️ `relative` kap ŞART: katman `absolute` ve hapın kendisiyle aynı
+             kutuyu referans alıyor. Kap `w-fit` olduğu için genişliği hap
+             belirliyor, katman da onunla birlikte büyüyor.
+          ⚠️ `aria-hidden` + `pointer-events-none`: süs, okunacak ya da
+             tıklanacak bir şey değil. */}
+      <div className="relative mx-auto w-[calc(100%-var(--gutter)*2)] md:w-fit">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-[-3px] top-[7px] bottom-[-7px] rounded-[24px] bg-[#d9dfee]"
+      />
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
            `animate.backgroundColor`u SATIR İÇİ stile yazıyor ve satır içi stil
@@ -185,17 +200,15 @@ export function Nav() {
           backgroundColor: lifted
             ? "rgba(255,255,255,0.97)"
             : "rgba(255,255,255,0.92)",
-          /* ⚠️ HALE AŞAĞI DOĞRU UZUN (kullanıcı: "alta doğru biraz daha geniş").
-             Uzatma Y KAYMASI + BULANIKLIK ile yapılıyor, YAYILMA (spread) ile
-             değil: pozitif yayılma haleyi dört yana birden büyütür ve çubuğun
-             yanlarından taşıp hapın kenarını bulanıklaştırır. Negatif yayılma
-             korunuyor, böylece ışık yalnız alta düşüyor.
-             ⚠️ Uzunluk iki turda büyüdü (10/30 -> 26/62 -> 42/92); negatif
-                yayılma da onunla birlikte açıldı (-18 -> -22), yoksa hale
-                yanlardan taşmaya başlıyordu. */
+          /* ⚠️⚠️ BULANIK HALE BIRAKILDI (kullanıcı: "şu hafif ışık değil ya").
+             Üç tur boyunca `box-shadow` bulanıklığı büyütüldü ve yanlış yoldu:
+             referans görselde hapın arkasında KENDİ KENARI BELLİ, soluk
+             mavi-gri İKİNCİ BİR KATMAN var, dağılan bir ışık değil. Katman
+             artık gerçek bir öge (aşağıda `aria-hidden` kardeş div) ve burada
+             yalnız hapı sayfaya oturtan kısa koyu gölge kaldı. */
           boxShadow: lifted
-            ? "0 52px 110px -22px rgba(150,170,215,0.52), 0 4px 12px -3px rgba(0,0,0,0.55)"
-            : "0 42px 92px -22px rgba(150,170,215,0.40), 0 3px 10px -3px rgba(0,0,0,0.45)",
+            ? "0 6px 16px -4px rgba(0,0,0,0.55)"
+            : "0 4px 12px -4px rgba(0,0,0,0.45)",
         }}
         transition={ease}
         /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
@@ -210,7 +223,7 @@ export function Nav() {
               düğmeler bu yüzden `text-t1` kalıyor.
            ⚠️ Saydamlık korundu (`/92` + blur): çubuk kaydıkça altındaki koyu
               içerik hafifçe okunuyor ve bar sayfadan kopmuyor. */
-        className="mx-auto w-[calc(100%-var(--gutter)*2)] rounded-[22px] md:w-fit border border-black/10 bg-white/92 backdrop-blur-xl"
+        className="relative w-full rounded-[22px] border border-black/10 bg-white/92 backdrop-blur-xl"
       >
         <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
           {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
@@ -406,6 +419,7 @@ export function Nav() {
           </div>
         </div>
       </motion.div>
+      </div>
 
       {/* ——— MOBİL MENÜ: TAM EKRAN ———
           ⚠️⚠️ ESKİDEN NAVBAR ALTINDA AÇILAN KÜÇÜK HAPTI (08-09'da değişti,
