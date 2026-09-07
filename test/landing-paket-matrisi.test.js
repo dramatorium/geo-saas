@@ -360,12 +360,12 @@ test('⚠️⚠️ kart rayı MOBİLE ÖZEL: `sm:` üstünde ızgara geri geliyo
   const SINIF =
     'scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory ' +
     'items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 ' +
-    'sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5';
+    'sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4';
   assert.ok(
     FIYAT_KODU.includes(SINIF),
     'kart kabının sınıf dizisi değişmiş. Mobilde YATAY RAY, `sm:` üstünde ' +
       'IZGARA olmalı; ikisinden biri düşerse ya masaüstü raya döner ya mobil ' +
-      'beş kartı alt alta dizer (2.200px = 3,3 ekran).',
+      'kartları alt alta dizer.',
   );
 });
 
@@ -408,4 +408,18 @@ test('⚠️⚠️ karşılaştırma tablosunda İKİ EKSEN de yapışık', () =
     /(?<![\w:-])whitespace-nowrap/,
     'sütun başlığında koşulsuz `nowrap`: mobilde başlık hücreden taşıp komşuya biner',
   );
+});
+
+test('⚠️⚠️ IZGARA SÜTUN SAYISI KART SAYISIYLA AYNI (sağda boşluk kalmasın)', () => {
+  /* ⚠️⚠️ CANLIDA GÖRÜLDÜ (2026-09-07). SEO Paketi kaldırılınca kart sayısı
+     5'ten 4'e indi ama ızgara `xl:grid-cols-5` kaldı: dört kart sola yığıldı
+     ve sağda bir sütunluk boşluk kaldı. Yukarıdaki sınıf testi sabit dizeyi
+     kilitliyor ama SAYIYI kart sayısıyla karşılaştırmıyordu, o yüzden
+     değişikliği hiç görmedi.
+     Bu iddia iki dosyayı bağlıyor: kart eklenip çıkarıldığında ızgara da
+     güncellenmek zorunda. */
+  const m = FIYAT_KODU.match(/xl:grid-cols-(\d+)/);
+  assert.ok(m, 'xl kırılımında sütun sayısı bulunamadı');
+  assert.equal(Number(m[1]), kartlar().length,
+    `ızgara ${m[1]} sütun, kart sayısı ${kartlar().length}: kartlar sola yığılır ve sağda boşluk kalır`);
 });

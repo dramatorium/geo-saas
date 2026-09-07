@@ -121,7 +121,11 @@ export const PAKETLER = [
     ayl: 15000,
     ikon: "/img/plan-lego-3.webp",
     cta: { et: "Hemen başla", href: "/register?paket=yapay-zeka-danismanlik" },
-    devam: "SEO Paketi'ndeki her şey",
+    /* ⚠️⚠️ MERDİVEN BİR ÜST BASAMAĞA BAĞLI. Bu satır "SEO Paketi'ndeki her
+       şey" diyordu ve o paket 2026-09-07'de kaldırıldı: kart, var olmayan bir
+       pakete atıf yapıyordu (canlıda görüldü). Basamak artık kendinden önceki
+       kartın adını söylüyor. Nöbetçi: `test/landing-paket-merdiveni.test.js`. */
+    devam: "Test et'teki her şey",
     populer: true,
     /* ⚠️⚠️ BU KADEMENİN ASIL FARKI ARTIK "AI ÖLÇÜMÜ VAR" DEĞİL, "OTOMATİK VE
        BOL": alt kademe de ölçüyor (ayda 2, talep üzerine). Kart bu yüzden

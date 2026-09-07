@@ -470,7 +470,7 @@ export function Pricing() {
             ⚠️ Negatif marj + iç dolgu: ray ekranın kenarına ulaşıyor ama ilk
                kart `wrap` hizasında başlıyor. */}
         <Reveal
-          className="scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5"
+          className="scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4"
           stagger={0.07}
         >
           {PAKETLER.map((p, pi) => (
