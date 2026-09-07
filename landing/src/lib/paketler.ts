@@ -44,10 +44,12 @@ export const PAKETLER = [
     /* ⚠️ AD İKİ KEZ DEĞİŞTİ: "Ücretsiz" → "Deneme" → "Test et" (kullanıcı
        kararı). Kart fiyatla (₺0) değil KAPSAMLA adlandırılıyor; "ücretsiz"
        bilgisi büyük ₺0 rakamında ve CTA'da zaten var.
-       ⚠️⚠️ DEĞİŞTİRİRSEN BEŞ YERİ BİRDEN DEĞİŞTİR: buradaki `ad`, SEO kartının
-          `devam` metni ("Test et'teki her şey"), `Pricing.tsx` → `SUTUNLAR`
-          başlığı, `public/llms.txt` + `public/llms-full.txt` plan satırı ve
-          `panel/02-hesap.js` → `PLAN_ADI.FREE`.
+       ⚠️⚠️ DEĞİŞTİRİRSEN DÖRT YERİ BİRDEN DEĞİŞTİR: buradaki `ad`,
+          `Pricing.tsx` → `SUTUNLAR` başlığı, `public/llms.txt` +
+          `public/llms-full.txt` plan satırı ve `panel/02-hesap.js` →
+          `PLAN_ADI.FREE`.
+          ⚠️ Beşinci yer olan `devam` metni 2026-09-07'de kalktı: kartlar artık
+             birbirine atıf yapmıyor, her biri kapsamının TAMAMINI yazıyor.
           ⚠️ Son ikisi 08-28'e kadar "Deneme"de KALMIŞTI; nöbetçi artık beşini
              karşılaştırıyor (`test/landing-yeniden-adlandirma.test.js`). */
     ad: "Test et",
@@ -70,7 +72,6 @@ export const PAKETLER = [
        ⚠️ "AEO ve GEO" ikilisi Odak bölümüyle tutarlı; orada da iki terim
           birlikte anlatılıyor. Birini kaldırırsan diğerine de bak. */
     teklif: "Ücretsiz AEO ve GEO Raporunuzu bugün alın",
-    devam: null,
     /* ⚠️⚠️ "TÜM RAKİPLER" İDİ VE YALANDI (08-14 ölçümü). Kod ücretsiz kademede
        site başına 1 rakip takip ediyor (`config/plans.js` → `PLAN_LIMITS.FREE.
        competitorsPerSite: 1`); kart beş kademede de "Tüm rakipler" diyordu.
@@ -90,13 +91,24 @@ export const PAKETLER = [
     /* ⚠️ 2026-09-07: 2 -> 3. Ücretsiz pakete Google AI Mode eklendi (kullanıcı
        kararı); `config/plans.js` -> FREE `motorlar` listesi açık liste, sayı da
        o listenin uzunluğu. */
-    ozet: ["3 AI motorunda ölçüm", "AI görünürlük skoru", "1 rakip takibi", "Ömür boyu 1 ölçüm"],
+    ozet: [
+      "3 AI motorunda ölçüm",
+      "AI görünürlük skoru",
+      "1 site",
+      "1 rakip takibi",
+      "Ömür boyu 1 ölçüm",
+    ],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
        bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor
        (`config/plans.js` → `competitorDiscovery`, FREE'de false). Ücretsiz
        kullanıcı rakibinin adresini kurulumda elle yazıyor; panel de tam
        bunu söylüyor, yani iki yüzey aynı cümleyi kuruyor. */
-    yok: ["Tanıtım kodlarını siteye yayınlama yok", "Rakipleri sizin yerinize bulma yok"],
+    yok: [
+      "Otomatik tarama yok",
+      "Tanıtım kodlarını siteye yayınlama yok",
+      "Rakipleri sizin yerinize bulma yok",
+      "İçerik taslağı üretimi yok",
+    ],
   },
   /* ⚠️⚠️ SEO PAKETİ (₺10.000) 2026-09-07'DE KALDIRILDI (kullanıcı kararı).
      Özellikleri kaybolmadı, AI SEO paketine taşındı: bu pakete ÖZEL tek şey
@@ -125,7 +137,6 @@ export const PAKETLER = [
        şey" diyordu ve o paket 2026-09-07'de kaldırıldı: kart, var olmayan bir
        pakete atıf yapıyordu (canlıda görüldü). Basamak artık kendinden önceki
        kartın adını söylüyor. Nöbetçi: `test/landing-paket-merdiveni.test.js`. */
-    devam: "Test et'teki her şey",
     populer: true,
     /* ⚠️⚠️ BU KADEMENİN ASIL FARKI ARTIK "AI ÖLÇÜMÜ VAR" DEĞİL, "OTOMATİK VE
        BOL": alt kademe de ölçüyor (ayda 2, talep üzerine). Kart bu yüzden
@@ -137,11 +148,18 @@ export const PAKETLER = [
           `manualScans:30`, `RAKIP_HEPSI:25`); nöbetçi test ikisini de
           karşılaştırıyor. */
     ozet: [
-      "Haftalık otomatik AI taraması",
+      "4 AI motorunda ölçüm",
+      "AI görünürlük skoru",
+      "3 site",
+      "Site başına 25 rakip takibi",
       "Ayda 30 AI görünürlük ölçümü",
+      "Haftalık otomatik AI taraması",
+      "Haftalık otomatik SEO taraması",
+      "Genel SEO çalışması",
+      "Rakipleri sizin yerinize bulma",
       "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      "Ayda 30 içerik taslağı",
       "Öncesi ve sonrası",
-      "25 rakip takibi",
     ],
     yok: null,
   },
@@ -159,10 +177,24 @@ export const PAKETLER = [
     ayl: 20000,
     ikon: "/img/plan-lego-4.webp",
     cta: { et: "Hemen başla", href: "/register?paket=kurumsal-danismanlik" },
-    devam: "SEO + AI SEO Paketi'ndeki her şey",
     /* ⚠️ "Günlük tarama" İDİ, neyin günlük olduğu belirsizdi; katalogda karşılığı
        `taramaSikligi:'GÜNLÜK'` ve o alan ATIF (AI) taramasını sürüyor. */
-    ozet: ["Daha geniş içerik kapsamı", "Günlük otomatik AI taraması", "Öncelikli destek"],
+    ozet: [
+      "8 AI motorunda ölçüm",
+      "AI görünürlük skoru",
+      "3 site",
+      "Site başına 25 rakip takibi",
+      "Ayda 30 AI görünürlük ölçümü",
+      "Günlük otomatik AI taraması",
+      "Haftalık otomatik SEO taraması",
+      "Genel SEO çalışması",
+      "Rakipleri sizin yerinize bulma",
+      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      "Ayda 30 içerik taslağı",
+      "Öncesi ve sonrası",
+      "Daha geniş içerik kapsamı",
+      "Öncelikli destek",
+    ],
     yok: null,
   },
   {
@@ -171,8 +203,25 @@ export const PAKETLER = [
     ayl: null,
     ikon: "/img/plan-lego-5.webp",
     cta: { et: "Teklif al", href: "#iletisim" },
-    devam: "SEO + AI SEO Paketi Pro'daki her şey",
-    ozet: ["Çok kiracılı panel", "Ekip & roller", "White-label rapor", "Müşteri sayısına göre kapsam"],
+    ozet: [
+      "8 AI motorunda ölçüm",
+      "AI görünürlük skoru",
+      "25 site",
+      "Site başına 25 rakip takibi",
+      "Ayda 300 AI görünürlük ölçümü",
+      "Haftalık otomatik AI taraması",
+      "Haftalık otomatik SEO taraması",
+      "Genel SEO çalışması",
+      "Rakipleri sizin yerinize bulma",
+      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      "Ayda 300 içerik taslağı",
+      "Öncesi ve sonrası",
+      "Daha geniş içerik kapsamı",
+      "Öncelikli destek",
+      "Çok kiracılı panel",
+      "Ekip & roller",
+      "White-label rapor",
+    ],
     yok: null,
   },
 ];

@@ -176,7 +176,11 @@ test('kart maddelerindeki rakip sayısı da katalogla aynı', () => {
     const limitler = SUTUN_LIMITLERI[kart.ad];
     if (!limitler) continue;
     for (const madde of kart.ozet) {
-      const m = madde.match(/^(\d+) rakip/);
+      /* ⚠️ BAŞA SABİTLENMİYOR (2026-09-07): kartlar artık tam kapsam yazıyor
+         ve üst paketlerde madde "Site başına 25 rakip takibi" biçiminde.
+         `^` ile aranınca o üç kart HİÇ eşleşmiyor ve iddia yalnız ücretsiz
+         kartı ölçüyordu. */
+      const m = madde.match(/(\d+) rakip/);
       if (!m) continue;
       bulunan.push(kart.ad);
       assert.equal(

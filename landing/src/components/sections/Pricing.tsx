@@ -671,9 +671,15 @@ export function Pricing() {
                   data-acik={acikOzellikler.has(p.ad) ? "true" : "false"}
                   className="hidden flex-1 flex-col data-[acik=true]:flex sm:flex"
                 >
-                <p className="mt-6 text-[0.9rem] font-semibold text-t1">
-                  {p.devam ? `${p.devam} +` : "Şunları içerir"}
-                </p>
+                {/* ⚠️⚠️ MERDİVEN METNİ KALDIRILDI (2026-09-07 kullanıcı kararı:
+                    "testteki her şey ya da seo geodaki her şey gibi şeyler
+                    olmasın, tam özellikler yazsın hepsinde"). Kartlar artık
+                    FARKI değil KAPSAMIN TAMAMINI yazıyor.
+                    ⚠️ Bu değişikliğin bir sebebi de kırılganlıktı: bir paket
+                       kaldırıldığında merdiven var olmayan bir pakete atıf
+                       yapıyordu (canlıda görüldü). Tam liste böyle bir bağ
+                       taşımıyor. */}
+                <p className="mt-6 text-[0.9rem] font-semibold text-t1">Şunları içerir</p>
                 <ul className="mt-3 flex flex-1 flex-col gap-2">
                   {p.ozet.map((f) => (
                     <li
