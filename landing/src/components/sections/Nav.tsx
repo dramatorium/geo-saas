@@ -188,7 +188,17 @@ export function Nav() {
       >
         <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
           {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
-            İşaret ay rozeti (krem daire + koyu kurt), sahnedeki ayla aynı öğe. */}
+            ⚠️⚠️ ROZET BU ÇUBUKTA TERS (2026-09-07). Ay rozeti KREM DAİRE + koyu
+               kurt ve koyu zemin için çizilmişti; çubuk beyaza dönünce krem
+               daire beyazın içinde eriyip kayboldu (kullanıcı ekran görüntüsü).
+               Bu yüzden yalnız NAV'da koyu daire + krem kurt kullanılıyor:
+               beyazda okunuyor ve aynı çubuktaki koyu CTA hapıyla aynı dili
+               konuşuyor.
+            ⚠️ AY ROZETİ SİLİNMEDİ. Koyu yüzeylerde (mobil çekmece, LivePanel,
+               ScanChat, JSON-LD `logo`) aynen duruyor; orada doğru olan o.
+            ⚠️ YENİ DOSYA ADI, aynı yola YAZMA: `_next/image` önbelleği aynı
+               yolu geçersiz kılmıyor ve eski görsel servis edilmeye devam
+               ederdi (bu depoda ölçülmüş bir tuzak). */}
           <a
             href="/"
             onClick={basaDon}
@@ -196,7 +206,7 @@ export function Nav() {
             aria-label="Okami ana sayfa"
           >
             <Image
-              src="/img/logo-okami-mark-moon.svg"
+              src="/img/logo-okami-mark-koyu.svg"
               alt=""
               width={134}
               height={134}
