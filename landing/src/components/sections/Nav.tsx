@@ -185,9 +185,14 @@ export function Nav() {
           backgroundColor: lifted
             ? "rgba(255,255,255,0.97)"
             : "rgba(255,255,255,0.92)",
+          /* ⚠️ HALE AŞAĞI DOĞRU UZUN (kullanıcı: "alta doğru biraz daha geniş").
+             Uzatma Y KAYMASI + BULANIKLIK ile yapılıyor, YAYILMA (spread) ile
+             değil: pozitif yayılma haleyi dört yana birden büyütür ve çubuğun
+             yanlarından taşıp hapın kenarını bulanıklaştırır. Negatif yayılma
+             korunuyor, böylece ışık yalnız alta düşüyor. */
           boxShadow: lifted
-            ? "0 14px 40px -10px rgba(150,170,215,0.45), 0 3px 10px -3px rgba(0,0,0,0.55)"
-            : "0 10px 30px -10px rgba(150,170,215,0.32), 0 2px 8px -3px rgba(0,0,0,0.45)",
+            ? "0 34px 78px -18px rgba(150,170,215,0.50), 0 4px 12px -3px rgba(0,0,0,0.55)"
+            : "0 26px 62px -18px rgba(150,170,215,0.38), 0 3px 10px -3px rgba(0,0,0,0.45)",
         }}
         transition={ease}
         /* ⚠️⚠️ BEYAZ ÇUBUK (2026-09-07 kullanıcı kararı: "navbar beyaz").
