@@ -151,11 +151,17 @@ test('komutaKalanGun: eşikleri makul ve süresi dolanı söylüyor', () => {
   const bas = k.indexOf('function komutaKalanGun');
   // eslint-disable-next-line no-new-func
   const fn = new Function(`${k.slice(bas, k.indexOf('\nfunction ', bas + 10))}; return komutaKalanGun;`)();
+  /* ⚠️⚠️ ARTIK TAM CÜMLE BEKLENİYOR ve bu testin eski hâli hatayı GÖREMEZDİ.
+     Fonksiyon parça döndürüyordu ('5 saat') ve `komutaOnayKarti` sonuna
+     ' geçerli' ekliyordu; süresi dolmuş bir onayda ekranda
+     "süresi doldu geçerli" yazıyordu. Nöbetçi parçayı yalıtılmış olarak
+     ölçtüğü için doğru görünüyordu: eksik olan, çağıranın ne eklediğiydi.
+     Cümleyi kuran taraf artık tek ve iddia da tam cümlenin üstünde. */
   const ileri = (ms) => new Date(Date.now() + ms).toISOString();
   assert.equal(fn(ileri(-1000)), 'süresi doldu');
-  assert.equal(fn(ileri(30 * 60 * 1000)), 'bir saatten az');
-  assert.equal(fn(ileri(5 * 3600 * 1000)), '5 saat');
-  assert.equal(fn(ileri(7 * 24 * 3600 * 1000)), '7 gün');
+  assert.equal(fn(ileri(30 * 60 * 1000)), 'bir saatten az geçerli');
+  assert.equal(fn(ileri(5 * 3600 * 1000)), '5 saat geçerli');
+  assert.equal(fn(ileri(7 * 24 * 3600 * 1000)), '7 gün geçerli');
   assert.equal(fn(null), '');
 });
 

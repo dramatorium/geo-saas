@@ -194,3 +194,28 @@ test('⚠️⚠️ kart seçicisi EKRANDAKİ kartları GERÇEKTEN buluyor', asyn
       + 'Seçici işaretlemeyle uyuşmuyor: bildirim görünür ama kartlar altta "Yükleniyor…" kalır.');
   }
 });
+
+test('⚠️ süresi dolmuş onayda "süresi doldu geçerli" yazmıyor', () => {
+  /* Süre metnini kuran fonksiyon PARÇA döndürüyordu ("süresi doldu") ve
+     çağıran sonuna ' geçerli' ekliyordu; iki dal aynı eki alamaz, süresi
+     dolmuş bir onayda ekranda "süresi doldu geçerli" yazıyordu. Cümleyi kuran
+     taraf artık tek. */
+  const bas = KODSUZ.indexOf('function komutaKalanGun');
+  assert.ok(bas > 0, 'komutaKalanGun bulunamadı');
+  const son = KODSUZ.indexOf('\nfunction ', bas + 10);
+  assert.ok(son > bas, 'gövdenin sonu bulunamadı: dilim sınırı bozuk');
+  // eslint-disable-next-line no-new-func
+  const kalanGun = new Function(`${KODSUZ.slice(bas, son)}; return komutaKalanGun;`)();
+
+  const saat = (n) => kalanGun(new Date(Date.now() + n * 3_600_000).toISOString());
+  assert.equal(saat(-1), 'süresi doldu', 'dolmuş süre kendi cümlesini kurmalı');
+  assert.match(saat(2), /geçerli$/, 'kalan süre "geçerli" ile bitmeli');
+  assert.match(saat(200), /gün geçerli$/);
+  assert.equal(kalanGun(null), '', 'değer yoksa cümle de yok');
+
+  /* Çağıran tarafta ikinci bir ek KALMAMALI: eki iki yerde kurmak hatanın
+     kendisiydi. */
+  const kart = KODSUZ.slice(KODSUZ.indexOf('function komutaOnayKarti'));
+  assert.ok(!/\+ ' geçerli'/.test(kart),
+    'çağıran hâlâ kendi ekini koyuyor: dolmuş sürede iki cümle üst üste biner');
+});

@@ -148,15 +148,19 @@ function komutaDurumRozeti(kosum){
 /* Kalan sureyi KISA yazar: "13.09.2026 22:35" bir onay satirinda tam tarih
    olarak yer kapliyordu ve uc satirda birebir ayni goruntuyu tekrarliyordu.
    Karara giren bilgi tam an degil, ACELE ETMELI MIYIM. */
+/* UYARI: TAM CUMLE DONUYOR, PARCA DEGIL. Once yalniz sure donuyordu ve cagiran
+   sonuna ' gecerli' ekliyordu; suresi dolmus bir onayda ekranda
+   "suresi doldu gecerli" yaziyordu (2026-09-07 bulgusu). Iki dal ayni ekin
+   alamaz, o yuzden cumleyi kuran taraf tek: burasi. */
 function komutaKalanGun(deger){
   if (!deger) return '';
   var fark = new Date(deger).getTime() - Date.now();
   if (!Number.isFinite(fark)) return '';
   if (fark <= 0) return 'süresi doldu';
   var saat = Math.floor(fark / 3600000);
-  if (saat < 1) return 'bir saatten az';
-  if (saat < 48) return saat + ' saat';
-  return Math.round(saat / 24) + ' gün';
+  if (saat < 1) return 'bir saatten az geçerli';
+  if (saat < 48) return saat + ' saat geçerli';
+  return Math.round(saat / 24) + ' gün geçerli';
 }
 
 function komutaOnayKarti(o){
@@ -172,7 +176,7 @@ function komutaOnayKarti(o){
   if (o.gerekce) meta.push(esc(o.gerekce));
   if (o.planlananAn) meta.push('Planlanan: ' + esc(komutaTarih(o.planlananAn)));
   var kalan = komutaKalanGun(o.sonKullanma);
-  if (kalan) meta.push(esc(kalan) + ' geçerli');
+  if (kalan) meta.push(esc(kalan));
 
   return '<div class="okp-row onay-satir" data-onay="' + esc(o.id) + '">'
     + '<div class="onay-govde">'
