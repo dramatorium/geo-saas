@@ -439,8 +439,14 @@ export function PanelSonuc() {
 
   const d = RAY[durak] ?? RAY[0];
 
+  /* ⚠️ ÜST DOLGU `band`in 96px'ini EZİYOR (2026-09-09 kullanıcı: hero ile
+     panel arasında "büyük" boşluk istedi). Güven şeridi kaldırılınca (aynı
+     gün) hero ile bu bölüm arasındaki tek ayraç `band`in 96px'i kalmıştı ve
+     panel hero'nun hemen dibinden çıkıyordu.
+     ⚠️ Sayfa boyunu uzatıyor ama TUR HIZINI DEĞİŞTİRMİYOR: kamera pisti
+        aşağıdaki `h-[300vh] lg:h-[340vh]` kabında, dolgu onun DIŞINDA. */
   return (
-    <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
+    <section className="band pt-40 pb-0 md:pt-60" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       {/* ⚠️ PİST MOBİLDE KISA (300vh vs 340vh): mobil rayda yakınlaşma yok,
           yalnız pan var, aynı pisti vermek turu ağır çekim yapıyordu.
@@ -574,15 +580,18 @@ export function PanelSonuc() {
                       className="h-[3px] rounded-full transition-all duration-500"
                       style={{
                         width: i === durak ? 30 : 14,
-                        /* ⚠️ MAVİ, AKSAN TURUNCUSU DEĞİL (2026-09-08 kullanıcı:
-                           "üstteki buton ile aynı renk"). Renk hero'daki ana
-                           düğmeyle AYNI jetondan geliyor; buraya hex yazma,
-                           yoksa iki yer birbirinden ayrı düşer. */
+                        /* ⚠️ ÜÇ KADEMELİ GRİ RAMPA, RENKLİ DEĞİL. Ray önce
+                           aksan turuncusuydu, sonra hero düğmesinin mavisi
+                           oldu, 2026-09-09'da kullanıcı "beyaz olsun" dedi.
+                           Üç durum da METİN RAMPASININ jetonlarından geliyor
+                           (t1 > t4 > line-3): aktif okunur beyaz, geçilmiş
+                           soluk, sıradaki neredeyse zemin. Buraya hex yazma;
+                           rampa değişirse ray kendiliğinden uymalı. */
                         background:
                           i === durak
-                            ? "var(--color-mavi)"
+                            ? "var(--color-t1)"
                             : i < durak
-                              ? "var(--color-mavi-sonuk)"
+                              ? "var(--color-t4)"
                               : "var(--color-line-3)",
                       }}
                     />
