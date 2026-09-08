@@ -4,7 +4,7 @@ import { type CSSProperties } from "react";
 import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
-import { ArrowRight, Check } from "@/components/ui/Icons";
+import { ArrowRight } from "@/components/ui/Icons";
 import { snap } from "@/lib/motion";
 
 /* Denetim bulguları ve karşılıkları:
@@ -218,25 +218,14 @@ export function Hero() {
       >
         <HeroFon />
 
-        {/* ——— IZGARA ———
-            ⚠️ GÖRSEL DEĞİL, CSS. İki tekrarlayan gradyan; ağ kaç piksel olursa
-               olsun tek bayt indirilmiyor ve her ekranda keskin kalıyor.
-            ⚠️ MASKE ŞART: ızgara kenarlara kadar giderse sahnenin sınırında
-               kesilip "kutu" gibi duruyor. Radyal maske merkezde tam, kenarda
-               sıfır — ağ hiçbir yerde kesilmiyor, eriyor.
-            ⚠️ Çizgi alfası %4,5'te tutuldu. Yükseltirsen beyaz başlığın
-               arkasında dokusal gürültü oluşuyor; ölçmeden artırma. */}
-        <div
-          className="pointer-events-none absolute inset-0 -z-10"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.045) 1px, transparent 1px)",
-            backgroundSize: "72px 72px",
-            maskImage: "radial-gradient(115% 75% at 50% 38%, #000 12%, transparent 76%)",
-            WebkitMaskImage: "radial-gradient(115% 75% at 50% 38%, #000 12%, transparent 76%)",
-          }}
-          aria-hidden
-        />
+        {/* ⚠️ IZGARA KATMANI KALDIRILDI (2026-09-08 kullanıcı: "herodaki
+            grid'i de kaldır"). İki tekrarlayan gradyandan oluşan, radyal
+            maskeli ince bir ağdı; görsel değil CSS olduğu için ağ maliyeti
+            zaten sıfırdı, kaldırılan şey yalnız doku.
+            ⚠️ METİN PERDESİ AŞAĞIDA DURUYOR ve karıştırılmamalı: o süs değil
+               KONTRAST GARANTİSİ (ölçüm gerekçesi kendi yorumunda). Izgarayla
+               birlikte onu da silmek, fonun parlak yerlerinde alt metni
+               okunamaz hâle getirirdi. */}
       </div>
 
       {/* ——— METİN PERDESİ ———
@@ -472,14 +461,10 @@ export function Hero() {
         </motion.a>
 
 
-        <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[0.8125rem] text-t2">
-          {["Ödeme gerekmez", "2 dakikada sonuç alın"].map((t) => (
-            <li key={t} className="flex items-center gap-2">
-              <Check className="size-4 text-ac" />
-              {t}
-            </li>
-          ))}
-        </ul>
+        {/* ⚠️ "Ödeme gerekmez · 2 dakikada sonuç alın" rozetleri kaldırıldı
+            (2026-09-08 kullanıcı isteği). İddialar YANLIŞ olduğu için değil,
+            hero sadeleştiği için gitti; ikisi de doğru ve mobil alt çubukta
+            (`MobilKabuk`) hâlâ yazıyor. */}
 
         {/* ——— FİYATA KISA YOL ———
             ⚠️⚠️ BU BİR BUTON DEĞİL VE OLMAMALI. Kullanıcı hero'ya fiyat BUTONU
