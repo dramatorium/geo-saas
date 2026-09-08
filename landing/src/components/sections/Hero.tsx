@@ -317,7 +317,17 @@ export function Hero() {
           Geleneksel SEO&rsquo;nun önüne geçin
         </p>
 
-        <h1 className="text-balance">
+        {/* ⚠️⚠️ HERO BAŞLIĞI KÜRESEL `--text-h1`İ EZİYOR (2026-09-08 kullanıcı:
+            "bu kısmı küçült, yazıları butonu falan"). Belirtecin KENDİSİ
+            değiştirilmedi, çünkü `Buyume.tsx` de `text-h1` kullanıyor ve o
+            bölüm bu istekten bağımsız; küresel belirteci kısmak istenmeyen
+            bir yerde de küçültürdü.
+            ⚠️ `clamp` korundu: sabit punto vermek dar ekranda taşma, geniş
+               ekranda cılız başlık üretirdi. Yalnız üç ucu da bir kademe
+               aşağı alındı (2.5/5.4vw/4.75rem -> 2.15/4.4vw/3.85rem).
+            ⚠️ Satır yüksekliği de biraz açıldı: punto küçülünce 1.04 fazla
+               sıkı duruyor. */}
+        <h1 className="text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (
@@ -368,7 +378,7 @@ export function Hero() {
         </h1>
 
         <p
-          className="mx-auto mt-10 max-w-[36rem] text-lead leading-relaxed text-balance text-t2 hero-gir"
+          className="mx-auto mt-7 max-w-[34rem] text-[1rem] leading-relaxed text-balance text-t2 hero-gir"
           style={gir(12, 0.28)}
         >
           {/* ⚠️ CÜMLE KULLANICININ, TALEP TARAFINDAN BAKIYOR: ürünün ne yaptığını
@@ -455,14 +465,14 @@ export function Hero() {
           whileTap={reduce ? undefined : { scale: 0.97 }}
           transition={snap}
           style={gir(14, 0.36)}
-          className="hero-gir mx-auto mt-8 inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-10 text-[1.05rem] font-semibold text-white transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
+          className="hero-gir mx-auto mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-8 text-[0.975rem] font-semibold text-white transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
         >
           Ücretsiz başla
           <ArrowRight className="size-[18px]" />
         </motion.a>
 
 
-        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-t2">
+        <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[0.8125rem] text-t2">
           {["Ödeme gerekmez", "2 dakikada sonuç alın"].map((t) => (
             <li key={t} className="flex items-center gap-2">
               <Check className="size-4 text-ac" />
@@ -514,7 +524,7 @@ export function Hero() {
                ve karar yarım uygulanmış olurdu.
             ⚠️ Tek bağlantı kaldığı için `flex-col` sarmalayıcı da gereksizdi;
                kalan bağlantı kendi hizasını koruyor. */}
-        <div className="mt-5 flex flex-col items-center gap-1">
+        <div className="mt-4 flex flex-col items-center gap-1">
           <a
             href="/#fiyat"
             className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-t2 transition-colors duration-200 hover:text-t1"
