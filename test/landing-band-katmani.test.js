@@ -61,7 +61,7 @@ describe('landing: .band katmanda mı', () => {
        düzeltmesi de sebepsiz kalır ve bir sonraki kişi geri alabilir. */
     const sonuc = readFileSync('landing/src/components/sections/Sonuc.tsx', 'utf8');
     const bolum = sonuc.slice(sonuc.indexOf('id="nasil"') - 200, sonuc.indexOf('id="nasil"') + 40);
-    for (const sinif of ['pt-40', 'pb-0', 'md:pt-60']) {
+    for (const sinif of ['pt-[35svh]', 'pb-0', 'md:pt-[70svh]']) {
       assert.ok(bolum.includes(sinif), `#nasil bölümünde ${sinif} yok`);
     }
   });
