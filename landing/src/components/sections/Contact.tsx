@@ -223,7 +223,7 @@ export function Contact() {
        ⚠️ `z-0` gerekli: footer `z-10`. İkisi de auto olsaydı DOM sırası
           kazanır, footer yine üste gelirdi ama iletişimdeki `sticky`
           kendi yığın bağlamını kurduğu için sıralama kırılgan olurdu. */
-    <section className="band bg-bg lg:sticky lg:top-0 lg:z-0" id="iletisim" data-bolum="iletisim">
+    <section className="band bg-bg lg:sticky lg:top-0 lg:z-0" id="iletisim">
       <div className="wrap grid12 items-start">
         <div className="col-span-full lg:sticky lg:top-24 lg:col-span-5 lg:self-start">
           <Reveal>

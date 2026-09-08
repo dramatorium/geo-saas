@@ -516,7 +516,7 @@ export function PanelSonuc() {
   const d = RAY[durak] ?? RAY[0];
 
   return (
-    <section className="band pb-0" id="nasil" data-bolum="nasil" aria-label="Panelden görünüm">
+    <section className="band pb-0" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       {/* ⚠️ PİST MOBİLDE KISA (300vh vs 340vh): mobil rayda yakınlaşma yok,
           yalnız pan var, aynı pisti vermek turu ağır çekim yapıyordu.

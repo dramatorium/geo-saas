@@ -168,7 +168,6 @@ export function Hero() {
   return (
     <section
       id="hero"
-      data-bolum="hero"
       /* ⚠️⚠️ MOBİL DOLGULAR KISILDI (08-11), MASAÜSTÜ AYNI. Kullanıcı logo
          şeridi için "onları yukarı çeksen" dedi. ÖLÇÜLDÜ (375x812): hero
          66-762 (696px) ve TrustBand hemen 762'de başlıyordu; ekran 812px
@@ -179,7 +178,17 @@ export function Hero() {
             kısa, orada sorun yoktu ve dolguyu kısmak kompozisyonu bozardı.
          ⚠️ pb'yi 8px'in altına indirme: hero içeriği ile logo şeridi
             birbirine yapışır, iki blok tek yığın gibi okunur. */
-      className="relative wrap pt-12 pb-2 md:pt-28 md:pb-20"
+      /* ⚠️ MASAÜSTÜ ÜST DOLGU 112 -> 160px (2026-09-08 kullanıcı: "bunları
+         biraz aşağıya al"). Ölçüm 1440x900: üst yazı 170 -> 218, başlık
+         209 -> 257, güven şeridi 567 -> 615.
+         ⚠️ ŞERİDİN KATLANMA EŞİĞİ: 1440x900'de şerit ilk ekranda (dip 765).
+            1280x720'de dip 759 ile katlanıyor; DEĞİŞİKLİKTEN ÖNCE de payı
+            9px'ti (dip 711), yani o ekranda şeridi kurtarmanın yolu üst
+            dolguyu geri almaktan geçiyor. Aşağı almak kullanıcının açık
+            isteğiydi, eşik bilerek kabul edildi.
+         ⚠️ MOBİL DEĞERLERE (`pt-12 pb-2`) DOKUNULMADI: aşağıdaki notta yazılı
+            ölçümle 375x812 için ayarlanmışlardı, orada zaten yer yok. */
+      className="relative wrap pt-12 pb-2 md:pt-40 md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje

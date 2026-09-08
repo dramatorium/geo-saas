@@ -12,10 +12,6 @@ import { Footer } from "@/components/sections/Footer";
       div). Alt sayfalarda YOK — bindirme açık kalırsa footer içeriğin son
       ekranını yiyip yutuyor. Buraya elle `<Footer />` yazma, kabuğu kullan.
 
-   ⚠️ BÖLÜM SAYACI (`BolumSayaci`) BURAYA GİRMİYOR, bilerek: `data-bolum`
-      işaretli dokuz bölümü ana sayfada arıyor, alt sayfada hiçbirini bulamaz
-      ve boş bir ray olarak asılı kalır.
-
    ⚠️ NAV'IN ÇAPALARI (`/#fiyat` vb.) buradan çalışıyor: alt sayfada tam
       gezinme, ana sayfada `YumusakKaydirma` yakalayıp yumuşak kaydırma.
       Nav.tsx'teki nota bak.

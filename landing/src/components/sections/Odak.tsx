@@ -697,7 +697,6 @@ export function Odak() {
       className="relative z-20 h-auto"
       id="fark"
       aria-label="Arama ile AI cevabı arasındaki fark"
-      data-bolum="fark"
     >
       {/* ⚠️ `bg-bg` OPAK KALMALI. ESKİ GEREKÇE ARTIK GEÇERSİZ (bu bölüm
           PanelSonuc'un çıkış ekranının üstüne `-mt-[100svh]` ile BİNMİYOR;

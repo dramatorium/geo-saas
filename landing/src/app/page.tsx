@@ -2,7 +2,6 @@ import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
 import { TrustBand, PanelSonuc } from "@/components/sections/Sonuc";
-import { BolumSayaci } from "@/components/ui/BolumSayaci";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
 import { Capabilities } from "@/components/sections/Capabilities";
@@ -130,9 +129,11 @@ export default function Page() {
                kaplamıyor. */}
         <div aria-hidden className="h-[var(--footer-bindirme)]" />
       </main>
-      {/* ⚠️ `fixed` — akışın dışında, `main` sonrası konumu sadece DOM sırası.
-          Bölümleri `data-bolum` ile buluyor, listesi bileşenin içinde. */}
-      <BolumSayaci />
+      {/* ⚠️ BÖLÜM SAYACI (sol kenardaki asansör rayı) KALDIRILDI 2026-09-08,
+          kullanıcı isteği. Bileşen, `data-bolum` işaretleri ve `BolumSayaci`
+          dosyası tamamen silindi; ray geri istenirse yeniden yazılacak.
+          ⚠️ Bölümlerin `id`leri DURUYOR: nav çapaları ve `YumusakKaydirma`
+             onlara bakıyor, ray onların tek kullanıcısı değildi. */}
       <Footer />
       {/* ⚠️ Footer'dan SONRA: sabit konumlu, DOM sırası yalnız odak sırasını
           etkiliyor ve çubuk sayfanın sonunda gelmeli. */}

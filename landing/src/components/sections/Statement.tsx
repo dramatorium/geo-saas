@@ -294,7 +294,6 @@ export function Statement() {
     <section
       ref={kap}
       id="dongu"
-      data-bolum="dongu"
       className="relative h-[320vh]"
       aria-label="Okami'nin çalışma döngüsü"
     >

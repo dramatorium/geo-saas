@@ -305,8 +305,8 @@ function Sahne() {
 
   /* ═══════════ MOBİL: SABİTLENME VE ANİMASYON YOK ═══════════
      ⚠️ TÜM HOOK'LARDAN SONRA erken dönüş; hook sırası bozulmuyor (React kuralı).
-     ⚠️ `id`/`data-bolum`/`aria-label` dış kapta (`Capabilities`) ve DEĞİŞMİYOR:
-        nav çapası, `BolumSayaci` durağı ve erişilebilirlik adı oraya bakıyor.
+     ⚠️ `id`/`aria-label` dış kapta (`Capabilities`) ve DEĞİŞMİYOR:
+        nav çapası ve erişilebilirlik adı oraya bakıyor.
      ⚠️⚠️ ZEMİN `bg-bg`, `#1c1c1f` DEĞİL — VE BU ÖLÇÜMLE BULUNDU.
         `#1c1c1f` masaüstündeki VİDEONUN ölçülen rengine kalibre edilmiş bir
         değer. Mobilde video yok, AFİŞ var ve afişin kendi rengi farklı:
@@ -563,7 +563,7 @@ function Sahne() {
 
 export function Capabilities() {
   return (
-    <section id="baglanti" data-bolum="baglanti" aria-label="Bağlantılar ve çıktılar">
+    <section id="baglanti" aria-label="Bağlantılar ve çıktılar">
       <Sahne />
     </section>
   );

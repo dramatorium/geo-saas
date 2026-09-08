@@ -81,7 +81,7 @@ export function Faq() {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <section className="band bg-deep" id="sss" data-bolum="sss">
+    <section className="band bg-deep" id="sss">
       <div className="wrap grid12 items-start">
         <div className="col-span-full lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
           <Reveal>

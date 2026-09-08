@@ -433,8 +433,8 @@ export function Buyume() {
   /* ═══════════ MOBİL: ÜÇ KİTLE DE GÖRÜNÜR ═══════════
      ⚠️ Masaüstü dalına HİÇ dokunulmuyor; bu erken dönüş TÜM hook'lardan
         SONRA, o yüzden hook sırası bozulmuyor (React kuralı).
-     ⚠️ `id`, `data-bolum` ve `aria-label` AYNI KALMALI: nav çapası,
-        `BolumSayaci` durağı ve erişilebilirlik adı onlara bakıyor. */
+     ⚠️ `id` ve `aria-label` AYNI KALMALI: nav çapası ve erişilebilirlik adı
+        onlara bakıyor. */
   if (!masaustu) {
     return (
       <section
@@ -442,7 +442,6 @@ export function Buyume() {
         className="relative z-30 py-16"
         style={{ backgroundColor: KREM }}
         aria-label="Kimlerle çalışıyoruz"
-        data-bolum="kimler"
         id="kimler"
       >
         <div className="wrap">
@@ -541,7 +540,6 @@ export function Buyume() {
       ref={kap}
       className="relative z-30 h-[320svh] lg:h-[460svh]"
       aria-label="Kimlerle çalışıyoruz"
-      data-bolum="kimler"
       id="kimler"
     >
       <motion.div

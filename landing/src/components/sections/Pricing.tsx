@@ -338,7 +338,7 @@ export function Pricing() {
   const reduce = useReducedMotion();
 
   return (
-    <section className="band bg-panel" id="fiyat" data-bolum="fiyat">
+    <section className="band bg-panel" id="fiyat">
       <div className="wrap">
         <Reveal>
           {/* ⚠️⚠️ TİRE (—) KULLANMA. Metin bir kez kaldırılıp geri istendi ve
