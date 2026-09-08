@@ -184,7 +184,7 @@ export function Nav() {
               bozulur.
            ⚠️ Köşe yarıçapı 28: hapın 22'sinden büyük olmalı, yoksa katmanın
               köşesi hapın köşesinin içinde kalıp kırık görünüyor. */
-        className="pointer-events-none absolute inset-x-[-3px] top-[-1px] bottom-[-6px] rounded-[26px] bg-[#d9dfee]"
+        className="pointer-events-none absolute inset-x-[-2px] top-0 bottom-[-4px] rounded-[24px] bg-[#d9dfee]"
       />
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
