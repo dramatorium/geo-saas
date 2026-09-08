@@ -172,13 +172,16 @@ export function Nav() {
       <div className="relative mx-auto w-[calc(100%-var(--gutter)*2)] md:w-fit">
       <div
         aria-hidden
-        /* ⚠️ Alta taşma 7px -> 18px (kullanıcı: "sadece o ikinci katmanı
-           uzat"). Yanlara taşma 3px'te KALDI: onu da büyütmek katmanı hapın
-           çevresine halka gibi sarar ve "arkadaki ikinci kart" okuması bozulur;
-           istenen şey aşağı doğru derinlik.
-           ⚠️ Köşe yarıçapı da büyüdü (24 -> 28): katman uzayınca 24px köşe
-              alt tarafta fazla sıkı duruyordu. */
-        className="pointer-events-none absolute inset-x-[-3px] top-[7px] bottom-[-18px] rounded-[28px] bg-[#d9dfee]"
+        /* ⚠️ KATMAN YUKARI KAYDIRILDI (kullanıcı: "2. katmanı yukarı al").
+           Boyu KORUNDU, yalnız yeri değişti: üstten 7px -> -4px, alttan
+           18px -> 7px. Yani aynı yükseklik artık hapın üstünden de bir tık
+           taşıyor ve altta biriken kalın bant inceliyor.
+           ⚠️ Yanlara taşma 3px'te KALDI: onu da büyütmek katmanı hapın
+              çevresine halka gibi sarar ve "arkadaki ikinci kart" okuması
+              bozulur.
+           ⚠️ Köşe yarıçapı 28: hapın 22'sinden büyük olmalı, yoksa katmanın
+              köşesi hapın köşesinin içinde kalıp kırık görünüyor. */
+        className="pointer-events-none absolute inset-x-[-3px] top-[-4px] bottom-[-7px] rounded-[28px] bg-[#d9dfee]"
       />
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
