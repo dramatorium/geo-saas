@@ -463,7 +463,7 @@ export function Hero() {
           whileTap={reduce ? undefined : { scale: 0.97 }}
           transition={snap}
           style={gir(14, 0.36)}
-          className="hero-gir mx-auto mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-8 text-[0.975rem] font-semibold text-white transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
+          className="hero-gir mx-auto mt-6 inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-mavi px-8 text-[0.975rem] font-semibold text-white transition-colors duration-200 hover:bg-mavi-parlak focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mavi"
         >
           Ücretsiz başla
           <ArrowRight className="size-[18px]" />

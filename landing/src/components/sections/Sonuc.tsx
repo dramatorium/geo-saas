@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import {
   AnimatePresence,
   cubicBezier,
@@ -13,91 +12,16 @@ import {
   useTransform,
 } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
-import { Reveal, RevealItem } from "@/components/ui/Reveal";
 import { LivePanel } from "@/components/sections/LivePanel";
 
-/* İzni teyit edilmiş İKİ gerçek logo. Uydurma marka eklenmiyor —
-   "Lokal markalar" ifadesi de bilerek: iki logoyla "dünyanın önde gelenleri" yalan olurdu. */
-
-const LOGOS = [
-  { src: "/img/logos/lagant.webp", alt: "Lagant Boya Yapı Dekorasyon", w: 720, h: 271, h1: 40 },
-  { src: "/img/logos/karanfil.webp", alt: "by Karanfil Çiçekçilik", w: 874, h: 163, h1: 25 },
-];
-
-export function TrustBand() {
-  return (
-    /* ⚠️⚠️ ALT BOŞLUK `pb-4` DEĞİL, KISMAYI DENEME. Kullanıcı 08-11'de
-       "lokal markalar kısmı gözükmüyor, kaydırınca terrakota kısmı geliyor"
-       diye bildirdi. ÖLÇÜLDÜ (375x812): hero 66-762, TrustBand 762-864,
-       Statement (`#dongu`) tam 864'te başlıyor; yani logoların ALTI ile bir
-       sonraki sahnenin ÜSTÜ arasında SIFIR boşluk vardı. Statement sticky
-       olduğu için kaydırma 864'ü geçtiği anda sahne ekranı kaplıyor ve
-       logolar görülmeden yukarı kayıyordu.
-       Alt boşluk o şeridi Statement'ten ayırıyor: logolar ekranda kalıyor.
-       ⚠️ Bir sonraki bölümün başlangıcını oynatırsan bu değeri yeniden ÖLÇ;
-          gözle "yeterli görünüyor" deme, iki kutunun absolute konumuna bak. */
-    <Reveal className="wrap flex flex-col items-center gap-5 pb-20 md:pb-16">
-      <RevealItem as="p">
-        {/* .ht-cap eskiden rgba(36,26,18,.52) → 3,43:1, AA altıydı. Artık --color-sub (5,99:1). */}
-        <span className="text-sm font-medium text-t2">Lokal markalar Okami&rsquo;ye güveniyor.</span>
-      </RevealItem>
-      {/* ⚠️⚠️ LOGOLAR `RevealItem` İÇİNDE DEĞİL, BİLEREK. Kullanıcı 08-11'de
-          "lokal markalar kısmı gözükmüyor" dedi ve sebep buydu: kapsayıcı
-          `Reveal` "show"a geçip METİN açılıyordu (opaklık 1), ama logo kalemi
-          "hidden" durumunda DONUYORDU. ÖLÇÜLDÜ: iki saniye sonra bile
-          opaklık 0,0105 ve transform hâlâ translateY(15,86px), yani stagger
-          bu çocuğa hiç ulaşmıyordu. Şerit ekranın en altında olduğu için
-          `viewportOnce` eşiği (amount 0,2 + alt kenardan %8 kısma) sınırda
-          kalıyor ve kalem tetiklenmiyor.
-          Logolar sayfanın güven katmanı; görünmemeleri animasyon kazancından
-          çok daha pahalı. Bu yüzden animasyondan çıkarıldı, metin `RevealItem`
-          içinde kaldı.
-          ⚠️ Geri sarmak istersen önce eşiği düzelt ve İKİ SANİYE SONRA
-             opaklığı ÖLÇ; ilk karede bakmak yanıltıyor. */}
-      {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 1): "Kaydırmalı yap, 2 tane marka
-          olsa bile kaydırılabilir olması daha fazla marka hissi verebilir."
-          ⚠️ `justify-center` KALDI ama `sm:` üstünde: iki logo dar ekranda
-             rayın soluna yaslanıyor (kaydırılabilir olduğu böyle okunuyor),
-             geniş ekranda ortalanıyor.
-          ⚠️ `flex-wrap` GİTTİ: sarma ile yatay kaydırma aynı anda olmaz —
-             sararsa hiç kaymaz. `shrink-0` da o yüzden şart.
-          ⚠️ Marka sayısı artınca burada değişecek bir şey YOK; ray kendiliğinden
-             uzuyor. Bu düzenlemenin amacı da tam olarak buydu. */}
-      <div className="w-full">
-        <ul className="scroll-x -mx-[var(--gutter)] flex snap-x snap-mandatory items-center gap-x-12 gap-y-6 overscroll-x-contain px-[var(--gutter)] sm:justify-center">
-          {LOGOS.map((l) => (
-            <li key={l.src} className="shrink-0 snap-center">
-              {/* ⚠️⚠️ `sizes` ŞART VE 08-20'DE EKSİKTİ. `width` burada ORAN için
-                  veriliyor (720x271), çizim boyutu değil: logo `style.height`
-                  ile 25-40 piksele iniyor, yani ekranda ~106-134 px genişlikte.
-                  `sizes` verilmeyince Next `100vw` varsayıyor ve MOBİLDE
-                  `w=1920` kandidatını seçiyordu.
-                  ⚠️ KAZANÇ BAYT DEĞİL, DOĞRULUK. Ölçüldü: optimize edilmiş
-                     çıktı zaten küçük (w=1920 → 777 bayt, w=384 → 412 bayt),
-                     yani buradan kazanılan ~400 bayt. Lighthouse'un raporladığı
-                     "26 KB" KAYNAK dosyanın boyutu, indirilenin değil; o sayıya
-                     bakıp "40 KB boşa iniyor" demek yanlış olurdu.
-                     Düzeltmenin gerçek gerekçesi: 134 piksel çizilen bir logo
-                     için 1920 piksellik bir render istemek ve onu çözmek
-                     gereksiz iş.
-                  ⚠️ 160px, en geniş logonun (134 px) üstünde küçük bir pay:
-                     tarayıcı DPR ile çarpıp uygun kandidatı kendisi seçiyor. */}
-              <Image
-                src={l.src}
-                alt={l.alt}
-                width={l.w}
-                height={l.h}
-                sizes="160px"
-                className="w-auto opacity-45 brightness-0 invert transition-opacity duration-200 hover:opacity-70"
-                style={{ height: l.h1 }}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Reveal>
-  );
-}
+/* ⚠️ GÜVEN ŞERİDİ (`TrustBand`: "Lokal markalar Okami'ye güveniyor." +
+   Lagant ve Karanfil logoları) 2026-09-08'de KALDIRILDI, kullanıcı kararı:
+   markalar hero'nun altında görünmesin, yerine nav'a "Başarı hikayeleri"
+   bağlantısı kondu. Aynı iki logo o sayfada (basari-hikayeleri/vakalar.ts)
+   YAŞAMAYA DEVAM EDİYOR; görsel dosyalarını silme.
+   ⚠️ Geri istenirse git geçmişinden al, yeniden yazma: bileşen ölçülmüş üç
+      kural taşıyordu (alt boşluk neden `pb-20`, logolar neden `RevealItem`
+      dışında, `sizes` neden 160px). */
 
 /**
  * PANEL TURU — sabitlenen sahnede panelin üstünde gezen KAMERA.
@@ -650,11 +574,15 @@ export function PanelSonuc() {
                       className="h-[3px] rounded-full transition-all duration-500"
                       style={{
                         width: i === durak ? 30 : 14,
+                        /* ⚠️ MAVİ, AKSAN TURUNCUSU DEĞİL (2026-09-08 kullanıcı:
+                           "üstteki buton ile aynı renk"). Renk hero'daki ana
+                           düğmeyle AYNI jetondan geliyor; buraya hex yazma,
+                           yoksa iki yer birbirinden ayrı düşer. */
                         background:
                           i === durak
-                            ? "var(--color-ac)"
+                            ? "var(--color-mavi)"
                             : i < durak
-                              ? "var(--color-ac-fill)"
+                              ? "var(--color-mavi-sonuk)"
                               : "var(--color-line-3)",
                       }}
                     />

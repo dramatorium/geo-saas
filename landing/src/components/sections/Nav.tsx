@@ -39,6 +39,17 @@ import { snap, ease } from "@/lib/motion";
       pathname'e bakan mutlak çapaları da yakalıyor. */
 const LINKS = [
   { label: "Nasıl çalışır", href: "/#nasil" },
+  /* ⚠️ 2026-09-08'de EKLENDİ (kullanıcı isteği). Yeri "Nasıl çalışır"dan
+     HEMEN SONRA: sıra ürünü anlat, kimde işe yaradığını göster, sonra fiyat.
+     ⚠️ Etiket sayfanın kendi adıyla AYNI ("Başarı hikayeleri"); nav'da başka
+        bir ad kullanmak tıklayanı farklı bir yere gittiği hissine sokuyor.
+     ⚠️⚠️ BU BAĞLANTI ÇUBUĞU TAŞIRDI ve kırılma noktası bu yüzden `md` (768)
+        yerine `lg` (1024) oldu. ÖLÇÜM: sekiz bağlantıyla hap 767px ve 768px
+        ekranda iki yanda SIFIR boşluk kalıyordu (üstelik arkadaki ikinci
+        katmanın `-2px` payı yatay kaydırma bile üretiyordu); dokuzuncuyla
+        ~890px. Şimdi 1024'ün altında hamburger açılıyor, bağlantı çekmecede.
+        Yeni bağlantı eklemeden önce genişliği YİNE ÖLÇ. */
+  { label: "Başarı hikayeleri", href: "/basari-hikayeleri" },
   { label: "Fiyatlandırma", href: "/#fiyat" },
   /* ⚠️ 08-08: `/#sss` (ana sayfadaki bölüm) DEĞİL, `/sss` (bilgi merkezi).
      Ana sayfadaki dört soruluk bölüm duruyor ama nav'ın işi tam listeye
@@ -271,7 +282,7 @@ export function Nav() {
           </a>
 
           <nav
-            className="ml-2 hidden items-center gap-1 md:flex"
+            className="ml-2 hidden items-center gap-1 lg:flex"
             aria-label="Ana menü"
           >
             {LINKS.map((l) => (
@@ -307,13 +318,13 @@ export function Nav() {
                    (aynı kural `LINKS` başındaki notta). */}
             <a
               href="/#fiyat"
-              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg min-[360px]:inline-flex md:hidden"
+              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg min-[360px]:inline-flex lg:hidden"
             >
               Fiyatlar
             </a>
             <a
               href="/login"
-              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:text-bg md:inline-flex"
+              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:text-bg lg:inline-flex"
             >
               Giriş yap
             </a>
@@ -356,7 +367,7 @@ export function Nav() {
                 class attribute'undaki SIRA değil, çıktı CSS'indeki sıra
                 belirliyor — orada `inline-flex` sonra geliyor. Yani bir
                 `Button`a öneksiz `hidden` vermek onu GİZLEMEZ.
-                ⚠️ Önekli varyantlar (`md:hidden`) bundan etkilenmiyor, onlar
+                ⚠️ Önekli varyantlar (`lg:hidden`) bundan etkilenmiyor, onlar
                    cascade'de sonra geldiği için çalışıyor — hamburger bunu
                    doğruluyor. Gizlemek gerçekten gerekiyorsa saracak bir kap
                    kullan.
@@ -435,7 +446,7 @@ export function Nav() {
               aria-expanded={open}
               aria-controls="mobil-menu"
               aria-label="Menüyü aç"
-              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-black/10 text-bg md:hidden"
+              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-black/10 text-bg lg:hidden"
             >
               <Menu />
             </motion.button>
@@ -478,7 +489,7 @@ export function Nav() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={ease}
-            className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-bg md:hidden"
+            className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-bg lg:hidden"
           >
             {/* Üst şerit: marka solda, kapat sağda — üst çubuğun aynası. */}
             <div className="flex items-center justify-between px-[var(--gutter)] pt-4">

@@ -56,3 +56,49 @@ describe('landing: navbar ana düğmesinin ölçüsü', () => {
     assert.ok(smBlok.includes('after:h-11'), 'sm ölçüsünün 44px dokunma hedefi kaybolmuş');
   });
 });
+
+/**
+ * NÖBETÇİ: nav hapı sessizce taşmasın.
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-09-08 ölçümü). "Başarı hikayeleri" bağlantısı
+ *    eklenince hap 767 -> 895px oldu. ESKİ kırılma noktası `md` (768px) idi
+ *    ve ÖLÇÜLDÜ: 768px ekranda hap 767px, iki yanda SIFIR boşluk, üstelik
+ *    arkadaki ikinci katmanın `-2px` payı yatay kaydırma üretiyordu
+ *    (`tasma: true`). Yani menü zaten sınırdaydı; dokuzuncu bağlantı onu
+ *    kesin taşırırdı. Kırılma noktası `lg` (1024) yapıldı: 1024'te hap 895px,
+ *    iki yanda 65px boşluk, taşma yok; altında hamburger açılıyor.
+ * ⚠️ Bu dosyadaki ölçüler KAYNAKTAN okunuyor, tarayıcıdan değil: test kümesi
+ *    ağsız ve tarayıcısız koşuyor. Genişlik iddiası burada YOK, çünkü onu
+ *    ölçmek tarayıcı ister; burada tutulan şey İLİŞKİ (kaç bağlantı hangi
+ *    kırılma noktasında açılıyor).
+ */
+describe('landing: nav bağlantı sayısı ve kırılma noktası', () => {
+  const nav = readFileSync('landing/src/components/sections/Nav.tsx', 'utf8');
+  const linkler = (nav.slice(nav.indexOf('const LINKS = ['), nav.indexOf('];', nav.indexOf('const LINKS = [')))
+    .match(/label: "/g) || []).length;
+
+  test('masaüstü menüsü yedi veya daha çok bağlantıda `lg` altında açılmıyor', () => {
+    assert.ok(linkler >= 6, `LINKS beklenenden kısa (${linkler})`);
+    assert.ok(
+      /aria-label="Ana menü"/.test(nav),
+      'ana menü kabı bulunamadı: seçici değişmiş',
+    );
+    const kap = nav.slice(nav.indexOf('className="ml-2 hidden items-center'), nav.indexOf('aria-label="Ana menü"'));
+    assert.ok(
+      /lg:flex/.test(kap) && !/\bmd:flex\b/.test(kap),
+      `${linkler} bağlantıyla menü \`md\` (768px) altında açılıyor: hap taşar`,
+    );
+  });
+
+  test('hamburger ve çekmece menüyle AYNI kırılma noktasında', () => {
+    /* İkisi ayrışırsa bir aralıkta ya iki menü birden ya hiçbiri görünür. */
+    for (const sinif of ['border-black/10 text-bg lg:hidden', 'flex-col bg-bg lg:hidden']) {
+      assert.ok(nav.includes(sinif), `kırılma noktası ayrışmış: ${sinif} yok`);
+    }
+    assert.ok(!/\bmd:hidden"/.test(nav), 'navda `md:hidden` kalmış: kırılma noktaları karışık');
+  });
+
+  test('başarı hikayeleri bağlantısı sayfanın gerçek adresine bakıyor', () => {
+    assert.ok(nav.includes('href: "/basari-hikayeleri"'), 'başarı hikayeleri bağlantısı yok');
+  });
+});

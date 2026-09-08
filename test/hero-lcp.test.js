@@ -70,15 +70,28 @@ test('⚠️⚠️ LCP GÖRSELİ `fetchPriority="high"` TAŞIYOR', () => {
     'hero görseli `fetchPriority="high"` taşımıyor: font ön yüklemelerinin arkasında kalır');
 });
 
-test('⚠️ güven logoları `sizes` taşıyor (1920 piksellik render istemesin)', () => {
-  /* `width` orandan geliyor (720x271), çizim boyutu değil: logo ekranda
-     ~106-134 piksel. `sizes` yokken Next `100vw` varsayıp mobilde `w=1920`
-     kandidatını seçiyordu.
+test('⚠️ güven şeridi geri gelirse `sizes` ile gelsin (1920px render istemesin)', () => {
+  /* ⚠️⚠️ İDDİA KOŞULLU OLDU, ÇÜNKÜ ŞERİT KALDIRILDI (2026-09-08 kullanıcı
+     kararı: markalar hero'nun altında görünmesin, nav'a "Başarı hikayeleri"
+     bağlantısı kondu). Test SİLİNMEDİ: silmek, şerit bir gün geri geldiğinde
+     aynı hatanın sessizce dönmesi demekti.
+     Öğrenilen kural duruyor: `width` orandan geliyor (720x271), çizim boyutu
+     değil; logo ekranda ~106-134 piksel. `sizes` yokken Next `100vw` varsayıp
+     mobilde `w=1920` kandidatını seçiyordu.
      ⚠️ Kazanç BAYT DEĞİL doğruluk: optimize çıktı zaten küçük (777 bayt).
         Lighthouse'un "26 KB" dediği şey KAYNAK dosya. */
   const sonuc = readFileSync(new URL('../landing/src/components/sections/Sonuc.tsx', import.meta.url), 'utf8');
-  const blok = sonuc.slice(sonuc.indexOf('LOGOS.map'), sonuc.indexOf('LOGOS.map') + 1400);
-  assert.match(blok, /sizes="160px"/, 'logo şeridinde `sizes` yok');
+  const i = sonuc.indexOf('LOGOS.map');
+  if (i === -1) {
+    /* Şerit yok. O hâlde dosyada `sizes`siz bir `next/image` de olmamalı;
+       iddia böylece boşa düşmüyor, kapsamı değişiyor. */
+    const goruntuler = sonuc.match(/<Image[\s\S]*?\/>/g) || [];
+    for (const g of goruntuler) {
+      assert.match(g, /sizes=/, 'Sonuc.tsx`te `sizes`siz bir <Image> var');
+    }
+    return;
+  }
+  assert.match(sonuc.slice(i, i + 1400), /sizes="160px"/, 'logo şeridinde `sizes` yok');
 });
 
 test('⚠️⚠️ ARCHIVO KULLANILMAYAN GENİŞLİK EKSENİNİ TAŞIMIYOR', () => {

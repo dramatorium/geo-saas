@@ -1,7 +1,7 @@
 import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { HeroSahne } from "@/components/sections/HeroSahne";
-import { TrustBand, PanelSonuc } from "@/components/sections/Sonuc";
+import { PanelSonuc } from "@/components/sections/Sonuc";
 import { Odak } from "@/components/sections/Odak";
 import { Buyume } from "@/components/sections/Buyume";
 import { Capabilities } from "@/components/sections/Capabilities";
@@ -57,7 +57,6 @@ export default function Page() {
         <div className="relative">
           <HeroSahne>
             <Hero />
-            <TrustBand />
           </HeroSahne>
           {/* ⚠️ `bg-bg` ŞART, dekorasyon değil: bu sarmalayıcı hero'nun ÜSTÜNE
               kayıyor ve saydam kalırsa hero altından okunuyor (bu dosyanın

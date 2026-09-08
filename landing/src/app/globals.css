@@ -34,6 +34,17 @@
   --color-ac-dim: #d46a3c;
   --color-ac-glow: #e8794a1f;
 
+  /* — eylem mavisi — TEK KAYNAK. Hero'daki ana düğme ile tur rayı aynı
+     değeri kullanıyor; kullanıcı 2026-09-08'de rayın "üstteki butonla aynı
+     renk" olmasını istedi ve iki yere ayrı ayrı hex yazmak o eşitliği ilk
+     renk değişiminde sessizce bozardı.
+     ⚠️ Aksanın (`--color-ac`) YERİNE GEÇMİYOR: turuncu hâlâ sayfanın sıcak
+        noktası, mavi yalnız EYLEM rengi (düğme + o düğmenin işaret ettiği
+        tur rayı). Etiket/metin aksanlarını buna çevirme. */
+  --color-mavi: #2f6ceb;        /* ana eylem · koyu zeminde 4,92:1 */
+  --color-mavi-parlak: #3b78f0; /* üzerine gelince */
+  --color-mavi-sonuk: #2b4d8f;  /* geçilmiş durak: görünür ama öne çıkmaz */
+
   /* — durum · panelle aynı — */
   --color-pos: #4ade80;
   --color-neg: #ff6b6b;
