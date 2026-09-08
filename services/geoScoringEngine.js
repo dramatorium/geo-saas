@@ -96,6 +96,33 @@ export const SECTOR_SCHEMA_PROFILES = Object.freeze({
     acceptedTypes: ['AutomotiveBusiness', 'LocalBusiness'],
     properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification'],
   },
+  /* ⚠️⚠️ HABER PROFİLİ (2026-09-08 kullanıcı isteği). 16 profilin hepsi
+     işletme odaklıydı ve içlerinde haber karşılığı YOKTU: kusursuz
+     `NewsArticle` işaretlemesi olan bir haber sitesi bunun için hiç puan
+     almıyordu, üstelik `resolveSectorProfile` onu jenerik `Organization`a
+     düşürüyordu.
+     ⚠️ Beklenen alanlar keyfi değil; bir yapay zekâ yanıtının haberi
+        alıntılamaya karar verirken baktığı şeyler: yayıncı kimliği, logo,
+        yayın ilkeleri (`publishingPrinciples`) ve künye. */
+  NewsMediaOrganization: {
+    acceptedTypes: ['NewsMediaOrganization', 'Organization'],
+    properties: ['name', 'url', 'logo', 'sameAs', 'publishingPrinciples'],
+  },
+  /* ⚠️ SAYFA DÜZEYİ AYRI PROFİL. `NewsMediaOrganization` YAYINCIYI anlatıyor,
+     bu ise TEK BİR HABERİ. İkisi aynı profilde olsaydı ana sayfası doğru
+     işaretlenmiş bir site, haber sayfaları çıplakken de tam puan alırdı. */
+  NewsArticle: {
+    acceptedTypes: ['NewsArticle', 'ReportageNewsArticle', 'Article', 'BlogPosting'],
+    properties: ['headline', 'author', 'datePublished', 'dateModified', 'publisher'],
+  },
+  /* ⚠️ ÜRÜN SAYFASI PROFİLİ. `OnlineStore`/`Store` MAĞAZAYI anlatıyor; ürün
+     sayfasının kendi sinyalleri (fiyat, stok, değerlendirme) hiçbir profilde
+     yoktu. `services/seo/urunSayfasi.js` bunları zaten denetliyordu ama ana
+     puanlayıcı görmüyordu. */
+  Product: {
+    acceptedTypes: ['Product', 'ProductGroup'],
+    properties: ['name', 'image', 'description', 'offers', 'aggregateRating'],
+  },
   SoftwareApplication: {
     acceptedTypes: ['SoftwareApplication', 'WebApplication'],
     properties: ['name', 'url', 'applicationCategory', 'operatingSystem', 'offers', 'aggregateRating'],
@@ -103,6 +130,12 @@ export const SECTOR_SCHEMA_PROFILES = Object.freeze({
 });
 
 const SECTOR_TYPE_ALIASES = Object.freeze({
+  /* ⚠️ Haber ve ürün eş anlamlıları: sayfada `ReportageNewsArticle` ya da
+     `ProductGroup` gibi daha dar bir tür varsa ana profile bağlanıyor. */
+  ReportageNewsArticle: 'NewsArticle',
+  BlogPosting: 'NewsArticle',
+  ProductGroup: 'Product',
+  OnlineBusiness: 'OnlineStore',
   FoodEstablishment: 'Restaurant',
   Bakery: 'Restaurant',
   BarOrPub: 'Restaurant',

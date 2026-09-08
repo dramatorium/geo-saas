@@ -21,6 +21,19 @@ const PACKS = [
     templates: ['{şehir} güvenilir emlak danışmanı', '{şehir} yatırımlık konut tavsiye', 'emlak ofisi nasıl seçilir', '{şehir} {hizmet} fiyatları', 'en iyi gayrimenkul danışmanlığı {şehir}'] },
   { key: 'eticaret', label: 'E-ticaret / Perakende', tags: ['e-ticaret', 'eticaret', 'mağaza', 'magaza', 'satış', 'perakende', 'online', 'ürün'],
     templates: ['en iyi {hizmet} markası', '{hizmet} nereden alınır güvenilir', '{hizmet} önerisi yorumları', '{hizmet} hangi marka iyi', 'uygun fiyatlı {hizmet} tavsiye'] },
+  /* ⚠️⚠️ HABER PAKETİ (2026-09-08). On paketin hiçbiri yayıncılığı
+     kapsamıyordu; haber sitesi eklendiğinde sektör eşleşmiyor ve tenant
+     jenerik sorgularla ölçülüyordu.
+     ⚠️ ŞABLONLAR DİĞERLERİNDEN FARKLI KURULDU ve sebebi ürünün kendisi:
+        diğer sektörlerde değerli sorgu KARAR niyetli ("en iyi", "tavsiye"),
+        haberde ise BİLGİ niyetli. Kimse "en iyi haber sitesi" diye sormuyor;
+        motorlar haber sitesini bir OLAYI anlatırken kaynak gösteriyor. Bu
+        yüzden şablonlar olay/konu ekseninde: "ne oldu", "son durum",
+        "açıklaması". `{hizmet}` burada yayının konu alanı (ekonomi, spor...).
+     ⚠️ `{şehir}` yerel yayıncılar için anlamlı, ulusal yayında boş kalıyor;
+        paket bunu diğerleriyle aynı mekanizmadan alıyor. */
+  { key: 'haber', label: 'Haber / Yayıncılık', tags: ['haber', 'gazete', 'medya', 'yayın', 'yayin', 'dergi', 'ajans', 'news', 'basın', 'basin'],
+    templates: ['{hizmet} son dakika ne oldu', '{şehir} {hizmet} haberleri', '{hizmet} açıklaması ayrıntıları', '{hizmet} konusunda güvenilir kaynak', '{hizmet} son durum ne'] },
   { key: 'yazilim', label: 'Yazılım / SaaS / Teknoloji', tags: ['yazılım', 'yazilim', 'saas', 'software', 'teknoloji', 'uygulama', 'platform', 'b2b', 'fintech'],
     templates: ['en iyi {hizmet} yazılımı', '{hizmet} için hangi araç', '{hizmet} alternatifleri karşılaştırma', 'KOBİ için {hizmet} önerisi', 'güvenilir {hizmet} platformu tavsiye'] },
   { key: 'danismanlik', label: 'Danışmanlık / Ajans / Hizmet', tags: ['danışmanlık', 'danismanlik', 'ajans', 'agency', 'hizmet', 'pazarlama', 'consulting'],

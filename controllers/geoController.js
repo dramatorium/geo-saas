@@ -11,6 +11,7 @@ import { calculateGeoScore } from '../services/geoScoringEngine.js';
 import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
 import { analyzeMultimodal } from '../services/seo/multimodal.js';
 import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
+import { analyzeNewsReadiness } from '../services/seo/haberSayfasi.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
@@ -191,10 +192,17 @@ export async function auditHandler(req, res) {
     const commerceComputed = analyzeCommerceReadiness(html);
     // F4: i18n/hreflang uluslararası hazırlık (aynı HTML).
     const internationalComputed = analyzeInternationalReadiness(html);
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, international: internationalComputed, fetched: live, note: fetchNote || null };
+    /* ⚠️⚠️ HABER HAZIRLIĞI (2026-09-08). Denetim haber sitelerinde de koşuyordu
+       ama HABER OLARAK değil: üç KPI site türünden bağımsız ve sektör
+       profillerinin hepsi işletme odaklıydı, yani kusursuz `NewsArticle`
+       işaretlemesi olan bir yayın bunun için hiç puan almıyordu. Ticaret
+       tarafının karşılığı (`analyzeCommerceReadiness`) zaten vardı; bu onun
+       kardeşi ve AYNI HTML üzerinde koşuyor, ek ağ maliyeti yok. */
+    const newsComputed = analyzeNewsReadiness(html);
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, international, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, news, international, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -217,6 +225,7 @@ export async function auditHandler(req, res) {
     geoTechniques,
     multimodal,
     commerce,
+    news,
     international,
     shared,
   });
