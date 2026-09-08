@@ -441,7 +441,13 @@ export function Hero() {
             ⚠️ TAM HAP (`rounded-full`), köşe yarıçapı DEĞİL (kullanıcı: "daha
                oval" + referans görsel). Yükseklik ve yatay dolgu da birlikte
                büyüdü (13 -> 14, px-8 -> px-10): tam yuvarlatmada dar bir kutu
-               hap değil kapsül görünüyor, oran bozuluyor. */}
+               hap değil kapsül görünüyor, oran bozuluyor.
+            ⚠️ GÖLGE YOK (kullanıcı: "butonun arkasında 2. katman olmasın").
+               Altında mavi bir parıltı vardı ve düğmenin arkasında ikinci bir
+               yüzey gibi okunuyordu; referanstaki hap da düz. Düğme rengiyle
+               ayrışıyor, gölgeye ihtiyacı yok.
+               ⚠️ Navbarın arkasındaki katman AYRI bir şey ve duruyor; burada
+                  kaldırılan yalnız bu düğmenin kendi gölgesi. */}
         <motion.a
           id="hero-cta"
           href="/register"
@@ -449,7 +455,7 @@ export function Hero() {
           whileTap={reduce ? undefined : { scale: 0.97 }}
           transition={snap}
           style={gir(14, 0.36)}
-          className="hero-gir mx-auto mt-8 inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-10 text-[1.05rem] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_6px_18px_-6px_rgba(47,108,235,.7)] transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
+          className="hero-gir mx-auto mt-8 inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-10 text-[1.05rem] font-semibold text-white transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
         >
           Hesap oluştur
           <ArrowRight className="size-[18px]" />
