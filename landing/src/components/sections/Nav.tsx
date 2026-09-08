@@ -410,7 +410,14 @@ export function Nav() {
                 href="/register"
                 arrow
                 size="sm"
-                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev"
+                /* ⚠️ BÜYÜTME `size` DEĞİŞTİRİLEREK DEĞİL, SINIF EZMESİYLE (2026-09-08
+                   kullanıcı: "navbardaki butonu biraz büyüt"). `size="md"`
+                   `min-h-11` getiriyor ve çubuğun kendi yüksekliğini bir anda
+                   sıçratıyordu; burada yalnız dolgu ve punto bir kademe
+                   büyütüldü, hap oranı korunuyor.
+                   ⚠️ `size="sm"`in görünmez 44px dokunma hedefi (`after:`)
+                      KORUNUYOR: `size` değişmediği için o kural yerinde. */
+                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev !px-5 !py-[9px] !text-[0.875rem]"
               >
                 Ücretsiz başla
               </Button>
