@@ -919,6 +919,37 @@ function wizardField({ label, name, value = '', type = 'text', placeholder = '',
     <input name="${esc(name)}" type="${esc(type)}" ${required ? 'required' : ''} value="${esc(value)}" placeholder="${esc(placeholder)}" class="input"></div>`;
 }
 
+/* ═══════════ HİZMET KAPSAMI ═══════════
+   ⚠️⚠️ "ANA KONUM" ARTIK İL ZORUNLU DEĞİL (2026-09-08 kullanıcı isteği:
+      "işletme Türkiye geneli de olabilir, il il olmamalı"). Alan serbest metin
+      ve ZORUNLUYDU; ülke geneli çalışan bir marka sahip olmadığı bir il yazmak
+      zorunda kalıyordu. Sonuç kozmetik değildi: girilen il sorgu şablonlarına
+      giriyor ve marka, kimsenin o şekilde aramadığı yerel sorgularla
+      ölçülüyordu.
+   ⚠️ ALAN ZORUNLU KALDI, seçenek eklendi. İsteğe bağlı yapmak "ülke geneli"
+      ile "boş bıraktım" ayrımını yine yok ederdi; kullanıcı bilinçli bir seçim
+      yapmalı. Sunucu iki değeri ayrı tutuyor
+      (`services/geo/hizmetKapsami.js`).
+   ⚠️ SEÇENEK LİSTEDE İLK SIRADA: en sık atlanan durum o ve datalist sıraya
+      göre öneriyor.
+   ⚠️ Liste KAPALI DEĞİL (`datalist`): 81 ilin hepsini yazmak yerine sık
+      kullanılanlar öneriliyor, kullanıcı kendi ilini yazabiliyor. Sektör
+      alanıyla aynı desen. */
+const ULKE_GENELI_ETIKETI = 'Türkiye geneli';
+const KONUM_ONERILERI = [
+  ULKE_GENELI_ETIKETI,
+  'İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Adana', 'Konya',
+  'Gaziantep', 'Mersin', 'Kayseri', 'Eskişehir', 'Samsun', 'Trabzon',
+  'Denizli', 'Kocaeli', 'Sakarya', 'Diyarbakır', 'Malatya', 'Van', 'Aydın',
+];
+
+function wizardKonumField() {
+  return `<div class="frow"><label class="fl">Hizmet kapsamı</label>
+    <input name="city" type="text" list="wizardKonumOptions" required value="${esc(onboardingWizard.city)}" placeholder="Türkiye geneli veya bir il" autocomplete="off" class="input">
+    <datalist id="wizardKonumOptions">${KONUM_ONERILERI.map((k) => `<option value="${esc(k)}"></option>`).join('')}</datalist>
+    <div class="hint">Belirli bir ilde hizmet vermiyorsanız "Türkiye geneli" seçin; sorgularınız o zaman yerel değil ulusal ölçülür.</div></div>`;
+}
+
 function wizardSectorField() {
   return `<div class="frow"><label class="fl">Sektör</label>
     <input name="sector" type="text" list="businessSectorOptions" required value="${esc(onboardingWizard.sector)}" placeholder="Seçin veya sektörünüzü yazın" autocomplete="off" class="input">

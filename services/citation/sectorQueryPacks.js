@@ -12,6 +12,8 @@
 // Her paket: anahtar etiketler (sector+keywords sinyalinde aranır) + karar-niyetli
 // TR sorgu şablonları ({hizmet}=sektör adı, {şehir}=varsa il). En değerli GEO sorguları:
 // "en iyi", "tavsiye", "nasıl seçilir", "güvenilir", karşılaştırma.
+import { sorguSehri } from '../geo/hizmetKapsami.js';
+
 const PACKS = [
   { key: 'hukuk', label: 'Hukuk / Avukatlık', tags: ['hukuk', 'avukat', 'hukuki', 'dava', 'legal'],
     templates: ['{şehir} en iyi avukat', '{hizmet} konusunda uzman avukat tavsiye', 'güvenilir avukat nasıl seçilir', '{şehir} {hizmet} avukatı ücretleri', 'boşanma/icra/ceza avukatı önerisi {şehir}'] },
@@ -54,6 +56,10 @@ const GENERIC = {
   templates: ['en iyi {hizmet} {şehir}', 'güvenilir {hizmet} tavsiye', '{hizmet} nasıl seçilir', '{şehir} {hizmet} fiyatları yorumları', '{hizmet} firması önerisi'],
 };
 
+/* ⚠️ `city` ÜLKE GENELİYSE BOŞ GELİYOR (`sorguSehri`), yani `{şehir}` yer
+   tutucusu siliniyor ve sorgu ulusal kalıyor. Şablona "Türkiye geneli"
+   yazmak "Türkiye geneli en iyi avukat" gibi kimsenin sormadığı bir sorgu
+   üretirdi; doğru davranış yereli KALDIRMAK. */
 function fill(template, { service, city }) {
   let q = template.replace(/\{hizmet\}/g, service || 'hizmet');
   if (city) q = q.replace(/\{şehir\}/g, city);
@@ -73,7 +79,7 @@ export function suggestSectorQueries({ sector = '', city = '', keywords = [] } =
   const pack = PACKS.find((p) => p.tags.some((t) => signal.includes(t))) || GENERIC;
   // {hizmet} için en somut sinyal: sector adı (yoksa ilk anahtar kelime).
   const service = (sector && sector.trim()) || (Array.isArray(keywords) && keywords[0]) || '';
-  const queries = [...new Set(pack.templates.map((t) => fill(t, { service: service.toLowerCase(), city: (city || '').trim() })))]
+  const queries = [...new Set(pack.templates.map((t) => fill(t, { service: service.toLowerCase(), city: sorguSehri(city) })))]
     .filter(Boolean);
   return {
     matched: pack !== GENERIC,

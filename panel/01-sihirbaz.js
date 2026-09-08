@@ -294,7 +294,7 @@ function wizardStepContent() {
       <div class="onb-note">Bilgiler markanızı tam yansıtmıyorsa düzenleyin. Cloudflare gibi bot koruması erişimimizi kısıtlamış olabilir.</div>
       ${wizardField({ label: 'Marka adı', name: 'businessName', value: onboardingWizard.businessName, placeholder: 'Acme Diş Kliniği', required: true })}
       ${wizardSectorField()}
-      ${wizardField({ label: 'Ana konum', name: 'city', value: onboardingWizard.city, placeholder: 'İstanbul', required: true })}
+      ${wizardKonumField()}
       <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button class="btn btn-ink">Devam et <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
     </form>`;
   }
@@ -344,7 +344,7 @@ function wizardStepContent() {
     <div style="margin-top:18px;">
       <div class="sumrow"><span class="k">Site</span><span class="v">${esc(domainLabel(onboardingWizard.normalizedUrl || onboardingWizard.url))}</span></div>
       <div class="sumrow"><span class="k">Marka</span><span class="v">${esc(onboardingWizard.businessName) || '—'}</span></div>
-      <div class="sumrow"><span class="k">Sektör · konum</span><span class="v">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · ')) || '—'}</span></div>
+      <div class="sumrow"><span class="k">Sektör · kapsam</span><span class="v">${esc([onboardingWizard.sector, onboardingWizard.city].filter(Boolean).join(' · ')) || '—'}</span></div>
       ${/* ⚠️ ÖZET ARTIK SEÇİLENİ SAYIYOR. "otomatik keşif kapalı" yazıyordu ve
             elle rakip giren ücretsiz kullanıcıya girdiği rakip HİÇ görünmüyordu
             (adım kapalı sanılıyordu, bkz. competitorRows notu). Hak biliniyorsa

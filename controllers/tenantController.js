@@ -12,6 +12,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { enqueueOnboarding, enqueueCitationScan, enqueueComparison, citationQueue } from '../services/queue/index.js';
 import { motorEtiketi } from '../services/citation/engines/index.js';
 import { taramaDurumu, gecmisOrtancaSuresi, ilerlemeOku } from '../services/citation/taramaDurumu.js';
+import { kapsamiNormalize } from '../services/geo/hizmetKapsami.js';
 import { summarizeMetricCoverage } from '../services/citation/measurement.js';
 import { onboardFromUrl } from '../services/onboarding.js';
 import { sameSite } from '../services/tenantDedup.js';
@@ -177,7 +178,9 @@ function normalizeOnboardingBody(body = {}) {
   const url = normalizeSiteUrl(body.url);
   const businessName = cleanText(body.businessName || body.name, 160);
   const sector = cleanText(body.sector || body.industry || body.businessSector, 100);
-  const city = cleanText(body.city, 80);
+  /* ⚠️ Girdi de normalize ediliyor: kullanıcı "türkiye", "Türkiye geneli"
+     ya da "TÜRKİYE" yazabilir; üçü de tek değere inmeli. */
+  const city = kapsamiNormalize(cleanText(body.city, 80));
   const requestedMethod = cleanText(body.installMethod || body.setupMethod, 40).toLowerCase();
   const installMethod = INSTALL_METHODS.has(requestedMethod) ? requestedMethod : 'wordpress';
   const ownDomain = hostnameName(url);
@@ -216,7 +219,13 @@ export async function validateTenantUrl(req, res) {
     profile: {
       businessName: profile.companyName || '',
       sector: (profile.industryKeywords || []).find((kw) => kw && kw.toLocaleLowerCase('tr') !== String(detectedCity || '').toLocaleLowerCase('tr')) || '',
-      city: detectedCity !== 'Türkiye' ? detectedCity : '',
+      /* ⚠️⚠️ ARTIK BOŞA ÇEVRİLMİYOR (2026-09-08). `detectLocation` bir il
+         bulamayınca 'Türkiye' döndürüyor ve burası onu BOŞ DİZEYE
+         çeviriyordu; "her yerde hizmet veriyor" ile "konumunu bilmiyoruz"
+         tek değere düşüyordu. Sihirbaz da alanı zorunlu sorduğu için ülke
+         geneli çalışan marka sahip olmadığı bir il yazmak zorunda kalıyordu.
+         Gerekçenin tamamı `services/geo/hizmetKapsami.js` başında. */
+      city: kapsamiNormalize(detectedCity),
       industryKeywords: profile.industryKeywords || [],
       businessType: profile.schemaType || 'Organization',
     },
@@ -277,7 +286,13 @@ export async function inferSiteProfile(req, res) {
       fetched: true,
       businessName: profile.companyName || '',
       sector,
-      city: detectedCity !== 'Türkiye' ? detectedCity : '',
+      /* ⚠️⚠️ ARTIK BOŞA ÇEVRİLMİYOR (2026-09-08). `detectLocation` bir il
+         bulamayınca 'Türkiye' döndürüyor ve burası onu BOŞ DİZEYE
+         çeviriyordu; "her yerde hizmet veriyor" ile "konumunu bilmiyoruz"
+         tek değere düşüyordu. Sihirbaz da alanı zorunlu sorduğu için ülke
+         geneli çalışan marka sahip olmadığı bir il yazmak zorunda kalıyordu.
+         Gerekçenin tamamı `services/geo/hizmetKapsami.js` başında. */
+      city: kapsamiNormalize(detectedCity),
     });
   } catch {
     return res.status(200).json({ fetched: false });

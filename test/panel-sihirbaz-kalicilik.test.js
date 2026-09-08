@@ -59,7 +59,16 @@ function adimCiz(durum) {
      "kaç rakip girilebilir" sorusunu sunucunun 403 gövdesinden okunan
      `rakipHakki` üzerinden cevaplıyor. Stub'lasaydık adımın en kritik yeni
      kararını (form açık mı, sayaç ne yazıyor) test hiç görmezdi. */
-  const govde = `${fonksiyonKaynagi('function esc(')}
+  /* ⚠️ 2. adımın konum alanı 2026-09-08'de kendi yardımcısına taşındı
+     (`wizardKonumField`, ülke geneli seçeneği için). Düzeneğe eklenmezse adım
+     çizilirken `ReferenceError` atıyor ve test ürün doğruyken kırmızı veriyor.
+     Öneri listesi de birlikte geliyor, fonksiyon ona bakıyor. */
+  /* ⚠️ SIRA ÖNEMLİ: dizi sabiti etiketi kullanıyor, yani etiket ÖNCE
+     tanımlanmalı. Ters sırada `Cannot access before initialization` atıyor. */
+  const govde = `${KOD.match(/const ULKE_GENELI_ETIKETI = '[^']*';/)[0]}
+${KOD.match(/const KONUM_ONERILERI = \[[\s\S]*?\];/)[0]}
+${fonksiyonKaynagi('function wizardKonumField()')}
+${fonksiyonKaynagi('function esc(')}
 ${fonksiyonKaynagi('function rakipHakkiSayisi()')}
 ${fonksiyonKaynagi('function rakipHakkiDoldu()')}
 ${fonksiyonKaynagi('function rakipSayacMetni()')}
