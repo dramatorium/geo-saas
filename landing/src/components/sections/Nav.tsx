@@ -322,19 +322,24 @@ export function Nav() {
                 2) `#scan-url` + "Ücretsiz dene" — etiket ücretsiz self-servis
                    vaat ettiği için hedef hero'daki tarama alanına alındı;
                    iletişim formu açmak yanlıştı.
-                3) `/register` + "Hesap oluştur" (BUGÜN — kullanıcı önce
+                3) `/register` + "Hesap oluştur" (kullanıcı önce
                    "ücretsiz dene hesap açmaya gitsin", sonra "hesap oluştur
                    olarak değiştir yazıyı" dedi). Hesap açma akışı ücretsiz
                    kademenin GERÇEK yolu (FREE planı katalogda var,
                    `/register` çalışıyor); etiket artık ne yaptığını
                    söylüyor, hedefle tam örtüşüyor.
+                4) `/register` + "Ücretsiz başla" (BUGÜN, 2026-09-08 kullanıcı
+                   kararı). Hedef aynı; değişen çerçeveleme: "hesap oluştur"
+                   bir FORM işi anlatıyordu, "ücretsiz başla" ne kazanıldığını
+                   söylüyor. Hero'daki mavi hap ve mobil çubuk da aynı turda
+                   eşitlendi.
               ⚠️ Hero'daki tarama alanı (`#scan-url`) artık nav'dan
                  çağrılmıyor; oraya tek giriş hero'nun kendi formu. Kaldırmadan
                  önce bunu düşün.
               ⚠️ Aşağıdaki mobil menü kopyası da AYNI olmak zorunda; birini
                  değiştirirsen diğerine bak.
               ⚠️ NAV ARTIK AYRIŞIYOR — bilinçli, ama farkında ol: nav
-                 "Hesap oluştur", footer ve fiyat kartı hâlâ "Ücretsiz dene".
+                 "Ücretsiz başla", footer ve fiyat kartı hâlâ "Ücretsiz dene".
                  ÜÇÜ DE AYNI YERE (`/register`) gidiyor, yani hedef tutarlı;
                  ayrışan yalnız çerçeveleme (eylem vs teklif). Bir ara üçü de
                  "Ücretsiz dene" idi ve o zaman kural "birini değiştirirsen
@@ -376,11 +381,11 @@ export function Nav() {
                    kuralı yukarıda yazılı: etiket ne diyorsa oraya gitmeli.
                    "Giriş yap" yazıp kayıt sayfasına götürmek o kuralı bozardı.
                 ⚠️ MOBİLDE KAYIT YOLU ÜST ÇUBUKTAN KALKTI. Yeni ziyaretçi için
-                   tek yol artık hamburger panelindeki "Hesap oluştur"; yani
+                   tek yol artık hamburger panelindeki "Ücretsiz başla"; yani
                    kayıt bir dokunuş geride. Bilinçli bir dönüşüm kararı, geri
                    almak istersen mobil düğmeyi `/register` + "Başla"ya çevir.
                 ⚠️ MASAÜSTÜ DEĞİŞMEDİ: orada zaten ayrı bir "Giriş yap" metin
-                   bağlantısı var (yukarıda), düğme "Hesap oluştur" kalıyor.
+                   bağlantısı var (yukarıda), düğme "Ücretsiz başla" kalıyor.
                    İkisini birleştirirsen masaüstünde iki tane "Giriş yap"
                    yan yana düşer.
                 ⚠️⚠️ SARMALAYICI KAP ŞART, `Button`a doğrudan `hidden` VERME:
@@ -407,7 +412,7 @@ export function Nav() {
                 size="sm"
                 className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev"
               >
-                Hesap oluştur
+                Ücretsiz başla
               </Button>
             </span>
 
@@ -534,7 +539,7 @@ export function Nav() {
                 className="w-full"
                 onClick={() => setOpen(false)}
               >
-                Hesap oluştur
+                Ücretsiz başla
               </Button>
             </div>
           </motion.div>

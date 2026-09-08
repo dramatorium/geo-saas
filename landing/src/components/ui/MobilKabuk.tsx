@@ -155,7 +155,7 @@ export function MobilKabuk() {
               kaldırılınca o vaat karşılıksız kaldı. Bu dosyanın kardeş kuralı
               (`Nav.tsx`): etiket ne diyorsa oraya gitmeli. */}
           <b className="block text-sm leading-tight font-semibold text-t1">
-            Ücretsiz başlayın
+            Ücretsiz başla
           </b>
           <span className="block text-[0.6875rem] text-t4">
             Ödeme gerekmez &middot; 2 dakikada sonuç

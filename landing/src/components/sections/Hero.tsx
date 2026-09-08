@@ -457,7 +457,7 @@ export function Hero() {
           style={gir(14, 0.36)}
           className="hero-gir mx-auto mt-8 inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#2f6ceb] px-10 text-[1.05rem] font-semibold text-white transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
         >
-          Hesap oluştur
+          Ücretsiz başla
           <ArrowRight className="size-[18px]" />
         </motion.a>
 
@@ -487,7 +487,7 @@ export function Hero() {
                  yani kaydırma çubuğu neredeyse ilerlemiyor ve sayfa
                  "bitmiyormuş" gibi okunuyor
                · MOBİL NAVBAR'DA FİYAT BAĞLANTISI YOK: 390px'te üst çubukta
-                 yalnız marka + "Hesap oluştur" + hamburger var, "Fiyatlandırma"
+                 yalnız marka + "Ücretsiz başla" + hamburger var, "Fiyatlandırma"
                  hamburgerin arkasında. Masaüstünde bağlantı hiç ekrandan
                  çıkmıyor, orada bu sorun YOK.
                İlk kez giren biri fiyat diye bir bölüm olduğunu göremiyordu.
