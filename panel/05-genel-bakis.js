@@ -278,11 +278,11 @@ function renderOverview(){
     <!-- Rapor uretilince buraya adres kutusu basiliyor (raporPaylas). Bos
          kalirsa gizli; hero'nun altinda, dugmenin hemen yaninda gorunsun diye
          burada. UYARI: bu yoruma TERS TIRNAK koyma. -->
-    <div id="ovShareResult" hidden style="margin-top:16px"></div>
+    <div id="ovShareResult" class="hero-serit" hidden style="margin-top:16px"></div>
     <!-- Calisan taramanin durumu. Panel her acildiginda sunucudan yeniden
          kuruluyor (wirePanelActions), yani sekmeyi kapatmak takibi oldurmuyor.
          UYARI: bu yoruma TERS TIRNAK koyma. -->
-    <div id="ovScanStatus" hidden style="margin-top:16px"></div>
+    <div id="ovScanStatus" class="hero-serit" hidden style="margin-top:16px"></div>
   </section>
 
   <main>

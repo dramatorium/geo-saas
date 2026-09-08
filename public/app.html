@@ -2228,6 +2228,16 @@
 
   /* ───────── KOYU HERO BANDI (KPI kartları üstüne taşar) ───────── */
   .okp .hero{ background:transparent; padding:26px 0 22px; }
+  /* ⚠️⚠️ HERO ALTI ŞERİTLERİ DE AYNI KUTUDA (2026-09-08 kullanıcı: "sağda ve
+     solda boşluk yok ki"). `#ovScanStatus` ve `#ovShareResult` `.greet`in
+     KARDEŞİ ve hero'nun yatay dolgusu YOK (`.hero{ padding:26px 0 22px }`),
+     yani ikisi de kenardan kenara uzanıyordu: ölçüldü, şerit x=0 / 1280px
+     genişlikteydi, oysa kartlar 31px içeriden başlıyor.
+     ⚠️ ÜÇ KUTU AYNI SAYILARI PAYLAŞIYOR (`--maxw` + 26px): `.greet`, `.cols`
+        ve bu. Biri değişirse üçü birden değişmeli; nöbetçi
+        (`test/panel-hero-serit-kabi.test.js`) sapmayı kırmızıya çeviriyor. */
+  .okp .hero-serit{ max-width:var(--maxw); margin:0 auto; padding:0 26px; }
+
   .okp .greet{ max-width:var(--maxw); margin:0 auto; padding:0 26px; display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; }
   .okp .greet h1{ margin:0; font-size:27px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
   /* ⚠️ Hero alt başlığı KART üstünde değil --page üstünde duruyor; --sub orada
