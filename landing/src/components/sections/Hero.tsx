@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { type CSSProperties } from "react";
 import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
-import { Search, ArrowRight, Check } from "@/components/ui/Icons";
+import { ArrowRight, Check } from "@/components/ui/Icons";
 import { snap } from "@/lib/motion";
 
 /* Denetim bulguları ve karşılıkları:
@@ -143,20 +143,6 @@ function GeminiIkon() {
 
 export function Hero() {
   const reduce = useReducedMotion();
-  const [url, setUrl] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-
-  function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const v = url.trim();
-    if (!v) {
-      setErr("Taramak için bir web sitesi adresi ya da marka adı girin.");
-      return;
-    }
-    setErr(null);
-    // Tarama akışı Express tarafındaki /register üzerinden başlıyor (mevcut davranış).
-    window.location.href = `/register?url=${encodeURIComponent(v)}`;
-  }
 
   /* ⚠️⚠️ HERO GİRİŞİ ARTIK JS DEĞİL, CSS (`.hero-gir`, globals.css).
      Gerekçe ve ölçüm oradaki yorumda; özeti: bu blok Framer Motion'la
@@ -439,51 +425,32 @@ export function Hero() {
           hizmeti ile yapay zekâdan müşteri kazanın.
         </p>
 
-        <form
-          onSubmit={onSubmit}
-          noValidate
+        {/* ⚠️⚠️ TARAMA FORMU KALDIRILDI, YERİNE TEK DÜĞME (2026-09-08
+            kullanıcı kararı: "burası yerine artık sadece buton olsun ve hesap
+            oluşturmaya gitsin ama buton mavi renkte").
+            ⚠️ HEDEF DEĞİŞMEDİ: form da zaten `/register`e gidiyordu
+               (`onSubmit` -> `window.location.href`). Kaybolan tek şey adresin
+               ÖN DOLDURULMASI (`?url=`); kayıt ekranı alanı kendisi soruyor.
+            ⚠️ `#scan-url` ARTIK YOK. `MobilKabuk` hero'yu o girdinin formundan
+               tanıyordu; aynı turda bu düğmeye bağlandı, yoksa mobil çubuk
+               hero görünürken de açık kalırdı.
+            ⚠️ MAVİ, sayfanın tek sıcak aksanı (#e8794a) DEĞİL. Kullanıcı
+               açıkça mavi istedi; renk navbarın arkasındaki soğuk katmanla
+               (#d9dfee) aynı aileden seçildi, böylece sayfaya yabancı
+               düşmüyor. Aksan turuncu kendi yerlerinde duruyor. */}
+        <motion.a
+          id="hero-cta"
+          href="/register"
+          whileHover={reduce ? undefined : { scale: 1.02 }}
+          whileTap={reduce ? undefined : { scale: 0.97 }}
+          transition={snap}
           style={gir(14, 0.36)}
-          className="hero-gir ac-parilti mx-auto mt-8 flex w-full max-w-xl flex-col gap-2 rounded-[14px] border border-line bg-panel p-2 sm:flex-row sm:items-center has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ac"
+          className="hero-gir mx-auto mt-8 inline-flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#2f6ceb] px-8 text-[1.05rem] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_6px_18px_-6px_rgba(47,108,235,.7)] transition-colors duration-200 hover:bg-[#3b78f0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6ceb]"
         >
-          {/* ikon + alan TEK SATIR — mobilde flex-col olunca büyüteç kendi satırına
-              düşüp başıboş bir simge gibi duruyordu. */}
-          <div className="flex flex-1 items-center gap-1 pl-4 sm:pl-5">
-            <span className="pointer-events-none shrink-0 text-t3" aria-hidden>
-              <Search />
-            </span>
-            <label htmlFor="scan-url" className="sr-only">
-              Web sitenizin adresi
-            </label>
-            <input
-              id="scan-url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              spellCheck={false}
-              placeholder="Web sitesi veya marka adı girin"
-              aria-describedby={err ? "scan-err" : undefined}
-              className="no-ring min-h-12 w-full bg-transparent px-3 text-body text-t1 placeholder:text-t3 sm:px-2"
-            />
-          </div>
-          <motion.button
-            type="submit"
-            whileHover={reduce ? undefined : { scale: 1.02 }}
-            whileTap={reduce ? undefined : { scale: 0.97 }}
-            transition={snap}
-            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-white bg-gradient-to-b from-white to-[#e6e4df] px-6 font-semibold text-bg shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] transition-[background] duration-200 hover:to-white"
-          >
-            Ücretsiz tara
-            <ArrowRight className="size-[18px]" />
-          </motion.button>
-        </form>
+          Hesap oluştur
+          <ArrowRight className="size-[18px]" />
+        </motion.a>
 
-        {err && (
-          <p id="scan-err" role="alert" className="mt-3 text-sm font-medium text-neg">
-            {err}
-          </p>
-        )}
 
         <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 text-sm text-t2">
           {["Ödeme gerekmez", "2 dakikada sonuç alın"].map((t) => (

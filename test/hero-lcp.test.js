@@ -136,14 +136,24 @@ test('⚠️⚠️ hero içeriği JS ile GİZLENMİYOR (initial opacity:0 yok)',
     'hero yeniden `initial={{opacity:0}}` ile başlıyor: metin JS gelene kadar görünmez');
   assert.doesNotMatch(HERO, /<motion\.(h1|form|p)\b/,
     'başlık/alt metin/form yeniden motion bileşenine sarılmış: ilk boyama JS\'e bağlanır');
+  /* ⚠️ `motion.a` (ana düğme) İSTİSNA ve bilerek: o bir ETKİLEŞİM animasyonu
+     (`whileHover`/`whileTap`), ilk boyamayı engellemiyor. Aynı istisna eski
+     gönder düğmesinde de vardı. */
 });
 
-test('⚠️⚠️ başlık, alt metin ve arama çubuğu CSS girişini taşıyor', () => {
+test('⚠️⚠️ başlık, alt metin ve ANA DÜĞME CSS girişini taşıyor', () => {
+  /* ⚠️⚠️ DÖRDÜNCÜ NOKTA ARTIK FORM DEĞİL DÜĞME (2026-09-08 kullanıcı kararı).
+     Hero'daki tarama formu kaldırılıp yerine tek bir kayıt düğmesi kondu;
+     iddia hedefini değiştirdi ama DEĞİŞMEDİ: hero'nun dört giriş noktası da
+     CSS animasyonuyla gelmeli, JS ile değil. Gerekçe dosyanın başında: bu blok
+     Framer Motion'la yazılıyken başlık ve arama çubuğu mobilde 6 SANİYE
+     görünmüyordu. */
   const h1 = HERO.slice(HERO.indexOf('<h1'), HERO.indexOf('</h1>'));
   assert.match(h1, /hero-gir/, 'H1 kelimeleri `.hero-gir` taşımıyor');
-  assert.match(HERO, /<form[\s\S]{0,400}hero-gir/, 'arama formu `.hero-gir` taşımıyor');
+  assert.match(HERO, /id="hero-cta"[\s\S]{0,600}hero-gir/,
+    'hero ana düğmesi `.hero-gir` taşımıyor: girişte JS bekler');
   assert.equal((HERO.match(/hero-gir/g) || []).length >= 4, true,
-    'beklenen dört giriş noktasından (ön başlık, H1, alt metin, form) biri düşmüş');
+    'beklenen dört giriş noktasından (ön başlık, H1, alt metin, ana düğme) biri düşmüş');
 });
 
 test('⚠️⚠️ `.hero-gir` GİZLEMİYOR, yalnız görünür hâle GİDİYOR', () => {

@@ -78,8 +78,12 @@ export function MobilKabuk() {
       g.observe(el);
       gozculer.push(g);
     };
-    /* hero formu: `#scan-url` girdisinin kabı — id'ler değişse de tek kaynak */
-    const form = document.querySelector("#scan-url")?.closest("form");
+    /* ⚠️ HERO'NUN İŞARETİ ARTIK CTA DÜĞMESİ (2026-09-08). Eskiden
+       `#scan-url` girdisinin kabı (form) izleniyordu; hero'daki tarama formu
+       kaldırılıp yerine tek bir kayıt düğmesi konunca o seçici HİÇBİR ŞEY
+       bulmuyor ve `heroGorunur` sonsuza kadar false kalıyordu, yani mobil
+       çubuk hero ekrandayken de açık duruyordu. */
+    const form = document.querySelector("#hero-cta");
     if (form) {
       const g = new IntersectionObserver(
         ([giris]) => {
@@ -146,8 +150,12 @@ export function MobilKabuk() {
         aria-hidden={!gorun}
       >
         <div className="min-w-0 flex-1">
+          {/* ⚠️ ETİKET HERO İLE EŞİTLENDİ (2026-09-08). "Ücretsiz tara"
+              diyordu ve `/#hero`ya götürüyordu; hero'daki tarama formu
+              kaldırılınca o vaat karşılıksız kaldı. Bu dosyanın kardeş kuralı
+              (`Nav.tsx`): etiket ne diyorsa oraya gitmeli. */}
           <b className="block text-sm leading-tight font-semibold text-t1">
-            Ücretsiz tara
+            Ücretsiz başlayın
           </b>
           <span className="block text-[0.6875rem] text-t4">
             Ödeme gerekmez &middot; 2 dakikada sonuç
