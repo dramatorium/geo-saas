@@ -77,7 +77,12 @@ const UCLU: { ad: string; not: string }[] = [
 ];
 
 /* Tek isim: kendi sırası gelince beliriyor, altındaki terrakota şerit
-   soldan sağa çiziliyor. */
+   soldan sağa çiziliyor.
+   ⚠️ ŞERİT TERRAKOTA KALIYOR, DENENDİ VE GERİ ALINDI (2026-09-09): sayfanın
+      geri kalanı "bağlantı beyaz, kontrol mavi" kuralına geçerken bu üç şerit
+      de maviye çevrilmişti, kullanıcı canlıda görüp "terrakota olsun" dedi.
+      Yani burası atlanmış değil, BİLEREK turuncu. Aynı gün büyüme grafiğinin
+      çizgisi de aynı şekilde geri alındı. */
 function Isim({
   p,
   i,
@@ -121,7 +126,7 @@ function Isim({
       <motion.span
         aria-hidden
         style={{ width: seritEn }}
-        className="mx-auto mt-3 block h-[3px] rounded-full bg-mavi"
+        className="mx-auto mt-3 block h-[3px] rounded-full bg-[#bf4d24]"
       />
     </motion.li>
   );
@@ -418,7 +423,7 @@ function Sahne() {
                   <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
                     {u.not}
                   </span>
-                  <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-mavi" />
+                  <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-[#bf4d24]" />
                 </div>
               </li>
             ))}
