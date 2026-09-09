@@ -87,12 +87,16 @@ export function parseRobotsAiAccess(robotsTxt) {
   };
 }
 
-/** Tenant'ın /robots.txt'ini çeker + AI erişimini denetler (SSRF-korumalı, graceful). */
-export async function auditTenantRobots(tenantId, { prismaClient = prisma, fetchFn } = {}) {
-  const tenant = await prismaClient.tenant.findUnique({ where: { id: tenantId }, select: { id: true, url: true } });
-  if (!tenant?.url) return { skipped: true, reason: 'no_url' };
-  let origin;
-  try { origin = new URL(/^https?:\/\//i.test(tenant.url) ? tenant.url : `https://${tenant.url}`).origin; } catch { return { skipped: true, reason: 'bad_url' }; }
+/**
+ * Bir ORIGIN'in robots.txt'ini çeker + AI erişimini denetler.
+ *
+ * ⚠️⚠️ BU FONKSİYON `auditTenantRobots`TAN AYRILDI (2026-09-10), KOPYALANMADI.
+ *    Sebep: aynı denetim artık İKİ çağırana lazım — kiracı nöbeti (tenantId
+ *    ile) ve PUBLIC AUDIT UCU (yalnız URL ile, oturum yok). Çekme + zaman
+ *    aşımı + boyut tavanı + "robots yoksa sorun yok" kuralı tek yerde kalsın;
+ *    ikinci bir kopya ilk düzeltmede ayrı düşerdi.
+ */
+export async function denetleOriginRobots(origin, { fetchFn } = {}) {
   try {
     // robots.txt için 8MB emniyet tavanı anlamsız (Google bile ilk 500 KiB'ı okur).
     // ⚠️ DAVRANIŞ: axios limiti aşınca KIRPMAZ, FIRLATIR → 512KB'ı aşan robots.txt
@@ -114,4 +118,13 @@ export async function auditTenantRobots(tenantId, { prismaClient = prisma, fetch
   }
 }
 
-export default { parseRobotsRules, parseRobotsAiAccess, auditTenantRobots };
+/** Tenant'ın /robots.txt'ini çeker + AI erişimini denetler (SSRF-korumalı, graceful). */
+export async function auditTenantRobots(tenantId, { prismaClient = prisma, fetchFn } = {}) {
+  const tenant = await prismaClient.tenant.findUnique({ where: { id: tenantId }, select: { id: true, url: true } });
+  if (!tenant?.url) return { skipped: true, reason: 'no_url' };
+  let origin;
+  try { origin = new URL(/^https?:\/\//i.test(tenant.url) ? tenant.url : `https://${tenant.url}`).origin; } catch { return { skipped: true, reason: 'bad_url' }; }
+  return denetleOriginRobots(origin, { fetchFn });
+}
+
+export default { parseRobotsRules, parseRobotsAiAccess, denetleOriginRobots, auditTenantRobots };

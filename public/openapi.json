@@ -12,7 +12,7 @@
       "post": {
         "operationId": "geoAudit",
         "summary": "Bir web sitesinin AI/GEO hazırlığını tara ve skorla",
-        "description": "Verilen URL'nin sayfasını çeker; schema (JSON-LD) derinliği, AI-okunabilirlik, içerik netliği ve on-page SEO denetimi üzerinden 0-100 teknik hazırlık skoru döndürür. Bu TEKNİK hazırlık skorudur, gerçek AI görünürlüğü değildir.",
+        "description": "Verilen URL'nin sayfasını çeker; schema (JSON-LD) derinliği, AI-okunabilirlik, içerik netliği ve on-page SEO denetimi üzerinden 0-100 teknik hazırlık skoru döndürür. Ayrıca `erisim` bloğunda sitenin robots.txt'inde cevap motoru botlarının (GPTBot, ClaudeBot, PerplexityBot, Google-Extended...) engellenip engellenmediğini ve llms.txt / sitemap.xml varlığını raporlar; bu blok SKORA KARIŞMAZ, çünkü skorun eski taramalarla kıyaslanabilir kalması gerekiyor. Kritik bot engeli varsa `erisim.aiEngeli.sorunVar` true olur ve o bulgu skorun önüne konmalıdır: robots.txt kapalıyken sayfa içi iyileştirmenin karşılığı yoktur. Bu TEKNİK hazırlık skorudur, gerçek AI görünürlüğü değildir.",
         "requestBody": {
           "required": true,
           "content": {

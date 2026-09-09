@@ -12,6 +12,7 @@ import { analyzeOnPageSeo } from '../services/seo/onPageAudit.js';
 import { analyzeMultimodal } from '../services/seo/multimodal.js';
 import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
 import { analyzeNewsReadiness } from '../services/seo/haberSayfasi.js';
+import { aiErisiminiDenetle } from '../services/geo/aiErisimi.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
@@ -174,7 +175,17 @@ export async function auditHandler(req, res) {
       throw new AppError(err.message || 'Bu URL taranamaz.', 400);
     }
 
-    const { html, fetched: live, note: fetchNote } = await fetchHtml(websiteUrl);
+    /* ⚠️⚠️ ERİŞİM DENETİMİ SAYFA ÇEKMEYLE PARALEL. Üç yardımcı dosyayı
+       (robots.txt, llms.txt, sitemap.xml) ayrı ayrı beklemek denetimi
+       saniyelerce uzatırdı; ikisi de yalnız adrese ihtiyaç duyuyor.
+       ⚠️ `catch` ZORUNLU: erişim bloğu YARDIMCI bir ölçüm ve düşmesi tüm
+          denetimi düşürmemeli. Hata hâlinde `null` dönüyor ve yanıtta
+          `erisim: null` görünüyor, yani "sorun yok" DEMİYOR. */
+    const [sayfa, erisimComputed] = await Promise.all([
+      fetchHtml(websiteUrl),
+      aiErisiminiDenetle(websiteUrl).catch(() => null),
+    ]);
+    const { html, fetched: live, note: fetchNote } = sayfa;
     const sectorSignals = [sector, ...industryKeywords].filter(Boolean);
     const inferredSchemaType = sectorSignals.length ? resolveSchemaType(sectorSignals) : '';
     const expectedSchemaType = businessType && businessType !== 'Organization'
@@ -199,10 +210,10 @@ export async function auditHandler(req, res) {
        tarafının karşılığı (`analyzeCommerceReadiness`) zaten vardı; bu onun
        kardeşi ve AYNI HTML üzerinde koşuyor, ek ağ maliyeti yok. */
     const newsComputed = analyzeNewsReadiness(html);
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, fetched: live, note: fetchNote || null };
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, news, international, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -226,6 +237,12 @@ export async function auditHandler(req, res) {
     multimodal,
     commerce,
     news,
+    /* ⚠️ ERİŞİM: sayfanın İÇİ değil, motorun sayfayı okuyup okuyamadığı.
+       Kritik engel varsa `erisim.aiEngeli.sorunVar` true olur ve o bulgu
+       skorun ÖNÜNE konmalı: robots.txt kapalıyken sayfa içi iyileştirmenin
+       karşılığı yok. Skora KARIŞMIYOR, gerekçesi `services/geo/aiErisimi.js`
+       başında (kıyaslanabilirlik). */
+    erisim,
     international,
     shared,
   });
