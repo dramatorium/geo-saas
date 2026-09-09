@@ -443,16 +443,22 @@ export function PanelSonuc() {
      panel arasında "büyük" boşluk istedi). Güven şeridi kaldırılınca (aynı
      gün) hero ile bu bölüm arasındaki tek ayraç `band`in 96px'i kalmıştı ve
      panel hero'nun hemen dibinden çıkıyordu.
-     ⚠️⚠️ SABİT PİKSEL DENENDİ, YETMEDİ: önce `pt-40 md:pt-60` (240px)
-        kondu, kullanıcı "olmadı" dedi. Ölçü EKRANA GÖRE olmalıydı; 240px
-        900 piksellik bir ekranda boşluğun dörtte biri kadar ve kaydırırken
-        "ayrı bir bölüm başlıyor" hissi vermiyor. Şimdi `svh` ile: masaüstünde
-        ekranın %70'i (900px'te 630px), mobilde %35 (dar ekranda aynı oran
-        ölü kaydırma olurdu).
+     ⚠️⚠️ ÜÇ ADIMDA BURAYA GELİNDİ, ARA DEĞERLERİ GERİ GETİRME:
+        · `pt-40 md:pt-60` (sabit 240px) -> kullanıcı "olmadı". Sorun miktar
+          değil BİRİMDİ: 240px, 900 piksellik ekranın dörtte biri.
+        · `pt-[35svh] md:pt-[70svh]` (900px'te 630px) -> hâlâ yetmedi;
+          kullanıcı hero ile panelin üst kenarı arasında daha fazla boşluk
+          istedi.
+        · BUGÜNKÜ: masaüstünde TAM BİR EKRAN (`100svh`), mobilde yarım ekran.
+          Tam ekran, aradaki boşluğu bir "geçiş" olmaktan çıkarıp kendi başına
+          bir duraklamaya çeviriyor: panel görünmeden önce ekranda hero'dan
+          hiçbir şey kalmıyor.
+        ⚠️ Mobilde 100svh VERİLMEDİ: dar ekranda bir tam ekran boş kaydırma,
+           kullanıcının "sayfa bitti mi" diye düşünmesine yetecek kadar uzun.
      ⚠️ Sayfa boyunu uzatıyor ama TUR HIZINI DEĞİŞTİRMİYOR: kamera pisti
         aşağıdaki `h-[300vh] lg:h-[340vh]` kabında, dolgu onun DIŞINDA. */
   return (
-    <section className="band pt-[35svh] pb-0 md:pt-[70svh]" id="nasil" aria-label="Panelden görünüm">
+    <section className="band pt-[50svh] pb-0 md:pt-[100svh]" id="nasil" aria-label="Panelden görünüm">
       {/* ——— MASAÜSTÜ: kamera turu ——— */}
       {/* ⚠️ PİST MOBİLDE KISA (300vh vs 340vh): mobil rayda yakınlaşma yok,
           yalnız pan var, aynı pisti vermek turu ağır çekim yapıyordu.
