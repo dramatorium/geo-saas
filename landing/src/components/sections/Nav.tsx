@@ -534,7 +534,7 @@ export function Nav() {
                   initial={reduce ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={reduce ? undefined : { ...ease, delay: 0.04 + i * 0.045 }}
-                  className="text-h3 font-head flex min-h-14 items-center tracking-[-0.02em] text-t1 transition-colors duration-200 hover:text-ac"
+                  className="text-h3 font-head flex min-h-14 items-center tracking-[-0.02em] text-t1"
                 >
                   {l.label}
                 </motion.a>

@@ -1483,6 +1483,13 @@
         --ink:#f7f7f5; --sub:#d4d0ca; --faint:#9d988f;
         --hair:rgba(255,255,255,.08); --rule:rgba(255,255,255,.13);
         --accent:#e8794a; --accent-fill:#bf4d24; --accent-soft:rgba(232,121,74,.16);
+        /* ⚠️ EYLEM MAVİSİ (2026-09-09 kullanıcı: giriş/kayıt düğmeleri ve onay
+           kutusu mavi olsun). Değer landing'deki `--color-mavi` ile AYNI;
+           iki uygulama ayrı olduğu için jeton paylaşılamıyor, bu yüzden
+           birini değiştiren DİĞERİNİ DE değiştirmeli.
+           ⚠️ `--accent` SİLİNMEDİ: odak halkası, giriş alanı kenarlığı ve
+              hata/uyarı tonları hâlâ ona bakıyor. */
+        --mavi:#2f6ceb; --mavi-parlak:#3b78f0;
         /* ⚠️⚠️ `--neg` BU BLOKTA TANIMLI OLMAK ZORUNDA. Bu ekran KOŞULSUZ KOYU
            (yukarıdaki nota bak) ama `--neg` `:root`taki AÇIK tema değerinden
            (#b63d32) sızıyordu; ölçüldü: #232327 üstünde 2,76:1 — AA'nın
@@ -1629,14 +1636,16 @@
       .okami-auth .rem input{ display:none; }
       .okami-auth .rem .box{ width:18px; height:18px; border-radius:5px; border:1.8px solid var(--rule); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:.15s; }
       .okami-auth .rem .box svg{ display:none; }
-      .okami-auth .rem input:checked + .box{ background:var(--accent-fill); border-color:var(--accent-fill); }
+      .okami-auth .rem input:checked + .box{ background:var(--mavi); border-color:var(--mavi); }
       .okami-auth .rem input:checked + .box svg{ display:block; }
-      .okami-auth .flink{ font-size:13px; font-weight:600; color:var(--accent); }
+      /* ⚠️ BAĞLANTI KIRIK BEYAZ, MAVİ DEĞİL (kullanıcı kuralı 09-09):
+         metin bağlantıları beyaz, kontroller mavi. "Beni hatırla" ile aynı ses. */
+      .okami-auth .flink{ font-size:13px; font-weight:600; color:var(--ink); }
       .okami-auth .flink:hover{ text-decoration:underline; }
       .okami-auth .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; font:inherit; font-size:14.5px; font-weight:600; cursor:pointer; border-radius:10px; padding:12px 18px; border:1px solid transparent; transition:.15s; }
       /* ⚠️ Dolgu `--accent-fill` (#bf4d24) + BEYAZ metin = 4,88:1. `--accent`
          (#e8794a) dolgu olarak kullanılırsa beyaz metin AA'nın altına düşer. */
-      .okami-auth .btn-ink{ background:var(--accent-fill); color:#fff; }
+      .okami-auth .btn-ink{ background:var(--mavi); color:#fff; }
       .okami-auth .btn-ink:hover{ filter:brightness(1.1); }
       .okami-auth .btn-ink:disabled{ opacity:.6; cursor:default; }
       .okami-auth .vhint{ margin-top:14px; text-align:center; font-size:13px; color:var(--sub); }
@@ -1646,7 +1655,7 @@
         padding:15px 30px; text-align:center; font-size:13.5px; color:var(--faint); }
       /* Aynı gerekçe: 16px yükseklikle çiziliyordu, punto değişmeden dolguyla
          44px'e taşındı. */
-      .okami-auth .fstrip a{ color:var(--accent); font-weight:600;
+      .okami-auth .fstrip a{ color:var(--ink); font-weight:600;
         display:inline-flex; align-items:center; min-height:44px; padding:0 2px; }
       .okami-auth .fstrip a:hover{ text-decoration:underline; }
       /* kartın ALTINDAKİ sayfa künyesi — Clerk'te de kartın dışında */
@@ -1727,6 +1736,10 @@
         --page:#1b1b1e; --card:#232327; --ink:#f7f7f5; --sub:#d4d0ca; --faint:#9d988f;
         --hair:rgba(255,255,255,.08); --rule:rgba(255,255,255,.13); --inset:#2b2b30;
         --accent:#e8794a; --accent-bright:#bf4d24; --accent-soft:rgba(232,121,74,.16);
+        /* ⚠️ EYLEM MAVİSİ, `.okami-auth` ile AYNI değer (adım göstergesi ve
+           ana düğme oradan okuyor). İkisinden birini değiştiren diğerini de
+           değiştirmeli; landing'deki `--color-mavi` ile de aynı. */
+        --mavi:#2f6ceb; --mavi-parlak:#3b78f0;
         --ink-btn:#bf4d24; --pos:#4ade80; --pos-soft:rgba(74,222,128,.14);
         /* ⚠️ Aynı sebep `.okami-auth`taki notta: bu ekran da koşulsuz koyu,
            `--neg` `:root`tan açık tema değeriyle sızıyor ve hata satırı
@@ -1744,10 +1757,10 @@
       .okami-onb .onb-stepper{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:28px; position:relative; }
       .okami-onb .stp{ display:flex; flex-direction:column; align-items:center; gap:8px; flex:1; position:relative; z-index:1; }
       .okami-onb .stp:not(:last-child)::after{ content:""; position:absolute; top:16px; left:calc(50% + 20px); width:calc(100% - 40px); height:2px; background:var(--rule); z-index:-1; }
-      .okami-onb .stp.done:not(:last-child)::after{ background:var(--accent); }
+      .okami-onb .stp.done:not(:last-child)::after{ background:var(--mavi); }
       .okami-onb .stp .sd{ width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; background:var(--card); color:var(--sub); border:2px solid var(--rule); transition:.2s; }
-      .okami-onb .stp.active .sd{ border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft); }
-      .okami-onb .stp.done .sd{ background:var(--accent); color:#fff; border-color:var(--accent); }
+      .okami-onb .stp.active .sd{ border-color:var(--mavi); color:var(--mavi); box-shadow:0 0 0 4px rgba(47,108,235,.18); }
+      .okami-onb .stp.done .sd{ background:var(--mavi); color:#fff; border-color:var(--mavi); }
       .okami-onb .stp .sl{ font-size:11.5px; font-weight:600; color:var(--sub); text-align:center; }
       .okami-onb .stp.active .sl, .okami-onb .stp.done .sl{ color:var(--ink); }
       @media(max-width:560px){ .okami-onb .stp .sl{ display:none; } }
@@ -1801,7 +1814,7 @@
       .okami-onb .iyz-durum[hidden]{ display:none !important; }
       .okami-onb .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; border-radius:12px; padding:11px 18px; border:1px solid transparent; transition:.15s; }
       .okami-onb .btn svg{ width:16px; height:16px; }
-      .okami-onb .btn-ink{ background:var(--ink-btn); color:#fff; } .okami-onb .btn-ink:hover{ filter:brightness(1.12); }
+      .okami-onb .btn-ink{ background:var(--mavi); color:#fff; } .okami-onb .btn-ink:hover{ background:var(--mavi-parlak); }
       .okami-onb .btn-ghost{ background:var(--card); border-color:var(--rule); color:var(--ink); } .okami-onb .btn-ghost:hover{ background:var(--inset); }
       .okami-onb .btn-accent{ background:var(--accent); color:#fff; } .okami-onb .btn-accent:hover{ filter:brightness(1.08); }
       .okami-onb .btn:disabled{ opacity:.5; cursor:not-allowed; }

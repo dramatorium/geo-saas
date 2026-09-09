@@ -604,7 +604,7 @@ export function Buyume() {
                        kesik görünmüyor. */}
                 <motion.path
                   d={CIZGI}
-                  stroke="#b8481f"
+                  stroke="#1f1a16"
                   strokeWidth="2.5"
                   fill="none"
                   strokeLinecap="round"

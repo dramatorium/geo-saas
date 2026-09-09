@@ -72,7 +72,7 @@ export default async function VakaDetay({
               </span>
               <span className="text-t3 text-[0.8rem]">{v.donem}</span>
             </div>
-            <p className="text-ac mt-4 text-sm font-semibold">{v.musteri}</p>
+            <p className="text-t1 mt-4 text-sm font-semibold">{v.musteri}</p>
             <h1 className="baslik-duz text-h2 text-t1 mt-1">
               {v.baslik}
             </h1>
@@ -97,7 +97,7 @@ export default async function VakaDetay({
               href={`https://${v.site}`}
               target="_blank"
               rel="noopener"
-              className="text-t2 hover:text-ac mt-5 inline-flex min-h-11 items-center gap-2 text-sm transition-colors duration-200"
+              className="text-t2 mt-5 inline-flex min-h-11 items-center gap-2 text-sm transition-colors duration-200"
             >
               {v.site}
               <ArrowRight className="size-4 -rotate-45" />
@@ -116,7 +116,7 @@ export default async function VakaDetay({
                   key={m.etiket}
                   className="col-span-3 sm:col-span-3 lg:col-span-3"
                 >
-                  <p className="baslik-duz text-ac text-[clamp(2rem,3.4vw,2.75rem)] leading-none tabular-nums">
+                  <p className="baslik-duz text-t1 text-[clamp(2rem,3.4vw,2.75rem)] leading-none tabular-nums">
                     {m.deger}
                   </p>
                   <p className="text-t1 mt-2 text-sm font-medium">{m.etiket}</p>
@@ -159,7 +159,7 @@ export default async function VakaDetay({
 
           <Link
             href="/"
-            className="text-ac hover:text-ac-dim mt-16 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-t1 mt-16 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Ana sayfaya dön
             <ArrowRight className="size-4" />

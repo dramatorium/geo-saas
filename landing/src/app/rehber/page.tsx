@@ -81,7 +81,7 @@ function Adim({ n, baslik, children }: { n: number; baslik: string; children: Re
     <div className="flex gap-4">
       <span
         aria-hidden
-        className="border-line-2 text-ac grid size-7 shrink-0 place-items-center rounded-full border text-[0.78rem] font-semibold tabular-nums"
+        className="border-line-2 text-mavi grid size-7 shrink-0 place-items-center rounded-full border text-[0.78rem] font-semibold tabular-nums"
       >
         {n}
       </span>
@@ -266,7 +266,7 @@ export default function Rehber() {
         <section className="border-line/60 border-t pt-8">
           <p className="text-t2 text-sm leading-relaxed">
             Takıldığınız bir yer mi var?{" "}
-            <Link href="/#iletisim" className="text-ac hover:text-ac-dim font-semibold">
+            <Link href="/#iletisim" className="text-t1 font-semibold">
               Bize yazın
             </Link>
             , kurulumu birlikte geçelim.

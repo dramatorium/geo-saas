@@ -50,10 +50,10 @@ export default function BasariHikayeleri() {
                     <span className="text-t3 text-[0.8rem]">{v.donem}</span>
                   </div>
 
-                  <h2 className="baslik-duz text-t1 group-hover:text-ac text-h3 mt-3 transition-colors duration-200">
+                  <h2 className="baslik-duz text-t1 text-h3 mt-3 transition-colors duration-200">
                     {v.baslik}
                   </h2>
-                  <p className="text-ac mt-1 text-sm font-semibold">
+                  <p className="text-t1 mt-1 text-sm font-semibold">
                     {v.musteri}
                   </p>
                   <p className="text-t2 mt-3 max-w-prose text-sm leading-relaxed">
@@ -63,7 +63,7 @@ export default function BasariHikayeleri() {
                   <div className="mt-5 flex flex-wrap gap-x-10 gap-y-3">
                     {v.metrikler.slice(0, 2).map((m) => (
                       <div key={m.etiket}>
-                        <p className="baslik-duz text-ac text-h3 tabular-nums">
+                        <p className="baslik-duz text-t1 text-h3 tabular-nums">
                           {m.deger}
                         </p>
                         <p className="text-t2 text-[0.8rem]">{m.etiket}</p>
@@ -71,7 +71,7 @@ export default function BasariHikayeleri() {
                     ))}
                   </div>
 
-                  <span className="text-ac mt-5 inline-flex items-center gap-2 text-sm font-semibold">
+                  <span className="text-t1 mt-5 inline-flex items-center gap-2 text-sm font-semibold">
                     Vakayı oku
                     <ArrowRight className="size-4" />
                   </span>

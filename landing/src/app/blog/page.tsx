@@ -73,7 +73,7 @@ export default async function Blog() {
                 <time dateTime={y.yayinTarihi ?? undefined} className="lab" suppressHydrationWarning>
                   {tarihYaz(y.yayinTarihi)}
                 </time>
-                <h2 className="text-t1 group-hover:text-ac mt-2 text-h4 transition-colors duration-200">
+                <h2 className="text-t1 mt-2 text-h4 transition-colors duration-200">
                   {y.baslik}
                 </h2>
                 <p className="text-t2 mt-2 max-w-prose text-sm leading-relaxed">{y.ozet}</p>

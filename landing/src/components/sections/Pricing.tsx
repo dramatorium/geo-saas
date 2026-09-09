@@ -427,7 +427,7 @@ export function Pricing() {
                     {ek && (
                       <span
                         className={`block text-[0.7rem] sm:ml-1.5 sm:inline sm:text-sm ${
-                          secili ? "text-[#b8481f]" : "text-ac"
+                          secili ? "text-mavi" : "text-t2"
                         }`}
                       >
                         {ek}
@@ -490,7 +490,7 @@ export function Pricing() {
               <motion.div
                 {...lift}
                 className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 ${
-                  p.populer ? "border-2 border-ac-fill" : "border border-line"
+                  p.populer ? "border border-line" : "border border-line"
                 }`}
               >
                 {/* ikon — lego merdiveni: kademe büyüdükçe tuğla sayısı artıyor
@@ -530,7 +530,7 @@ export function Pricing() {
                        en uzun ad iki satırı AŞMAMALI, yoksa aynı hizasızlık
                        geri gelir. */}
                 {p.populer && (
-                  <span className="absolute top-4 right-4 rounded-full bg-ac-fill px-2 py-0.5 font-mono text-[0.62rem] font-bold tracking-[0.08em] text-white uppercase">
+                  <span className="absolute top-4 right-4 rounded-full bg-mavi px-2 py-0.5 font-mono text-[0.62rem] font-bold tracking-[0.08em] text-white uppercase">
                     Popüler
                   </span>
                 )}
@@ -639,7 +639,7 @@ export function Pricing() {
                   size="md"
                   className={
                     p.populer
-                      ? "mt-5 w-full !bg-ac-fill !bg-none !text-white !shadow-none hover:!bg-ac"
+                      ? "mt-5 w-full !bg-mavi !bg-none !text-white !shadow-none hover:!bg-mavi-parlak"
                       : "mt-5 w-full"
                   }
                 >
@@ -837,7 +837,7 @@ export function Pricing() {
                         {typeof v === "string" ? (
                           <span className="text-t2">{v}</span>
                         ) : v ? (
-                          <Check className="mx-auto size-4 text-ac" aria-label="var" />
+                          <Check className="mx-auto size-4 text-mavi" aria-label="var" />
                         ) : (
                           /* ⚠️ "YOK" GÖSTERGESİ EM DASH İDİ, ÇARPIYA ÇEVRİLDİ (08-07,
                              kullanıcı: "tüm yazılarda — bu olmasın"). Tabloda 25 hücre

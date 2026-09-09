@@ -104,7 +104,7 @@ export function Faq() {
                      "devamını gör" bağlantısı eklerken üçüne birden bak. */}
               <a
                 href="/sss"
-                className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ac transition-colors duration-200 hover:text-ac-dim"
+                className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-t1"
               >
                 Tüm soruları gör
                 <ArrowRight className="size-4" />
@@ -126,13 +126,13 @@ export function Faq() {
                     onClick={() => setOpen(open === i ? null : i)}
                     aria-expanded={open === i}
                     aria-controls={`faq-a-${i}`}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 text-left text-[0.95rem] font-medium text-t2 transition-colors duration-200 hover:text-ac"
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 py-3.5 text-left text-[0.95rem] font-medium text-t2"
                   >
                     {item.q}
                     <motion.span
                       animate={{ rotate: open === i ? 180 : 0 }}
                       transition={ease}
-                      className="grid shrink-0 text-ac"
+                      className="grid shrink-0 text-mavi"
                     >
                       <ChevronDown className="size-4" />
                     </motion.span>

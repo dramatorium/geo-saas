@@ -131,7 +131,7 @@ export function MobilKabuk() {
         className="fixed inset-x-0 top-[var(--nav-h,58px)] z-[29] h-[2px]"
       >
         <div
-          className="h-full origin-left bg-ac"
+          className="h-full origin-left bg-mavi"
           style={{ transform: `scaleX(${oran})` }}
         />
       </div>

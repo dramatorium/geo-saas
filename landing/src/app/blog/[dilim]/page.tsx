@@ -214,7 +214,7 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
                       <li key={o} className="text-t2 flex items-start gap-2.5 leading-relaxed">
                         <span
                           aria-hidden
-                          className="bg-ac mt-[0.6em] size-1 shrink-0 rounded-full"
+                          className="bg-mavi mt-[0.6em] size-1 shrink-0 rounded-full"
                         />
                         <span>{o}</span>
                       </li>
@@ -238,7 +238,7 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
                   <li key={r!.slug}>
                     <Link
                       href={`/${r!.slug}`}
-                      className="text-ac hover:text-ac-dim inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
+                      className="text-t1 inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
                     >
                       {r!.baslik}
                       <ArrowRight className="size-4" />
@@ -251,7 +251,7 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
 
           <Link
             href="/blog"
-            className="text-ac hover:text-ac-dim mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-t1 mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Tüm yazılar
             <ArrowRight className="size-4" />

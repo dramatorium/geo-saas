@@ -58,7 +58,7 @@ const variants: Record<Variant, string> = {
     "bg-white bg-gradient-to-b from-white to-[#e6e4df] text-bg " +
     "shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] " +
     "hover:from-white hover:to-white",
-  ghost: "bg-transparent text-ac hover:text-ac-dim px-1.5 py-1 min-h-0 font-semibold shadow-none",
+  ghost: "bg-transparent text-t1 px-1.5 py-1 min-h-0 font-semibold shadow-none",
 };
 
 type Props = {

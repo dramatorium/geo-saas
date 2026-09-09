@@ -133,7 +133,7 @@ export default function GeoKategori() {
               <li key={r.slug}>
                 <Link
                   href={`/${r.slug}`}
-                  className="text-t1 hover:text-ac focus-visible:text-ac font-semibold underline-offset-4 transition-colors hover:underline"
+                  className="text-t1 font-semibold underline-offset-4 transition-colors hover:underline"
                 >
                   {r.baslik}
                 </Link>

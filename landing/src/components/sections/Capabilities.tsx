@@ -121,7 +121,7 @@ function Isim({
       <motion.span
         aria-hidden
         style={{ width: seritEn }}
-        className="mx-auto mt-3 block h-[3px] rounded-full bg-[#bf4d24]"
+        className="mx-auto mt-3 block h-[3px] rounded-full bg-mavi"
       />
     </motion.li>
   );
@@ -418,7 +418,7 @@ function Sahne() {
                   <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
                     {u.not}
                   </span>
-                  <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-[#bf4d24]" />
+                  <span className="mx-auto mt-3 block h-[3px] w-10 rounded-full bg-mavi" />
                 </div>
               </li>
             ))}

@@ -215,7 +215,7 @@ export function SssMerkezi() {
         <p className={`measure-wide border-line-2 mt-10 border-t pt-8 ${OZET_CLS}`}>
           &ldquo;{arama}&rdquo; için sonuç bulunamadı. Farklı bir kelime deneyin ya da
           doğrudan bize sorun:{" "}
-          <Link href="/#iletisim" className="text-ac hover:text-ac-dim font-medium">
+          <Link href="/#iletisim" className="text-t1 font-medium">
             iletişim formu
           </Link>
           .
@@ -269,7 +269,7 @@ export function SssMerkezi() {
                     {rehberVar(g.rehber) && (
                       <Link
                         href={`/${g.rehber}`}
-                        className="text-ac hover:text-ac-dim mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
+                        className="text-t1 mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors duration-200"
                       >
                         {g.rehberEt ?? "Detaylı rehberi inceleyin"}
                         <ArrowRight className="size-4" />
@@ -304,7 +304,7 @@ function ChevronKapali() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="text-ac size-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+      className="text-mavi size-4 shrink-0 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}

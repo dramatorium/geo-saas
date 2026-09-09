@@ -119,7 +119,7 @@ export function V({ children }: { children: React.ReactNode }) {
 /** Gövde içi bağlantı. */
 export function Bag({ href, children }: { href: string; children: React.ReactNode }) {
   const dis = href.startsWith("mailto:");
-  const cls = "text-ac hover:text-ac-dim font-medium";
+  const cls = "text-t1 font-medium";
   return dis ? (
     <a href={href} className={cls}>
       {children}

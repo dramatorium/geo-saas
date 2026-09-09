@@ -382,7 +382,7 @@ function Metin({
             <li key={r.slug}>
               <a
                 href={`/${r.slug}`}
-                className="group inline-flex min-h-11 items-center gap-2 text-sm text-t2 transition-colors duration-200 hover:text-ac"
+                className="group inline-flex min-h-11 items-center gap-2 text-sm text-t2"
               >
                 {r.baslik}
                 <span

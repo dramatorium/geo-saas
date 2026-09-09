@@ -76,7 +76,7 @@ import { ease, usePress } from "@/lib/motion";
 const field =
   "w-full min-h-11 rounded-none border-0 border-b border-[#70707a] bg-transparent px-0 py-2.5 text-body text-t1 " +
   "placeholder:text-t3 transition-colors duration-200 hover:border-t2 " +
-  "focus:border-ac focus:border-b-2 focus:outline-none " +
+  "focus:border-mavi focus:border-b-2 focus:outline-none " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ac";
 
 /* ——— ALAN HATASI ———
@@ -247,25 +247,25 @@ export function Contact() {
             <RevealItem>
               <ul className="mt-8 flex flex-col gap-4">
                 <li className="flex items-center gap-3">
-                  <Mail className="size-[18px] shrink-0 text-ac" />
+                  <Mail className="size-[18px] shrink-0 text-mavi" />
                   <a
                     href="mailto:info@okamihub.com"
-                    className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4 transition-colors duration-200 hover:text-ac"
+                    className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4"
                   >
                     info@okamihub.com
                   </a>
                 </li>
                 <li className="flex items-center gap-3">
-                  <Phone className="size-[18px] shrink-0 text-ac" />
+                  <Phone className="size-[18px] shrink-0 text-mavi" />
                   <a
                     href="tel:+905313182005"
-                    className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4 transition-colors duration-200 hover:text-ac"
+                    className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4"
                   >
                     +90 531 318 20 05
                   </a>
                 </li>
                 <li className="flex items-center gap-3">
-                  <Pin className="size-[18px] shrink-0 text-ac" />
+                  <Pin className="size-[18px] shrink-0 text-mavi" />
                   {/* ⚠️⚠️ 2026-08-28 (kullanıcı, sayfa 12): "Boşluk eşit değil."
                       SEBEP: üstteki iki satır `<a>` ve o bağlantılar dokunma
                       hedefi için `min-h-11 py-2.5` taşıyor (44px). Bu satır
@@ -402,7 +402,7 @@ export function Contact() {
                 onChange={() => temizle("consent")}
                 aria-invalid={hata.consent ? true : undefined}
                 aria-describedby={hata.consent ? "consent-hata" : undefined}
-                className={`mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-ac)] ${
+                className={`mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-mavi)] ${
                   hata.consent ? "outline outline-2 outline-offset-2 outline-neg" : ""
                 }`}
               />
@@ -412,7 +412,7 @@ export function Contact() {
                     İÇİNDEN yeni adres verilmeli: rıza kutusundaki bağlantı
                     yönlendirme sıçramasıyla açılmamalı, kullanıcı onay
                     verirken metne en kısa yoldan ulaşmalı. */}
-                <a href="/kvkk" className="font-medium text-ac underline underline-offset-2">
+                <a href="/kvkk" className="font-medium text-t1 underline underline-offset-2">
                   KVKK aydınlatma metnini
                 </a>{" "}
                 okudum; mesajımdaki bilgilerin bana dönüş yapılması amacıyla işlenmesini kabul

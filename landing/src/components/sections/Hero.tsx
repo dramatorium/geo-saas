@@ -336,9 +336,20 @@ export function Hero() {
                 giden şey artık ÇİFT.
               · 09-09 (3) "birazcık aşağıya al" -> `21svh` -> `18svh`
                 (900px ekranda 189 -> 162px kaldırma, yani 27px aşağı).
-            ⚠️ İKİ DEĞER HEP EŞİT KALMALI: ön başlığın negatifi ile H1'in
-               telafisi aynı `calc(...)`i kullanıyor. Birini değiştirip
-               diğerini unutursan alt metin ve düğmeler de kayar.
+              · 09-09 (4) "sadece başlığı alta getir, alt metni yukarı getir"
+                -> H1'e `mt-[108px]` ve `mb-[70px]`; başlık 60px aşağı,
+                alt metin 60px yukarı, ön başlık YERİNDE.
+                ⚠️ `mt` neden 108, 60 DEĞİL: ön başlığın `mb-12`si (48px) ile
+                   ÇAKIŞIYOR, görünen boşluk `max(48, mt)`. 60 yazınca başlık
+                   yalnız 12px indi (ölçüldü: 232 -> 244). 48 + 60 = 108.
+            ⚠️⚠️ ARTIK ÜÇ DEĞER BİRBİRİNE BAĞLI, ikisi değil:
+               ön başlığın negatifi (`-18svh-28px`) bloğu yukarı çekiyor,
+               H1'in `mt`si başlığı aşağı indiriyor, H1'in `mb`si alt metnin
+               yerini belirliyor. Birini oynatırken diğerlerinin ne yaptığını
+               ÖLÇ; gözle "yeterli görünüyor" deme.
+            ⚠️ `mb` alt metnin kendi `mt-7`si (28px) ile ÇAKIŞIYOR (margin
+               collapse): görünen boşluk `max(mb, 28px)`. 28'in altına inersen
+               boşluk küçülmez, sabit 28'de kalır.
             ⚠️⚠️ KALDIRMA MİKTARI `svh`, SABİT PİKSEL DEĞİL, VE BU ÖLÇÜMLE
                BULUNDU: önce 160px sabit denendi. 900'de sorunsuzdu ama
                1024x620'de ön başlık ile navın arası 17px'e düştü; 500px
@@ -370,7 +381,7 @@ export function Hero() {
                aşağı alındı (2.5/5.4vw/4.75rem -> 2.15/4.4vw/3.85rem).
             ⚠️ Satır yüksekliği de biraz açıldı: punto küçülünce 1.04 fazla
                sıkı duruyor. */}
-        <h1 className="mb-[calc(18svh+28px)] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
+        <h1 className="mt-[108px] mb-[70px] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (

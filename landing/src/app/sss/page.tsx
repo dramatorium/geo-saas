@@ -157,7 +157,7 @@ export default function Sss() {
               sayfalarıyla aynı desen. */}
           <Link
             href="/"
-            className="text-ac hover:text-ac-dim mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
+            className="text-t1 mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
           >
             Ana sayfaya dön
             <ArrowRight className="size-4" />
