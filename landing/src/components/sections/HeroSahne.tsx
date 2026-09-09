@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
+import { useSabitEkranY } from "@/lib/ekranYuksekligi";
 
 /**
  * HERO SAHNESİ — sabitlenen hero + ÇEKİLME hareketi.
@@ -44,13 +45,19 @@ export function HeroSahne({ children }: { children: ReactNode }) {
       ? { stiffness: 4000, damping: 200, restDelta: 0.01 }
       : { stiffness: 110, damping: 28, restDelta: 0.4 },
   );
-  const [vh, setVh] = useState(0);
+  /* ⚠️⚠️ YÜKSEKLİK `useSabitEkranY`DEN, `window.innerHeight`ten DEĞİL
+     (2026-09-09 hata düzeltmesi). iOS'ta adres çubuğu kaydırırken küçülüp
+     büyüyor, her seferinde `resize` fırlıyor ve `innerHeight` değişiyor;
+     aşağıdaki `bitis` aralığı ona bağlı olduğu için parmak durduğu hâlde
+     ölçek/opaklık kayıyordu. Gerekçenin tamamı `lib/ekranYuksekligi.ts`te.
+     ⚠️ Kap boyu AYNI dinleyicide kalmıyor artık; o `resize`ten bağımsız
+        değişebiliyor (içerik yüklenmesi), o yüzden kendi ölçümü duruyor. */
+  const vh = useSabitEkranY();
   const [kapBoy, setKapBoy] = useState(0);
   const kap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const olc = () => {
-      setVh(window.innerHeight);
       if (kap.current) setKapBoy(kap.current.offsetHeight);
     };
     olc();

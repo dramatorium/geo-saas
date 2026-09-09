@@ -79,6 +79,17 @@ export function useVideoUyandirma(
 
     let iptal = false;
     let hareketGordu = false; // kullanıcı sayfayla etkileşti mi
+    /* ⚠️⚠️ UÇUŞTA TEK UYANDIRMA (2026-09-09 hata düzeltmesi; kullanıcı
+       "bazen mobilde hero arka planı kendi kendine oynuyor" dedi).
+       `hazir` ancak `await` BİTTİKTEN sonra true oluyor, yani bekleme
+       süresince gelen her tetik (dokunma, tekerlek, sekme görünürlüğü)
+       kapıdan geçip BİR `play()` daha çağırıyordu. Kaydırırken bunlar arka
+       arkaya geliyor: A'nın `pause()`u ile B'nin `play()`i sıralandığında
+       video PAUSE'dan sonra yeniden başlıyor ve B'nin sözü gecikirse (iOS'ta
+       yeterli veri gelene kadar bekleyebiliyor) video serbestçe oynuyor.
+       Belirti tam olarak "kendi kendine oynayan fon" ve ARADA BİR olması da
+       yarışın doğası. */
+    let ucusta = false;
 
     /* ⚠️ `once: true` YETMEZ, kendi elimizle sökmemiz gerekiyor: dinleyiciler
        ancak uyandırma BAŞARILI olunca kalkmalı, ilk redde değil. */
@@ -90,7 +101,8 @@ export function useVideoUyandirma(
     };
 
     const uyandir = async () => {
-      if (iptal || hazir.current) return;
+      if (iptal || hazir.current || ucusta) return;
+      ucusta = true;
       try {
         v.muted = true; // iOS: sessiz olmayan video hareketsiz oynatılamıyor
         const konum = v.currentTime;
@@ -108,8 +120,26 @@ export function useVideoUyandirma(
         /* Kullanıcı zaten sayfaya dokunduysa red kalıcıdır (Düşük Güç Modu
            gibi); o hâlde çağıran tarafa durağan görsele düş sinyali ver. */
         if (hareketGordu) setDurum("basarisiz");
+      } finally {
+        /* ⚠️ `finally` ŞART: hata dalında da bırakılmalı, yoksa ilk redden
+           sonra kapı kalıcı kapanır ve yeniden deneme mekanizması (dokunma /
+           sekme görünürlüğü) hiç çalışmaz. */
+        ucusta = false;
       }
     };
+
+    /* ⚠️⚠️ UYANDIKTAN SONRA VİDEO ASLA OYNAMAZ, İKİNCİ HAT. Bu bileşenlerin
+       sözleşmesi "kare kaydırmadan sürülür, `play()` edilmez". Uyandırma o
+       sözleşmenin tek istisnası ve bittikten sonra hiçbir şey videoyu
+       oynatmamalı. Yukarıdaki yarış kapatıldı ama tarayıcının kendi
+       başlattığı bir oynatma (medya oturumu, arka plandan dönüş, iOS'un
+       kendi sürdürme davranışı) hâlâ mümkün; bu dinleyici onu ANINDA
+       durduruyor. Kaldırma: birinci hat delinirse belirti yine geri gelir. */
+    const oynamayiDurdur = () => {
+      if (hazir.current && !v.paused) v.pause();
+    };
+    v.addEventListener("play", oynamayiDurdur);
+    v.addEventListener("playing", oynamayiDurdur);
 
     const tetikle = () => {
       hareketGordu = true;
@@ -128,6 +158,8 @@ export function useVideoUyandirma(
     return () => {
       iptal = true;
       sok();
+      v.removeEventListener("play", oynamayiDurdur);
+      v.removeEventListener("playing", oynamayiDurdur);
     };
   }, [video, etkin]);
 

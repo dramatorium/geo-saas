@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 import { useVideoUyandirma } from "@/lib/videoUyandirma";
+import { useSabitEkranY } from "@/lib/ekranYuksekligi";
 
 /**
  * HERO FONU — KAYDIRMAYA BAĞLI SÜRÜKLENEN video. OTOMATİK OYNAMAZ.
@@ -104,7 +105,17 @@ export function HeroFon() {
   const reduce = useReducedMotion();
   const [katman, setKatman] = useState<Katman>(null);
   const video = useRef<HTMLVideoElement>(null);
+  /* ⚠️⚠️ SÜRÜKLEME PAYDASI ARTIK `useSabitEkranY`DEN (2026-09-09 hata
+     düzeltmesi). Burada `window.innerHeight` doğrudan okunuyordu ve iOS'ta
+     adres çubuğu her açılıp kapandığında `resize` + değişmiş yükseklik
+     üretiyor; payda değişince AYNI `scrollY` başka bir kare istiyordu, yani
+     kullanıcı hiç kaydırmadan fon kendi kendine oynuyordu (kullanıcı bildirdi).
+     Gerekçenin tamamı `lib/ekranYuksekligi.ts`te. */
   const ekranY = useRef(800);
+  const sabitY = useSabitEkranY();
+  useEffect(() => {
+    if (sabitY > 0) ekranY.current = sabitY;
+  }, [sabitY]);
   const { scrollY } = useScroll();
 
   /* Sürükleme durumu — hepsi ref, hiçbiri render tetiklemiyor. */
@@ -124,7 +135,8 @@ export function HeroFon() {
 
   useEffect(() => {
     const olc = () => {
-      ekranY.current = window.innerHeight;
+      /* ⚠️ Yükseklik BURADA okunmuyor (yukarıdaki nota bak); bu ölçüm yalnız
+         genişlik ve piksel oranına bakan KADEME seçimi için. */
       const g = window.innerWidth;
       const dpr = window.devicePixelRatio || 1;
       const aygit = g * dpr;
