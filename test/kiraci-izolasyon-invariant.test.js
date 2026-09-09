@@ -105,6 +105,12 @@ const ISTISNALAR = new Map(Object.entries({
   'services/maintenance/retention.js::sharedReport.deleteMany': 'Retention: SÜRESİ DOLMUŞ paylaşım bağlantıları (`expiresAt < now`). Aynı gerekçe.',
 
 
+  /* ——— Süreli IP (ağ) yasağı, 2026-09-09. Üçü de `services/auth/ipYasagi.js`
+     içinde ve yalnız ADMIN'in hesap askıya alma akışından çağrılıyor
+     (`routes/admin.js` dosya geneli `checkRole(['ADMIN'])`). ——— */
+  'services/auth/ipYasagi.js::auditLog.findMany': 'İki çağrı: (1) askıya alınan hesabın son IP\'leri, kapsamı zaten `userId` (kullanıcı, kiracı değil) ve yalnız `ip` alanını seçiyor; (2) ORTAK IP KONTROLÜ, kapsamı `ip` ve yalnız `userId` alanını seçiyor. ⚠️⚠️ (2) KİRACIYLA FİLTRELENEMEZ, ÇÜNKÜ SORUNUN KENDİSİ KİRACILAR ARASI: "bu IP\'yi BAŞKA bir müşteri de kullanıyor mu". Kiracıya kapatılsaydı kontrol daima "paylaşımlı değil" derdi ve tek bir ofis ya da CGNAT IP\'si yüzünden başka çalışma alanlarındaki ödeme yapan müşteriler günlerce dışarıda kalırdı; yani kapsam eklemek bu satırda güvenliği ARTIRMAZ, koruma mekanizmasını KÖRELTİR. ⚠️ SIZINTI YOK: dönen tek şey kullanıcı kimlikleri ve IP dizeleri, hiçbiri istemciye verilmiyor; sonuç bir boolean\'a indirgeniyor.',
+  'services/auth/ipYasagi.js::user.count': 'Ortak IP kontrolünün ikinci adımı: yukarıda bulunan kimliklerden kaçı YASAKSIZ. SAYI dönüyor, satır değil ve kimlikler bir önceki sorgudan geliyor. Aynı gerekçe: soru kiracılar arası, kapsam eklemek "korunacak meşru kullanıcı var mı" sorusunu cevaplanamaz kılardı.',
+
   // ——— Kapasite modeli (routes/admin.js dosya geneli ADMIN korumalı) ———
   'services/observability/kapasite.js::jobQueueTracker.findMany': 'Kapasite modeli: tarama SÜRELERİ sistem geneli ölçülüyor; kiracıyla filtrelemek "kaç müşteri taşır" sorusunu cevaplanamaz kılardı.',
   'services/observability/kapasite.js::tenant.count': 'Kapasite senaryosu: aktif tenant SAYISI, tanımı gereği sistem geneli.',

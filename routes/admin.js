@@ -16,6 +16,8 @@ import {
   deleteUser,
   banUser,
   unbanUser,
+  getBannedIps,
+  deleteBannedIp,
   getAuditLogs,
   getTeshis,
   getSlo,
@@ -43,6 +45,12 @@ router.delete('/users/:userId', asyncHandler(deleteUser));
    `authenticate` + `checkRole(['ADMIN'])` ikisini de kapsıyor. */
 router.post('/users/:userId/ban', asyncHandler(banUser));
 router.post('/users/:userId/unban', asyncHandler(unbanUser));
+
+/* ⚠️ Ağ (IP) yasakları: hesap askısı bunları KENDİLİĞİNDEN koyuyor, bu iki uç
+   görmek ve YANLIŞ konanı kaldırmak için. Elle IP ekleme ucu bilerek yok;
+   yasak her zaman bir hesap kararının sonucu olsun. */
+router.get('/banned-ips', asyncHandler(getBannedIps));
+router.delete('/banned-ips/:id', asyncHandler(deleteBannedIp));
 
 // Güvenlik denetim izi (audit trail): login/parola/silme/admin olayları (ADMIN).
 router.get('/audit-logs', asyncHandler(getAuditLogs));

@@ -32,6 +32,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { signToken } from '../middleware/auth.js';
 import { issueRefreshToken } from '../services/auth/refreshTokens.js';
 import { yasakliMi, yasakHatasi } from '../services/auth/hesapYasagi.js';
+import { ipYasakliMi } from '../services/auth/ipYasagi.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import {
   isGoogleLoginConfigured,
@@ -163,6 +164,13 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
   } catch {
     return res.redirect(302, girisAdresi('state'));
   }
+
+  /* ⚠️ AĞ KAPISI GOOGLE YOLUNDA DA VAR: kayıt ve giriş parola yolunda kapalı
+     olup Google düğmesinin açık kalması, yasağı tek tıkla geçilir hâle
+     getirirdi. Burada `throw` değil yönlendirme kullanılıyor (uç tarayıcıdan
+     geliyor ve gövde değil adres okunuyor); kodun metni panelde. */
+  const agYasagi = await ipYasakliMi(req.ip);
+  if (agYasagi) return res.redirect(302, girisAdresi('ag-yasagi'));
 
   const profil = await exchangeCodeForGoogleProfile(String(req.query?.code || ''), requestFn ? { requestFn } : {});
   if (!profil.ok) {

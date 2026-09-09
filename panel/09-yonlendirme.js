@@ -842,6 +842,7 @@ const GOOGLE_HATA_METNI = {
      Referer başlığına ve sunucu erişim kayıtlarına yazardı. Parola yolunda
      gerekçe yanıt gövdesinde geliyor. */
   yasakli: 'Bu hesap askıya alındı. Ayrıntı için destek ile iletişime geçin.',
+  'ag-yasagi': 'Bu ağdan giriş ve kayıt geçici olarak kapalı. Destek ile iletişime geçin.',
 };
 
 function googleIsaretiniSil() {

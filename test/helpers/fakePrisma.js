@@ -761,6 +761,9 @@ const TABLES = {
      Buraya eklenmeleri, o yarışların süitte GERÇEKTEN sınanabilmesi demek. */
   blogYazisi: { unique: ['id', 'dilim'] },
   blockedEmailDomain: { unique: ['id', 'domain'] },
+  /* ⚠️ `ip` TEKİL: `ipleriYasakla` aynı IP'yi ikinci kez yasaklarken `upsert`
+     ediyor ve tekillik olmadan kopya satır üretirdi ("hangisi geçerli"). */
+  bannedIp: { unique: ['id', 'ip'], defaults: { reason: null, userId: null, createdById: null } },
   /* ⚠️⚠️ BÜYÜK `P`, TEK GİRDİ (2026-08-28). Burada AYRICA `wordpressInstallation`
      (küçük `p`) diye HAYALET bir tablo vardı ve `services/wordpress/connector.js`
      tam da o yanlış adı çağırıyordu. Üretilen istemcide o delege YOK, yani

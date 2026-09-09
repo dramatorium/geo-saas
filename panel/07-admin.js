@@ -296,6 +296,7 @@ function adminScreenHtml(){
           <div id="admDupWrap"></div>
           <div class="card"><div class="card-h"><div><div class="t">Hesaplar</div><div class="s">Plan değişikliği + white-label rapor markası</div></div></div><div id="admWs">${spinner('Yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN askıya alabilir veya silebilir</div></div></div><div id="admUsers"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Ağ yasakları</div><div class="s">Hesap askıya alınınca o hesabın IP'leri süreli kapanır · süresi dolanlar listede yok</div></div></div><div id="admIps">${spinner('Yükleniyor…')}</div></div>
           <div class="card"><div class="card-h"><div><div class="t">Site listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
         </div>
         <div class="vis-sub" data-sub="operasyon" hidden>
@@ -414,6 +415,20 @@ function admUsersHtml(users, selfId){
         + '<td style="padding:7px 0;text-align:right;white-space:nowrap">'+action+'</td></tr>';
     }).join('') + '</tbody></table></div>';
 }
+/* Ağ yasakları tablosu. Yasak AĞA konuyor, kişiye değil: aynı IP'nin arkasında
+   yasağı hak etmemiş biri olabilir (CGNAT, ofis). Bu yüzden kaldırma düğmesi
+   listede duruyor ve bitiş tarihi her satırda yazılı. */
+function admIpsHtml(ips){
+  ips = Array.isArray(ips) ? ips : [];
+  if (!ips.length) return '<div class="note2" style="margin-top:0">Geçerli ağ yasağı yok.</div>';
+  return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">IP</th><th style="padding:6px 8px">Bitiş</th><th style="padding:6px 8px">Gerekçe</th><th style="padding:6px 0;text-align:right">İşlem</th></tr></thead><tbody>'
+    + ips.map(function(x){
+      return '<tr style="border-top:1px solid var(--hair)"><td style="padding:7px 8px 7px 0;font-family:monospace;white-space:nowrap">'+esc(x.ip)+'</td>'
+        + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+(x.expiresAt?dateTR(x.expiresAt):'—')+'</td>'
+        + '<td style="padding:7px 8px;color:var(--sub)">'+esc(x.reason||'—')+'</td>'
+        + '<td style="padding:7px 0;text-align:right"><button data-ip-unban="'+esc(x.id)+'" data-ip="'+esc(x.ip)+'" class="btn" style="font-size:11px;color:var(--pos);border:1px solid var(--rule);background:var(--card)">Kaldır</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
 function admTenantsHtml(tenants){
   tenants = Array.isArray(tenants) ? tenants : [];
   if (!tenants.length) return '<div class="note2" style="margin-top:0">Site yok.</div>';
@@ -500,10 +515,19 @@ function wireAdminActions(root, q){
     b.onclick = async function(){ const email = b.dataset.userEmail || b.dataset.userBan;
       /* Gerekçe kullanıcıya GÖSTERİLİYOR (giriş ekranında), operatör bunu bilerek
          yazsın diye metinde de söyleniyor. Boş bırakılabilir. */
-      const sebep = prompt('"'+email+'" hesabı askıya alınacak.\n\nGerekçe (kullanıcıya gösterilir, boş bırakılabilir):', '');
+      const sebep = prompt('"'+email+'" hesabı askıya alınacak.\nHesabın son kullandığı IP\'ler de 7 gün kapatılacak (paylaşımlı olanlar atlanır).\n\nGerekçe (kullanıcıya gösterilir, boş bırakılabilir):', '');
       if (sebep === null) return;
       b.disabled = true;
-      try { await api('/api/admin/users/'+b.dataset.userBan+'/ban', { method:'POST', body:{ reason: sebep } }); toast('Hesap askıya alındı.','ok'); loadAdminOverview(root, q); }
+      try {
+        const r = await api('/api/admin/users/'+b.dataset.userBan+'/ban', { method:'POST', body:{ reason: sebep } });
+        /* ⚠️ IP sonucu AYRICA söyleniyor: "hesap askıya alındı" demek, operatöre
+           ağın da kapandığını düşündürüyor. Atlananlar (paylaşımlı IP) sessiz
+           kalırsa yasak yapıldı sanılır. */
+        const y = (r && r.ipBan) || { yasaklanan: [], atlanan: [] };
+        const n = (y.yasaklanan||[]).length, a = (y.atlanan||[]).length;
+        toast('Hesap askıya alındı.'+(n? ' '+n+' IP kapatıldı.':' IP kapatılmadı.')+(a? ' '+a+' IP atlandı (paylaşımlı).':''), 'ok');
+        loadAdminOverview(root, q);
+      }
       catch(err){ toast(err.message,'error'); b.disabled = false; } };
   });
   screen.querySelectorAll('[data-user-unban]').forEach(function(b){
@@ -690,6 +714,25 @@ async function loadAdminFaturalar(root){
   }
 }
 
+/* Ağ yasakları: ayrı uç, tembel. Kart yüklenemezse SESSİZ KALMIYOR, çünkü boş
+   bir liste "yasak yok" anlamına geliyor ve operatör yanlış karar verir. */
+async function loadAdminIps(root){
+  const host = root.querySelector('#admIps'); if (!host) return;
+  try {
+    const data = await api('/api/admin/banned-ips');
+    host.innerHTML = admIpsHtml(data.ips);
+  } catch(err){
+    host.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">Ağ yasakları okunamadı: '+esc(err.message||'')+'</div>';
+    return;
+  }
+  host.querySelectorAll('[data-ip-unban]').forEach(function(b){
+    b.onclick = async function(){
+      if (!confirm('"'+(b.dataset.ip||'')+'" adresindeki ağ yasağı kaldırılacak.\n\nDevam?')) return;
+      b.disabled = true;
+      try { await api('/api/admin/banned-ips/'+b.dataset.ipUnban, { method:'DELETE' }); toast('Ağ yasağı kaldırıldı.','ok'); loadAdminIps(root); }
+      catch(e){ toast(e.message,'error'); b.disabled = false; } };
+  });
+}
 async function loadAdminDlqNew(root){
   const host = root.querySelector('#admDlq'); if (!host) return;
   try {
@@ -724,7 +767,21 @@ async function loadAdminOverview(root, q){
   const stHost = screen.querySelector('#admStats'); if (stHost) stHost.innerHTML = spinner('Yükleniyor…');
   let data;
   try { data = await api('/api/admin/overview'+(q ? ('?q='+encodeURIComponent(q)) : '')); }
-  catch(err){ if (stHost) stHost.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">'+esc(err.message || 'Yüklenemedi')+'</div>'; return; }
+  catch(err){
+    if (stHost) stHost.innerHTML = '<div class="note2" style="margin-top:0;color:var(--warn)">'+esc(err.message || 'Yüklenemedi')+'</div>';
+    /* ⚠️⚠️ GENEL BAKIŞ UCU PATLASA DA BAĞIMSIZ UÇLAR KOŞUYOR (2026-09-09).
+       Önce burada düz `return` vardı ve /api/admin/overview 500 dönünce
+       DLQ, denetim kaydı, fatura ve ağ yasakları kartlarının dördü de KALICI
+       "Yükleniyor..."da donuyordu; oysa dördü de AYRI uçtan besleniyor ve o
+       uçların arızayla ilgisi yok. Aynı sınıf 08-14'te portföy ucunda
+       ölçülmüştü (`ekranlariHataylaDoldur` notu); orada düzeltilirken burası
+       atlanmış. Her biri kendi hata cümlesini basıyor, sessiz kalmıyor. */
+    loadAdminIps(root);
+    loadAdminDlqNew(root);
+    loadAdminAuditNew(root);
+    loadAdminFaturalar(root);
+    return;
+  }
   if (stHost) stHost.innerHTML = admStatsHtml(data.stats);
   const hHost = screen.querySelector('#admHealth'); if (hHost) hHost.innerHTML = admHealthHtml(data.dataHealth);
   const tHost = screen.querySelector('#admTech'); if (tHost) tHost.innerHTML = admTechHtml(data.techniqueImpact);
@@ -733,6 +790,9 @@ async function loadAdminOverview(root, q){
   const wsHost = screen.querySelector('#admWs'); if (wsHost) wsHost.innerHTML = admWsHtml(data.workspaces);
   const usHost = screen.querySelector('#admUsers'); if (usHost) usHost.innerHTML = admUsersHtml(data.users, currentUserId());
   const tnHost = screen.querySelector('#admTenants'); if (tnHost) tnHost.innerHTML = admTenantsHtml(data.tenants);
+  /* Ayrı uç: ağ yasakları genel bakış yükünün parçası değil (DLQ/audit ile
+     aynı desen). Hata durumu kartta gösteriliyor, sessizce boş kalmıyor. */
+  loadAdminIps(root);
   // TUR-3: Operasyon (overview verisi) + DLQ/audit (ayrı uçlar, tembel)
   const jHost = screen.querySelector('#admJobs'); if (jHost) jHost.innerHTML = admJobsHtml(data.jobs);
   const pHost = screen.querySelector('#admPayments'); if (pHost) pHost.innerHTML = admPaymentsHtml(data.payments);

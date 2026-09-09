@@ -23,6 +23,7 @@ import { TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
 import { bekleyenFaturalar, faturaKesildi, faturaBasarisiz } from '../services/billing/faturaTakibi.js';
 import { revokeUserRefreshTokens } from '../services/auth/refreshTokens.js';
 import { SEBEP_UZUNLUK } from '../services/auth/hesapYasagi.js';
+import { hesabinIpleri, ipleriYasakla, VARSAYILAN_GUN } from '../services/auth/ipYasagi.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -482,13 +483,38 @@ export async function banUser(req, res) {
   });
   const iptalEdilen = await revokeUserRefreshTokens(userId);
 
+  /* ═══ AĞ (IP) YASAĞI ═══
+     ⚠️⚠️ HESAP ASKISININ TEK BAŞINA AÇIĞI BUYDU: askıya alınan kişi aynı
+        ağdan yeni bir hesap açıp devam edebiliyordu. Bu yüzden hesabın son
+        kullandığı IP'ler de SÜRELİ kapatılıyor.
+     ⚠️⚠️ SÜRELİ, KALICI DEĞİL ve PAYLAŞIMLI IP ATLANIYOR: gerekçeleri
+        `services/auth/ipYasagi.js` başında ölçülmüş hâliyle yazılı (CGNAT,
+        ofis ağı, dinamik IP). Atlananlar yanıtta dönüyor ki operatör "IP
+        yasaklandı" sansın diye sessiz kalmayalım.
+     ⚠️ VARSAYILAN AÇIK, ama `banIps: false` ile kapatılabiliyor: yasağın
+        gerekçesi ağla ilgili değilse (ör. ödeme anlaşmazlığı) operatör
+        yalnız hesabı kapatabilmeli. */
+  const agYasagi = { yasaklanan: [], atlanan: [] };
+  if (req.body?.banIps !== false) {
+    const ipler = await hesabinIpleri(userId);
+    const sonuc = await ipleriYasakla(ipler, {
+      userId, adminId: req.user?.sub || null,
+      gun: Number(req.body?.ipDays) > 0 ? Number(req.body.ipDays) : VARSAYILAN_GUN,
+      reason: sebep || null,
+    });
+    agYasagi.yasaklanan = sonuc.yasaklanan;
+    agYasagi.atlanan = sonuc.atlanan;
+  }
+
   await recordAudit({
     action: 'admin_user_ban', userId: req.user?.sub, workspaceId: target.workspaceId, ip: req.ip,
     targetType: 'user', targetId: target.id,
-    meta: { email: target.email, role: target.role, reason: sebep || null, revokedRefresh: iptalEdilen },
+    meta: { email: target.email, role: target.role, reason: sebep || null, revokedRefresh: iptalEdilen,
+      bannedIps: agYasagi.yasaklanan.length, skippedIps: agYasagi.atlanan.length },
   });
-  logger.warn('[admin] hesap askıya alındı', { adminId: req.user?.sub, targetId: target.id, targetEmail: target.email });
-  res.status(200).json({ error: false, user: guncel, revokedSessions: iptalEdilen });
+  logger.warn('[admin] hesap askıya alındı', { adminId: req.user?.sub, targetId: target.id, targetEmail: target.email,
+    bannedIps: agYasagi.yasaklanan.length });
+  res.status(200).json({ error: false, user: guncel, revokedSessions: iptalEdilen, ipBan: agYasagi });
 }
 
 /** POST /api/admin/users/:userId/unban — askıyı kaldırır. */
@@ -520,6 +546,45 @@ export async function unbanUser(req, res) {
   });
   logger.warn('[admin] hesap askıdan indirildi', { adminId: req.user?.sub, targetId: target.id, targetEmail: target.email });
   res.status(200).json({ error: false, user: guncel });
+}
+
+/**
+ * GET /api/admin/banned-ips — şu an geçerli ağ yasakları.
+ *
+ * ⚠️ SÜRESİ DOLANLAR LİSTELENMİYOR: satır tabloda duruyor ama `expiresAt`
+ *    geçmişte olduğu için hiçbir kapıyı kapatmıyor. Operatöre etkisi olmayan
+ *    satırları göstermek "hâlâ yasaklı" yanılgısı üretirdi.
+ */
+export async function getBannedIps(req, res) {
+  const simdi = new Date();
+  const ips = await prisma.bannedIp.findMany({
+    where: { expiresAt: { gt: simdi } },
+    orderBy: { expiresAt: 'desc' },
+    take: 200,
+  });
+  res.status(200).json({ error: false, ips, count: ips.length });
+}
+
+/**
+ * DELETE /api/admin/banned-ips/:id — ağ yasağını kaldırır.
+ *
+ * ⚠️ BU UÇ ŞART, süsleme değil: yasak ağa konuyor ve yanlış hedefi vurma
+ *    ihtimali gerçek (CGNAT, ofis). Geri alma yolu olmayan bir yasak, ilk
+ *    yanlış kararda müşteriyi günlerce dışarıda bırakırdı.
+ */
+export async function deleteBannedIp(req, res) {
+  const id = String(req.params.id || '').trim();
+  if (!id) throw new AppError('id gerekli.', 400);
+  const kayit = await prisma.bannedIp.findUnique({ where: { id } });
+  if (!kayit) throw new AppError('Ağ yasağı bulunamadı.', 404);
+
+  await prisma.bannedIp.delete({ where: { id } });
+  await recordAudit({
+    action: 'admin_ip_unban', userId: req.user?.sub, ip: req.ip,
+    targetType: 'ip', targetId: kayit.ip, meta: { expiresAt: kayit.expiresAt },
+  });
+  logger.warn('[admin] ağ yasağı kaldırıldı', { adminId: req.user?.sub, ip: kayit.ip });
+  res.status(200).json({ error: false, deleted: { id: kayit.id, ip: kayit.ip } });
 }
 
 /** GET /api/admin/audit-logs — güvenlik denetim izi (en yeni; ?action ?userId ?limit). */

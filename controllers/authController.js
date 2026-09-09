@@ -22,6 +22,7 @@ import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import { ikiAsamaliDogrula } from '../services/auth/ikiAsamali.js';
 import { yasakliMi, yasakHatasi } from '../services/auth/hesapYasagi.js';
+import { ipKapisi } from '../services/auth/ipYasagi.js';
 /* Paket adı için katalog. Panelde iç kademe (PRO) yerine satılan paketin adı
    gösteriliyor; gerekçe `kunyeliWorkspace` üstünde. */
 import { getBillingPackage } from '../config/plans.js';
@@ -112,6 +113,13 @@ export async function login(req, res) {
   // Eşik aşılırsa 429. authLimiter (IP, fail-open) yetmiyordu; bu, e-posta hedefli
   // deneme + Redis düşse bile çalışan DB-temelli ikinci katman. Sayım hatası = fail-open
   // (kullanılabilirlik > katılık; recordAudit zaten asla fırlatmaz).
+  /* ⚠️⚠️ AĞ KAPISI EN ÖNDE, PAROLADAN DA KİLİT SAYIMINDAN DA ÖNCE. Yasak
+     KİŞİYE değil AĞA konuyor, yani burada gizlenecek bir hesap bilgisi yok
+     ve mesaj hesabın varlığını sızdırmıyor (hesap yasağı tam tersi sırada,
+     gerekçesi orada yazılı). Önde olmasının kazancı: yasaklı ağdan gelen
+     denemeler `bcrypt` de çalıştırmıyor, kilit sayacını da kirletmiyor. */
+  await ipKapisi(req);
+
   const fails = await countRecentAuthFailures({ email, ip: req.ip, withinMs: AUTH_LOCK_WINDOW_MS });
 
   /* ⚠️⚠️ İKİ AYRI KİLİT VAR VE FARKLARI KRİTİK (08-18 hata düzeltmesi).
@@ -724,6 +732,12 @@ export async function register(req, res) {
   const website = clip(req.body?.website, 300);
   const phone = clip(req.body?.phone, 30);
   const heardFrom = clip(req.body?.heardFrom, 60);
+
+  /* ⚠️⚠️ AĞ KAPISI KAYITTA DA VAR ve asıl işi burada. Hesap askısının tek
+     başına açığı buydu: askıya alınan kişi aynı ağdan yeni bir hesap açıp
+     devam edebiliyordu. Kapı doğrulamadan ÖNCE, çünkü yasaklı ağdan gelen
+     isteğe e-posta/MX/disposable sorgularını çalıştırmanın anlamı yok. */
+  await ipKapisi(req);
 
   if (!email || !validatePassword(password)) {
     throw new AppError('email ve en az 8 karakter password gerekli.', 400);

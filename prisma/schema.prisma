@@ -647,6 +647,34 @@ model User {
 /// Otomatik büyüyen e-posta domain kara listesi. Junk-hesap temizliği silinen
 /// disposable hesabın domainini buraya ekler → o domainden tekrar kayıt engellenir
 /// (offline 121k liste + API'nin kaçırdığı yeni temp-mail'leri kalıcı yakalar).
+/// SÜRELİ IP YASAĞI (2026-09-09).
+///
+/// ⚠️⚠️ SÜRELİ, KALICI DEĞİL. Kullanıcı kararı ve gerekçesi ölçülebilir:
+/// Türkiye'de mobil operatörler CGNAT kullanıyor, tek IP'nin arkasında binlerce
+/// abone olabiliyor; ofis ağında tek IP tüm şirket demek. Kalıcı yasak, hedefi
+/// (modemini kapatıp açan ya da VPN kuran kişi) tutmazken masum müşteriyi
+/// süresiz dışarıda bırakırdı. Süre dolunca satır kendiliğinden geçersiz
+/// oluyor; temizleyen bir iş YOK, çünkü sorgular `expiresAt > now` ile
+/// bakıyor ve satır sayısı zaten küçük.
+///
+/// ⚠️ `ip` UNIQUE: aynı IP ikinci kez yasaklanınca yeni satır değil, süresi
+/// UZAYAN tek satır olsun. Kopya satırlar "hangisi geçerli" sorusunu doğururdu.
+///
+/// ⚠️ `userId` iz için: yasak hangi hesabın askısıyla geldi. Yabancı anahtar
+/// DEĞİL, hesap silinse bile iz kalmalı (aynı gerekçe `User.bannedById`).
+model BannedIp {
+  id          String   @id @default(cuid())
+  ip          String   @unique
+  reason      String? // operatöre gösterilen kısa gerekçe
+  expiresAt   DateTime // bu ana kadar kapalı; sonrası kendiliğinden açık
+  userId      String? // yasağı tetikleyen hesap (iz)
+  createdById String? // yasağı koyan ADMIN
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
 model BlockedEmailDomain {
   id        String   @id @default(cuid())
   domain    String   @unique

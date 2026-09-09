@@ -494,6 +494,12 @@ const HATA_DALINDA_BAGLANANLAR = new Set([
      ⚠️ Liste WORKSPACE bazlı değil GLOBAL: tüm faturasız ödemeleri tarıyor,
         portföyle hiç ilgisi yok. */
   'admFatura',
+  /* Ağ (IP) yasakları (09-09). `loadAdminIps` `bindAdmin` -> `loadAdminOverview`
+     zincirinden çağrılıyor, yani portföy ucu patlasa da koşuyor; ayrıca genel
+     bakış ucu patlasa bile hata dalından çağrılıyor ve kendi cümlesini basıyor
+     ("Ağ yasakları okunamadı: ..."). Liste GLOBAL: yasak ağa konuyor,
+     kiracıyla ilgisi yok. */
+  'admIps',
   // bindPanelIslemleri → /api/dashboard/operations workspace bazlı, portföye
   // bağlı değil; portföy patlasa bile hata dalında koşuyor ve kendi cümlesini basıyor.
   'ovOpsList',
