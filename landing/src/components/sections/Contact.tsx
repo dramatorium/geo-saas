@@ -247,7 +247,7 @@ export function Contact() {
             <RevealItem>
               <ul className="mt-8 flex flex-col gap-4">
                 <li className="flex items-center gap-3">
-                  <Mail className="size-[18px] shrink-0 text-mavi" />
+                  <Mail className="size-[18px] shrink-0 text-t3" />
                   <a
                     href="mailto:info@okamihub.com"
                     className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4"
@@ -256,7 +256,7 @@ export function Contact() {
                   </a>
                 </li>
                 <li className="flex items-center gap-3">
-                  <Phone className="size-[18px] shrink-0 text-mavi" />
+                  <Phone className="size-[18px] shrink-0 text-t3" />
                   <a
                     href="tel:+905313182005"
                     className="min-h-11 py-2.5 font-medium underline decoration-line-3 underline-offset-4"
@@ -265,7 +265,7 @@ export function Contact() {
                   </a>
                 </li>
                 <li className="flex items-center gap-3">
-                  <Pin className="size-[18px] shrink-0 text-mavi" />
+                  <Pin className="size-[18px] shrink-0 text-t3" />
                   {/* ⚠️⚠️ 2026-08-28 (kullanıcı, sayfa 12): "Boşluk eşit değil."
                       SEBEP: üstteki iki satır `<a>` ve o bağlantılar dokunma
                       hedefi için `min-h-11 py-2.5` taşıyor (44px). Bu satır

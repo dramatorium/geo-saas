@@ -209,7 +209,7 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
               <ul className="mt-4 flex flex-col gap-1">
                 {ILETISIM.map(({ Ikon, t, h }) => (
                   <li key={t} className="flex items-center gap-3">
-                    <Ikon className="size-[17px] shrink-0 text-mavi" />
+                    <Ikon className="size-[17px] shrink-0 text-t3" />
                     {h ? (
                       <a href={h} className={LINK_CLS}>
                         {t}

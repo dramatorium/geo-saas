@@ -426,8 +426,14 @@ export function Pricing() {
                            düşer; oradaki yatay okuma kasıtlı. */}
                     {ek && (
                       <span
+                        /* ⚠️ KIRMIZI `--color-neg` (#ff6b6b) DEĞİL, #b63d32.
+                           Seçili hapın zemini BEYAZ (`bg-white`, hemen
+                           yukarıda); `--color-neg` koyu yüzeyler için
+                           kalibre edilmiş ve beyaz üstünde ~2,4:1 veriyor,
+                           yani AA'nın çok altı. #b63d32 beyaz üstünde 5,7:1.
+                           Zemini değiştirirsen bu rengi YENİDEN ölç. */
                         className={`block text-[0.7rem] sm:ml-1.5 sm:inline sm:text-sm ${
-                          secili ? "text-mavi" : "text-t2"
+                          secili ? "text-[#b63d32]" : "text-t2"
                         }`}
                       >
                         {ek}
@@ -644,7 +650,7 @@ export function Pricing() {
                   size="md"
                   className={
                     p.populer
-                      ? "mt-5 w-full !bg-mavi !bg-none !text-white !shadow-none hover:!bg-mavi-parlak"
+                      ? "mt-5 w-full !bg-ac-fill !bg-none !text-white !shadow-none hover:!bg-ac"
                       : "mt-5 w-full"
                   }
                 >
