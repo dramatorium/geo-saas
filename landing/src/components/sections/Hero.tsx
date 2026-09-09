@@ -181,19 +181,23 @@ export function Hero() {
       /* ⚠️⚠️ MASAÜSTÜ ÜST DOLGU İKİ ADIMDA BÜYÜDÜ, ARA DEĞERİ GERİ GETİRME:
          · 112px -> 160px (2026-09-08, "bunları biraz aşağıya al")
          · 160px -> `30svh` (2026-09-09, "bunları alta çek")
+         · `30svh` -> `42svh` (aynı gün, "daha da aşağıya çek")
          SABİT PİKSEL BIRAKILMADI: aynı hata bu oturumda panel boşluğunda
          yaşandı (240px kondu, "olmadı" denildi) ve sebebi ölçü BİRİMİYDİ.
-         `30svh` bloğu ekran boyundan bağımsız olarak nav ile dip arasında
-         KABACA ORTALIYOR: 1440x900'de üst yazı 218 -> 328, başlık 257 -> 367,
-         "Fiyatları incele" dibi 535 -> 645; bölüm 725'te bitiyor, yani 900'lük
-         ekranda hâlâ tek ekrana sığıyor.
-         ⚠️ 1280x720 gibi kısa ekranlarda bölüm 720'yi AŞMIYOR (dip ~671):
-            oran ekranla küçüldüğü için sabit piksel gibi taşırmıyor.
+         ⚠️⚠️ TAVANI BELİRLEYEN ŞEY KISA EKRANDA İÇERİĞİN DİBİ, bölümün dibi
+            DEĞİL. Bölümün alt dolgusu taşsa bir şey olmuyor (arkasında yine
+            koyu zemin var, kesilen bir şey yok); kesilmemesi gereken şey
+            "Fiyatları incele" satırı. Ölçüm: içerik yığını nav'ın altından
+            itibaren ~317px. Yani `pt <= ekran - 58 - 317`; 720'de 345px,
+            yani ~48svh. `42svh` o tavanın altında kalıyor ve pay bırakıyor.
+         Ölçüm (1440x900): dolgu 270 -> 378px, üst yazı 328 -> 436,
+         başlık 367 -> 475, ana düğme dibi 585 -> 693, "Fiyatları incele" dibi
+         645 -> 753. 1280x720'de içerik dibi ~677, ekranın içinde.
          ⚠️ MOBİL DEĞERLERE (`pt-12 pb-2`) DOKUNULMADI: aşağıdaki notta yazılı
             ölçümle 375x812 için ayarlanmışlardı, orada zaten yer yok.
          ⚠️ Güven şeridi 2026-09-08'de KALDIRILDI; bu dolgunun onu katlama
             riskiyle ilgili eski notu artık geçersiz olduğu için silindi. */
-      className="relative wrap pt-12 pb-2 md:pt-[30svh] md:pb-20"
+      className="relative wrap pt-12 pb-2 md:pt-[42svh] md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
