@@ -1665,7 +1665,15 @@
         display:inline-flex; align-items:center; min-height:44px; padding:0 2px; }
       .okami-auth .fstrip a:hover{ text-decoration:underline; }
       /* kartın ALTINDAKİ sayfa künyesi — Clerk'te de kartın dışında */
-      .okami-auth .fmeta{ margin-top:22px; display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center;
+      /* ⚠️ `align-items:center` ŞART, SÜS DEĞİL (2026-09-09 hata düzeltmesi).
+         Bu satırda bağlantılar 44px dokunma hedefi taşıyor (hemen aşağıda),
+         "© ... Okami" metni ise düz bir `span`, yani ~19px. `align-items`
+         verilmeyince varsayılan `stretch` uygulanıyor: span 44px'e uzuyor ama
+         METİN kutunun TEPESİNDE kalıyor ve telif satırı bağlantılardan yukarıda
+         duruyordu (kullanıcı iPhone'da bildirdi). Ortalayınca ikisi aynı
+         hizada. Bağlantıların `min-height`ini düşürerek çözme; o kural
+         erişilebilirlik için var. */
+      .okami-auth .fmeta{ margin-top:22px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; justify-content:center;
         font-size:12.5px; color:var(--faint); }
       /* ⚠️ DOKUNMA ALANI 44px. Bu bağlantılar 19px yükseklikle çiziliyordu
          (iPhone 13'te ölçüldü); kılavuz 44px. Metnin PUNTOSU büyütülmedi,

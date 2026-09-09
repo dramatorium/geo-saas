@@ -592,18 +592,19 @@ export function PanelSonuc() {
                       className="h-[3px] rounded-full transition-all duration-500"
                       style={{
                         width: i === durak ? 30 : 14,
-                        /* ⚠️ ÜÇ KADEMELİ GRİ RAMPA, RENKLİ DEĞİL. Ray önce
-                           aksan turuncusuydu, sonra hero düğmesinin mavisi
-                           oldu, 2026-09-09'da kullanıcı "beyaz olsun" dedi.
-                           Üç durum da METİN RAMPASININ jetonlarından geliyor
-                           (t1 > t4 > line-3): aktif okunur beyaz, geçilmiş
-                           soluk, sıradaki neredeyse zemin. Buraya hex yazma;
-                           rampa değişirse ray kendiliğinden uymalı. */
+                        /* ⚠️ RAY DÖRT KEZ RENK DEĞİŞTİRDİ, SON HÂLİ TERRAKOTA:
+                           aksan -> mavi -> beyaz -> aksan (hepsi 2026-09-08/09,
+                           kullanıcı isteğiyle). Yani turuncu burada BİLEREK
+                           duruyor; sayfanın geri kalanı maviye/beyaza geçerken
+                           atlanmış sanma.
+                           ⚠️ Üç durum aynı aileden: aktif okunur aksan,
+                              geçilmiş koyu dolgu, sıradaki neredeyse zemin.
+                              Buraya hex yazma, jetonlar üstünden gitsin. */
                         background:
                           i === durak
-                            ? "var(--color-t1)"
+                            ? "var(--color-ac)"
                             : i < durak
-                              ? "var(--color-t4)"
+                              ? "var(--color-ac-fill)"
                               : "var(--color-line-3)",
                       }}
                     />

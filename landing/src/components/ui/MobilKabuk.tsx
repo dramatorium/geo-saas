@@ -31,7 +31,6 @@ const BANT_SEC = ".okc";
 export function MobilKabuk() {
   const [masaustu, setMasaustu] = useState(false);
   const [gorun, setGorun] = useState(false);
-  const [oran, setOran] = useState(0);
 
   /* durumlar ayrı ayrı tutuluyor, karar tek yerde veriliyor */
   const heroGorunur = useRef(true);
@@ -52,16 +51,6 @@ export function MobilKabuk() {
     const karar = () => {
       setGorun(!heroGorunur.current && !kapanisGorunur.current && !bantVar.current);
     };
-
-    /* ——— kaydırma ilerlemesi ———
-       ⚠️ `passive: true`: bu dinleyici kaydırmayı ASLA engellemiyor, tarayıcıya
-          söylemek jank'i doğrudan düşürüyor. */
-    const kaydir = () => {
-      const yol = document.documentElement.scrollHeight - window.innerHeight;
-      setOran(yol > 0 ? Math.min(1, window.scrollY / yol) : 0);
-    };
-    kaydir();
-    window.addEventListener("scroll", kaydir, { passive: true });
 
     /* ——— hero ve kapanış izleyicileri ——— */
     const gozculer: IntersectionObserver[] = [];
@@ -112,7 +101,6 @@ export function MobilKabuk() {
 
     karar();
     return () => {
-      window.removeEventListener("scroll", kaydir);
       gozculer.forEach((g) => g.disconnect());
       mo.disconnect();
     };
@@ -122,19 +110,12 @@ export function MobilKabuk() {
 
   return (
     <>
-      {/* ——— KAYDIRMA İLERLEMESİ ———
-          ⚠️ Nav'ın ALTINA yapışıyor (`top: var(--nav-h)`), üstüne değil:
-             nav'ın kendi hapı yuvarlak ve çubuğu onun üstüne koyunca kenardan
-             taşıyordu. */}
-      <div
-        aria-hidden
-        className="fixed inset-x-0 top-[var(--nav-h,58px)] z-[29] h-[2px]"
-      >
-        <div
-          className="h-full origin-left bg-mavi"
-          style={{ transform: `scaleX(${oran})` }}
-        />
-      </div>
+      {/* ⚠️ KAYDIRMA İLERLEME ÇUBUĞU KALDIRILDI (2026-09-09 kullanıcı isteği).
+          Nav'ın altına yapışan 2px'lik bir şeritti. Geri istenirse eski
+          kuralını da hatırla: çubuk nav'ın ÜSTÜNE konmuyordu, çünkü nav'ın
+          hapı yuvarlak ve şerit kenardan taşıyordu.
+          ⚠️ `oran` hesabı ve ona bağlı kaydırma dinleyicisi de gitti; geri
+             eklerken ikisini birlikte düşün. */}
 
       {/* ——— YAPIŞKAN ALT CTA ———
           ⚠️ TAM OPAK ZEMİN, saydam değil. Prototipte `rgba(...,.94)` denendi ve
