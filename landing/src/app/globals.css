@@ -468,7 +468,12 @@
 }
 .no-ring:focus-visible { outline: none; }
 
-::selection { background: var(--color-ac-fill); color: #fff; }
+/* ⚠️ METİN SEÇİMİ MAVİ (2026-09-09 kullanıcı: "basılı tutup seçince terrakota
+   oluyor, mavi yap"). Beyaz metin #2f6ceb üstünde 4,7:1, yani AA sınırının
+   üstünde; daha koyu bir mavi seçersen kontrast artar ama seçim koyu zeminde
+   kaybolmaya başlar, açık bir mavide ise beyaz yazı okunmaz olur. Değiştirmek
+   istersen İKİSİNİ birden ölç. */
+::selection { background: var(--color-mavi); color: #fff; }
 
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-thumb { background: #ffffff1a; border-radius: 99px; border: 4px solid transparent; background-clip: content-box; }
