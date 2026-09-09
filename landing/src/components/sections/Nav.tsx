@@ -404,7 +404,20 @@ export function Nav() {
                    `inline-flex` ile başlıyor ve öneksiz `hidden` cascade'de
                    yeniliyor. Görünürlük bu yüzden kaplarda. */}
             <span className="inline-flex sm:hidden">
-              <Button href="/login" arrow size="sm">
+              {/* ⚠️ KOYU HAP, tıpkı masaüstündeki kardeşi gibi. `Button`ın
+                  birincil varyantı BEYAZ ve koyu zemin için tasarlandı; çubuk
+                  beyaza döndükten sonra bu düğme beyaz üstünde beyaz kalıyordu
+                  (iPhone 17 simülatöründe görüldü). Aynı `!` ezmeleri, aynı
+                  gerekçe: `Button` sınıfları düz birleştiriyor, `twMerge` yok.
+                  ⚠️ Masaüstündeki gibi BÜYÜTÜLMEDİ (`!px-5` vb. yok): dar
+                     çubukta "Fiyatlar" ve hamburger ile yan yana duruyor,
+                     fazladan genişlik taşırıyor. */}
+              <Button
+                href="/login"
+                arrow
+                size="sm"
+                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev"
+              >
                 Giriş yap
               </Button>
             </span>

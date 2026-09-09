@@ -366,8 +366,16 @@ export function Hero() {
                Kutuların TOPLAM kapladığı yer değişmediği sürece aşağısı
                milimetre oynamıyor.
             ⚠️ Bölümün üst dolgusuna (`md:pt-[33svh]`) DOKUNULMADI: oradan
-               kısmak bloğun TAMAMINI yukarı alırdı. */}
-        <p className="lab mt-[calc(-18svh-28px)] mb-12 hero-gir" style={gir(10)}>
+               kısmak bloğun TAMAMINI yukarı alırdı.
+            ⚠️⚠️ HEPSİ `md:` ÖNEKLİ VE BU BİR HATA DÜZELTMESİ (2026-09-09,
+               iPhone 17 simülatöründe yakalandı). Önekler yokken kurallar
+               MOBİLE DE uygulanıyordu ve orada bölümün üst dolgusu yalnız
+               `pt-12` (48px): kaldırma ~180px olduğu için ön başlık ekranın
+               DIŞINA çıkıyordu (ölçüldü, 390x844: üst -66, nav dibi 66) ve
+               başlığın tepesi navın altına giriyordu (h1 üstü 61).
+               Kaldırma masaüstündeki `33svh` dolguya karşılık yazıldı;
+               mobilde karşılığı yok, o yüzden orada eski `mb-5` düzeni. */}
+        <p className="lab mb-5 md:mt-[calc(-18svh-28px)] md:mb-12 hero-gir" style={gir(10)}>
           Geleneksel SEO&rsquo;nun önüne geçin
         </p>
 
@@ -381,7 +389,7 @@ export function Hero() {
                aşağı alındı (2.5/5.4vw/4.75rem -> 2.15/4.4vw/3.85rem).
             ⚠️ Satır yüksekliği de biraz açıldı: punto küçülünce 1.04 fazla
                sıkı duruyor. */}
-        <h1 className="mt-[108px] mb-[70px] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
+        <h1 className="md:mt-[108px] md:mb-[70px] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (
