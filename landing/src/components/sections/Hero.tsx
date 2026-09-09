@@ -327,16 +327,31 @@ export function Hero() {
             diğer bölüm etiketleriyle aynı ses. RENK BİLEREK `text-t3`, aksan
             DEĞİL: hero'da zaten turuncu bir CTA var, ön başlığı da aksana
             boyamak gözü H1'den önce oraya çekiyor. */}
-        {/* ⚠️⚠️ `-mt-7 mb-12`, SADECE `mb` DEĞİL (2026-09-09 kullanıcı:
-            "sadece bunu daha yukarıya çek"). İstek ÖN BAŞLIĞI yukarı almaktı,
-            başlığı aşağı itmek değil; yalnız `mb`yi büyütseydik H1 ve
-            altındaki her şey 28px aşağı kayardı.
-            Negatif üst marj + eşit miktarda alt marj, kutunun TOPLAM kapladığı
-            yeri değiştirmiyor (19 - 28 + 48 = 39; önce 19 + 0 + 20 = 39), yani
-            H1 ve altı MİLİMETRE OYNAMIYOR, yalnız bu satır 28px yukarı gidiyor.
-            ⚠️ Bölümün üst dolgusuna dokunulmadı; oradan kısmak bloğun TAMAMINI
-               yukarı alırdı ve o ayar üç turda 33svh'de karar kılınmıştı. */}
-        <p className="lab -mt-7 mb-12 hero-gir" style={gir(10)}>
+        {/* ⚠️⚠️ NEGATİF ÜST MARJ + AŞAĞIDA EŞİT TELAFİ. Bu kalıp iki turda
+            kuruldu ve ikisinde de istek AYNI biçimdeydi: "şunu yukarı al",
+            "aşağısı yerinde kalsın".
+              · 09-09 (1) "sadece bunu daha yukarıya çek" -> ön başlık 28px.
+              · 09-09 (2) "başlığı ve ön başlığı ÇOK yukarıya alın" -> İKİSİ
+                BİRDEN `21svh` daha (900px ekranda 189px). Telafi H1'in altına
+                yazıldı, çünkü yukarı giden şey artık ÇİFT.
+            ⚠️⚠️ KALDIRMA MİKTARI `svh`, SABİT PİKSEL DEĞİL, VE BU ÖLÇÜMLE
+               BULUNDU: önce 160px sabit denendi. 900'de sorunsuzdu ama
+               1024x620'de ön başlık ile navın arası 17px'e düştü; 500px
+               yüksekliğinde hesap ön başlığı navın ALTINA sokuyordu (üst 35,
+               nav dibi 58). Oran kullanınca kaldırma kısa ekranda kendiliğinden
+               küçülüyor: 620'de nav boşluğu 47px, 500'de 32px.
+            ⚠️⚠️ MARJLAR ÇAKIŞIYOR (margin collapse) ve ilk deneme TAM DA
+               BURADAN yanlış çıktı: telafi olarak H1'e `160px` yazıldı ama alt
+               metnin kendi `mt-7`si (28px) ile çakışıp `max(160,28)=160`
+               veriyordu, yani aşağısı 28px yukarı kaydı (ölçüldü: alt metin
+               488 -> 460). Doğrusu telafinin kaldırma + 28px olması.
+            ⚠️⚠️ TELAFİYİ SİLME. `-mt` tek başına, alt metni/düğmeleri de 160px
+               yukarı çeker; oysa onların yeri üç turda ayrı ayrı ayarlandı.
+               Kutuların TOPLAM kapladığı yer değişmediği sürece aşağısı
+               milimetre oynamıyor.
+            ⚠️ Bölümün üst dolgusuna (`md:pt-[33svh]`) DOKUNULMADI: oradan
+               kısmak bloğun TAMAMINI yukarı alırdı. */}
+        <p className="lab mt-[calc(-21svh-28px)] mb-12 hero-gir" style={gir(10)}>
           Geleneksel SEO&rsquo;nun önüne geçin
         </p>
 
@@ -350,7 +365,7 @@ export function Hero() {
                aşağı alındı (2.5/5.4vw/4.75rem -> 2.15/4.4vw/3.85rem).
             ⚠️ Satır yüksekliği de biraz açıldı: punto küçülünce 1.04 fazla
                sıkı duruyor. */}
-        <h1 className="text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
+        <h1 className="mb-[calc(21svh+28px)] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (
