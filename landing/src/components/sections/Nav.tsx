@@ -69,9 +69,28 @@ const LINKS = [
   { label: "İletişim", href: "/#iletisim" },
 ];
 
+/** Bu değerin altında çubuk HER ZAMAN açık: tepedeki minik oynamalar
+    nav'ı kaybettirmesin. */
+const GIZLENME_ESIGI = 120;
+
+/** Yön kararı için ölü bölge (px). iOS momentum/lastik-bant kaydırması yön
+    değiştiriyormuş gibi minik tikler üretiyor; bu eşik çubuğu titretmiyor. */
+const ADIM = 6;
+
+/** Çubuğun içinde klavye odağı var mı. Odaklı öğeyi ekrandan çıkarmak WCAG
+    2.4.11'e aykırı; o hâlde gizlenmiyoruz. */
+function basliktaOdakVar() {
+  if (typeof document === "undefined") return false;
+  const a = document.activeElement;
+  if (!a || a === document.body) return false;
+  return Boolean(a.closest("header"));
+}
+
 export function Nav() {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
+  const [gizli, setGizli] = useState(false);
+  const sonY = useRef(0);
   const { scrollY } = useScroll();
   /* ⚠️⚠️ LOGONUN `href`İ ARTIK HER SAYFADA `/` (08-14 düzeltmesi).
      Ana sayfada `href="#"` idi ve ölçümde tek ölü bağlantı olarak çıktı:
@@ -88,7 +107,31 @@ export function Nav() {
   const panelRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
-  useMotionValueEvent(scrollY, "change", (y) => setLifted(y > 12));
+  /* ——— AŞAĞI KAYDIRINCA GİZLEN, YUKARI ÇIKINCA GERİ GEL (2026-09-09) ———
+     ⚠️ EŞİK VAR (`GIZLENME_ESIGI`): sayfanın en üstünde birkaç piksellik
+        oynama nav'ı kaybetmesin. Tepedeyken çubuk HER ZAMAN açık.
+     ⚠️ ÖLÜ BÖLGE (`ADIM`) iOS için şart: momentum ve lastik-bant kaydırması
+        yön değiştiriyormuş gibi minik tikler üretiyor; eşiksiz bir yön
+        karşılaştırması çubuğu titretirdi.
+     ⚠️⚠️ ÜÇ DURUMDA GİZLENMİYOR, üçü de kullanıcıyı kilitlerdi:
+        · mobil çekmece AÇIKKEN (menü ekranı kaplıyor, altındaki çubuğu
+          kaydırmak menüyü de götürürdü),
+        · çubuğun İÇİNDE klavye odağı varken (odaklı öğeyi ekrandan çıkarmak
+          WCAG 2.4.11'e aykırı ve klavye kullanıcısını kör eder),
+        · `reduce` açıkken geçiş süresi sıfırlanıyor (aşağıdaki `duration`),
+          hareket tercihine saygı. */
+  useMotionValueEvent(scrollY, "change", (y) => {
+    setLifted(y > 12);
+
+    const oncekiY = sonY.current;
+    sonY.current = y;
+    if (y <= GIZLENME_ESIGI) { setGizli(false); return; }
+    const fark = y - oncekiY;
+    if (Math.abs(fark) < ADIM) return;
+    if (open) { setGizli(false); return; }
+    if (basliktaOdakVar()) { setGizli(false); return; }
+    setGizli(fark > 0);
+  });
 
   /* Ana sayfada logoya tıklama: gezinme yerine tepeye kaydır.
      ⚠️ `reduce` true ise anlık atlama; kaydırmayı ele geçirmek tam da
@@ -165,7 +208,20 @@ export function Nav() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 pt-1.5">
+    <header
+      className="sticky top-0 z-50 pt-1.5 will-change-transform"
+      style={{
+        /* ⚠️ `transform`, `top` DEĞİL: `top` düzeni yeniden hesaplatıyor ve
+           yapışkan çubukta her karede yeniden yerleşim demek. Dönüşüm yalnız
+           birleştirme katmanında çalışıyor.
+           ⚠️ Yüzde ile taşınıyor (`-120%`): çubuğun boyu ekrana ve dile göre
+              değişiyor, sabit bir piksel değeri bazı boylarda çubuğu tam
+              çıkarmıyordu. %120 gölge ve arkadaki ikinci katman için pay
+              bırakıyor. */
+        transform: gizli ? "translateY(-120%)" : "translateY(0)",
+        transition: reduce ? "none" : "transform 260ms cubic-bezier(0.22,0.61,0.36,1)",
+      }}
+    >
       {/* ORTALANMIŞ YÜZEN HAP — eski landing'in kalıbı (ölçüldü: 621px, radius 22,
           üstten 6px, dolgu 6px 6px 6px 14px). Tam genişlik bar denenmişti; kullanıcı
           "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda

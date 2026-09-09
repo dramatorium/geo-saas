@@ -102,3 +102,59 @@ describe('landing: nav bağlantı sayısı ve kırılma noktası', () => {
     assert.ok(nav.includes('href: "/basari-hikayeleri"'), 'başarı hikayeleri bağlantısı yok');
   });
 });
+
+/**
+ * NÖBETÇİ: aşağı kaydırınca gizlenen çubuğun KORUMALARI düşmesin.
+ *
+ * ⚠️⚠️ NEDEN VAR (2026-09-09 kullanıcı isteği + tarayıcı ölçümü). Gizlenme
+ *    davranışının kendisi basit; tehlikeli olan üç kenar durumu ve üçü de
+ *    ölçülerek doğrulandı (Chrome, canlı derleme):
+ *      · tepede (scrollY <= 120) çubuk HER ZAMAN açık, yoksa sayfanın
+ *        başındaki minik oynamalar nav'ı kaybettiriyor;
+ *      · mobil çekmece AÇIKKEN gizlenmiyor (ölçüldü: çekmece açık + aşağı
+ *        kaydırma -> çubuk dibi 66, ekranda);
+ *      · çubuğun İÇİNDE klavye odağı varken gizlenmiyor (ölçüldü: odak
+ *        verilip aşağı kaydırıldı -> çubuk dibi 58, ekranda). Odaklı öğeyi
+ *        ekrandan çıkarmak WCAG 2.4.11'e aykırı.
+ *    Bu üçünden biri silinirse davranış "çalışıyor" görünür ama kullanıcıyı
+ *    kilitler; hiçbir görsel test de yakalamaz.
+ */
+describe('landing: nav aşağı kaydırınca gizlenirken', () => {
+  const nav = readFileSync('landing/src/components/sections/Nav.tsx', 'utf8');
+  const kod = nav.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('tepede her zaman açık (eşik kapısı)', () => {
+    assert.match(kod, /const GIZLENME_ESIGI = \d+;/, 'gizlenme eşiği sabiti yok');
+    assert.match(
+      kod,
+      /if \(y <= GIZLENME_ESIGI\) \{\s*setGizli\(false\); return;\s*\}/,
+      'eşik altında çubuk açık tutulmuyor',
+    );
+  });
+
+  test('yön kararında ölü bölge var (iOS momentumu titretmesin)', () => {
+    assert.match(kod, /const ADIM = \d+;/, 'ölü bölge sabiti yok');
+    assert.match(kod, /if \(Math\.abs\(fark\) < ADIM\) return;/, 'ölü bölge uygulanmıyor');
+  });
+
+  test('mobil çekmece açıkken gizlenmiyor', () => {
+    assert.match(kod, /if \(open\) \{\s*setGizli\(false\); return;\s*\}/,
+      'çekmece açıkken çubuk gizlenebiliyor: menü ekranı kaplarken altındaki çubuk kayar');
+  });
+
+  test('çubukta klavye odağı varken gizlenmiyor (WCAG 2.4.11)', () => {
+    assert.match(kod, /if \(basliktaOdakVar\(\)\) \{\s*setGizli\(false\); return;\s*\}/,
+      'odak kapısı yok: odaklı öğe ekrandan çıkabilir');
+    assert.match(kod, /function basliktaOdakVar\(\)/, 'odak yardımcısı yok');
+    assert.match(kod, /closest\("header"\)/, 'odak yardımcısı çubuğun içini kontrol etmiyor');
+  });
+
+  test('taşıma `transform` ile, `top` ile DEĞİL', () => {
+    /* `top` yapışkan çubukta her karede yeniden yerleşim demek; dönüşüm
+       yalnız birleştirme katmanında çalışıyor. */
+    assert.match(kod, /transform: gizli \? "translateY\(-120%\)" : "translateY\(0\)"/,
+      'gizlenme `transform` ile yapılmıyor');
+    assert.match(kod, /transition: reduce \? "none"/,
+      'hareket tercihi (`reduce`) yoksayılıyor');
+  });
+});
