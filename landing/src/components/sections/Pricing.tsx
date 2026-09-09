@@ -489,9 +489,14 @@ export function Pricing() {
             <RevealItem key={p.ad} className="w-[82%] shrink-0 snap-center sm:w-auto">
               <motion.div
                 {...lift}
-                className={`relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 ${
-                  p.populer ? "border border-line" : "border border-line"
-                }`}
+                /* ⚠️ POPÜLER KARTIN TURUNCU HALKASI KALDIRILDI (2026-09-09
+                   kullanıcı: "bunun çevresindeki çizgi olmasın"). Kart artık
+                   diğerleriyle AYNI kenarlığı taşıyor; "popüler" ayrımını
+                   yalnız sağ üstteki rozet söylüyor. Koşullu sınıf da silindi,
+                   iki dalı aynı değeri döndüren ölü bir ternary bırakmamak
+                   için. Halka geri istenirse rozetle birlikte düşün: ikisi
+                   birden aynı şeyi iki kez söylüyordu. */
+                className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 border border-line"
               >
                 {/* ikon — lego merdiveni: kademe büyüdükçe tuğla sayısı artıyor
                     ⚠️ DOSYA ADLARI `plan-lego-*` (eskiden `plan-*`). ADI
