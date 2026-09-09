@@ -182,6 +182,8 @@ export function Hero() {
          · 112px -> 160px (2026-09-08, "bunları biraz aşağıya al")
          · 160px -> `30svh` (2026-09-09, "bunları alta çek")
          · `30svh` -> `42svh` (aynı gün, "daha da aşağıya çek")
+         · `42svh` -> `36svh` (aynı gün, "biraz yukarıya al"); yani aranan
+           yer 30 ile 42 arasındaydı, ikisi de bir kez denendi.
          SABİT PİKSEL BIRAKILMADI: aynı hata bu oturumda panel boşluğunda
          yaşandı (240px kondu, "olmadı" denildi) ve sebebi ölçü BİRİMİYDİ.
          ⚠️⚠️ TAVANI BELİRLEYEN ŞEY KISA EKRANDA İÇERİĞİN DİBİ, bölümün dibi
@@ -190,14 +192,14 @@ export function Hero() {
             "Fiyatları incele" satırı. Ölçüm: içerik yığını nav'ın altından
             itibaren ~317px. Yani `pt <= ekran - 58 - 317`; 720'de 345px,
             yani ~48svh. `42svh` o tavanın altında kalıyor ve pay bırakıyor.
-         Ölçüm (1440x900): dolgu 270 -> 378px, üst yazı 328 -> 436,
-         başlık 367 -> 475, ana düğme dibi 585 -> 693, "Fiyatları incele" dibi
-         645 -> 753. 1280x720'de içerik dibi ~677, ekranın içinde.
+         Ölçüm (1440x900, son değer `36svh`): dolgu 324px, üst yazı 382,
+         başlık 421, ana düğme dibi 639, "Fiyatları incele" dibi 699.
+         1280x720'de içerik dibi 629, ekranın içinde.
          ⚠️ MOBİL DEĞERLERE (`pt-12 pb-2`) DOKUNULMADI: aşağıdaki notta yazılı
             ölçümle 375x812 için ayarlanmışlardı, orada zaten yer yok.
          ⚠️ Güven şeridi 2026-09-08'de KALDIRILDI; bu dolgunun onu katlama
             riskiyle ilgili eski notu artık geçersiz olduğu için silindi. */
-      className="relative wrap pt-12 pb-2 md:pt-[42svh] md:pb-20"
+      className="relative wrap pt-12 pb-2 md:pt-[36svh] md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
