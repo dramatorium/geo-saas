@@ -602,9 +602,16 @@ export function Buyume() {
                     ⚠️ `strokeLinecap="round"`: altına saklanacak üçgen kalmadığı
                        için çizginin ucu yine yuvarlak — çizilirken ucu sivri
                        kesik görünmüyor. */}
+                {/* ⚠️⚠️ RENK TERRAKOTA KALIYOR, GERİ ALINDI (2026-09-09).
+                    Aynı gün önce beyaz istendi; ÖLÇÜLDÜ ve söylendi: zemin
+                    krem (#f4f1ea), beyaz çizgi orada neredeyse görünmez.
+                    Kullanıcı koyu griyi (#1f1a16) seçti, canlıda görünce
+                    "bu çizgiyi geri al" dedi. Yani bu bölümde terrakota
+                    BİLEREK duruyor; sayfanın geri kalanı maviye/beyaza
+                    geçerken buranın atlanmış olduğunu sanma. */}
                 <motion.path
                   d={CIZGI}
-                  stroke="#1f1a16"
+                  stroke="#b8481f"
                   strokeWidth="2.5"
                   fill="none"
                   strokeLinecap="round"
