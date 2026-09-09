@@ -12,6 +12,7 @@ import env from '../config/env.js';
 import { AppError } from './errorHandler.js';
 import prisma from '../services/db/prisma.js';
 import { baglamEkle } from '../services/observability/izlem.js';
+import { YASAK_ALANLARI, yasakliMi, yasakHatasi } from '../services/auth/hesapYasagi.js';
 
 const JWT_SECRET = env.JWT_SECRET;
 const JWT_TTL = env.JWT_TTL;
@@ -222,10 +223,22 @@ async function authenticateGovde(req, res, next, dogrulanmamisIzin) {
         workspaceId: true,
         emailVerifiedAt: true,
         sessionVersion: true,
+        ...YASAK_ALANLARI,
       },
     });
     if (!user || user.sessionVersion !== payload.sessionVersion) {
       return next(new AppError('Oturum artık geçerli değil. Tekrar giriş yapın.', 401));
+    }
+    /* ⚠️⚠️ YASAK KAPISI BURADA, HER İSTEKTE. Yalnız girişte baksaydık elinde
+       geçerli token'la gezen biri yasaklandıktan sonra token'ının süresi
+       dolana kadar içeride kalırdı. Yasak koyulurken `sessionVersion` zaten
+       artırılıyor (yani token anında düşüyor); bu satır o adımın atlandığı ya
+       da hesabın doğrudan veritabanından yasaklandığı hâlde de kapıyı
+       kapatıyor. Kullanıcı zaten burada DB'den okunuyor, ek sorgu YOK.
+       ⚠️ E-posta doğrulama kapısından ÖNCE: yasaklı kullanıcıya "önce
+          e-postanı doğrula" demek yanlış yol gösterir. */
+    if (yasakliMi(user)) {
+      return next(yasakHatasi(user));
     }
     if (!user.emailVerifiedAt && !dogrulanmamisIzin) {
       return next(new AppError('E-posta adresinizi doğrulamanız gerekiyor.', 403, { code: 'EMAIL_NOT_VERIFIED' }));

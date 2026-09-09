@@ -238,23 +238,23 @@ model Tenant {
 
   /// Aşama A (prompt omurgası). ⚠️ `trackedQueries` dizisi KANONİK kalır;
   /// bunlar yalnız metadata tarafı.
-  trackedPrompts TrackedPrompt[]
-  promptClusters PromptCluster[]
+  trackedPrompts      TrackedPrompt[]
+  promptClusters      PromptCluster[]
+  /// Strateji hafızası (Faz 1): markanın kararları.
+  strategyDocuments   StrategyDocument[]
+  strategyLinks       StrategyLink[]
+  knowledgeChunks     KnowledgeChunk[]
+  sosyalGonderiler    SosyalGonderi[]
+  ugcIstekleri        UgcIstegi[]
+  kampanyalar         InfluencerKampanyasi[]
+  kampanyaCreatorlari InfluencerCreator[]
+  strategyRevisions   StrategyRevision[]
+  /// Müşterinin sitesindeki kod değişikliklerinin defteri (bkz. SayfaDegisikligi).
+  sayfaDegisiklikleri SayfaDegisikligi[]
 
   @@unique([workspaceId, url])
   @@index([isActive])
   @@index([workspaceId])
-  /// Strateji hafızası (Faz 1): markanın kararları.
-  strategyDocuments StrategyDocument[]
-  strategyLinks     StrategyLink[]
-  knowledgeChunks   KnowledgeChunk[]
-  sosyalGonderiler  SosyalGonderi[]
-  ugcIstekleri      UgcIstegi[]
-  kampanyalar       InfluencerKampanyasi[]
-  kampanyaCreatorlari InfluencerCreator[]
-  strategyRevisions StrategyRevision[]
-  /// Müşterinin sitesindeki kod değişikliklerinin defteri (bkz. SayfaDegisikligi).
-  sayfaDegisiklikleri SayfaDegisikligi[]
 }
 
 /// Paylaşılabilir GEO+SEO sağlık raporu (#13) — ajans satış kozu. Tek-tık üretilir,
@@ -610,6 +610,24 @@ model User {
   avatarUrl         String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
   notificationPrefs Json? // bildirim tercihleri {weeklyReport,anomalyAlerts,boostVerified,productUpdates}; null = ürün-güncelleme hariç hepsi açık
   role              Role           @default(CLIENT)
+  /**
+   * HESAP YASAĞI: tek doğruluk kaynağı `bannedAt`.
+   * ⚠️⚠️ AYRI BİR `banned Boolean` YOK, BİLEREK. İki alan (bayrak + tarih)
+   * tutulsaydı ikisi ayrı düşebilirdi ve "yasaklı mı" sorusunun iki cevabı
+   * olurdu. Dolu tarih = yasaklı, `null` = değil; ne zaman yasaklandığı da
+   * aynı alandan okunuyor.
+   * ⚠️ SİLME DEĞİL: silme (`admin_user_delete`) geri alınamaz ve workspace'i
+   * de götürür. Yasak geri alınabilir ve veriye dokunmaz; ikisi ayrı işler.
+   * ⚠️ `banReason` KULLANICIYA GÖSTERİLİYOR (giriş ekranındaki mesajda).
+   * Buraya iç not yazma; operatör notu denetim kaydına (`AuditLog.meta`)
+   * gidiyor.
+   * ⚠️ Yasak KAPILARDA okunuyor, tek yerde değil: `middleware/auth.js`
+   * (her istek), login, refresh ve iki Google ucu. Kuralın kendisi
+   * `services/auth/hesapYasagi.js`te; oraya bakmadan yeni kapı ekleme.
+   */
+  bannedAt          DateTime?
+  banReason         String? // kullanıcıya gösterilen kısa gerekçe (≤200)
+  bannedById        String? // yasağı koyan ADMIN'in id'si (FK YOK: admin silinse de iz kalsın)
   workspaceId       String?
   workspace         Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   emailVerifiedAt   DateTime?
@@ -899,7 +917,7 @@ model Workspace {
   payments            Payment[]
   invoices            Invoice[]
   billingSubscription BillingSubscription?
-  agentWallet       AgentWallet?
+  agentWallet         AgentWallet?
   usageReservations   UsageReservation[]
   usageEvents         UsageEvent[]
   jobs                JobQueueTracker[]
@@ -1899,23 +1917,23 @@ enum PlanSource {
 /// ⚠️ Para birimi MİKRO-DOLAR ve TAM SAYI: kayan noktalı para saklanmıyor.
 ///    1.000.000 mikro-dolar = 1 ABD doları.
 model LlmCall {
-  id       String  @id @default(cuid())
+  id          String  @id @default(cuid())
   /// `services/observability/izlem.js` zinciri: bu çağrıyı doğuran isteğe/işe bağlar.
-  izlemId  String?
+  izlemId     String?
   workspaceId String?
   tenantId    String?
 
   /// Bağlamdan türetilen iş adı (jobType / cron işi / kuyruk / kaynak).
-  amac      String
+  amac         String
   /// Hangi prompt bu çağrıyı yaptı (`services/llm/promptKaydi.js`).
   /// ⚠️ `null` = künyesiz çağrı noktası. Nöbetçi künyesiz nokta bırakmıyor,
   ///    yani üretimde dolu olmalı; boş satır bir kaçağın işareti.
   promptAdi    String?
   promptSurumu Int?
-  saglayici String
-  model     String?
+  saglayici    String
+  model        String?
   /// Arama destekli (grounded) çağrı mıydı: fiyat ve gecikme farkı buradan okunur.
-  grounding Boolean @default(false)
+  grounding    Boolean @default(false)
 
   girdiJeton   Int?
   ciktiJeton   Int?
@@ -1932,9 +1950,9 @@ model LlmCall {
   /// 'HESAPLANDI' | 'FIYAT_YOK' | 'JETON_YOK'
   fiyatDurumu     String @default("JETON_YOK")
 
-  basarili  Boolean @default(true)
+  basarili  Boolean  @default(true)
   hataKodu  String?
-  sureMs    Int     @default(0)
+  sureMs    Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([workspaceId, createdAt])
@@ -1942,7 +1960,6 @@ model LlmCall {
   @@index([izlemId])
   @@index([createdAt])
 }
-
 
 /// ——— AJAN KOŞUMU (Faz 1, 2026-09-03) ———
 /// Bir satır = bir ajan çalıştırması. Manifest KODDA (`services/agents/manifest.js`),
@@ -1970,9 +1987,9 @@ model AgentRun {
   tenantId    String?
   workspaceId String?
 
-  durum       AnalysisState @default(PENDING)
+  durum AnalysisState @default(PENDING)
   /// Kayda yazılan girdi ÖZETİ. ⚠️ Sır, jeton ya da kişisel veri KONMAZ.
-  girdi       Json?
+  girdi Json?
 
   maliyetMikroUsd Int?
   cagriSayisi     Int     @default(0)
@@ -1992,7 +2009,6 @@ model AgentRun {
   @@index([izlemId])
   @@index([durum, createdAt])
 }
-
 
 /// ——— AJAN ONAYI (Faz 1, 2026-09-04) ———
 /// Dış dünyayı etkileyen bir ajan koşumunun İNSAN YETKİSİ.
@@ -2025,12 +2041,12 @@ model AjanOnayi {
   durum OnayDurumu @default(BEKLIYOR)
 
   /// Kullanıcıya gösterilen özet: ne yapılacak.
-  ozet     String
+  ozet                   String
   /// Neden önemli.
-  gerekce  String? @db.Text
+  gerekce                String? @db.Text
   /// Önerilen değişiklik / önce-sonra farkı. ⚠️ Sır ya da ham jeton KONMAZ.
-  onerilenDegisiklik Json?
-  riskNotu String? @db.Text
+  onerilenDegisiklik     Json?
+  riskNotu               String? @db.Text
   /// ⚠️ TAHMİN, ölçüm DEĞİL. Gerçek harcama koşum bitince `AgentRun`da.
   tahminiMaliyetMikroUsd Int?
 
@@ -2039,7 +2055,7 @@ model AjanOnayi {
 
   karariVerenId String?
   kararAni      DateTime?
-  redGerekcesi  String? @db.Text
+  redGerekcesi  String?   @db.Text
 
   /// Onayın tüketildiği an. Doluysa kapı bir daha geçirmez.
   kullanildiAn DateTime?
@@ -2064,7 +2080,6 @@ enum OnayDurumu {
   SURESI_DOLDU
 }
 
-
 /// ——— STRATEJİ HAFIZASI (Faz 1, 2026-09-04) ———
 /// Markanın stratejisi: ICP, konumlandırma, içerik sütunu, kanal, plan.
 ///
@@ -2086,12 +2101,12 @@ enum OnayDurumu {
 ///    işaretle." Boş bırakmakla "bilinmiyor" demek AYNI ŞEY DEĞİL: birincisi
 ///    "henüz bakmadık", ikincisi "baktık, bulamadık".
 model StrategyDocument {
-  id       String        @id @default(cuid())
+  id       String       @id @default(cuid())
   tenantId String
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   tur      StratejiTuru
   baslik   String
-  govde    String?       @db.Text
+  govde    String?      @db.Text
 
   /// Nereden geldi. `null` = kullanıcı elle girdi ya da kaynak bilinmiyor.
   kaynakUrl    String?
@@ -2106,16 +2121,16 @@ model StrategyDocument {
   kilitli Boolean @default(false)
 
   /// Elle artan sürüm. Gövde değişince artıyor; geçmiş `StrategyRevision`da.
-  surum         Int     @default(1)
-  onaylayanId   String?
-  onaylandiAn   DateTime?
+  surum       Int       @default(1)
+  onaylayanId String?
+  onaylandiAn DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cikanBaglar  StrategyLink[] @relation("StratejiKaynak")
-  girenBaglar  StrategyLink[] @relation("StratejiHedef")
-  surumler     StrategyRevision[]
+  cikanBaglar StrategyLink[]     @relation("StratejiKaynak")
+  girenBaglar StrategyLink[]     @relation("StratejiHedef")
+  surumler    StrategyRevision[]
 
   @@index([tenantId, tur])
   @@index([tenantId, updatedAt])
@@ -2148,7 +2163,7 @@ model StrategyLink {
   kaynakKosumId String?
   onaylayanId   String?
   onaylandiAn   DateTime?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   @@unique([kaynakId, hedefId, tur])
   @@index([tenantId, durum])
@@ -2156,17 +2171,17 @@ model StrategyLink {
 
 /// Strateji belgesinin geçmiş sürümü. "Kim ne zaman neyi değiştirdi".
 model StrategyRevision {
-  id         String           @id @default(cuid())
+  id           String           @id @default(cuid())
   /// ⚠️ Aynı gerekçe: kopya kapsam alanı, asıl sahiplik `belgeId` üzerinden.
-  tenantId   String
-  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  belgeId    String
-  belge      StrategyDocument @relation(fields: [belgeId], references: [id], onDelete: Cascade)
-  surum      Int
-  baslik     String
-  govde      String?          @db.Text
+  tenantId     String
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  belgeId      String
+  belge        StrategyDocument @relation(fields: [belgeId], references: [id], onDelete: Cascade)
+  surum        Int
+  baslik       String
+  govde        String?          @db.Text
   degistirenId String?
-  createdAt  DateTime         @default(now())
+  createdAt    DateTime         @default(now())
 
   @@unique([belgeId, surum])
   @@index([tenantId, createdAt])
@@ -2227,9 +2242,9 @@ model SosyalGonderi {
   durum    SosyalDurum @default(TASLAK)
 
   /// Nereye: subreddit adı, HN başlığı, hesap. Serbest metin.
-  hedef  String?
-  baslik String?
-  metin  String @db.Text
+  hedef    String?
+  baslik   String?
+  metin    String  @db.Text
   /// Markayla ilişkinin açık beyanı (Reddit/HN'de zorunlu).
   aciklama String?
 
@@ -2238,14 +2253,14 @@ model SosyalGonderi {
   kuralSurumu Int?
 
   /// Kullanıcının BEYANI: elle paylaştığı gönderinin adresi. Doğrulanmış değil.
-  yayinAdresi   String?
-  elleYayinAni  DateTime?
-  beyanEdenId   String?
+  yayinAdresi  String?
+  elleYayinAni DateTime?
+  beyanEdenId  String?
 
   onaylayanId String?
   onaylandiAn DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([tenantId, durum])
   @@index([tenantId, platform])
@@ -2272,19 +2287,19 @@ model UgcIstegi {
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  istek     String  @db.Text
-  oran      String
-  sureSn    Int
-  saglayici String  @default("mock")
+  istek       String  @db.Text
+  oran        String
+  sureSn      Int
+  saglayici   String  @default("mock")
   /// ⚠️ Bu alan yalan söyleyemez: dosya üretildiyse true.
   gercekVideo Boolean @default(false)
 
   /// Üretim tarifi (senaryo/hook/sahne). Video değil.
-  tarif Json?
+  tarif       Json?
   /// Üretilen dosyanın adresi. Bugün her satırda null.
   dosyaAdresi String?
 
-  durum     UgcDurum @default(TASLAK)
+  durum           UgcDurum @default(TASLAK)
   /// Sağlayıcı seçilmediği için bugün null. ⚠️ 0 DEĞİL: 0 "bedava" demek olurdu.
   maliyetMikroUsd Int?
 
@@ -2311,10 +2326,10 @@ model InfluencerKampanyasi {
   tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  ad       String
-  hedef    String? @db.Text
-  platform String?
-  butceMikroUsd Int?
+  ad               String
+  hedef            String? @db.Text
+  platform         String?
+  butceMikroUsd    Int?
   /// ⚠️ YASAL: ücretli işbirliğinin nasıl belirtileceği. Kampanya yürütülmeden
   /// önce ZORUNLU; unutulması müşteriye ceza getirir.
   reklamAciklamasi String?
@@ -2344,11 +2359,11 @@ enum KampanyaDurumu {
 ///    metrikle satın alma kararı verdirmek olurdu. `kaynak` her satırda
 ///    kullanıcının girdisi olduğunu söylüyor.
 model InfluencerCreator {
-  id         String @id @default(cuid())
+  id         String               @id @default(cuid())
   kampanyaId String
   kampanya   InfluencerKampanyasi @relation(fields: [kampanyaId], references: [id], onDelete: Cascade)
   tenantId   String
-  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   ad           String
   profilAdresi String?
@@ -2388,10 +2403,10 @@ model AgentWallet {
   ///    ölçüm durumuna, manifeste BAKILMIYOR. Bir durdurma anahtarının tek
   ///    işlevi koşulsuz olmasıdır; "şu durumda geçerli" bir istisna, onu
   ///    ihtiyaç anında işe yaramaz yapar.
-  durduruldu       Boolean   @default(false)
+  durduruldu        Boolean   @default(false)
   durdurmaGerekcesi String?
-  durduranId       String?
-  durdurmaAni      DateTime?
+  durduranId        String?
+  durdurmaAni       DateTime?
 
   /// ⚠️ ÖLÇÜLEMEYEN MALİYETTE NE YAPILACAĞI AÇIK BİR KARAR.
   ///    'UYAR'   = koşum sürer, yanıt "bu rakam eksik" der (varsayılan).
@@ -2434,15 +2449,15 @@ model KnowledgeChunk {
   ///    değil, JSON alan. Tekillik `(tenantId, kaynak, kaynakId)` ile kuruluyor.
   kaynakId String
   baslik   String?
-  metin    String @db.Text
+  metin    String       @db.Text
 
   /// Metnin sha256'sı. ⚠️ DEĞİŞMEYEN METİN YENİDEN GÖMÜLMÜYOR: gömme ücretsiz
   /// değil (CPU + gecikme) ve indeks tazelemesi sık çalışan bir iş.
   metinOzeti String
 
-  gomme        Float[]
-  gommeModeli  String
-  gommeBoyutu  Int
+  gomme       Float[]
+  gommeModeli String
+  gommeBoyutu Int
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2497,7 +2512,7 @@ model SayfaDegisikligi {
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   /// Değişikliğin uygulandığı sayfanın adresi.
-  sayfaUrl String
+  sayfaUrl    String
   /// Sayfanın NORMALLEŞTİRİLMİŞ anahtarı (`services/studio/urlKey.js`).
   ///
   /// ⚠️⚠️ ARAMA BU KOLONDAN YAPILIYOR, `sayfaUrl`den DEĞİL. Eklenti sayfayı
@@ -2518,22 +2533,22 @@ model SayfaDegisikligi {
   /// `services/coding/risk.js` TURLER kodu (SCRIPT_DEFER, GORSEL_LAZY, ...).
   /// ⚠️ Enum DEĞİL: tür sözlüğü koda ait ve sık genişliyor; her yeni tür için
   ///    migration yazmak, sözlüğü şemaya kilitlemek olurdu.
-  tur      String
+  tur         String
   /// 0 EKLEYEN · 1 OGE · 2 YURUTME (risk.js KADEME).
-  kademe   Int
+  kademe      Int
   /// 'head' | 'govde'. Kanalın yazma gücü bu ayrıma bağlı.
-  hedef    String
+  hedef       String
   /// CSS seçici ya da çapa metni: değişikliğin sayfada NEREDE olduğu.
-  secici   String?
+  secici      String?
 
   /// ⚠️⚠️ GERİ ALMANIN TEK KAYNAĞI. Boşsa bu satır geri alınamaz.
-  oncesi   String? @db.Text
+  oncesi  String? @db.Text
   /// Yazılan/yazılacak hâl.
-  sonrasi  String? @db.Text
+  sonrasi String? @db.Text
   /// Neden yapıldığı (kullanıcıya gösteriliyor).
-  gerekce  String? @db.Text
+  gerekce String? @db.Text
 
-  durum    DegisiklikDurumu @default(ONERILDI)
+  durum DegisiklikDurumu @default(ONERILDI)
 
   uygulananAn  DateTime?
   dogrulananAn DateTime?

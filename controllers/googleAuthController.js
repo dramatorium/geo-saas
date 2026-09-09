@@ -31,6 +31,7 @@ import logger from '../services/logger.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { signToken } from '../middleware/auth.js';
 import { issueRefreshToken } from '../services/auth/refreshTokens.js';
+import { yasakliMi, yasakHatasi } from '../services/auth/hesapYasagi.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import {
   isGoogleLoginConfigured,
@@ -184,6 +185,20 @@ export async function googleCallback(req, res, _next, { cache, requestFn } = {})
   }
 
   const { user, yeni, baglandi, parolaIptal } = cozum;
+
+  /* ⚠️⚠️ YASAK KAPISI 2FA BİLETİNDEN ÖNCE. Sonra koysaydık yasaklı hesap için
+     bilet basılır, kullanıcı kod ekranına düşer ve ancak doğru kodu girdikten
+     sonra reddedilirdi; ayrıca `googleBagiUygula` çalışıp yasaklı hesaba yeni
+     bir Google kimliği YAZILABİLİRDİ.
+     ⚠️ Burada `throw` değil YÖNLENDİRME var, çünkü bu uç tarayıcıdan geliyor
+        ve gövde değil adres okunuyor; kodun metin karşılığı panelde
+        (`GOOGLE_HATA_METNI.yasakli`). Bu yüzden gerekçe metni burada
+        gösterilemiyor, parola yolunda gösteriliyor. */
+  if (yasakliMi(user)) {
+    await recordAudit({ action: 'login_banned', userId: user.id, workspaceId: user.workspaceId,
+      ip: req.ip, targetType: 'email', targetId: user.email, meta: { google: true } });
+    return res.redirect(302, girisAdresi('yasakli'));
+  }
 
   /* ⚠️⚠️ 2FA GOOGLE AKIŞINDA DA ZORUNLU (08-20 denetim bulgusu). Bu kapı
      yokken `totpEnabled` yalnız `select` ediliyor, hiç okunmuyordu: TOTP'yi
@@ -345,9 +360,17 @@ export async function googleIkiAsamali(req, res, _next, { cache } = {}) {
   const user = await prisma.user.findUnique({
     where: { id: veri.userId },
     select: { id: true, email: true, role: true, workspaceId: true, sessionVersion: true,
-      totpEnabled: true, totpSecret: true, totpBackupCodes: true },
+      totpEnabled: true, totpSecret: true, totpBackupCodes: true, bannedAt: true, banReason: true },
   });
   if (!user) throw new AppError('Kullanıcı bulunamadı.', 404);
+  /* ⚠️ İkinci adım AYRI bir uç ve kendi `select`iyle okuyor; kapıyı yalnız
+     geri dönüşe koymak yetmez. Bilet basıldıktan SONRA yasaklanan hesap tam
+     buradan girerdi. */
+  if (yasakliMi(user)) {
+    await recordAudit({ action: 'login_banned', userId: user.id, workspaceId: user.workspaceId,
+      ip: req.ip, targetType: 'email', targetId: user.email, meta: { google: true, ikiAsamali: true } });
+    throw yasakHatasi(user);
+  }
 
   /* ⚠️⚠️ HESAP KİLİDİ BURADA DA VAR (08-20 denetim bulgusu). Bu uç kod DENEMESİ
      kabul eden tek Google ucu ve eklendiğinde parola yolundaki kilidin hiçbiri

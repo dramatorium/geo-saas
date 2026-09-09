@@ -295,7 +295,7 @@ function adminScreenHtml(){
         <div class="vis-sub" data-sub="workspace" hidden>
           <div id="admDupWrap"></div>
           <div class="card"><div class="card-h"><div><div class="t">Hesaplar</div><div class="s">Plan değişikliği + white-label rapor markası</div></div></div><div id="admWs">${spinner('Yükleniyor…')}</div></div>
-          <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN silebilir</div></div></div><div id="admUsers"></div></div>
+          <div class="card"><div class="card-h"><div><div class="t">Kullanıcılar</div><div class="s">Son kayıtlar ve roller · ADMIN askıya alabilir veya silebilir</div></div></div><div id="admUsers"></div></div>
           <div class="card"><div class="card-h"><div><div class="t">Site listesi</div><div class="s">Son eklenen siteler ve son skor</div></div></div><div id="admTenants"></div></div>
         </div>
         <div class="vis-sub" data-sub="operasyon" hidden>
@@ -389,8 +389,25 @@ function admUsersHtml(users, selfId){
   return '<div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse"><thead><tr style="color:var(--sub);font-size:11px;text-align:left"><th style="padding:6px 8px 6px 0">Kullanıcı</th><th style="padding:6px 8px">Rol</th><th style="padding:6px 8px">Hesap</th><th style="padding:6px 8px">Doğrulama</th><th style="padding:6px 0;text-align:right">İşlem</th></tr></thead><tbody>'
     + users.map(function(u){
       const roleC = u.role==='ADMIN' ? 'var(--warn)' : 'var(--accent)';
-      const action = u.id===selfId ? '<span class="tiny" style="color:var(--sub)">siz</span>' : '<button data-user-delete="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card)">Sil</button>';
-      return '<tr style="border-top:1px solid var(--hair)"><td style="padding:7px 8px 7px 0"><div style="white-space:nowrap">'+esc(u.email)+'</div><div class="tiny" style="color:var(--sub);font-family:monospace">'+esc(u.id)+'</div></td>'
+      /* Askı durumu satırın kendisinde: operatör kimin kapalı olduğunu ayrı bir
+         ekrana gitmeden görsün. Gerekçe de burada, çünkü aynı metin
+         kullanıcıya giriş ekranında gösteriliyor. */
+      const askida = Boolean(u.bannedAt);
+      const askiRozeti = askida
+        ? '<div class="tiny" style="color:var(--neg);margin-top:2px">Askıda'
+          + (u.bannedAt ? ' · '+dateTR(u.bannedAt) : '')
+          + (u.banReason ? ' · '+esc(u.banReason) : '')
+          + '</div>'
+        : '';
+      const askiBtn = askida
+        ? '<button data-user-unban="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--pos);border:1px solid var(--rule);background:var(--card)">Askıyı kaldır</button>'
+        : '<button data-user-ban="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--warn);border:1px solid var(--rule);background:var(--card)">Askıya al</button>';
+      /* Askıya alma SİLMEDEN ÖNCE duruyor: geri alınabilir olan önce görünsün,
+         operatör kalıcı olanı refleksle seçmesin. */
+      const action = u.id===selfId
+        ? '<span class="tiny" style="color:var(--sub)">siz</span>'
+        : askiBtn + ' <button data-user-delete="'+esc(u.id)+'" data-user-email="'+esc(u.email)+'" class="btn" style="font-size:11px;color:var(--neg);border:1px solid var(--rule);background:var(--card)">Sil</button>';
+      return '<tr style="border-top:1px solid var(--hair)"><td style="padding:7px 8px 7px 0"><div style="white-space:nowrap">'+esc(u.email)+'</div><div class="tiny" style="color:var(--sub);font-family:monospace">'+esc(u.id)+'</div>'+askiRozeti+'</td>'
         + '<td style="padding:7px 8px"><span style="font-size:11px;color:'+roleC+'">'+esc(u.role)+'</span></td>'
         + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+esc((u.workspace&&u.workspace.name)||'—')+'</td>'
         + '<td style="padding:7px 8px;color:var(--sub);white-space:nowrap">'+(u.emailVerifiedAt?dateTR(u.emailVerifiedAt):'Bekliyor')+'</td>'
@@ -477,6 +494,23 @@ function wireAdminActions(root, q){
   screen.querySelectorAll('[data-admin-brand-form]').forEach(function(form){
     form.onsubmit = async function(e){ e.preventDefault(); const fd = new FormData(form); const b = form.querySelector('button'); b.disabled = true;
       try { await api('/api/admin/workspaces/'+form.dataset.workspaceId+'/brand', { method:'PATCH', body:{ brandName:fd.get('brandName'), brandLogoUrl:fd.get('brandLogoUrl') } }); toast('Marka kaydedildi.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+  screen.querySelectorAll('[data-user-ban]').forEach(function(b){
+    b.onclick = async function(){ const email = b.dataset.userEmail || b.dataset.userBan;
+      /* Gerekçe kullanıcıya GÖSTERİLİYOR (giriş ekranında), operatör bunu bilerek
+         yazsın diye metinde de söyleniyor. Boş bırakılabilir. */
+      const sebep = prompt('"'+email+'" hesabı askıya alınacak.\n\nGerekçe (kullanıcıya gösterilir, boş bırakılabilir):', '');
+      if (sebep === null) return;
+      b.disabled = true;
+      try { await api('/api/admin/users/'+b.dataset.userBan+'/ban', { method:'POST', body:{ reason: sebep } }); toast('Hesap askıya alındı.','ok'); loadAdminOverview(root, q); }
+      catch(err){ toast(err.message,'error'); b.disabled = false; } };
+  });
+  screen.querySelectorAll('[data-user-unban]').forEach(function(b){
+    b.onclick = async function(){ const email = b.dataset.userEmail || b.dataset.userUnban;
+      if (!confirm('"'+email+'" hesabının askısı kaldırılacak.\n\nKullanıcı yeniden giriş yapabilecek (eski oturumları geri gelmez).\n\nDevam?')) return;
+      b.disabled = true;
+      try { await api('/api/admin/users/'+b.dataset.userUnban+'/unban', { method:'POST' }); toast('Askı kaldırıldı.','ok'); loadAdminOverview(root, q); }
       catch(err){ toast(err.message,'error'); b.disabled = false; } };
   });
   screen.querySelectorAll('[data-user-delete]').forEach(function(b){

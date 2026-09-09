@@ -45,6 +45,11 @@ export const GOOGLE_USER_SELECT = Object.freeze({
   emailVerifiedAt: true,
   sessionVersion: true,
   totpEnabled: true,
+  /* ⚠️ Yasak alanları BURADA da seçiliyor: Google akışı kullanıcıyı bu
+     select'le okuyor ve alan gelmezse `yasakliMi` sessizce `false` döner,
+     yani yasaklı hesap Google'la girmeye devam ederdi. */
+  bannedAt: true,
+  banReason: true,
 });
 
 /** İsimden makul bir workspace adı (kişi adı yoksa e-postanın yerel kısmı). */

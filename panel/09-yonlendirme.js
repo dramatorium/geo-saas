@@ -837,6 +837,11 @@ const GOOGLE_HATA_METNI = {
   'baska-hesap': 'Bu e-posta başka bir Google hesabına bağlı. Parolanızla giriş yapın.',
   bilet: 'Giriş oturumu açılamadı. Birkaç saniye sonra tekrar deneyin.',
   kapali: 'Google ile giriş şu anda kapalı.',
+  /* ⚠️ Gerekçe METNİ burada gösterilemiyor: geri dönüş bir 302 ve adreste
+     yalnız kod taşınıyor; gerekçeyi adrese koymak onu tarayıcı geçmişine,
+     Referer başlığına ve sunucu erişim kayıtlarına yazardı. Parola yolunda
+     gerekçe yanıt gövdesinde geliyor. */
+  yasakli: 'Bu hesap askıya alındı. Ayrıntı için destek ile iletişime geçin.',
 };
 
 function googleIsaretiniSil() {

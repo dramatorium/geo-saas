@@ -21,6 +21,7 @@ import { validateRegistrationEmail } from '../services/auth/emailGuard.js';
 import { isDomainBlocked } from '../services/auth/junkCleanup.js';
 import { recordAudit, countRecentAuthFailures } from '../services/audit/auditLog.js';
 import { ikiAsamaliDogrula } from '../services/auth/ikiAsamali.js';
+import { yasakliMi, yasakHatasi } from '../services/auth/hesapYasagi.js';
 /* Paket adı için katalog. Panelde iç kademe (PRO) yerine satılan paketin adı
    gösteriliyor; gerekçe `kunyeliWorkspace` üstünde. */
 import { getBillingPackage } from '../config/plans.js';
@@ -191,6 +192,19 @@ export async function login(req, res) {
       targetType: 'email', targetId: email, meta: { email } });
     throw new AppError('Geçersiz kimlik bilgileri.', 401);
   }
+
+  /* ⚠️⚠️ YASAK KAPISI PAROLADAN SONRA, ÖNCE DEĞİL. Önce baksaydık yanlış
+     parolayla gelen biri "bu hesap askıya alındı" cevabından hesabın VAR
+     olduğunu öğrenirdi; hesabın varlığı bu depoda bilerek gizleniyor
+     (Google-only hesapta mesajın genel tutulması aynı gerekçe). Parolayı
+     bilen kişi hesabın sahibi sayılıyor ve gerekçeyi görmeyi hak ediyor.
+     ⚠️ 2FA'DAN ÖNCE: yasaklı hesaba "şimdi de kodunu gir" dedirtmenin anlamı
+        yok, sonunda yine reddedilecek. */
+  if (yasakliMi(user)) {
+    await recordAudit({ action: 'login_banned', userId: user.id, workspaceId: user.workspaceId,
+      ip: req.ip, targetType: 'email', targetId: email });
+    throw yasakHatasi(user);
+  }
   // E-posta doğrulama NON-BLOCKING (register=onboarding akışı): doğrulanmamış kullanıcı
   // girebilir; panelde "e-postanı doğrula" nag'i gösterilir (verifyPending). Disposable-email
   // savunması register'da. Login yanıtı emailVerified bayrağını taşır.
@@ -241,9 +255,14 @@ export async function refresh(req, res) {
   const { rawToken, userId } = await rotateRefreshToken(req.body?.refreshToken);
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, workspaceId: true, email: true, sessionVersion: true, emailVerifiedAt: true },
+    select: { id: true, role: true, workspaceId: true, email: true, sessionVersion: true, emailVerifiedAt: true,
+      bannedAt: true, banReason: true },
   });
   if (!user) throw new AppError('Oturum geçersiz.', 401, { code: 'REFRESH_INVALID' });
+  /* ⚠️ Yenileme de yasağa bakıyor: yasak koyulurken refresh token'lar iptal
+     ediliyor ama bu satır o adımın atlandığı hâlde de yeni access token
+     üretilmesini engelliyor (tek kural, `services/auth/hesapYasagi.js`). */
+  if (yasakliMi(user)) throw yasakHatasi(user);
   // E-posta doğrulama NON-BLOCKING: doğrulanmamış oturum da yenilenir (nag panelde).
   const token = signToken(user);
   res.status(200).json({ error: false, token, refreshToken: rawToken, role: user.role, workspaceId: user.workspaceId });

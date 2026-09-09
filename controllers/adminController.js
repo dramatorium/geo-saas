@@ -21,6 +21,8 @@ import { analyzeTechniqueImpact } from '../services/boost/techniqueImpact.js';
 import { recordAudit, listAuditLogs } from '../services/audit/auditLog.js';
 import { TERMINAL_ABONELIK_DURUMLARI } from '../services/billing/planLimits.js';
 import { bekleyenFaturalar, faturaKesildi, faturaBasarisiz } from '../services/billing/faturaTakibi.js';
+import { revokeUserRefreshTokens } from '../services/auth/refreshTokens.js';
+import { SEBEP_UZUNLUK } from '../services/auth/hesapYasagi.js';
 
 const PLANS = new Set(['FREE', 'PRO', 'AGENCY']);
 function toInt(value) {
@@ -103,6 +105,10 @@ export async function getAdminOverview(req, res) {
         workspaceId: true,
         emailVerifiedAt: true,
         createdAt: true,
+        /* Yasak durumu listede görünüyor: operatör kimin askıda olduğunu
+           ayrı bir ekrana gitmeden görsün. */
+        bannedAt: true,
+        banReason: true,
         workspace: { select: { name: true, plan: true } },
       },
     }),
@@ -419,6 +425,101 @@ export async function deleteUser(req, res) {
   await recordAudit({ action: 'admin_user_delete', userId: req.user?.sub, ip: req.ip, targetType: 'user', targetId: target.id, meta: { email: target.email, role: target.role } });
   logger.warn('[admin] kullanıcı silindi', { adminId: req.user?.sub, deletedId: target.id, deletedEmail: target.email, deletedRole: target.role });
   res.status(200).json({ error: false, deleted: { id: target.id, email: target.email, role: target.role } });
+}
+
+/* ═══════════ HESAP YASAĞI ═══════════
+ *
+ * ⚠️⚠️ SİLMENİN YERİNE GEÇMİYOR, YANINDA DURUYOR. Silme geri alınamaz ve
+ *    workspace'i de götürür (`deleteUser`in kendi korumaları var); yasak geri
+ *    alınabilir ve hiçbir veriye dokunmaz. Kötüye kullanım şüphesinde doğru
+ *    araç yasak: karar yanlışsa tek çağrıyla dönülüyor.
+ *
+ * ⚠️⚠️ YASAK KOYMAK OTURUMU DA KAPATIYOR. Yalnız `bannedAt` yazsaydık,
+ *    elindeki access token'ın süresi (JWT_TTL) dolana kadar kullanıcı içeride
+ *    kalırdı. Bu yüzden `sessionVersion` artırılıyor (stateless access
+ *    token'lar anında düşüyor) ve refresh token'lar iptal ediliyor. Üçü tek
+ *    işlemde: ikisi yapılıp biri atlanırsa yasak yarım kalır.
+ *    ⚠️ Bu iki adım İCAT EDİLMEDİ, `logout-all` ile AYNI mekanizma; oradaki
+ *       yardımcı (`revokeUserRefreshTokens`) tekrar kullanılıyor.
+ *
+ * ⚠️ KAPSAM TEK KULLANICI. Workspace'i ya da takım arkadaşlarını
+ *    etkilemiyor; "şu hesap giremesin" isteğinin karşılığı bu. Tüm
+ *    workspace'i kapatmak ayrı bir karar ve ayrı bir uç ister.
+ */
+
+/** POST /api/admin/users/:userId/ban { reason? } — hesabı askıya alır. */
+export async function banUser(req, res) {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) throw new AppError('userId gerekli.', 400);
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true, workspaceId: true, bannedAt: true },
+  });
+  if (!target) throw new AppError('Kullanıcı bulunamadı.', 404);
+  /* ⚠️ Korumalar `deleteUser` ile AYNI ve aynı sırada: kendi hesabını
+     kilitleyip paneli sahipsiz bırakma, son ADMIN'i kapatıp kimseyi içeri
+     alamama. İkisi de geri dönüşü zor durumlar. */
+  if (target.id === req.user?.sub) throw new AppError('Kendi hesabınızı askıya alamazsınız.', 400);
+  if (target.role === 'ADMIN') {
+    const adminCount = await prisma.user.count({ where: { role: 'ADMIN', bannedAt: null } });
+    if (adminCount <= 1) throw new AppError('Son aktif ADMIN hesabı askıya alınamaz.', 400);
+  }
+  if (target.bannedAt) throw new AppError('Bu hesap zaten askıda.', 409);
+
+  const sebep = String(req.body?.reason || '').trim().slice(0, SEBEP_UZUNLUK);
+
+  const guncel = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      bannedAt: new Date(),
+      banReason: sebep || null,
+      bannedById: req.user?.sub || null,
+      /* Access token'lar anında düşsün (yasağın yarım kalmaması için). */
+      sessionVersion: { increment: 1 },
+    },
+    select: { id: true, email: true, role: true, bannedAt: true, banReason: true },
+  });
+  const iptalEdilen = await revokeUserRefreshTokens(userId);
+
+  await recordAudit({
+    action: 'admin_user_ban', userId: req.user?.sub, workspaceId: target.workspaceId, ip: req.ip,
+    targetType: 'user', targetId: target.id,
+    meta: { email: target.email, role: target.role, reason: sebep || null, revokedRefresh: iptalEdilen },
+  });
+  logger.warn('[admin] hesap askıya alındı', { adminId: req.user?.sub, targetId: target.id, targetEmail: target.email });
+  res.status(200).json({ error: false, user: guncel, revokedSessions: iptalEdilen });
+}
+
+/** POST /api/admin/users/:userId/unban — askıyı kaldırır. */
+export async function unbanUser(req, res) {
+  const userId = String(req.params.userId || '').trim();
+  if (!userId) throw new AppError('userId gerekli.', 400);
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true, workspaceId: true, bannedAt: true },
+  });
+  if (!target) throw new AppError('Kullanıcı bulunamadı.', 404);
+  if (!target.bannedAt) throw new AppError('Bu hesap askıda değil.', 409);
+
+  /* ⚠️ OTURUMLAR GERİ GELMİYOR, BİLEREK. `sessionVersion` yasakta artırıldı ve
+     burada geri alınmıyor: kullanıcı yeniden giriş yapacak. Eski token'ları
+     canlandırmak, yasak süresince çalınmış olabilecek bir oturumu da
+     canlandırmak demekti. */
+  const guncel = await prisma.user.update({
+    where: { id: userId },
+    data: { bannedAt: null, banReason: null, bannedById: null },
+    select: { id: true, email: true, role: true, bannedAt: true, banReason: true },
+  });
+
+  await recordAudit({
+    action: 'admin_user_unban', userId: req.user?.sub, workspaceId: target.workspaceId, ip: req.ip,
+    targetType: 'user', targetId: target.id,
+    meta: { email: target.email, role: target.role, bannedAt: target.bannedAt },
+  });
+  logger.warn('[admin] hesap askıdan indirildi', { adminId: req.user?.sub, targetId: target.id, targetEmail: target.email });
+  res.status(200).json({ error: false, user: guncel });
 }
 
 /** GET /api/admin/audit-logs — güvenlik denetim izi (en yeni; ?action ?userId ?limit). */

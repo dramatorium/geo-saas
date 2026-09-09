@@ -14,6 +14,8 @@ import {
   replayDLQ,
   discardDLQ,
   deleteUser,
+  banUser,
+  unbanUser,
   getAuditLogs,
   getTeshis,
   getSlo,
@@ -35,6 +37,12 @@ router.get('/overview', asyncHandler(getAdminOverview));
 router.patch('/workspaces/:workspaceId/plan', asyncHandler(updateWorkspacePlan));
 router.patch('/workspaces/:workspaceId/brand', asyncHandler(updateWorkspaceBranding));
 router.delete('/users/:userId', asyncHandler(deleteUser));
+
+/* ⚠️ YASAK SİLMENİN ALTERNATİFİ, SIRALAMA BİLEREK BÖYLE: operatör bu üç satırı
+   yan yana görsün ve geri alınabilir olanı (askı) seçebilsin. Dosyanın başındaki
+   `authenticate` + `checkRole(['ADMIN'])` ikisini de kapsıyor. */
+router.post('/users/:userId/ban', asyncHandler(banUser));
+router.post('/users/:userId/unban', asyncHandler(unbanUser));
 
 // Güvenlik denetim izi (audit trail): login/parola/silme/admin olayları (ADMIN).
 router.get('/audit-logs', asyncHandler(getAuditLogs));
