@@ -36,6 +36,22 @@ const PACKS = [
         paket bunu diğerleriyle aynı mekanizmadan alıyor. */
   { key: 'haber', label: 'Haber / Yayıncılık', tags: ['haber', 'gazete', 'medya', 'yayın', 'yayin', 'dergi', 'ajans', 'news', 'basın', 'basin'],
     templates: ['{hizmet} son dakika ne oldu', '{şehir} {hizmet} haberleri', '{hizmet} açıklaması ayrıntıları', '{hizmet} konusunda güvenilir kaynak', '{hizmet} son durum ne'] },
+  /* ⚠️⚠️ SPOR PAKETİ (2026-09-10). Haber paketiyle AYNI SEBEPTEN bilgi
+     niyetli: kimse "en iyi futbol kulübü" diye sormuyor, motorlar spor
+     sitesini bir MAÇI, SKORU ya da FİKSTÜRÜ anlatırken kaynak gösteriyor.
+     Karar niyetli şablon vermek bu sektörde ölçülemeyen sorgu üretirdi.
+     ⚠️ `{hizmet}` burada takım/lig/branş adı (Galatasaray, Süper Lig,
+        basketbol...), diğer sektörlerdeki gibi bir "hizmet" değil.
+     ⚠️⚠️ SPOR SALONU BU PAKETE GİRMEMELİ ve İLK YAZIMDA GİRİYORDU. Ölçüldü
+        (2026-09-10): `spor` etiketi "spor salonu"nu da yakalıyor ve paket
+        "spor salonu maçı ne zaman" gibi kimsenin sormayacağı bir sorgu
+        üretiyordu. Salon bir YEREL İŞLETME: doğru sorgu karar niyetli
+        ("en iyi spor salonu Rize"). Bu yüzden pakete `haric` listesi eklendi;
+        eleşen salon/fitness/pilates/yoga/stüdyo genel pakete düşüyor. */
+  { key: 'spor', label: 'Spor / Kulüp / Spor yayıncılığı',
+    tags: ['spor', 'futbol', 'basketbol', 'voleybol', 'kulüp', 'kulup', 'lig', 'maç', 'mac', 'fikstür', 'fikstur', 'taraftar', 'sport', 'football'],
+    haric: ['salon', 'fitness', 'pilates', 'yoga', 'stüdyo', 'studyo', 'gym'],
+    templates: ['{hizmet} maçı ne zaman', '{hizmet} puan durumu', '{hizmet} son maç sonucu', '{hizmet} fikstür bilgisi', '{hizmet} kadro ve son durum'] },
   { key: 'yazilim', label: 'Yazılım / SaaS / Teknoloji', tags: ['yazılım', 'yazilim', 'saas', 'software', 'teknoloji', 'uygulama', 'platform', 'b2b', 'fintech'],
     templates: ['en iyi {hizmet} yazılımı', '{hizmet} için hangi araç', '{hizmet} alternatifleri karşılaştırma', 'KOBİ için {hizmet} önerisi', 'güvenilir {hizmet} platformu tavsiye'] },
   { key: 'danismanlik', label: 'Danışmanlık / Ajans / Hizmet', tags: ['danışmanlık', 'danismanlik', 'ajans', 'agency', 'hizmet', 'pazarlama', 'consulting'],
@@ -76,7 +92,16 @@ function fill(template, { service, city }) {
  */
 export function suggestSectorQueries({ sector = '', city = '', keywords = [] } = {}) {
   const signal = [sector, ...(Array.isArray(keywords) ? keywords : [])].join(' ').toLowerCase();
-  const pack = PACKS.find((p) => p.tags.some((t) => signal.includes(t))) || GENERIC;
+  /* ⚠️ `haric` (varsa) etiketten SONRA bakılıyor: bir paket kelimeyi yakalasa
+     bile dışlama listesindeki bir ifade geçiyorsa o paket ATLANIYOR ve arama
+     devam ediyor. Tek kullanıcısı bugün spor paketi ("spor salonu" bir kulüp
+     değil, yerel işletme); gerekçe orada yazılı. */
+  const pack =
+    PACKS.find(
+      (p) =>
+        p.tags.some((t) => signal.includes(t)) &&
+        !(p.haric || []).some((h) => signal.includes(h)),
+    ) || GENERIC;
   // {hizmet} için en somut sinyal: sector adı (yoksa ilk anahtar kelime).
   const service = (sector && sector.trim()) || (Array.isArray(keywords) && keywords[0]) || '';
   const queries = [...new Set(pack.templates.map((t) => fill(t, { service: service.toLowerCase(), city: sorguSehri(city) })))]

@@ -40,6 +40,28 @@ export const SECTOR_SCHEMA_PROFILES = Object.freeze({
     ],
     properties: ['name', 'url', 'address', 'telephone', 'openingHoursSpecification', 'sameAs'],
   },
+  /* ⚠️⚠️ SPOR PROFİLLERİ (2026-09-10). Bunlar yokken spor sitesi
+     `Organization`a düşüyordu; ölçüldü (canlı audit): tff.org 34,9/F,
+     fotomac 36,4/F, mackolik 40,4/D, sporx 69,0/C ve dördünde de
+     `expectedSource: fallback`. Yanlış beklenen tip iki şeyi birden bozuyor:
+     skoru ve ÖNERİYİ (siteye "Organization ekle" deniyordu, oysa doğrusu
+     kulüpte SportsOrganization, yayında NewsMediaOrganization).
+     ⚠️ `SportsTeam` ve `SportsOrganization` birbirini kabul ediyor: federasyon
+        ile kulüp aynı ailede ve hangisinin yazıldığı işletmenin kendi
+        tercihine bağlı; birini yazan diğerinden puan kaybetmemeli. */
+  SportsOrganization: {
+    acceptedTypes: ['SportsOrganization', 'SportsTeam', 'Organization'],
+    properties: ['name', 'url', 'logo', 'sport', 'sameAs', 'memberOf'],
+  },
+  SportsTeam: {
+    acceptedTypes: ['SportsTeam', 'SportsOrganization', 'Organization'],
+    properties: ['name', 'url', 'logo', 'sport', 'sameAs', 'coach'],
+  },
+  /* Fikstür/maç sayfaları: motorlar "maç kaçta" sorusunu buradan cevaplıyor. */
+  SportsEvent: {
+    acceptedTypes: ['SportsEvent', 'Event'],
+    properties: ['name', 'startDate', 'location', 'competitor', 'organizer', 'eventStatus'],
+  },
   Service: {
     acceptedTypes: ['Service', 'ProfessionalService', 'LocalBusiness'],
     properties: ['name', 'url', 'provider', 'areaServed', 'serviceType'],
@@ -133,6 +155,10 @@ const SECTOR_TYPE_ALIASES = Object.freeze({
   /* ⚠️ Haber ve ürün eş anlamlıları: sayfada `ReportageNewsArticle` ya da
      `ProductGroup` gibi daha dar bir tür varsa ana profile bağlanıyor. */
   ReportageNewsArticle: 'NewsArticle',
+  /* ⚠️ Spor eş anlamlıları: sayfa daha dar bir tür yazmışsa ana profile
+     bağlanıyor. `SportsTeam` KENDİ profiline sahip, o yüzden burada yok. */
+  SportsClub: 'SportsOrganization',
+  ExerciseEvent: 'SportsEvent',
   BlogPosting: 'NewsArticle',
   ProductGroup: 'Product',
   OnlineBusiness: 'OnlineStore',

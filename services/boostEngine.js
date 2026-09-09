@@ -87,6 +87,20 @@ const escapeJsonLdForHtml = jsonLdKacis;
  */
 const SCHEMA_TYPE_RULES = [
   { type: 'SoftwareApplication',     re: /saas|yazılım|yazilim|uygulama|software|app|platform|api|cloud|bulut|siber güvenlik|siber guvenlik|dijital dönüşüm|dijital donusum|bilgi teknolojileri|bilişim|bilisim/ },
+  /* ⚠️⚠️ SPOR ÜÇ AYRI ŞEY VE ÜÇÜ AYRI @type İSTİYOR (2026-09-10). Tek bir
+     "spor" kuralı yazmak üçünü de yanlış yere gönderirdi:
+       · KULÜP / FEDERASYON  -> SportsOrganization
+       · SPOR YAYINCILIĞI    -> NewsMediaOrganization (haber gibi davranır)
+       · SPOR SALONU / stüdyo -> ProfessionalService (aşağıdaki genel kural,
+         DEĞİŞTİRİLMEDİ: orası bir yerel işletme, kulüp değil)
+     ⚠️ SIRA: bu iki kural "spor salonu"nu YAKALAMAMALI. Desenler bilerek dar
+        tutuldu (`spor salonu` ifadesi buraya girmiyor) ve genel kural aşağıda
+        olduğu için salon yine ProfessionalService'e düşüyor.
+     ⚠️ ÖLÇÜM (2026-09-10, canlı audit ucu): tff.org 34,9/F · fotomac 36,4/F ·
+        mackolik 40,4/D · sporx 69,0/C — dördü de `Organization`a düşüyordu,
+        yani doğru şemayı hiç önermiyorduk. */
+  { type: 'NewsMediaOrganization',   re: /spor (haber|medya|gazete|yayın|yayin)|spor portalı|spor portali|maç sonuc|mac sonuc|puan durumu|skor merkezi/ },
+  { type: 'SportsOrganization',      re: /(futbol|basketbol|voleybol|atletizm|güreş|gures|spor) ?(kulüb|kulub|klüb|klub|takım|takim|federasyon|federation)|sports ?(club|team|organization)|kulübü|kulubu/ },
   { type: 'Florist',                 re: /çiçek|cicek|florist/ },
   { type: 'Restaurant',              re: /restoran|lokanta|kafe|cafe|kahve|kebap|pizza|restaurant|yemek|pastane|fırın|firin|catering/ },
   { type: 'LegalService',            re: /avukat|hukuk|legal|law|arabulucu/ },
