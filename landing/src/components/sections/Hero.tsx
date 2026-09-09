@@ -327,7 +327,16 @@ export function Hero() {
             diğer bölüm etiketleriyle aynı ses. RENK BİLEREK `text-t3`, aksan
             DEĞİL: hero'da zaten turuncu bir CTA var, ön başlığı da aksana
             boyamak gözü H1'den önce oraya çekiyor. */}
-        <p className="lab mb-5 hero-gir" style={gir(10)}>
+        {/* ⚠️⚠️ `-mt-7 mb-12`, SADECE `mb` DEĞİL (2026-09-09 kullanıcı:
+            "sadece bunu daha yukarıya çek"). İstek ÖN BAŞLIĞI yukarı almaktı,
+            başlığı aşağı itmek değil; yalnız `mb`yi büyütseydik H1 ve
+            altındaki her şey 28px aşağı kayardı.
+            Negatif üst marj + eşit miktarda alt marj, kutunun TOPLAM kapladığı
+            yeri değiştirmiyor (19 - 28 + 48 = 39; önce 19 + 0 + 20 = 39), yani
+            H1 ve altı MİLİMETRE OYNAMIYOR, yalnız bu satır 28px yukarı gidiyor.
+            ⚠️ Bölümün üst dolgusuna dokunulmadı; oradan kısmak bloğun TAMAMINI
+               yukarı alırdı ve o ayar üç turda 33svh'de karar kılınmıştı. */}
+        <p className="lab -mt-7 mb-12 hero-gir" style={gir(10)}>
           Geleneksel SEO&rsquo;nun önüne geçin
         </p>
 
