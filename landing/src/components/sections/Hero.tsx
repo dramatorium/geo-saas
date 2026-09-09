@@ -332,8 +332,13 @@ export function Hero() {
             "aşağısı yerinde kalsın".
               · 09-09 (1) "sadece bunu daha yukarıya çek" -> ön başlık 28px.
               · 09-09 (2) "başlığı ve ön başlığı ÇOK yukarıya alın" -> İKİSİ
-                BİRDEN `21svh` daha (900px ekranda 189px). Telafi H1'in altına
-                yazıldı, çünkü yukarı giden şey artık ÇİFT.
+                BİRDEN `21svh` daha. Telafi H1'in altına yazıldı, çünkü yukarı
+                giden şey artık ÇİFT.
+              · 09-09 (3) "birazcık aşağıya al" -> `21svh` -> `18svh`
+                (900px ekranda 189 -> 162px kaldırma, yani 27px aşağı).
+            ⚠️ İKİ DEĞER HEP EŞİT KALMALI: ön başlığın negatifi ile H1'in
+               telafisi aynı `calc(...)`i kullanıyor. Birini değiştirip
+               diğerini unutursan alt metin ve düğmeler de kayar.
             ⚠️⚠️ KALDIRMA MİKTARI `svh`, SABİT PİKSEL DEĞİL, VE BU ÖLÇÜMLE
                BULUNDU: önce 160px sabit denendi. 900'de sorunsuzdu ama
                1024x620'de ön başlık ile navın arası 17px'e düştü; 500px
@@ -351,7 +356,7 @@ export function Hero() {
                milimetre oynamıyor.
             ⚠️ Bölümün üst dolgusuna (`md:pt-[33svh]`) DOKUNULMADI: oradan
                kısmak bloğun TAMAMINI yukarı alırdı. */}
-        <p className="lab mt-[calc(-21svh-28px)] mb-12 hero-gir" style={gir(10)}>
+        <p className="lab mt-[calc(-18svh-28px)] mb-12 hero-gir" style={gir(10)}>
           Geleneksel SEO&rsquo;nun önüne geçin
         </p>
 
@@ -365,7 +370,7 @@ export function Hero() {
                aşağı alındı (2.5/5.4vw/4.75rem -> 2.15/4.4vw/3.85rem).
             ⚠️ Satır yüksekliği de biraz açıldı: punto küçülünce 1.04 fazla
                sıkı duruyor. */}
-        <h1 className="mb-[calc(21svh+28px)] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
+        <h1 className="mb-[calc(18svh+28px)] text-balance text-[clamp(2.15rem,4.4vw,3.85rem)] leading-[1.07]">
           {LINES.map((line, li) => (
             <span key={li} className="block">
               {line.map((w, wi) => (
