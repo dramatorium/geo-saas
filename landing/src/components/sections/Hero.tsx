@@ -178,17 +178,22 @@ export function Hero() {
             kısa, orada sorun yoktu ve dolguyu kısmak kompozisyonu bozardı.
          ⚠️ pb'yi 8px'in altına indirme: hero içeriği ile logo şeridi
             birbirine yapışır, iki blok tek yığın gibi okunur. */
-      /* ⚠️ MASAÜSTÜ ÜST DOLGU 112 -> 160px (2026-09-08 kullanıcı: "bunları
-         biraz aşağıya al"). Ölçüm 1440x900: üst yazı 170 -> 218, başlık
-         209 -> 257, güven şeridi 567 -> 615.
-         ⚠️ ŞERİDİN KATLANMA EŞİĞİ: 1440x900'de şerit ilk ekranda (dip 765).
-            1280x720'de dip 759 ile katlanıyor; DEĞİŞİKLİKTEN ÖNCE de payı
-            9px'ti (dip 711), yani o ekranda şeridi kurtarmanın yolu üst
-            dolguyu geri almaktan geçiyor. Aşağı almak kullanıcının açık
-            isteğiydi, eşik bilerek kabul edildi.
+      /* ⚠️⚠️ MASAÜSTÜ ÜST DOLGU İKİ ADIMDA BÜYÜDÜ, ARA DEĞERİ GERİ GETİRME:
+         · 112px -> 160px (2026-09-08, "bunları biraz aşağıya al")
+         · 160px -> `30svh` (2026-09-09, "bunları alta çek")
+         SABİT PİKSEL BIRAKILMADI: aynı hata bu oturumda panel boşluğunda
+         yaşandı (240px kondu, "olmadı" denildi) ve sebebi ölçü BİRİMİYDİ.
+         `30svh` bloğu ekran boyundan bağımsız olarak nav ile dip arasında
+         KABACA ORTALIYOR: 1440x900'de üst yazı 218 -> 328, başlık 257 -> 367,
+         "Fiyatları incele" dibi 535 -> 645; bölüm 725'te bitiyor, yani 900'lük
+         ekranda hâlâ tek ekrana sığıyor.
+         ⚠️ 1280x720 gibi kısa ekranlarda bölüm 720'yi AŞMIYOR (dip ~671):
+            oran ekranla küçüldüğü için sabit piksel gibi taşırmıyor.
          ⚠️ MOBİL DEĞERLERE (`pt-12 pb-2`) DOKUNULMADI: aşağıdaki notta yazılı
-            ölçümle 375x812 için ayarlanmışlardı, orada zaten yer yok. */
-      className="relative wrap pt-12 pb-2 md:pt-40 md:pb-20"
+            ölçümle 375x812 için ayarlanmışlardı, orada zaten yer yok.
+         ⚠️ Güven şeridi 2026-09-08'de KALDIRILDI; bu dolgunun onu katlama
+            riskiyle ilgili eski notu artık geçersiz olduğu için silindi. */
+      className="relative wrap pt-12 pb-2 md:pt-[30svh] md:pb-20"
     >
       {/* ——— ATMOSFER ———
           ⚠️ OBJE DEĞİL, TOPOGRAFYA. Hero'da bir ara tam ekran sahne + 3B obje
