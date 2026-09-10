@@ -1651,8 +1651,18 @@
       .okami-auth .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; font:inherit; font-size:14.5px; font-weight:600; cursor:pointer; border-radius:10px; padding:12px 18px; border:1px solid transparent; transition:.15s; }
       /* ⚠️ Dolgu `--accent-fill` (#bf4d24) + BEYAZ metin = 4,88:1. `--accent`
          (#e8794a) dolgu olarak kullanılırsa beyaz metin AA'nın altına düşer. */
-      .okami-auth .btn-ink{ background:var(--mavi); color:#fff; }
-      .okami-auth .btn-ink:hover{ filter:brightness(1.1); }
+      /* ⚠️⚠️ BEYAZ DÜĞME, TERS KONTRAST (2026-09-10 kullanıcı isteği). Aynı gün
+         maviydi, aynı gün beyaz istendi; mavi jetonu SİLİNMEDİ çünkü sihirbazın
+         (`.okami-onb`) ana düğmesi hâlâ onu kullanıyor.
+         ⚠️ Metin `--page` (#1b1b1e), saf siyah DEĞİL: ekranın kendi zemin
+            rengiyle aynı, yani düğme "zeminin tersi" gibi okunuyor. Beyaz
+            üstünde 17:1, AAA'nın da üstünde.
+         ⚠️⚠️ `filter:brightness(1.1)` ÜZERİNE GELME İÇİN İŞE YARAMAZ ARTIK:
+            beyaz zaten tavanda, parlaklığı artırmak hiçbir şey değiştirmiyordu
+            (ölçüldü: #fff -> #fff). Yani düğme tıklanabilir olduğunu
+            göstermeyi bırakıyordu. Bunun yerine hafifçe KOYULAŞIYOR. */
+      .okami-auth .btn-ink{ background:#fff; color:var(--page); }
+      .okami-auth .btn-ink:hover{ background:#e8e8e6; }
       .okami-auth .btn-ink:disabled{ opacity:.6; cursor:default; }
       .okami-auth .vhint{ margin-top:14px; text-align:center; font-size:13px; color:var(--sub); }
       .okami-auth .vhint-warn{ color:#e8a33f; }
