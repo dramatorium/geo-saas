@@ -13,6 +13,7 @@ import { analyzeMultimodal } from '../services/seo/multimodal.js';
 import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
 import { analyzeNewsReadiness } from '../services/seo/haberSayfasi.js';
 import { aiErisiminiDenetle } from '../services/geo/aiErisimi.js';
+import { analyzeSiteDefects } from '../services/seo/siteKusurlari.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
@@ -210,10 +211,17 @@ export async function auditHandler(req, res) {
        tarafının karşılığı (`analyzeCommerceReadiness`) zaten vardı; bu onun
        kardeşi ve AYNI HTML üzerinde koşuyor, ek ağ maliyeti yok. */
     const newsComputed = analyzeNewsReadiness(html);
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, fetched: live, note: fetchNote || null };
+    /* ⚠️⚠️ KUSURLAR HAZIRLIKTAN AYRI (2026-09-10 kullanıcı: "websitedeki
+       kusurları da fark etmeli"). `seo` bloğu HAZIRLIK ölçüyor (başlık
+       uzunluğu uygun mu); bu blok ARIZA arıyor (sayfa noindex mi, karışık
+       içerik var mı, bağlantılar ölü mü). İkisini aynı listeye katmak
+       "başlık 8 karakter kısa" ile "hiçbir yerde görünmüyorsun" bulgularını
+       eşitlerdi. Aynı HTML, ek ağ maliyeti YOK. */
+    const kusurComputed = analyzeSiteDefects(html, { url: websiteUrl });
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, kusurlar: kusurComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, kusurlar, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -243,6 +251,9 @@ export async function auditHandler(req, res) {
        karşılığı yok. Skora KARIŞMIYOR, gerekçesi `services/geo/aiErisimi.js`
        başında (kıyaslanabilirlik). */
     erisim,
+    /* ⚠️ KUSURLAR: hazırlık değil arıza. `sayim.engel > 0` ise o bulgular
+       skorun ÖNÜNE konmalı (ör. noindex varken şema önerisi anlamsız). */
+    kusurlar,
     international,
     shared,
   });
