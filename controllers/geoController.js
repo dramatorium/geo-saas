@@ -15,6 +15,8 @@ import { analyzeNewsReadiness } from '../services/seo/haberSayfasi.js';
 import { aiErisiminiDenetle } from '../services/geo/aiErisimi.js';
 import { analyzeSiteDefects } from '../services/seo/siteKusurlari.js';
 import { analyzeTeknikSaglik } from '../services/seo/teknikSaglik.js';
+import { analyzeAccessibility } from '../services/seo/erisilebilirlik.js';
+import { analyzeStructuredDataDetail } from '../services/seo/yapisalVeriDetayi.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
@@ -249,10 +251,18 @@ export async function auditHandler(req, res) {
        betik, yönlendirme, içeriğin JS'e bağlı olması). Girdisi zaten elde
        olan yanıt; ek ağ isteği YOK. */
     const teknikComputed = analyzeTeknikSaglik({ html, headers: yanitBasliklari, url: websiteUrl, finalUrl, bayt });
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, kusurlar: kusurComputed, teknik: teknikComputed, fetched: live, note: fetchNote || null };
+    /* ⚠️ ERİŞİLEBİLİRLİK: denetimde hiç yoktu. `imageAlt`/`lang` (onPageAudit)
+       ve etiketsiz form (siteKusurlari) TEKRARLANMIYOR; bu modül geri kalanını
+       ölçüyor. Renk kontrastı ve odak görünürlüğü BURADA YOK, tarayıcı ister. */
+    const erisilebilirlikComputed = analyzeAccessibility(html);
+    /* ⚠️ YAPISAL VERİ DETAYI: skor "57" diyor, bu blok NEDEN 57 olduğunu
+       söylüyor (kaç blok, hangi tipler, bozuk JSON var mı, hangi önerilen
+       alan eksik). Skora karışmıyor. */
+    const yapisalDetayComputed = analyzeStructuredDataDetail(html);
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, kusurlar: kusurComputed, teknik: teknikComputed, erisilebilirlik: erisilebilirlikComputed, yapisalDetay: yapisalDetayComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, kusurlar, teknik, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, kusurlar, teknik, erisilebilirlik, yapisalDetay, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -288,6 +298,11 @@ export async function auditHandler(req, res) {
     /* ⚠️ TEKNİK: aktarım ve ağırlık. `olculenler` ham sayıları taşıyor ki
        panel kendi eşiğini kurabilsin; `bulgular` yorumlanmış hâli. */
     teknik,
+    /* ⚠️ Erişilebilirlik ve yapısal veri detayı: ikisi de skora karışmıyor,
+       ikisi de bulgu listesi döndürüyor. `olculemeyen` alanı neyin
+       ölçülmediğini AÇIKÇA söylüyor (renk kontrastı vb.). */
+    erisilebilirlik,
+    yapisalDetay,
     international,
     shared,
   });
