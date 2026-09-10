@@ -14,6 +14,7 @@ import { analyzeCommerceReadiness } from '../services/seo/commerceReadiness.js';
 import { analyzeNewsReadiness } from '../services/seo/haberSayfasi.js';
 import { aiErisiminiDenetle } from '../services/geo/aiErisimi.js';
 import { analyzeSiteDefects } from '../services/seo/siteKusurlari.js';
+import { analyzeTeknikSaglik } from '../services/seo/teknikSaglik.js';
 import { analyzeInternationalReadiness } from '../services/seo/internationalReadiness.js';
 import { analyzeGeoTechniques } from '../services/seo/geoTechniques.js';
 import boostEngine, { resolveSchemaType } from '../services/boostEngine.js';
@@ -132,7 +133,25 @@ async function fetchHtml(websiteUrl) {
     const html = typeof response.data === 'string'
       ? response.data
       : String(response.data ?? '');
-    return { html, fetched: true };
+    /* ⚠️⚠️ BAŞLIKLAR, DURUM ve SON ADRES ARTIK DÖNÜYOR (2026-09-10).
+       Önce yalnız `html` dönüyordu ve bu bilgi ATILIYORDU; oysa teknik sağlık
+       denetimi (`analyzeTeknikSaglik`) tam olarak buna dayanıyor ve EK AĞ
+       İSTEĞİ GEREKTİRMİYOR. Aynı yanıttan geliyor.
+       ⚠️ Son adres axios'ta iki yerde durabiliyor (Node'da `request.res
+          .responseUrl`, başka ortamlarda `request.responseURL`); ikisi de
+          yoksa istenen adres kullanılıyor. */
+    const finalUrl =
+      response?.request?.res?.responseUrl ||
+      response?.request?.responseURL ||
+      websiteUrl;
+    return {
+      html,
+      fetched: true,
+      headers: response?.headers || null,
+      status: response?.status ?? null,
+      finalUrl,
+      bayt: Buffer.byteLength(html, 'utf8'),
+    };
   } catch (err) {
     const placeholder = [
       '<!doctype html><html><head>',
@@ -145,6 +164,13 @@ async function fetchHtml(websiteUrl) {
       html: placeholder,
       fetched: false,
       note: `Live fetch failed (${err.code || err.message}); scored placeholder document.`,
+      /* ⚠️ Başarısız dalda başlık YOK ve `null` dönüyor: boş nesne dönmek
+         "başlıklar okundu, hiçbiri yoktu" anlamına gelir ve teknik sağlık
+         bloğu o hâlde yanlışlıkla "sıkıştırma yok" derdi. */
+      headers: null,
+      status: null,
+      finalUrl: websiteUrl,
+      bayt: Buffer.byteLength(placeholder, 'utf8'),
     };
   }
 }
@@ -186,7 +212,7 @@ export async function auditHandler(req, res) {
       fetchHtml(websiteUrl),
       aiErisiminiDenetle(websiteUrl).catch(() => null),
     ]);
-    const { html, fetched: live, note: fetchNote } = sayfa;
+    const { html, fetched: live, note: fetchNote, headers: yanitBasliklari, finalUrl, bayt } = sayfa;
     const sectorSignals = [sector, ...industryKeywords].filter(Boolean);
     const inferredSchemaType = sectorSignals.length ? resolveSchemaType(sectorSignals) : '';
     const expectedSchemaType = businessType && businessType !== 'Organization'
@@ -218,10 +244,15 @@ export async function auditHandler(req, res) {
        "başlık 8 karakter kısa" ile "hiçbir yerde görünmüyorsun" bulgularını
        eşitlerdi. Aynı HTML, ek ağ maliyeti YOK. */
     const kusurComputed = analyzeSiteDefects(html, { url: websiteUrl });
-    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, kusurlar: kusurComputed, fetched: live, note: fetchNote || null };
+    /* ⚠️ TEKNİK SAĞLIK: sayfanın içeriği değil, NASIL TESLİM EDİLDİĞİ
+       (https/HSTS, sıkıştırma, charset başlığı, HTML ağırlığı, engelleyici
+       betik, yönlendirme, içeriğin JS'e bağlı olması). Girdisi zaten elde
+       olan yanıt; ek ağ isteği YOK. */
+    const teknikComputed = analyzeTeknikSaglik({ html, headers: yanitBasliklari, url: websiteUrl, finalUrl, bayt });
+    computed = { report: reportComputed, seo: seoComputed, geoTechniques: geoTech, multimodal: multimodalComputed, commerce: commerceComputed, news: newsComputed, international: internationalComputed, erisim: erisimComputed, kusurlar: kusurComputed, teknik: teknikComputed, fetched: live, note: fetchNote || null };
     if (live) await cacheSet(cacheKey, computed, 600);
   }
-  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, kusurlar, fetched, note } = computed;
+  const { report, seo, geoTechniques, multimodal, commerce, news, international, erisim, kusurlar, teknik, fetched, note } = computed;
 
   // Lead-magnet (#8): istenirse public taramadan login'siz paylaşılabilir rapor üret.
   let shared = null;
@@ -254,6 +285,9 @@ export async function auditHandler(req, res) {
     /* ⚠️ KUSURLAR: hazırlık değil arıza. `sayim.engel > 0` ise o bulgular
        skorun ÖNÜNE konmalı (ör. noindex varken şema önerisi anlamsız). */
     kusurlar,
+    /* ⚠️ TEKNİK: aktarım ve ağırlık. `olculenler` ham sayıları taşıyor ki
+       panel kendi eşiğini kurabilsin; `bulgular` yorumlanmış hâli. */
+    teknik,
     international,
     shared,
   });
