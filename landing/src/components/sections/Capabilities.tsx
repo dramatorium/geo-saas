@@ -70,10 +70,47 @@ import { useVideoUyandirma } from "@/lib/videoUyandirma";
    ⚠️ SIRA OBJELERLE AYNI OLMAK ZORUNDA (sunucu modülü, fiş, dosya yığını);
       sırayı bozarsan etiket yanlış objeyi gösterir ve videoyu yeniden render
       etmen gerekir. */
+/* 2026-09-14: ÜÇ AÇIKLAMA KODA UYDURULDU (ziyaretçi değerlendirmesi 4.6 ve
+   4.8, kurulum keşif raporunun 6. maddesi). SIRA ve objeler aynı; ilk
+   maddenin adı değişti ama gösterdiği obje (sunucu modülü) aynı.
+   Eskileri (geri almak için):
+     1) "Yapay zekâya açık panel" / "Yapay zekâ araçları panelinize bağlanıp
+        verinizi doğrudan okuyabiliyor (MCP)."
+     2) "Google bağlantısı" / "Hangi sorularda göründüğünüz tahminle değil,
+        Google'ın kendi verisiyle."
+     3) "Sitenize yazılan tanıtım" / "Markanızı yapay zekâya tanıtan dosyalar
+        sitenize kuruluyor; kod yazmıyorsunuz."
+   NEDEN:
+     1) YANLIŞTI. MCP ucu kimliksiz; tek aracı herkese açık bir sayfanın
+        hazırlık taraması ve hiçbir şey kaydetmiyor, hesap ya da panel verisi
+        okumuyor (services/mcp/server.js:17-21, routes/mcp.js:12-22).
+     2) İzin kapsamını söylemiyordu; bağlantı yalnız okuma izni istiyor
+        (services/gsc/oauth.js:16-17).
+     3) İki yerde fazlaydı. Ücretsizde kapalı (config/plans.js:218; eklenti
+        indirme routes/edge.js:39, çıktı sunumu controllers/edgeController.js:66)
+        ve Cloudflare yolu müşterinin kendi hesabında komut çalıştırmasını
+        istiyor (panel/04-injector.js:48-57). "Kaldırınca yayından kalkar":
+        eklentide her çıktı etkinlik kapısında
+        (wp-plugin/geo-saas-injector/geo-saas-injector.php:168, :795,
+        :875-877); Cloudflare'de eklemeyi sitenin önündeki betik yapıyor
+        (panel/04-injector.js:169), betik kaldırılınca ekleme de durur.
+        DENENDİ VE ELENDİ: "eklentiyi kapatınca". Cloudflare yolunu
+        kapsamıyordu; "kaldırınca" ikisini de kapsıyor.
+   Ayrıntı (parolalar, izinler, geri alma) SSS'te: lib/sss.ts,
+   "satin-alma-siteme-ne-kuruluyor". Burada kısa kalıyor.
+   "Asistanlara açık tarama" ziyaretçi için zayıf bir özellik; kaldırmak
+   videonun yeniden üretilmesini istiyor (üç obje, üç madde), bu tur yalnız
+   düzeltildi.
+   ÖLÇÜM (2026-09-14, next dev, Chromium; gerçek iPhone değil): metinler
+   23, 25 ve 36 karakter uzadı ama masaüstünde 1440x900 ve 1024x768'de üç
+   açıklama da 4 satırda kaldı (85px), video kutusu değişmedi (478 ve 398px),
+   liste altı aynı (846 ve 722px). 390x844 mobil yapışkan kartta üçü de 3
+   satır, kart 191px (öncekiyle aynı); yığın anında kart üstleri 65, 69, 85.
+   Yatay taşma üç genişlikte de 0. */
 const UCLU: { ad: string; not: string }[] = [
-  { ad: "Yapay zekâya açık panel", not: "Yapay zekâ araçları panelinize bağlanıp verinizi doğrudan okuyabiliyor (MCP)." },
-  { ad: "Google bağlantısı", not: "Hangi sorularda göründüğünüz tahminle değil, Google'ın kendi verisiyle." },
-  { ad: "Sitenize yazılan tanıtım", not: "Markanızı yapay zekâya tanıtan dosyalar sitenize kuruluyor; kod yazmıyorsunuz." },
+  { ad: "Asistanlara açık tarama", not: "Yapay zekâ asistanları, bir sayfanın yapay zekâya hazırlığını Okami'ye bağlanıp taratabiliyor (MCP)." },
+  { ad: "Google bağlantısı", not: "Hangi Google aramalarında göründüğünüz, Search Console'un kendi verisiyle; yalnız okuma izniyle." },
+  { ad: "Sitenize yazılan tanıtım", not: "Ücretli paketlerde tanıtım bilgileri WordPress eklentisi ya da Cloudflare ile eklenir; kaldırınca yayından kalkar." },
 ];
 
 /* Tek isim: kendi sırası gelince beliriyor, altındaki terrakota şerit
@@ -94,20 +131,34 @@ function Isim({
   ad: string;
   not: string;
 }) {
-  /* ⚠️ Açık TUTUŞ noktalı (son değer tekrar ediyor) — bu dosyanın kuralı. */
-  const bas = 0.5 + i * 0.1;
-  const opacity = useTransform(p, [bas, bas + 0.08, 1], [0, 1, 1]);
-  const y = useTransform(p, [bas, bas + 0.08, 1], [14, 0, 0]);
-  const seritEn = useTransform(p, [bas + 0.04, bas + 0.16, 1], ["0%", "100%", "100%"]);
+  /* ⚠️ Açık TUTUŞ noktalı (son değer tekrar ediyor), bu dosyanın kuralı. */
+  /* ⚠️⚠️ ARALIKLAR 2026-09-13'TE PİST KISALINCA YENİDEN HESAPLANDI (gerekçe
+     `Sahne` içindeki masaüstü kabında). İsimlerin svh cinsinden HIZI korundu,
+     yalnız başlangıçları öne çekildi:
+       eski, pist 260svh: bas 0,5 + i × 0,1; görünme [bas, bas + 0,08];
+                          şerit [bas + 0,04, bas + 0,16]
+       yeni, pist 160svh: bas 0,25 + i × 0,1625; görünme [bas, bas + 0,13];
+                          şerit [bas + 0,065, bas + 0,26]
+     Sağlama: 0,08 × 260 = 0,13 × 160 = 20,8svh (görünme); 0,1 × 260 =
+     0,1625 × 160 = 26svh (isimler arası); 0,12 × 260 = 0,195 × 160 = 31,2svh
+     (şerit). Son şerit p 0,835'te bitiyor. Geri almak için "eski" satırı. */
+  const bas = 0.25 + i * 0.1625;
+  const opacity = useTransform(p, [bas, bas + 0.13, 1], [0, 1, 1]);
+  const y = useTransform(p, [bas, bas + 0.13, 1], [14, 0, 0]);
+  const seritEn = useTransform(p, [bas + 0.065, bas + 0.26, 1], ["0%", "100%", "100%"]);
   return (
     <motion.li style={{ opacity, y }} className="relative">
       <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
         {String(i + 1).padStart(2, "0")}
       </span>
-      {/* ⚠️ `min-h` iki satırlık — "Search Console bağlantısı" tek satıra
-          sığmıyor ve alt şeridi diğer ikisinden aşağı düşüyordu.
-          Sabit yükseklik üç şeridi aynı hizada tutuyor. */}
-      <span className="mt-2 flex min-h-[2.3em] items-start justify-center font-display text-[clamp(1rem,1.9vw,1.55rem)] leading-[1.15] font-semibold tracking-[-0.02em] text-t1 uppercase">
+      {/* ⚠️ `min-h` iki satırlık: "Search Console bağlantısı" (o günkü ad)
+          tek satıra sığmıyor ve alt şeridi diğer ikisinden aşağı düşüyordu.
+          Sabit yükseklik üç şeridi aynı hizada tutuyor.
+          ⚠️ BÜYÜK HARF YOK (2026-09-13, tek başlık planı): adlar kaynakta
+             zaten cümle düzeninde, `uppercase` sınıfı kalktı. Altındaki
+             açıklama satırının `normal-case` sınıfı da işlevsiz kaldığı için
+             kalktı. Geri almak için buraya ve mobil karttaki ada `uppercase`. */}
+      <span className="mt-2 flex min-h-[2.3em] items-start justify-center font-display text-kart-s leading-[1.15] font-semibold tracking-[-0.02em] text-t1">
         {ad}
       </span>
       {/* ⚠️ Açıklama ADIN ALTINDA, şeridin ÜSTÜNDE. Şerit `absolute` değil
@@ -117,7 +168,7 @@ function Isim({
              ÖLÇÜLDÜ — 342px'lik mobil sütunda 190px'e denk geliyor, yani
              cümle dört kısa satıra bölünüyordu. Üç sütuna geçince kolon
              daraldığı için orada 26ch doğru. */}
-      <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3 normal-case sm:max-w-[26ch]">
+      <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3 sm:max-w-[26ch]">
         {not}
       </span>
       {/* ⚠️ Şerit `width` ile çiziliyor ama kap `inline-block` DEĞİL blok:
@@ -213,19 +264,27 @@ function Sahne() {
         katmaması.
      ⚠️ VİDEOYU KAPATMAK TEK BAŞINA YETMEZ: kaydırmaya bağlı `p` bu bölümde
         ÜÇ şeyi birden sürüyor (video karesi, üç ismin girişi, alt bloğun
-        opaklığı). Yalnız videoyu kapatsaydım geriye 250svh'lik BOŞ KAYDIRMA
-        pisti ve hiç görünmeyen isimler kalırdı. O yüzden mobil tamamen ayrı
-        bir dal: normal akış, sabitlenme yok, her şey görünür.
+        opaklığı). Yalnız videoyu kapatsaydım geriye BOŞ bir KAYDIRMA pisti
+        (o gün mobilde kap 250svh idi) ve hiç görünmeyen isimler kalırdı. O
+        yüzden mobil tamamen ayrı bir dal: normal akış, sabitlenme yok, her
+        şey görünür.
      ⚠️ Bayrak ilk render'da false → SSR MOBİL çıktı veriyor. Bilerek: Google
         mobil DOM'u indeksliyor ve orada üç isim de düz metin. */
-  const altOpak = useTransform(p, [0.5, 0.62, 1], [0, 1, 1]);
-  const altY = useTransform(p, [0.5, 0.62, 1], [26, 0, 0]);
+  /* ⚠️ 2026-09-13: [0.5, 0.62, 1] idi; pist kısalınca [0.25, 0.445, 1] oldu.
+     Süre aynı: 0,12 × 260svh = 0,195 × 160svh = 31,2svh. Gerekçe masaüstü
+     kabında. */
+  const altOpak = useTransform(p, [0.25, 0.445, 1], [0, 1, 1]);
+  const altY = useTransform(p, [0.25, 0.445, 1], [26, 0, 0]);
 
   /* ⚠️ VİDEO SEEK YÖNETİMİ — HeroFon/Odak ile birebir aynı, kopyalarken
      eksiltme. Kare bazlı ayıklama + aynı anda TEK uçuşta seek + 400ms emniyet
      supabı. `onSeeked` olmazsa video saniyede ~2,5 kare oynuyor ve kullanıcı
      bunu "video kasıyor" diye bildiriyor (ölçüldü: 121 karenin yalnız 8'i
-     sunuluyordu). */
+     sunuluyordu).
+     ⚠️ KARE HIZI (2026-09-13): pist 160svh'ye kısaldı. 121 kare (ffprobe:
+        24 fps, 5,04 sn) 900px ekranda 2340px yerine 1440px'e yayılıyor, yani
+        kare başına ~19,5px yerine ~12px (hesap). Aynı kaydırma hızında tek
+        uçuşlu seek daha çok kare atlıyor; bu bilerek kabul edildi. */
   const FPS = 24;
   const sonKare = useRef(-1);
   const hedef = useRef<number | null>(null);
@@ -338,8 +397,12 @@ function Sahne() {
     return (
       <div ref={kap} className="bg-bg py-14">
         <div className="wrap text-center">
-          {/* ⚠️ Masaüstüyle aynı: üst etiket kaldırıldı, başlık değişti. */}
-          <h2 className="font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-t1 uppercase text-balance">
+          {/* ⚠️ Masaüstüyle aynı: üst etiket kaldırıldı, başlık değişti.
+              ⚠️ 2026-09-13 (tek başlık planı): büyük harf kalktı, boyut
+                 `text-bolum-2`den `text-bolum`a geçti (390px'te 28,9 → 28px,
+                 768px'te 36 → 30px) ve satır aralığı 1.05'ten 1.1'e çıktı.
+                 Geri almak için `uppercase`, `text-bolum-2`, `leading-[1.05]`. */}
+          <h2 className="font-display text-bolum leading-[1.1] font-semibold tracking-[-0.03em] text-t1 text-balance">
             Kullanımı basit panel
           </h2>
 
@@ -417,7 +480,7 @@ function Sahne() {
                   <span className="block font-mono text-[0.65rem] font-bold tracking-[0.24em] text-t3">
                     {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span className="mt-2 block font-display text-[1.125rem] leading-[1.2] font-semibold tracking-[-0.02em] text-t1 uppercase">
+                  <span className="mt-2 block font-display text-[1.125rem] leading-[1.2] font-semibold tracking-[-0.02em] text-t1">
                     {u.ad}
                   </span>
                   <span className="mx-auto mt-2 block max-w-[34ch] text-mini leading-relaxed text-t3">
@@ -434,8 +497,24 @@ function Sahne() {
   }
 
   return (
-    <div ref={kap} className="relative h-[250svh] lg:h-[360svh]">
-      {/* ⚠️ ÜST BOŞLUK NAV İÇİN, ALT BOŞLUK NEFES İÇİN — ikisi de şart.
+    <div ref={kap} className="relative h-[260svh]">
+      {/* ⚠️⚠️ SAHNE KISALTILDI (2026-09-13, kullanıcının onayladığı iskelet
+          planı: masaüstündeki uzun sahneleri kısalt). Kap
+          `h-[250svh] lg:h-[360svh]` idi: pist 260svh (900px ekranda 2340px)
+          ve ilk yarısı (p 0-0,5) yalnız video ile başlıktan ibaretti. Şimdi
+          kap 260svh, pist 160svh (900px ekranda 1440px).
+          ⚠️ İSİMLERİN HIZI KORUNDU (svh cinsinden aynı), yalnız başlangıçları
+             p 0,5'ten 0,25'e çekildi; eski ve yeni aralıklar `Isim` içinde,
+             alt blok `altOpak` yanında. Son şerit p 0,835'te bitiyor, ondan
+             sonra yalnız video ilerliyor (900px ekranda ~238px).
+          ⚠️ VİDEO DAHA HIZLI OYNUYOR, kabul edildi: kare eşleme p'nin
+             tamamını kullanıyor (hesap seek notunda).
+          ⚠️ `lg:` öneki gerekmiyor: bu dal yalnız 1024px ve üstünde basılıyor
+             (`masaustu`); eski `h-[250svh]` taban değeri de bu yüzden hiç
+             uygulanmıyordu.
+          ⚠️ Geri almak için kap `h-[250svh] lg:h-[360svh]` ve iki yerdeki
+             eski aralıklar. */}
+      {/* ⚠️ ÜST BOŞLUK NAV İÇİN, ALT BOŞLUK NEFES İÇİN, ikisi de şart.
           Boşluksuz hâlde ÖLÇÜLDÜ: üst satır sabit nav hapının ALTINDA kalıyor,
           üst etiket tamamen örtülüyor, alt satır ekranın dibinden taşıyordu.
           ⚠️ `min-h-0` da şart: video kutusu `flex-1` ile kalan yeri alıyor ama
@@ -454,7 +533,8 @@ function Sahne() {
               "Bunlarda var" yaptı. Eskisi bölümün YAPISINI sayıyordu (kaç
               bağlantı, kaç çıktı); yenisi doğrudan alttaki logolara işaret
               ediyor, yani etiket bir sayım değil bir giriş cümlesi.
-              ⚠️ CSS versal yapıyor; kaynağa BÜYÜK HARFLE yazma. */}
+              ⚠️ Versal ARTIK YOK (2026-09-13): `uppercase` sınıfları kalktı,
+                 metinleri kaynakta cümle düzeninde yaz. */}
           {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 10): "'Kullanımı basit panel'
               olarak değiştir ve 'bunlarda var'ı kaldır."
               ⚠️ Üst etiket TAMAMEN silinmedi, `h2`nin üstündeki boşluk
@@ -462,7 +542,14 @@ function Sahne() {
                  koymamak başlığı nav hapına yaklaştırıyordu (bu dosyanın
                  üst-boşluk notuna bak). O yüzden etiket `aria-hidden` bir
                  ayraç değil, KALDIRILDI ve boşluk `pt` ile korundu. */}
-          <h2 className="font-display text-[clamp(1.75rem,5vw,4.25rem)] leading-[0.95] font-semibold tracking-[-0.035em] text-t1 uppercase">
+          {/* ⚠️⚠️ BÜYÜK HARF KALDIRILDI (2026-09-13, kullanıcının onayladığı tek
+              başlık planı). Sayfanın tek büyük harfli bölüm başlığıydı; artık
+              öteki bölüm başlıklarıyla aynı düzende: cümle düzeni, `text-bolum`
+              (1440px'te 56px). `leading-[0.95]` ve `tracking-[-0.035em]` büyük
+              harf için sıkıştırılmıştı; küçük harfte satır aralığı 1.1, harf
+              aralığı `SectionHead` varsayılanıyla aynı -0.03em.
+              Geri almak için `uppercase leading-[0.95] tracking-[-0.035em]`. */}
+          <h2 className="font-display text-bolum leading-[1.1] font-semibold tracking-[-0.03em] text-t1">
             Kullanımı basit panel
           </h2>
         </motion.div>

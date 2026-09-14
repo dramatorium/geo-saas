@@ -27,7 +27,9 @@ import { REHBERLER } from "./rehberler";
       eleniyordu. Yeni cevap yazarken önce `Pricing.tsx` matrisine ve
       `config/plans.js`e bak. */
 
-export type SssKategoriId = "danismanlik" | "geo" | "seo";
+/* "satin-alma" 2026-09-14'te eklendi; gerekçe SSS_KATEGORILER içinde.
+   Geri almak için birlik eski hâline döner: "danismanlik" | "geo" | "seo". */
+export type SssKategoriId = "satin-alma" | "danismanlik" | "geo" | "seo";
 
 export type SssKategori = {
   id: SssKategoriId;
@@ -87,6 +89,30 @@ export function rehberVar(slug?: string): slug is string {
 }
 
 export const SSS_KATEGORILER: SssKategori[] = [
+  /* SATIN ALMA KATEGORİSİ EN BAŞTA, BİLEREK (2026-09-14).
+     Ziyaretçi değerlendirmesinde (sentez 4.5, 4.6 ve 5. bölüm) SSS'in karar
+     anındaki soruları cevaplamadığı çıktı: iptal, kart bilgisi, sitem yoksa,
+     siteye ne kuruluyor, ilk sonuç ne zaman, hangi yapay zekâlar. Eski üç
+     kategori terim tanımı ağırlıklıydı; satın alma soruları listenin
+     başında durmalı.
+     DİKKAT: çapa #satin-alma YENİ. Mevcut çapalar (#danismanlik, #geo, #seo)
+     değişmedi, dışarıdan gelen bağlantılar kırılmıyor.
+     DİKKAT: bu kategorideki cevapların HER CÜMLESİ koda bağlı ve kaynaklar
+     SSS dizisinde her girdinin üstünde yazılı. Paket, ödeme ya da kurulum
+     yolu değişirse önce oradaki kaynağa bak, yoksa cevap sessizce eskir.
+     Ek kod gerekmedi: /sss kategori listesini buradan türetiyor
+     (app/sss/page.tsx GECERLI kümesi, SssMerkezi.tsx gezinme ve bölümler),
+     FAQPage yapısal verisi de SSS dizisinden.
+     Geri almak için: bu nesneyi, SssKategoriId içindeki "satin-alma" üyesini
+     ve SSS başındaki altı "satin-alma-" girdisini sil; public/llms.txt
+     içindeki soru sayısını ve başlık listesini de geri çek (nöbetçi:
+     test/kamuya-acik-dosyalar.test.js). */
+  {
+    id: "satin-alma",
+    ad: "Paketler, ödeme ve kurulum",
+    ozet: "Ne aldığınız, nasıl ödeyip iptal ettiğiniz ve sitenize ne kurulduğu.",
+    hizmet: { et: "Paketleri gör", href: "/#fiyat" },
+  },
   {
     id: "danismanlik",
     ad: "Yapay zekâ danışmanlığı",
@@ -116,6 +142,235 @@ export const SSS_KATEGORILER: SssKategori[] = [
       paylaşım kartı) `SSS.length`ten TÜRETİYOR; elle yazılan sayı 08-28'de
       paylaşım kartında 35'te donmuş hâlde bulundu, gerçek 39'du. */
 export const SSS: SssGirdi[] = [
+  /* PAKETLER, ÖDEME VE KURULUM (2026-09-14)
+     ALTI GİRDİNİN HER CÜMLESİ KODA BAĞLI. Kaynak her girdinin üstünde, dosya
+     ve satırıyla. Kaynağı olmayan cümle buraya girmez: bu bölüm satın alma
+     kararının verildiği yer ve buradaki bir abartı, sayfanın geri kalanındaki
+     ölçüm dürüstlüğünü boşa çıkarır.
+     BİLEREK YAZILMAYANLAR (bir sonraki el "iyileştirmesin" diye):
+       · "2 dakikada sonuç": ölçülen ortanca ~8 dakika
+         (services/observability/slo.js:62).
+       · "Kalan süre gösterilir": dayanak yoksa panel süre yazmıyor
+         (services/citation/taramaDurumu.js:11-15).
+       · "Tek tıkla kurulum": eklenti zip olarak yükleniyor, etkinleştiriliyor
+         ve üç alan elle giriliyor (wp-plugin/geo-saas-injector/readme.txt:28-32).
+       · "Kod yazmıyorsunuz": Cloudflare yolu müşterinin kendi hesabında komut
+         çalıştırmasını istiyor (panel/04-injector.js:48-57).
+       · Shopify, Wix, Webflow ya da Ticimax desteği: hazır bağlantı yok
+         (services/connectors/katalog.js:28-42).
+       · Yıllık peşin ödeme: katalogda var ama satılmıyor
+         (config/plans.js:621-626, controllers/billingController.js:96).
+     DİKKAT: denetimde daraltılan üç cümle var, gerekçeleri ilgili girdinin
+     üstünde (iptal cevabının üçüncü, süre cevabının ikinci, yapay zekâ
+     listesi cevabının üçüncü paragrafı). Genişletmeden önce oku. */
+  /* KAYNAK, taahhüt ve iptal:
+     · Taahhüt yok; kredi kartıyla aylık abonelik her dönem başında otomatik
+       tahsil: landing/src/app/iade/page.tsx:66-68. Banka kartı abonelik
+       formunda kabul edilmiyor: config/plans.js:598-601.
+     · Panelden iptal, bizimle görüşme gerekmez: iade/page.tsx:76-77; düğme
+       panel/02-hesap.js:594-603.
+     · İptal sonraki çekimi durdurur, dönem sonuna kadar paket açık kalır,
+       sonra ücretsiz plan: iade/page.tsx:80-81,
+       controllers/billingController.js:258. Kısmi iade yok:
+       iade/page.tsx:84-85.
+     · Pro'da günlük otomatik tarama iptalle haftalığa iniyor, dönem sonunu
+       BEKLEMEDEN. İptal yalnız abonelik durumunu CANCELED yapıyor, plan
+       ücretli kademede kalıyor (services/payments/paymentService.js:855).
+       Terminal abonelikte paket "bayat kaynak" sayılıyor ve tarama sıklığı
+       kademenin değerine çekiliyor (services/billing/planLimits.js:115-117,
+       :133-134; kademe PRO HAFTALIK config/plans.js:272, Pro paketi GÜNLÜK
+       :432). Günlük nöbet yalnız GÜNLÜK görünce kuyruğa alıyor
+       (services/scheduler/dailyScanHeartbeat.js:68). Haftalık nöbetin kapısı
+       kademenin iki bayrağı (services/scheduler/nobetKapisi.js:250-255;
+       PRO'da ikisi de açık, config/plans.js:247 ve :260), yani haftalık
+       tarama sürüyor. Davranışı test/daily-scan-heartbeat.test.js:104
+       endAt'e bakmadan kilitliyor. Öteki haklar değişmiyor: bayat paket
+       yalnız kısıtlıyor ve kısıtlar ödenen paketin kendisi
+       (planLimits.js:106-109).
+     · Banka kartı: yalnız AYLIK tek çekim satılıyor
+       (controllers/billingController.js:96), otomatik yenilenmiyor
+       (config/plans.js:604-607), bitişe 7, 3 ve 1 gün kala ve bittiği gün
+       e-posta gidiyor (services/billing/yenilemeHatirlatma.js:47; günlük
+       nöbette çağrılıyor, services/scheduler/agentHeartbeat.js:510).
+     · Paket değişikliği iki yolda da destekten: abonelikte
+       services/payments/paymentService.js:159, tek çekimde :307.
+     DİKKAT, DENETİMDE DARALTILDI: ilk taslakta "Paket değiştirmek için
+     bizimle iletişime geçin" yalnız banka kartı cümlesine yapışıktı, oysa
+     dayandığı kapı abonelik yolundaydı. İki kapı da okundu; cümle "İki yolda
+     da" diye ikisini birden kapsıyor.
+     DOĞRULANMADI: iyzico tarafındaki iptal uzlaştırması. Abonelik bildirimi
+     yalnız başarılı ve başarısız ödemeyi işliyor
+     (services/payments/paymentService.js:631).
+     DİKKAT, İKİNCİ DENETİMDE DARALTILDI (2026-09-14, iptal cümlesi): cevap
+     "ödediğiniz dönemin sonuna kadar bütün özellikler açık kalır" diyordu;
+     Pro müşterisi dönem içinde günlük taramayı kaybettiği için fazla sözdü.
+     Aynı fazla söz panelde duruyor (panel/02-hesap.js:599-600, "hiçbir
+     özelliğiniz kapanmaz"), fiyat bölümünde de gevşek biçimi var
+     (Pricing.tsx, "ödediğiniz dönemin sonuna kadar kullanırsınız"). İkisi
+     politika metni, kullanıcı kararı bekliyor; bu turda değiştirilmedi.
+     Kalıcı çözüm bir ürün kararı: CANCELED olup BillingSubscription.endAt'i
+     gelecekte kalan abonelikte sıklık sıfırlamasını endAt'e kadar ertelemek.
+     O yapılırsa cevaptaki Pro cümlesi kalkar ve
+     test/daily-scan-heartbeat.test.js:104 dönem içi ve dönem sonu diye ikiye
+     ayrılır (testi gevşetmek değil). */
+  {
+    id: "satin-alma-taahhut-ve-iptal",
+    kategori: "satin-alma",
+    soru: "Taahhüt var mı, aboneliği nasıl iptal ederim?",
+    cevap: [
+      "Taahhüt yok. Kredi kartıyla aylık abonelik her ay kendiliğinden yenilenir; panelden istediğiniz an iptal edersiniz, bizimle görüşmeniz gerekmez.",
+      "İptal bir sonraki çekimi durdurur; paketiniz ödediğiniz dönemin sonuna kadar açık kalır, sonra hesabınız ücretsiz plana döner. SEO + AI SEO Paketi Pro'daki günlük otomatik tarama ise iptalle birlikte haftalığa iner. Kalan günler için kısmi iade yapılmaz.",
+      "Banka kartıyla bir aylık peşin ödersiniz; bu ödeme kendiliğinden yenilenmez, süre bitmeden e-postayla hatırlatılır. İki yolda da paket değiştirmek için bizimle iletişime geçin.",
+    ],
+    anahtar: ["iptal", "abonelik iptali", "taahhüt", "iade"],
+  },
+  /* KAYNAK, ücretsiz ölçümde kart:
+     · Kayıt adımlarında ödeme yok: panel/00-cekirdek.js:681 (Site, İşletme,
+       Rakipler, Kurulum). Ödeme adımı yalnız paket seçerek gelen kayıtta
+       açılıyor ve "Sonra ödeyeceğim" ile atlanıyor: panel/01-sihirbaz.js:242.
+     · Kendiliğinden ücretliye geçiş yok: abonelik yalnız iyzico kart formuyla
+       başlıyor (services/payments/paymentService.js:135); kart alınmayan
+       hesapta çekilecek bir şey yok.
+     · Bir site ve ömür boyu bir ölçüm: config/plans.js:212-214. Siteyi
+       eklerken koşan ilk tarama bu haktan düşüyor:
+       services/queue/processors/onboardingProcessor.js:202-214.
+     · Siteyi silmek iki hakkı da geri açmıyor: ölçüm hakkı ömür boyu
+       sayılıyor (config/plans.js:214), ücretsiz site hakkı da ömür boyu
+       (services/billing/usageService.js:216-218). */
+  {
+    id: "satin-alma-ucretsiz-olcum-kart",
+    kategori: "satin-alma",
+    soru: "Ücretsiz ölçüm için kart bilgisi gerekiyor mu?",
+    cevap: [
+      "Hayır. Ücretsiz kayıtta ödeme adımı yok, kart bilgisi istenmez ve hesabınız kendiliğinden ücretli pakete geçmez.",
+      "Ücretsiz planda bir site ve ömür boyu bir ölçüm hakkınız var; sitenizi eklediğinizdeki ilk tarama bu hakkı kullanır. Siteyi silmek hakkı yenilemez.",
+    ],
+    anahtar: ["kredi kartı", "ücretsiz deneme", "otomatik ücret"],
+  },
+  /* KAYNAK, web sitesi olmayan işletme:
+     · Adres zorunlu: panel/01-sihirbaz.js:276 (required); veritabanında da
+       boş olamaz: prisma/schema.prisma:120.
+     · Instagram yalnız planlanan bağlantılar listesinde
+       (services/connectors/katalog.js:40). İşletme Profili için yetki akışı
+       yok: kodda business.manage kapsamı geçmiyor.
+     BİLEREK YAZILMADI: "yakında". Planlanan listede durmak bir tarih değil. */
+  {
+    id: "satin-alma-web-sitem-yok",
+    kategori: "satin-alma",
+    soru: "Web sitem yoksa kullanabilir miyim?",
+    cevap: [
+      "Şu an kullanamazsınız: kurulum web sitenizin adresiyle başlıyor ve adres zorunlu.",
+      "Yalnız Google İşletme Profili ya da Instagram hesabıyla ölçüm yapılmıyor.",
+    ],
+    anahtar: ["sitem yok", "web sitesi olmadan", "instagram", "işletme profili"],
+  },
+  /* KAYNAK, siteye ne kuruluyor ve hangi erişim:
+     · Ücretli kapı: config/plans.js:218 (ücretsizde kapalı), :254 ve :288
+       (ücretli kademelerde açık); eklenti indirme routes/edge.js:39, çıktı
+       sunumu controllers/edgeController.js:66.
+     · Eklenti JSON-LD'yi sayfa başına basıyor
+       (wp-plugin/geo-saas-injector/geo-saas-injector.php:794-819) ve
+       /llms.txt adresini diske dosya yazmadan sunuyor (:865-900).
+     · Üç yol ve adları: panel/00-cekirdek.js:576-580 (WordPress, Cloudflare,
+       Manuel). Webflow ve Wix yalnız planlı (services/connectors/katalog.js:31,
+       :33); Shopify ve Ticimax o listede de yok.
+     · Yönetici parolası istenmiyor. İçerik taslağı bağlantısı WordPress
+       kullanıcı adı ve uygulama parolasıyla kuruluyor, parola şifreli
+       saklanıyor: panel/06-veri.js:2911-2915,
+       services/content/wordpressPublisher.js:8-9.
+     · Search Console yalnız okuma: services/gsc/oauth.js:16-17. Bağlantı
+       kesilince yetki Google'da da iptal ediliyor:
+       controllers/gscController.js:185-202.
+     · Eklenti kapanınca çıktılar duruyor: sayfa başı basımı ve /llms.txt
+       etkinlik kapısında (geo-saas-injector.php:168, :795, :875-877);
+       kapatmada sayfa önbelleği temizleniyor (:2683-2692). Eklentiyle
+       yayımlanan sayfalar WordPress'te kalıyor; Okami alanları bilerek
+       silinmiyor (includes/okami-studio.php:1200-1202).
+     · Taslak onaysız gitmiyor: onay services/content/contentDrafts.js:743;
+       otomatik gönderim yalnız onaylı taslağı WordPress'e TASLAK olarak
+       atıyor (wordpressPublisher.js:283-289); eklentideki yayımla düğmesi
+       yalnız onaylı taslakta ve yayın yetkisi olan kullanıcıda çalışıyor
+       (geo-saas-injector.php:1856-1870). */
+  {
+    id: "satin-alma-siteme-ne-kuruluyor",
+    kategori: "satin-alma",
+    soru: "Siteme ne kuruluyor, hangi erişimi veriyorum?",
+    cevap: [
+      "Ücretli paketlerde sitenize, işletme bilgilerinizi yapay zekânın okuyacağı biçimde anlatan etiketler (JSON-LD) ve bir tanıtım dosyası (llms.txt) eklenir. WordPress'te eklentiyle, Cloudflare kullanıyorsanız Cloudflare üzerinden bağlanır; ikisi de yoksa hazırlanan çıktıları kendiniz eklersiniz. Shopify, Wix, Webflow ya da Ticimax için hazır bağlantı yok.",
+      "WordPress yönetici parolanızı istemiyoruz. İçerik taslaklarını WordPress'e göndermek isterseniz WordPress'in ürettiği ayrı bir uygulama parolası şifreli saklanır. Google Search Console'a yalnız okuma izniyle bağlanırız; bağlantıyı kesince erişim Google tarafında da kapanır.",
+      "Eklentiyi kapattığınız an eklenen bilgiler yayından kalkar; eklentiyle yayımladığınız sayfalar ise WordPress'te kalır. İçerik taslakları siz onaylamadan sitenize gitmez.",
+    ],
+    anahtar: ["eklenti", "wordpress", "cloudflare", "kurulum", "geri alma", "erişim izni", "shopify"],
+  },
+  /* KAYNAK, ilk sonuç süresi:
+     · İlk tarama sihirbazın son adımında başlatılıyor:
+       panel/01-sihirbaz.js:336-354.
+     · Süre, kuyruğa girişten bitişe: ortanca 486 sn, p95 2.026 sn (~34 dk),
+       en uzun 2.584 sn (services/observability/slo.js:62, 2026-08-21
+       ölçümü). "Dakikalar içinde" ortancaya, "yarım saati geçebilir" p95'e
+       dayanıyor.
+     · "Yoğun zamanda" nitelemesi ÖLÇÜM DEĞİL, MEKANİZMA: sağlayıcının hız
+       penceresi dolunca tarama bekliyor (services/citation/jetonButcesi.js:39,
+       services/citation/engines/index.js:47). Uzun kuyruğun ne kadarının
+       sağlayıcı beklemesinden, ne kadarının kuyruk beklemesinden geldiği
+       ölçülmedi (slo.js:71, "VERİ YOK").
+     · İlerleme panelde: services/citation/taramaDurumu.js:112-134.
+     · Etki karşılaştırması: Okami'nin uyguladığı ve yayında olduğu doğrulanan
+       değişiklikte, en az 7 gün sonraki ilk TAM taramayla
+       (services/boost/boostVerifier.js:30, :333-345). Ücretsizde bu iş yok
+       (config/plans.js:220).
+     DİKKAT, DENETİMDE DARALTILDI: ilk taslak "Sitenizdeki bir değişikliğin
+     etkisi" diyordu, yani müşterinin kendi yaptığı her değişikliği
+     kapsıyordu; doğrulama yalnız Okami'nin uyguladığı değişiklikte ve ücretli
+     pakette çalışıyor. */
+  {
+    id: "satin-alma-ilk-sonuc-suresi",
+    kategori: "satin-alma",
+    soru: "İlk sonucu ne zaman görürüm?",
+    cevap: [
+      "Kurulumun son adımında ilk taramayı başlatırsınız. Tarama çoğunlukla dakikalar içinde biter, yoğun zamanda yarım saati geçebilir; sürerken ilerlemeyi panelde görürsünüz.",
+      "Bu ilk sonuç bugünkü durumun fotoğrafıdır. Ücretli paketlerde Okami'nin sitenize eklediği bir değişikliğin etkisi, değişiklikten en az bir hafta sonraki ilk tam taramayla karşılaştırılır; yapay zekâ cevapları değişken olduğu için yönü garanti edilmez.",
+    ],
+    anahtar: ["ne kadar sürer", "ilk sonuç", "tarama süresi"],
+  },
+  /* KAYNAK, hangi yapay zekâlar:
+     · Test et: açık liste Gemini, ChatGPT, Google AI Mode (config/plans.js:211).
+     · SEO + AI SEO Paketi: tavan 4 (config/plans.js:407). Tavan etkin motor
+       listesini kayıt sırasıyla kesiyor
+       (services/queue/processors/citationScannerProcessor.js:395-415; sıra
+       services/citation/engines/index.js:83): Gemini, ChatGPT, Perplexity,
+       Claude.
+     · Pro ve Ajans Ortaklığı: hepsi (config/plans.js:243, :277; Pro paketinde
+       tavan övergüsü yok, :432).
+     · Adlar motorların kendi etiketi (engines klasöründe her dosyanın label
+       alanı; Copilot'unki "Microsoft Copilot (Bing)").
+     · Kendi hizmetleri üzerinden: engines/gemini.js, openai.js, perplexity.js,
+       claude.js, grok.js. Arama verisi servisi (SerpApi) üzerinden:
+       aiOverview.js:74, aiMode.js:68, copilot.js:4-12 ve :84.
+     · Cevap veremeyen motor taramayı EKSİK yapıyor
+       (services/citation/measurement.js:136-140), skor yalnız tam taramadan
+       seçiliyor (:159-161), panel düşen motoru adıyla yazıyor
+       (controllers/insightsController.js:1100, controllers/tenantController.js:836;
+       ad engines/index.js:96).
+     DİKKAT, DENETİMDE DÜZELTİLDİ: ilk taslak "onun cevapları skora katılmaz"
+     diyordu ve kısmi bir skor yayınlanıyormuş gibi okunuyordu; kodda eksik
+     tarama skor olarak hiç yayınlanmıyor.
+     DİKKAT: ADLARI kolluyan bir nöbetçi yok (test/motor-sayisi-iddiasi.test.js
+     yalnız sayıya bakıyor). Anahtarı olmayan motor sessizce atlanıyor
+     (engines/index.js:4-5) ve tavan etkin listeyi kestiği için bir anahtar
+     düşerse SEO + AI SEO Paketi'nin dört adı değişir. Kayıt sırası, bir tavan
+     ya da ortamdaki anahtarlar değişirse bu cevabı yeniden kontrol et. */
+  {
+    id: "satin-alma-hangi-yapay-zekalar",
+    kategori: "satin-alma",
+    soru: "Hangi yapay zekâlarda ölçüyorsunuz?",
+    cevap: [
+      "Pakete göre değişir. Test et: Gemini, ChatGPT ve Google AI Mode. SEO + AI SEO Paketi: Gemini, ChatGPT, Perplexity ve Claude. SEO + AI SEO Paketi Pro ve Ajans Ortaklığı: bunlara ek olarak Google AI Overviews, Google AI Mode, Microsoft Copilot ve Grok.",
+      "ChatGPT, Gemini, Perplexity, Claude ve Grok'a kendi hizmetleri üzerinden soruyoruz. Google AI Overviews, Google AI Mode ve Copilot cevaplarını bir arama verisi servisi üzerinden okuyoruz.",
+      "Bir yapay zekâ o taramada cevap veremezse tarama eksik sayılır ve panelde hangisinin cevap vermediği yazar; skor, hepsinin cevap verdiği en son taramadan gelir.",
+    ],
+    anahtar: ["chatgpt", "gemini", "perplexity", "claude", "copilot", "grok", "hangi motorlar"],
+  },
   {
     id: "danismanlik-yapay-zeka-danismanligi-nedir",
     kategori: "danismanlik",
@@ -314,7 +569,20 @@ export const SSS: SssGirdi[] = [
     cevap: [
       "Sektörünüzde gerçekten sorulan soruları belirleyip her motora ayrı ayrı sorun; adınız yanıtta geçiyor mu, kaynak olarak gösteriliyor mu kaydedin.",
       "Tek seferlik bakmak yanıltabilir; aynı soruya farklı cevaplar gelebiliyor. Tekrarlı ölçüm ve zaman serisi gerekiyor.",
-      "Okami bu işi sekiz motorda otomatik yapıyor, rakip karşılaştırmasıyla birlikte.",
+      /* 2026-09-14 DÜZELTİLDİ. Eskisi (geri almak için): "Okami bu işi sekiz
+         motorda otomatik yapıyor, rakip karşılaştırmasıyla birlikte." Hem sayı
+         hem "otomatik" pakete bağlıydı.
+         KAYNAK: ücretsizde 3 (config/plans.js:195, açık liste :211) ve
+         otomatik tarama yok (:215); SEO + AI SEO Paketi 4 (:407); Pro ve Ajans
+         8 (:243, :277). Otomatik tekrar haftalık Pazar 03:00, Pro'da günlük
+         04:00 (config/env.js:693-706; Pro sıklığı config/plans.js:432). Rakip
+         karşılaştırması ücretsizde de var (config/plans.js:216).
+         Cümlede "motor" kelimesi yok; sayı nöbetçisi yine de 3, 4 ve 8'i
+         geçerli tavan sayıyor (test/motor-sayisi-iddiasi.test.js:85-91).
+         DİKKAT: aynı niteliksiz "sekiz" iddiası bu dosyada bir yerde daha
+         duruyor ("İşletmemizde yapay zekâyı nerelerde kullanabiliriz?"
+         cevabı); bu turun onaylı listesinde değildi, dokunulmadı. */
+      "Okami bu ölçümü paketinize göre 3, 4 ya da 8 yapay zekâda, rakip karşılaştırmasıyla birlikte yapıyor; ücretli paketlerde ölçüm otomatik tekrarlanır.",
     ],
     anahtar: ["ai görünürlük takibi", "chatgpt gemini perplexity ölçme", "görünürlük ölçümü"],
     rehber: "geo/yapay-zeka-gorunurlugu",

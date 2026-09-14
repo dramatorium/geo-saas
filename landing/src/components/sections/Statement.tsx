@@ -331,7 +331,7 @@ export function Statement() {
             {/* ⚠️ Üst etiket ("ÖLÇMEKLE KALMIYORUZ") kaldırıldı; başlıktaki
                 `mt-8` de onunla birlikte gitti, yoksa sahnenin tepesinde
                 sebepsiz boşluk kalıyor. */}
-            <h2 className="font-display text-[clamp(2.6rem,7.4vw,5.6rem)] leading-[1.02] tracking-[-0.035em] text-white">
+            <h2 className="font-display text-anlati leading-[1.02] tracking-[-0.035em] text-white">
               {SATIRLAR.map((w, i) => (
                 <Kelime key={w} metin={w} i={i} p={p} reduce={!!reduce} />
               ))}

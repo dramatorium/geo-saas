@@ -102,6 +102,16 @@ const outfit = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.okamihub.com"),
+  /* ⚠️⚠️ TELEFON OTOMATİK ALGILAMASI KAPALI (2026-09-11). iOS Safari sayfadaki
+     uzun rakam dizilerini kendiliğinden `tel:` bağlantısına çeviriyor ve bunu
+     React hidrasyondan ÖNCE yapıyor. İki sonucu ölçüldü (iPhone simülatörü):
+       1. Her yüklemede hidrasyon uyuşmazlığı: sunucu `1130913574` düz metin
+          basıyor, istemci `<a href="tel:1130913574">` görüyor, React ağacı
+          yeniden kuruyor.
+       2. O numara telefon DEĞİL, künyedeki VERGİ KİMLİK NUMARASI
+          (`lib/kunye.ts`). Aranabilir bir bağlantıya dönüşüyordu.
+     ⚠️ Açma. Gerçek telefon numarası eklenirse elle `<a href="tel:">` yaz. */
+  formatDetection: { telephone: false },
   title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
   description:
     /* ⚠️ 160 KARAKTER SINIRI — arama sonucunda cümle yarım görünmesin.

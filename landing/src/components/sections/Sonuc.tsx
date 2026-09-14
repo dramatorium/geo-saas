@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
+  animate,
   AnimatePresence,
   cubicBezier,
   motion,
   useMotionValue,
-  useMotionValueEvent,
   useReducedMotion,
-  useScroll,
   useTransform,
 } from "motion/react";
-import { useScrubSpring } from "@/lib/motion";
 import { LivePanel } from "@/components/sections/LivePanel";
 
 /* ⚠️ GÜVEN ŞERİDİ (`TrustBand`: "Lokal markalar Okami'ye güveniyor." +
@@ -24,7 +22,15 @@ import { LivePanel } from "@/components/sections/LivePanel";
       dışında, `sizes` neden 160px). */
 
 /**
- * PANEL TURU — sabitlenen sahnede panelin üstünde gezen KAMERA.
+ * PANEL TURU — panelin üstünde gezen KAMERA.
+ *
+ * ⚠️⚠️⚠️ TUR ZİYARETÇİNİN ELİNDE, KAYDIRMANIN DEĞİL (2026-09-13 kullanıcı:
+ *    "burası aşağıya kaydırınca değişmesin biz değiştirelim"). Bu dosyadaki
+ *    "sabitlenen sahne", "pist", "kaydırma" geçen eski notlar o tarihten
+ *    önceki davranışı anlatıyor; kamera matematiği ve duraklar aynen geçerli,
+ *    yalnız ilerlemenin kaynağı değişti. Ayrıntı `p` tanımının üstünde.
+ *    Kaydırmalı sürümün birebir kopyası bu turda scratchpad'e alındı ama
+ *    orası kalıcı değil; geri dönülecekse bu notla kodu yeniden kur.
  *
  * Kullanıcı: "bazı bölgelere yakınlaşsın, sayıya, grafiğe, sonra diğer kısma
  * geçsin, her şey 3B hissettirsin." Yani tek jestlik bir doğrulma değil,
@@ -63,8 +69,12 @@ import { LivePanel } from "@/components/sections/LivePanel";
  *    yakınlaşma YOK, dikey pan var. Ayrıntı `MOBIL_KAMERA` notunda.
  */
 
-const YAY_KAMERA = { stiffness: 52, damping: 24, mass: 1.15, restDelta: 0.0003 } as const;
-const YAY_ANLIK = { stiffness: 4000, damping: 200, restDelta: 0.00001 } as const;
+/* Durak değişiminde kameranın uçuş süresi (saniye). Uzak bir durağa atlarken
+   süre mesafeyle uzuyor, tavanı var: beş durak ötesine 2 saniyeden uzun uçuş
+   tıklamaya cevap vermiyor gibi okunur. */
+const GECIS_TABAN = 0.9;
+const GECIS_ADIM = 0.35;
+const GECIS_TAVAN = 1.9;
 
 type Durak = {
   s: number;
@@ -107,7 +117,14 @@ const KAMERA: Durak[] = [
        ⚠️ "yapay zekâ" şapkalı yazıldı: hero ve alt cümle de öyle, aynı karede
           iki yazım hata gibi duruyor. */
     metin:
-      "Dağılmış verilere veda edin. Hızlı analizden öncelikli görevlere kadar yapay zekâ arama sıralamalarınızı tek bir kontrol panelinden yönetin.",
+      /* NOT (2026-09-14): TEK İFADE DEĞİŞTİ, cümlenin yapısı kullanıcının.
+         "yapay zekâ arama sıralamalarınızı" idi; ürün sıra ölçmüyor, skor
+         cevaplarda görünme oranı (görünür çalıştırma / toplam,
+         services/queue/processors/citationScannerProcessor.js:726) ve SSS de
+         başarının sıralamayla değil anılmayla ölçüldüğünü söylüyor
+         (Faq.tsx:76). Ziyaretçi değerlendirmesi, sentez 4.7.
+         Geri almak için "arama sıralamalarınızı". */
+      "Dağılmış verilere veda edin. Hızlı analizden öncelikli görevlere kadar yapay zekâ cevaplarındaki görünürlüğünüzü tek bir kontrol panelinden yönetin.",
   },
   {
     s: 1.75,
@@ -125,7 +142,23 @@ const KAMERA: Durak[] = [
       /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (PC tasarım geri bildirimi
          sayfa 2). Eskisi "dilsiz rakamları unutun … hikâye gibi okuyun" idi:
          edebîydi ama ne yaptığımızı söylemiyordu. */
-      "Dümdüz sayılar bir anlam ifade etmez. Biz sitenizin performansını gerçek zamanlı ölçüp daha kolay anlaşılır şekilde önünüze sunuyoruz.",
+      /* NOT (2026-09-14): TEK İFADE DEĞİŞTİ. "gerçek zamanlı ölçüp" idi;
+         tarama gerçek zamanlı değil, paketin sıklığıyla koşuyor:
+           · haftalık: config/plans.js:272 (PRO kademesi), :296 (AGENCY),
+             :407 (4 motorlu paket)
+           · günlük: config/plans.js:432 (SEO + AI SEO Paketi Pro)
+           · nöbet saatleri: config/env.js:693 (AGENT_CRON), :703 (AGENT_DAILY_CRON)
+         Ücretsiz kademede otomatik tarama YOK, ömür boyu tek ölçüm
+         (config/plans.js:214-215). Planda "düzenli olarak" önerilmişti,
+         ücretsiz kademe için doğru olmadığından denetimde elendi.
+         İKİNCİ DENETİMDE "paketinize göre" DE ELENDİ (2026-09-14): henüz
+         paket seçmemiş ziyaretçi onu kendi paketi için okuyor, yani ücretsiz
+         pakette de otomatik tarama varmış gibi. Yöntem bölümünün "1 ölçüm ne
+         demek" maddesi aynı gerekçeyle "paketinize göre" yazmıyor
+         (Yontem.tsx, o maddenin kaynak notu); iki yerde tek ölçüt var.
+         Şimdiki ifade "ücretli paketlerde". Ziyaretçi değerlendirmesi, sentez
+         4.7. Geri almak için "gerçek zamanlı ölçüp", ama iddia yanlıştı. */
+      "Dümdüz sayılar bir anlam ifade etmez. Biz sitenizin performansını ücretli paketlerde haftalık ya da günlük ölçüp daha kolay anlaşılır şekilde önünüze sunuyoruz.",
   },
   {
     s: 1.55,
@@ -139,7 +172,11 @@ const KAMERA: Durak[] = [
          tarif ediyordu ("imleci gezdirince her nokta kendi ayını ve değerini
          veriyor"); yenisi ne işe yaradığını söylüyor.
          ⚠️ "yıllık" ve imleç etkileşimi metinden düştü ama panelde DURUYOR;
-            metin özellik saymayı bıraktı, özellik kaybolmadı. */
+            metin özellik saymayı bıraktı, özellik kaybolmadı.
+         NOT (2026-09-14): bu not artık yarı doğru. "Yıllık" sekmesi maketten
+            (LivePanel SERILER) de kaldırıldı, gerçek panelde karşılığı yok
+            (panel/05-genel-bakis.js:640 yalnız Günlük/Haftalık/Aylık). İmleç
+            etkileşimi duruyor. */
       /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 3).
          ⚠️⚠️ SAYI 6 DEĞİL 8. Kullanıcı "bizde 6 ai motoru yok mu?" diye sordu
             ve cümlesini 6 üzerinden yazdı; ÖLÇÜLDÜ, motor kaydında 8 var
@@ -148,7 +185,20 @@ const KAMERA: Durak[] = [
             gösterir ve `motor-sayisi-iddiasi` nöbetçisi kırmızı verir — o
             nöbetçi zaten tam bu hata için (panel bir zamanlar "6 motor"
             diyordu) yazılmıştı. */
-      "8 yapay zekâ motoruyla sadece genel gidişatı değil, planınıza göre günlük, haftalık ve aylık durum raporunu da sunuyoruz. Her motordaki performansınızı tek tek görüyorsunuz.",
+      /* NOT (2026-09-14): 8 ARTIK TAVAN OLARAK YAZILIYOR. Cümle "8 yapay zekâ
+         motoruyla" diyordu ve niteliksizdi; motor sayısı pakete bağlı:
+         ücretsiz kademe 3 (config/plans.js:195, :211), 4 motorlu paket 4
+         (:407), PRO ve AGENCY kademeleri 8 (:243, :277). "8'e kadar" üçünü de
+         doğru anlatıyor; motor-sayisi-iddiasi nöbetçisi 8'i geçerli sayıyor.
+         "durum raporu" da "görünüm" oldu: panelde ayrı bir günlük rapor yok,
+         Günlük/Haftalık/Aylık bir pencere seçici (panel/05-genel-bakis.js:640,
+         1/7/30 gün :2525) ve pakete kapılı değil. "planınıza göre" bu yüzden
+         seçicinin önünden kalkıp motor sayısının önüne geçti. Ziyaretçi
+         değerlendirmesi, sentez 4.7. Geri almak için eski cümle: "8 yapay
+         zekâ motoruyla sadece genel gidişatı değil, planınıza göre günlük,
+         haftalık ve aylık durum raporunu da sunuyoruz. Her motordaki
+         performansınızı tek tek görüyorsunuz." */
+      "Paketinize göre 8 yapay zekâ motoruna kadar ölçüyoruz; sadece genel gidişatı değil, günlük, haftalık ve aylık görünümü de sunuyoruz. Her motordaki performansınızı tek tek görüyorsunuz.",
   },
   {
     s: 2.2,
@@ -165,7 +215,17 @@ const KAMERA: Durak[] = [
             sıralama. TDK kuralı bu yönde; kullanıcının taslağında "Geçen"
             büyüktü, düzeltildi. */
       /* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 4). */
-      "Panelimizle geçen dönem, şu anki dönem ve hedef olmak üzere üç ayrı bazda performansınızı kolayca görüntüleyebilirsiniz.",
+      /* NOT (2026-09-14): "hedef" -> "rakip ortalaması". Maketteki "Sektör
+         hedefi %45" satırının arkasında ölçüm yok; gerçek panelde o satır
+         gizli (panel/05-genel-bakis.js:450-455) ve ziyaretçi %45'in nereden
+         geldiğini sordu (sentez 4.2, 4.7). Rakip ortalaması ise ölçülüyor:
+         fark = skor eksi rakip ortalaması (controllers/insightsController.js:1070,
+         :1411) ve panel onu zaman çizelgesinde gösteriyor
+         (panel/05-genel-bakis.js:660). Maketin skor kartı da aynı gün
+         "Rakip ortalaması" oldu (LivePanel.tsx, RAKIP_ORTALAMASI). Durak
+         etiketi "Tek sayı, üç referans" doğru kalıyor.
+         Geri almak için "hedef", ama arkasında ölçüm yok. */
+      "Panelimizle geçen dönem, şu anki dönem ve rakip ortalaması olmak üzere üç ayrı bazda performansınızı kolayca görüntüleyebilirsiniz.",
   },
   {
     s: 2.05,
@@ -236,7 +296,6 @@ function kelepce(v: number, s: number, oran = 1) {
 const SINEMA = cubicBezier(0.65, 0, 0.35, 1);
 
 export function PanelSonuc() {
-  const kap = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [durak, setDurak] = useState(0);
 
@@ -319,100 +378,45 @@ export function PanelSonuc() {
         `LivePanel`in mobilde hâlâ masaüstü düzeninde olduğunu doğrula. */
   const RAY = KAMERA;
 
-  const { scrollYProgress: ham } = useScroll({ target: kap, offset: ["start start", "end end"] });
+  /* ⚠️⚠️ İLERLEME KAYDIRMADAN DEĞİL, DURAKTAN (2026-09-13).
+     Eskiden sahne 300vh/340vh'lik bir pistte sabitleniyor, kaydırma
+     ilerlemesi ağır bir yaydan (stiffness 52) geçip kamerayı sürüyordu;
+     pistin sonunda sahne bir çıkış sönümüyle kayboluyordu. Üçü de gitti:
+       · pist yok, sahne tek ekranlık normal bir blok (sticky değil)
+       · `p` artık bir MotionValue ve `durak` değişince `animate` ile hedefe
+         uçuyor
+       · çıkış sönümü yok: sahne sayfayla birlikte kayıp gidiyor, "boş ekranda
+         asılı ray" sorunu (eski not, ölçülmüştü) artık oluşamıyor
+     ⚠️ YUMUŞATMA `p`NİN ÜSTÜNDE, DURAK ARASINDA DEĞİL. Kaydırmalı sürümde
+        SINEMA her iki durak arasına ayrı uygulanıyordu; tıklamayla uzak bir
+        durağa atlarken bu, kameranın aradaki her durakta yavaşlayıp
+        hızlanması demekti. Artık durak arası doğrusal, eğri tüm uçuşa bir kez
+        uygulanıyor: tek adımda eskisiyle aynı, çok adımda kesintisiz.
+     ⚠️ Uzak durağa atlarken kamera aradakilerin üstünden geçiyor. Bilinçli:
+        "slayt" sıçraması yerine panelin içinde yol alan kamera (dosya başı).
+     ⚠️ reduce-motion'da uçuş yok, kamera anında yerine geçiyor. */
+  const p = useMotionValue(0);
+  useEffect(() => {
+    const n = RAY.length - 1;
+    const hedef = n > 0 ? durak / n : 0;
+    if (reduce) {
+      p.set(hedef);
+      return;
+    }
+    const mesafe = Math.abs(hedef - p.get()) * n;
+    const kontrol = animate(p, hedef, {
+      duration: Math.min(GECIS_TAVAN, GECIS_TABAN + GECIS_ADIM * Math.max(0, mesafe - 1)),
+      ease: SINEMA,
+    });
+    return () => kontrol.stop();
+  }, [durak, reduce, p, RAY.length]);
 
-  /* ⚠️ ÇIKIŞ İZLEYİCİSİ. Sabitlenen sahne, kabının dibine geldikten sonra bir
-     ekran boyunca yukarı süzülerek çıkar. O sırada panel önce kadrajdan çıkıyor,
-     geriye sahnenin ALT ŞERİDİ kalıyordu — yani boş bir ekranda asılı duran bir
-     ilerleme rayı. Ölçüldü: scrollY 6.600'de ekranın üst ~290px'i bomboş, içinde
-     yalnız "05 / 05" rayı. Kullanıcının gördüğü "siyah boşluk" buydu.
-     Çözüm süreyi kısaltmak değil (çıkış her sticky sahnede bir ekrandır),
-     sahneyi çıkarken SÖNDÜRMEK: ekranda "dolu ama boş" bir kare kalmıyor. */
-  const { scrollYProgress: cikisHam } = useScroll({
-    target: kap,
-    offset: ["end end", "end start"],
-  });
-  /* ⚠️ ÇIKIŞ SÖNÜMÜ HAM İLERLEMEDEN, yaydan DEĞİL. Kamera yayı bilerek ağır
-     (stiffness 52); sönümü de ona bağlayınca hızlı kaydırmada sahne geride
-     kalıyor ve çoktan geçilmiş bir bölümün ilerleme rayı ekranda asılı
-     görünüyordu. Sönüm gecikmemeli: sahne gittiyse gitmiş olmalı. */
-  /* ⚠️⚠️ SÖNÜM 0'DA DEĞİL 0,3'TE BAŞLIYOR (2026-08-28, ÖLÇÜLDÜ). Kamera
-     sıkıştırması kaldırılınca kamera beşinci durağa tam kabın dibinde varır
-     oldu ve sönüm de orada başlıyordu: turun VARDIĞI kare, yani bütün turun
-     kurduğu son kare, en kısa görünen kare oluyordu.
-     ÖLÇÜLDÜ (yerel derleme, 1440x900, 60px adımlarla örnekleme):
-       durak 1-4 -> her biri ~480px tam opaklıkta
-       durak 5   -> 120px
-     ⚠️ ÇÖZÜM KAMERAYI YENİDEN SIKIŞTIRMAK DEĞİL. Sıkıştırma turu hızlandırıyor
-        ve sinematik tempo iki kez açıkça istendi; eski kod tempoyu korumak için
-        kabı 340vh'den 440vh'ye çıkarmak zorunda kalmıştı. Sönümü geciktirmek
-        aynı sonucu kabı büyütmeden veriyor: tur ne hızlanıyor ne uzuyor.
-     ⚠️ SÖNÜM YİNE GECİKMEMELİ, yalnız BAŞLAMASI geç: aralık 0,3-0,7, yani
-        çıkışın ilk üçte biri beşinci durağa ayrıldı, sönümün kendisi hâlâ
-        çıkış bitmeden tamamlanıyor. Bu satırın üstündeki not geçerli: sahne
-        gittiyse gitmiş olmalı, ekranda "dolu ama boş" bir kare kalmamalı.
-     ⚠️⚠️ BU SAYI KABIN BOYUNA BAĞLI DEĞİL, İLK YAZIMDA ÖYLE SANDIM.
-        `cikisHam` `offset: ["end end", "end start"]` kullanıyor ve o pencere
-        tanım gereği TAM BİR GÖRÜNTÜ ALANI kadar kaydırma; kabın 300vh mi 340vh
-        mi 440vh mi olduğu pencereyi değiştirmiyor. Yani mobil ile masaüstü
-        arasında sönüm davranışı zaten aynı ve kabı değiştiren burayı ölçmek
-        zorunda değil. Yanlış bir bağımlılık yazmak, sonraki kişiyi olmayan bir
-        kısıta uydurur.
-     ⚠️⚠️ NÖBETÇİSİ YOK ve olduğunu YAZMIYORUZ. İlk yazımda "nöbetçi ikisini
-        birlikte kolluyor" dedim; öyle bir nöbetçi yoktu ve denetim `[0.3, 0.7]`
-        değerini `[0, 0.4]`e geri alıp 18 landing testinin hepsinin yeşil
-        kaldığını ölçtü. Bu depoda "olmayan nöbetçiye atıf" sınıfı ÜÇÜNCÜ kez
-        çıktı; olmayan bir güvence, hiç güvence olmamasından kötü çünkü sonraki
-        kişi ona güvenip ölçmeden değiştirir.
-        Değeri değiştirirsen TARAYICIDA ÖLÇ: 1440x900'de `#nasil` boyunca
-        kaydırıp beşinci durağın kaç piksel tam opaklıkta durduğuna bak.
-        Ölçüm (08-28, canlı): düzeltmeden önce 120px, sonra 420px; diğer dört
-        durak her biri ~480px. */
-  const sahneOpak = useTransform(cikisHam, [0.3, 0.7], [1, 0]);
-
-  /* ⚠️⚠️ DİP MASKESİ VE KAMERA SIKIŞTIRMASI KALDIRILDI (2026-08-28).
-     İkisi de TEK BİR VARSAYIMA dayanıyordu: `#fark` (Odak) bu sahnenin çıkış
-     ekranının üstüne `lg:-mt-[100svh]` ile biniyor. O bindirme aynı gün
-     kaldırıldı (`Odak.tsx`, artık `relative z-20 h-auto`), yani ne takip
-     edilecek bir kenar kaldı ne de yer açılacak bir bindirme.
-     BIRAKILSAYDI NE OLUYORDU (1440x900, canlı ölçüm):
-       ham 0,70 → maske 874px/1014px · boş   0px
-       ham 0,85 → maske 415px/555px  · boş 345px
-       ham 1,00 → maske   0px/96px   · boş 804px  (sahne opaklığı hâlâ 1)
-     Yani sahne, altından hiçbir şey gelmeden siliniyordu: turun son ~800
-     pikselinde ekran tamamen boşalıyordu.
-     ⚠️ AYNI KUSUR MOBİLDE 08-25'te KAPANMIŞTI (`bindirmeBasi = 1` +
-        `sahneMaske = "none"`; orada ölçülen sayı 796px). Masaüstü dalı açıkta
-        kalmıştı. Bu düzeltme iki dalı TEK KOD yapıyor, yani bir daha
-        ayrışamazlar.
-     ⚠️ TUR KISALMADI, KISALTMA DA. Sıkıştırma kalkınca kamera pistin TAMAMINI
-        kullanıyor; tempoyu korumak için kabın boyu `lg:440vh → lg:340vh`
-        indirildi (gerekçe kabın kendi notunda). Kamera yine ~2.160px sürüyor
-        (1440x900): 0,706 × 3.060 ≈ 1,0 × 2.160. Giden şey yalnız kuyruktaki
-        ölü kaydırma.
-     ⚠️ `pist`/`vh` ölçümü de silindi: tek okuyanları bu iki hesaptı. Maske ya
-        da sıkıştırma yeniden gerekirse ÖNCE `Odak`ın bindirmesinin geri gelip
-        gelmediğine bak; ölçüyü gözle değil `offsetHeight - innerHeight` ile
-        kur (eski hâli git geçmişinde).
-
-     ⚠️ Yay bilerek AĞIR (stiffness 52). Turun tamamı tek bir kamera hareketi;
-        sert bir yay onu "hızlı düzeltme" gibi gösteriyor. Ağır yay film hissi
-        veriyor. reduce-motion'da anlık. */
-  const p = useScrubSpring(ham, reduce ? YAY_ANLIK : YAY_KAMERA);
-
-  /* ⚠️ KAMERA SÜREKLİ, DURAKLARA ZIPLAMIYOR.
-     İlk sürüm `useState(durak)` + `animate={{...}}` idi: kamera beş poz
-     arasında sıçrıyordu, aralarda hiç hareket yoktu ve sahne "slayt" gibi
-     okunuyordu. Şimdi ilerleme duraklar arasında SÜRÜKLENİYOR — kamera her
-     an hareket hâlinde. Duraklar yalnız yörüngenin kontrol noktaları.
-     Altyazı hâlâ ayrık (metin interpolasyona gelmez), ama geçişi aynı faza
-     bağlı. */
   const ara = (al: (d: Durak) => number) =>
     useTransform(p, (v) => {
       const n = RAY.length - 1;
       const t = Math.min(n - 1e-6, Math.max(0, v * n));
       const i = Math.floor(t);
-      const f = SINEMA(t - i);
+      const f = t - i;
       return al(RAY[i]) + (al(RAY[i + 1] ?? RAY[i]) - al(RAY[i])) * f;
     });
 
@@ -432,10 +436,40 @@ export function PanelSonuc() {
     `${kelepce(ov / 2 - cv * sv, sv, ov) * 100}%`,
   );
 
-  useMotionValueEvent(p, "change", (v) => {
-    const n = RAY.length - 1;
-    setDurak(Math.min(n, Math.max(0, Math.round(v * n))));
-  });
+  /* ——— KONTROLLER ———
+     Oklar, çizgi düğmeleri, klavye (sol/sağ ok) ve dokunmatik yatay kaydırma
+     aynı `git`e gidiyor. Uçlarda sarmıyor: son durakta "sonraki" kapalı,
+     başa dönmek için ilk çizgiye basılıyor. */
+  const git = (i: number) => setDurak(Math.max(0, Math.min(RAY.length - 1, i)));
+  const geri = () => git(durak - 1);
+  const ileri = () => git(durak + 1);
+  const tus = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      ileri();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      geri();
+    }
+  };
+  /* ⚠️ Yalnız DOKUNMATİK işaretçi. Farede sürükleme metin seçimi ve grafik
+     ipucuyla karışırdı; masaüstünde zaten oklar ve çizgiler var.
+     ⚠️ Eşik: 50px ve yatay hareket dikeyin 1,5 katı. Daha düşük eşik, sayfayı
+        aşağı kaydırırken hafif yana kayan başparmağı durak değişimi sanır. */
+  const dokunBas = useRef<{ x: number; y: number } | null>(null);
+  const dokunBasla = (e: PointerEvent<HTMLDivElement>) => {
+    dokunBas.current = e.pointerType === "touch" ? { x: e.clientX, y: e.clientY } : null;
+  };
+  const dokunBitir = (e: PointerEvent<HTMLDivElement>) => {
+    const b = dokunBas.current;
+    dokunBas.current = null;
+    if (!b) return;
+    const dx = e.clientX - b.x;
+    const dy = e.clientY - b.y;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0) ileri();
+    else geri();
+  };
 
   const d = RAY[durak] ?? RAY[0];
 
@@ -449,33 +483,45 @@ export function PanelSonuc() {
         · `pt-[35svh] md:pt-[70svh]` (900px'te 630px) -> hâlâ yetmedi;
           kullanıcı hero ile panelin üst kenarı arasında daha fazla boşluk
           istedi.
-        · BUGÜNKÜ: masaüstünde TAM BİR EKRAN (`100svh`), mobilde yarım ekran.
-          Tam ekran, aradaki boşluğu bir "geçiş" olmaktan çıkarıp kendi başına
-          bir duraklamaya çeviriyor: panel görünmeden önce ekranda hero'dan
-          hiçbir şey kalmıyor.
-        ⚠️ Mobilde 100svh VERİLMEDİ: dar ekranda bir tam ekran boş kaydırma,
-           kullanıcının "sayfa bitti mi" diye düşünmesine yetecek kadar uzun.
-     ⚠️ Sayfa boyunu uzatıyor ama TUR HIZINI DEĞİŞTİRMİYOR: kamera pisti
-        aşağıdaki `h-[300vh] lg:h-[340vh]` kabında, dolgu onun DIŞINDA. */
+        · ARA SÜRÜM: masaüstünde TAM BİR EKRAN (`100svh`), mobilde yarım.
+          Amaç boşluğu bir "geçiş" olmaktan çıkarıp duraklamaya çevirmekti.
+        · BUGÜNKÜ (2026-09-12, iki adımda): kullanıcı önce "şuradaki devasa
+          boşluk olmamalı" dedi, `100svh` kalkıp `.band`in kendi boşluğuna
+          (96px) indi; sonra "biraz daha kısalt" deyince 40/56px'e çekildi.
+          sonra iki kez daha "biraz daha" dedi.
+          ÖLÇÜLDÜ: 1440x900'de hero ile panelin üstü arasındaki açıklık
+          900 -> 96 -> 56 -> 28 -> 0px (mobilde 422 -> 0).
+        ⚠️⚠️ ÜST DOLGU SIFIR VE BU KULLANICININ AÇIK TERCİHİ (üç kez "biraz
+           daha" dedi). O gün panel bölümü hero'nun keskin kesim çizgisinin
+           hemen altında başlıyordu. Bilinçli, "boşluk yanlış" diye geri açma.
+        ⚠️⚠️ KONUM DEĞİŞTİ (2026-09-13): tur artık `Anlat.tsx` içinde MASA
+           SAHNESİNİN ALTINDA. Dolgu yine sıfır; masa sahnesinin yazısı ile bu
+           bölümün üstü arasında 1440x900'de 64px, 390x844'te 36px kalıyor
+           (ölçüldü), üstüne yapışkan sahnenin kendi dikey ortalaması biniyor.
+           Mobilde bu ortalama yüzünden yazı ile minyatür panel arasında uzun
+           bir siyah aralık görünüyor; dolguyla değil sahne düzeniyle çözülür. 
+        ⚠️ Bölümün İÇİNDEKİ payı buradan yönetme: kamera turunun kendi üst
+           boşluğu aşağıdaki sabitlenmiş kapta.
+        ⚠️ Bu yönde ÜÇ KEZ büyütülüp bir kez geri alındı. Tekrar büyütmeden
+           önce sor; "duraklama" fikri kullanıcı tarafından reddedildi.
+     ⚠️ Kamera pisti 2026-09-13'te kalktı: tur artık kaydırmayla değil
+        kontrollerle ilerliyor ve bölüm tek ekranlık bir blok. */
   return (
-    <section className="band pt-[50svh] pb-0 md:pt-[100svh]" id="nasil" aria-label="Panelden görünüm">
-      {/* ——— MASAÜSTÜ: kamera turu ——— */}
-      {/* ⚠️ PİST MOBİLDE KISA (300vh vs 340vh): mobil rayda yakınlaşma yok,
-          yalnız pan var, aynı pisti vermek turu ağır çekim yapıyordu.
-          ⚠️⚠️ MASAÜSTÜ 440vh → 340vh (2026-08-28). 440, kamera turunu
-             `bindirmeBasi` ile sıkıştırmanın BEDELİYDİ: tur pistin yalnız
-             %70,6'sını kullanıyordu ve kalan %29,4 (900px) ölü kaydırmaydı.
-             Sıkıştırma kalktığı için o bedel de kalktı; kamera artık pistin
-             tamamını sürüyor ve MESAFE DEĞİŞMEDİ:
-               önce: 0,706 × (3.960 − 900) = 2.160px
-               sonra: 1,000 × (3.060 − 900) = 2.160px
-             Yani tur ne hızlandı ne yavaşladı, yalnız kuyruğu kesildi.
-          ⚠️ Bu değeri oynatırsan kamera hızını da oynatmış olursun; gözle
-             değil bu çarpımla karar ver. */}
-      <div ref={kap} className="relative h-[300vh] lg:h-[340vh]">
-        <motion.div
-          style={{ opacity: sahneOpak }}
-          className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden"
+    <section className="band pt-0 pb-0" id="nasil" aria-label="Panelden örnek görünüm">
+      {/* ——— KAMERA TURU (ziyaretçi sürüyor) ———
+          ⚠️ Eskiden burada 300vh/340vh'lık bir kaydırma pisti ve içinde
+             sabitlenen (sticky) sahne vardı. Tur kontrollere geçince pistin
+             işi kalmadı; sahne tek ekranlık normal bir blok.
+          ⚠️ `touch-pan-y`: dikey kaydırma tarayıcıda kalsın, yatay dokunmatik
+             hareket durak değiştirsin. */}
+      <div className="relative">
+        <div
+          onPointerDown={dokunBasla}
+          onPointerUp={dokunBitir}
+          onPointerCancel={() => {
+            dokunBas.current = null;
+          }}
+          className="relative flex h-[100svh] touch-pan-y flex-col justify-center overflow-hidden"
         >
           {/* ⚠️ LETTERBOX KALDIRILDI, GERİ EKLEME.
               Sahnenin üstüne/altına 5,5vh'lik `bg-black` bant koyuyordu.
@@ -578,21 +624,84 @@ export function PanelSonuc() {
                   transition={{ duration: reduce ? 0.2 : 0.4, ease: [0.19, 1, 0.22, 1] }}
                   className="max-w-[44rem]"
                 >
-                  <p className="lab text-ac">{d.lab}</p>
+                  {/* "ÖRNEK GÖRÜNÜM" İŞARETİ (2026-09-14, ziyaretçi değerlendirmesi,
+                      sentez 4.7). Turdaki sayılar örnek (LivePanel.tsx dosya
+                      başı: prototipten; SERILER notu: temsilî), ama bento
+                      kartlarının aksine hiçbir yerde "örnek" yazmıyordu ve
+                      ziyaretçi rakamları gerçek müşteri verisi sandı. İfade
+                      bento etiketiyle aynı (anlat/Bento.tsx, OrnekEtiketi).
+                      Panelin İÇİNE konmadı: LivePanel'de responsive önek yok
+                      ve mobilde zoom yaklaşık 0,26 ile yazı 2,6px'e iner
+                      (LivePanel.tsx, önek yasağı notu). Bölümün aria-label'ı
+                      ve ekran okuyucu özeti de "örnek görünüm" diyor.
+                      Geri almak için span'i sil. */}
+                  <p className="lab text-ac">{d.lab}<span className="text-t3"> &middot; Örnek görünüm</span></p>
                   <p className="mt-3 text-lead leading-relaxed text-t1">{d.metin}</p>
                 </motion.div>
               </AnimatePresence>
 
-              {/* durak rayı + sayaç */}
-              <div className="flex shrink-0 items-center gap-3 pb-1">
-                <div className="flex items-center gap-1.5">
+              {/* ⚠️⚠️ DURAK KONTROLLERİ (2026-09-13): tur buradan ilerliyor.
+                  Çizgilerin her biri bir düğme; iki yanda ok; odak bu grupta
+                  iken klavyede sol/sağ ok da çalışıyor.
+                  ⚠️ DOKUNMA ALANI GÖRÜNENDEN BÜYÜK (2026-09-13). Önce ölçüldü
+                     (1512 ve 390px): oklar 36x36, çizgi düğmeleri 14x24 (etkin
+                     30x24); ikisi de 44px'in altındaydı. GÖRÜNEN HİÇBİR ŞEY
+                     DEĞİŞMEDİ, alan görünmez `::after` ile büyüdü (Button.tsx
+                     `sm` ölçüsündeki kalıp):
+                     · oklar: halka 36px, alan 44x44. İnset 5px, 4px DEĞİL:
+                       mutlak konumlu `::after` DOLGU kutusundan hesaplanıyor
+                       ve okta 1px kenarlık var (36 - 2 = 34, her yöne 5px ile
+                       44). İlk yazımda `-inset-1` vardı ve alan 42x42
+                       ölçüldü (2026-09-13 denetimi; not yine de "44" diyordu).
+                     · çizgiler: dikeyde 44px. Yatayda her düğmeye 3px iç pay
+                       verildi ve kaptaki 6px boşluk kalktı: çubuklar arası
+                       görünen mesafe yine 6px, düğmeler aralıksız yan yana
+                       (etkin olmayan 20x44, etkin 36x44). Kabın -3px yan payı
+                       grubun görünen genişliğini sabit tutuyor.
+                  ⚠️ `h-11` ya da `size-11` KULLANILMADI, bilerek: satır 36px'ten
+                     44px'e çıkar ve mobilde altyazıyı 8px yukarı iterdi; bu
+                     turda yerleşimin kıpırdamaması istendi.
+                  ⚠️ ÇİZGİ DÜĞMELERİNİN ODAK HALKASI OFSETSİZ (2026-09-13).
+                     Buradaki odak sınıfları o güne kadar globals.css'teki
+                     katmansız genel kurala yenildiği için hiç uygulanmıyordu;
+                     kural katmana alınınca 2px ofset devreye girecekti. Halka
+                     2px kalın, yani dış kenarı düğmenin 4px dışına çıkardı;
+                     komşu çubuk kendi kutusunun 3px içinden başlıyor ve halka
+                     ona 1px binerdi (hesap). Ofset 0 ile dış kenar 2px'te,
+                     komşu çubukla arada 1px kalıyor. Oklarda 2px ofset
+                     duruyor, yanlarında bitişik hedef yok. */}
+              <div
+                role="group"
+                aria-label="Panel turu durakları"
+                onKeyDown={tus}
+                className="flex shrink-0 items-center gap-2.5 pb-1"
+              >
+                <button
+                  type="button"
+                  onClick={geri}
+                  disabled={durak === 0}
+                  aria-label="Önceki durak"
+                  className="relative grid size-9 cursor-pointer place-items-center rounded-full border border-line-2 text-t2 transition-colors duration-200 after:absolute after:-inset-[5px] after:content-[''] hover:border-line-3 hover:text-t1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac disabled:cursor-default disabled:opacity-35"
+                >
+                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M15 18l-6-6 6-6" />
+                  </svg>
+                </button>
+                <div className="-mx-[3px] flex items-center">
                   {RAY.map((x, i) => (
-                    <span
+                    <button
                       key={x.lab}
-                      className="h-[3px] rounded-full transition-all duration-500"
-                      style={{
-                        width: i === durak ? 30 : 14,
-                        /* ⚠️ RAY DÖRT KEZ RENK DEĞİŞTİRDİ, SON HÂLİ TERRAKOTA:
+                      type="button"
+                      onClick={() => git(i)}
+                      aria-label={`${i + 1}. durak: ${x.lab}`}
+                      aria-current={i === durak ? "step" : undefined}
+                      className="relative grid h-6 cursor-pointer place-items-center rounded-sm px-[3px] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ac"
+                    >
+                      <span
+                        className="block h-[3px] rounded-full transition-all duration-500"
+                        style={{
+                          width: i === durak ? 30 : 14,
+                          /* ⚠️ RAY DÖRT KEZ RENK DEĞİŞTİRDİ, SON HÂLİ TERRAKOTA:
                            aksan -> mavi -> beyaz -> aksan (hepsi 2026-09-08/09,
                            kullanıcı isteğiyle). Yani turuncu burada BİLEREK
                            duruyor; sayfanın geri kalanı maviye/beyaza geçerken
@@ -600,19 +709,31 @@ export function PanelSonuc() {
                            ⚠️ Üç durum aynı aileden: aktif okunur aksan,
                               geçilmiş koyu dolgu, sıradaki neredeyse zemin.
                               Buraya hex yazma, jetonlar üstünden gitsin. */
-                        background:
-                          i === durak
-                            ? "var(--color-ac)"
-                            : i < durak
-                              ? "var(--color-ac-fill)"
-                              : "var(--color-line-3)",
-                      }}
-                    />
+                          background:
+                            i === durak
+                              ? "var(--color-ac)"
+                              : i < durak
+                                ? "var(--color-ac-fill)"
+                                : "var(--color-line-3)",
+                        }}
+                      />
+                    </button>
                   ))}
                 </div>
                 <span className="font-mono text-xs text-t3 tabular-nums">
                   {String(durak + 1).padStart(2, "0")} / {String(RAY.length).padStart(2, "0")}
                 </span>
+                <button
+                  type="button"
+                  onClick={ileri}
+                  disabled={durak === RAY.length - 1}
+                  aria-label="Sonraki durak"
+                  className="relative grid size-9 cursor-pointer place-items-center rounded-full border border-line-2 text-t2 transition-colors duration-200 after:absolute after:-inset-[5px] after:content-[''] hover:border-line-3 hover:text-t1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac disabled:cursor-default disabled:opacity-35"
+                >
+                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
@@ -620,7 +741,7 @@ export function PanelSonuc() {
           <p className="sr-only" aria-live="polite">
             {d.lab}: {d.metin}
           </p>
-        </motion.div>
+        </div>
       </div>
 
       {/* ⚠️ BURADA MOBİL İÇİN AYRI BİR DÜZ `<LivePanel />` VARDI, 08-09'da

@@ -22,6 +22,12 @@ import { useYuklemedeGorunur } from "@/lib/motion";
  * ⚠️ RAKAMLAR UYDURMA DEĞİL: prototype-panel-demo.html'in Genel Bakış
  *    ekranındaki değerlerin aynısı (24 · 7 · −12 · %38 · sektör %45 ·
  *    geçen dönem %28). Sparkline noktaları da panelin kendi <polyline>'ından.
+ *    NOT (2026-09-14): "sektör %45" maketten ÇIKTI. Prototipten gelse de
+ *    arkasında ölçüm yoktu; gerçek panelde o satır gizli
+ *    (panel/05-genel-bakis.js:450-455). Yerine ölçülen bir referans geldi:
+ *    rakip ortalaması, "Rakip farkı" kartından türetiliyor (RAKIP_ORTALAMASI
+ *    notu). Bu maket yine de ÖRNEK ve landing'de öyle işaretli (Sonuc.tsx,
+ *    turun altyazı etiketi).
  *
  *    TEK İSTİSNA — GÖRÜNÜRLÜK SKORU: prototipte %32, burada %38.
  *    Kullanıcının kararı ("sayı 32 değil 38 olmalı"): iki büyük yüzde yan yana
@@ -171,10 +177,24 @@ const ACTIONS = [
       `Counter to={38}`, "Bu dönem %38 / Sektör hedefi %45 / Geçen dönem %28"
       listesi ve delta rozeti "▲ 10"). Kart kendi kendini yalanlamaya bir
       unutulmuş satır uzaktaydı; sabitler tek yere alındı.
-   ⚠️ Delta ARTIK TÜRETİLİYOR (38 − 28 = 10), elle yazılmıyor. */
+   ⚠️ Delta ARTIK TÜRETİLİYOR (38 − 28 = 10), elle yazılmıyor.
+   NOT (2026-09-14): "SEKTÖR HEDEFİ" SATIRI "RAKİP ORTALAMASI" OLDU.
+      Hedefin arkasında ölçüm yok: gerçek panelde satır gizli
+      (panel/05-genel-bakis.js:450-455, panel/06-veri.js:342-344) ve ziyaretçi
+      %45'in nereden geldiğini sordu (sentez 4.2, 4.7). Rakip ortalaması
+      ölçülüyor: fark = skor eksi rakip ortalaması
+      (controllers/insightsController.js:1070 ve :1411); panel onu zaman
+      çizelgesinde gösteriyor (panel/05-genel-bakis.js:660).
+      TÜRETİLİYOR, elle yazılmıyor: fark = skor − ortalama, yani
+      ortalama = skor − fark = 38 − (−12) = 50. "Rakip farkı" kartı değişirse
+      bu satır kendiliğinden uyar, kart kendini yalanlamaz.
+      DİKKAT: KPI[2] SIRAYA BAĞLI ("Rakip farkı" üçüncü kart). KPI dizisinin
+      sırası değişirse indeksi de değiştir.
+      Geri almak için `const SEKTOR_HEDEFI = 45;` ve iki kullanım yerinde
+      "Sektör hedefi"; ama arkasında ölçüm olmadığını unutma. */
 const SKOR = 38;
-const SEKTOR_HEDEFI = 45;
 const GECEN_DONEM = 28;
+const RAKIP_ORTALAMASI = SKOR - KPI[2].to;
 
 /* ——— EKRAN OKUYUCU ÖZETİ ———
    ⚠️⚠️ GÖRÜNEN VERİDEN TÜRETİLİYOR, ELLE YAZILMIYOR (2026-08-28 düzeltmesi).
@@ -186,53 +206,68 @@ const GECEN_DONEM = 28;
    ⚠️ Sayılar SÖZLE yazılıyor ("yüzde 38"), "%38" değil: yüzde işareti
       okuyucudan okuyucuya farklı seslendiriliyor.
    ⚠️ Negatif değer "eksi" diye okunuyor; "−12" bazı okuyucularda tire olarak
-      geçilip 12 diye duyuluyor. */
+      geçilip 12 diye duyuluyor.
+   NOT (2026-09-14): özet "örnek görünüm" diye başlıyor; görünen tarafta turun
+      altyazısı aynı işareti taşıyor (Sonuc.tsx). Ekran okuyucu kullanıcısı da
+      bu sayıların bir müşterinin ölçümü olmadığını duymalı. */
 const PANEL_OZETI =
-  `Okami paneli, Genel Bakış: `
+  `Okami paneli, örnek görünüm, Genel Bakış: `
   + KPI.map((k) => `${k.label} ${k.to < 0 ? `eksi ${Math.abs(k.to)}` : k.to}`).join(", ")
-  + `, görünürlük skoru yüzde ${SKOR} (sektör hedefi yüzde ${SEKTOR_HEDEFI}, `
+  + `, görünürlük skoru yüzde ${SKOR} (rakip ortalaması yüzde ${RAKIP_ORTALAMASI}, `
   + `geçen dönem yüzde ${GECEN_DONEM}) ve ${ACTIONS.length} maddelik `
   + `"Sırada ne var" listesi.`;
 
-/* ——— AI Görünürlük Aktivitesi: dört dönem, dört seri ———
-   Eğri önce elle yazılmış tek bir bezier `d` idi — arkasında VERİ YOKTU, o
-   yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık dört seri var ve
-   çizgi de alan da bunlardan üretiliyor.
+/* AI GÖRÜNÜRLÜK AKTİVİTESİ: üç dönem, üç seri (başlıktaki süs çizgileri
+   2026-09-14'te uzun tire yasağı yüzünden kalktı)
+   Eğri önce elle yazılmış tek bir bezier `d` idi; arkasında VERİ YOKTU, o
+   yüzden üstüne gelince gösterilecek bir sayı da yoktu. Artık her dönemin
+   kendi serisi var ve çizgi de alan da bunlardan üretiliyor.
 
-   ⚠️ DÖRDÜ DE 38'DE BİTMEK ZORUNDA. Başlıktaki %38 panelin gerçek değeri;
+   ⚠️ HEPSİ 38'DE BİTMEK ZORUNDA. Başlıktaki %38 panelin gerçek değeri;
       hangi dönem seçilirse seçilsin "şu an" aynı yerde olmalı. Bir seriyi
       düzenlerken son elemanı bozma, yoksa sekme değiştirince büyük sayı
       zıplar ve kart kendi kendini yalanlar.
-   ⚠️ Seriler BİRBİRİYLE TUTARLI: haftalıkların Tem ortalaması ≈ aylık Tem (35),
-      Ağu ≈ 32, Eyl ≈ 38; günlüklerin ortalaması ≈ aylık Eyl (38); yıllık
-      serinin son yılı = bu yılın bugünkü değeri (38) ve 2025 (%16) aylık
-      serinin Ocak'ından (%18) DÜŞÜK olmalı, yoksa "2025 daha iyiydi, düştük,
-      sonra toparladık" gibi bir hikâye çıkıyor. Rastgele sayı atma.
-   ⚠️ "Yıllık" sekmesi eski "1Y" çipinin yerini almıyor — o çip bir ARALIK
-      etiketiydi (son 1 yıl), bu bir GRANÜLERLİK (yıl yıl, 2022→2026).
-   ⚠️ Seriler temsilîdir — eski dekoratif eğri de öyleydi. Gerçek olan tek şey
+   ⚠️ Seriler BİRBİRİYLE TUTARLI (2026-09-14 kaydırmasından sonra yeniden
+      hesaplandı): haftalıkların Tem ortalaması 34,5 (aylık Tem 35), Ağu 32
+      (aylık 32), Eyl 37 (aylık 38); günlüklerin Eyl ortalaması 36,8 (aylık
+      38). Rastgele sayı atma.
+   NOT (2026-09-14): "YILLIK" SEKMESİ KALDIRILDI, SEKME SAYISI 4 -> 3.
+      Gerçek panelde yıllık görünüm yok: Genel Bakış Haftalık/Aylık
+      (panel/05-genel-bakis.js:261), AI Görünürlük Günlük/Haftalık/Aylık
+      (:640). Maketteki "2025 %16" arkasında ölçüm olmayan bir sayıydı (bir
+      ara seri 2022'den başlıyordu, o yıllar da uydurmaydı).
+      Giden seri: { id: "yillik", ad: "Yıllık", veri: [{ et: "2025", v: 16 },
+      { et: "2026", v: 38 }] }. Kuralı şuydu: 2025 değeri aylık serinin
+      Ocak'ından (%18) düşük olmalı, yoksa "2025 daha iyiydi, düştük" hikâyesi
+      çıkar. Geri eklenecekse önce panelde karşılığı olsun.
+   NOT (2026-09-14): GÜNLÜK VE HAFTALIK ETİKETLER BİR ADIM GERİ KAYDI. İkisi
+      de "15 Eyl"de bitiyordu, yani yayındaki günden (09-14) bir gün İLERİDE:
+      maket geleceği gösteriyordu. Değerler aynı sırada kaldı, yalnız
+      etiketler kaydı (günlük 31 Ağu - 14 Eyl, haftalık 16 Haz - 8 Eyl).
+      Sabit tarihler zamanla eskir ama geleceği göstermez.
+   ⚠️ Seriler temsilîdir; eski dekoratif eğri de öyleydi. Gerçek olan tek şey
       son nokta (%38); panelin kendi verisi buraya bağlanınca burası değişir. */
 const SERILER = [
   {
     id: "gunluk",
     ad: "Günlük",
     veri: [
-      { et: "1 Eyl", v: 34 }, { et: "2 Eyl", v: 36 }, { et: "3 Eyl", v: 33 },
-      { et: "4 Eyl", v: 37 }, { et: "5 Eyl", v: 39 }, { et: "6 Eyl", v: 36 },
-      { et: "7 Eyl", v: 34 }, { et: "8 Eyl", v: 37 }, { et: "9 Eyl", v: 40 },
-      { et: "10 Eyl", v: 38 }, { et: "11 Eyl", v: 35 }, { et: "12 Eyl", v: 37 },
-      { et: "13 Eyl", v: 36 }, { et: "14 Eyl", v: 39 }, { et: "15 Eyl", v: 38 },
+      { et: "31 Ağu", v: 34 }, { et: "1 Eyl", v: 36 }, { et: "2 Eyl", v: 33 },
+      { et: "3 Eyl", v: 37 }, { et: "4 Eyl", v: 39 }, { et: "5 Eyl", v: 36 },
+      { et: "6 Eyl", v: 34 }, { et: "7 Eyl", v: 37 }, { et: "8 Eyl", v: 40 },
+      { et: "9 Eyl", v: 38 }, { et: "10 Eyl", v: 35 }, { et: "11 Eyl", v: 37 },
+      { et: "12 Eyl", v: 36 }, { et: "13 Eyl", v: 39 }, { et: "14 Eyl", v: 38 },
     ],
   },
   {
     id: "haftalik",
     ad: "Haftalık",
     veri: [
-      { et: "23 Haz", v: 29 }, { et: "30 Haz", v: 31 }, { et: "7 Tem", v: 33 },
-      { et: "14 Tem", v: 36 }, { et: "21 Tem", v: 34 }, { et: "28 Tem", v: 35 },
-      { et: "4 Ağu", v: 33 }, { et: "11 Ağu", v: 31 }, { et: "18 Ağu", v: 30 },
-      { et: "25 Ağu", v: 32 }, { et: "1 Eyl", v: 35 }, { et: "8 Eyl", v: 36 },
-      { et: "15 Eyl", v: 38 },
+      { et: "16 Haz", v: 29 }, { et: "23 Haz", v: 31 }, { et: "30 Haz", v: 33 },
+      { et: "7 Tem", v: 36 }, { et: "14 Tem", v: 34 }, { et: "21 Tem", v: 35 },
+      { et: "28 Tem", v: 33 }, { et: "4 Ağu", v: 31 }, { et: "11 Ağu", v: 30 },
+      { et: "18 Ağu", v: 32 }, { et: "25 Ağu", v: 35 }, { et: "1 Eyl", v: 36 },
+      { et: "8 Eyl", v: 38 },
     ],
   },
   {
@@ -244,22 +279,11 @@ const SERILER = [
       { et: "Tem", v: 35 }, { et: "Ağu", v: 32 }, { et: "Eyl", v: 38 },
     ],
   },
-  {
-    /* ⚠️ 2025'TEN ÖNCESİ YOK, GERİYE UZATMA. Bir ara 2022'den başlıyordu:
-       Okami o yıllarda ölçüm yapmıyordu, AI cevaplarında atıf da bugünkü
-       anlamıyla bir yüzey değildi — yani o dört yıl uydurma veriydi.
-       Seri iki noktaya düştüğü için çizgi düz bir rampa; şekil kazandırmak
-       için yıl eklemek demek gelecek yılı uydurmak demek, yapma. */
-    id: "yillik",
-    ad: "Yıllık",
-    veri: [
-      { et: "2025", v: 16 }, { et: "2026", v: 38 },
-    ],
-  },
 ] as const;
 
 /* ⚠️ VARSAYILAN AYLIK, yani ilk sekme DEĞİL. Sekmeler borsa grafiklerindeki
-   gibi ince→kalın sıralı (G · H · A · Y); varsayılanı Günlük yapmak 15 günlük
+   gibi ince→kalın sıralı (G · H · A; "Y" 2026-09-14'te kalktı, SERILER
+   notu); varsayılanı Günlük yapmak 15 günlük
    bir pencereyi "ürünün hikâyesi" diye göstermek olurdu. Aylık, hem eksende
    Oca–Eyl'i hem tepe/çukur ritmini gösteren tek pencere. */
 const VARSAYILAN_DONEM = SERILER.findIndex((x) => x.id === "aylik");
@@ -301,8 +325,11 @@ function hesapla(veri: readonly { et: string; v: number }[]) {
   /* eksende 5 etiket: justify-between %0/25/50/75/100'e koyuyor, indeksler de
      aynı oranlardan geliyor — böylece seri kaç noktalı olursa olsun hizalı. */
   /* ⚠️ TEKİLLEŞTİRME ŞART. 5 oran her zaman 5 ayrı indeks vermiyor: yıllık
-     seri 2 noktalı, Math.round 0,0,1,1,1 üretiyor — tekrar eden React
-     anahtarı ve aynı etiketin beş kez basılması demek. */
+     seri 2 noktalıydı, Math.round 0,0,1,1,1 üretiyordu; tekrar eden React
+     anahtarı ve aynı etiketin beş kez basılması demek.
+     NOT (2026-09-14): yıllık seri kalktı; bugünkü seriler 9/13/15 noktalı ve
+     beşer ayrı indeks veriyor. Koruma yine de kalsın: 5'ten az noktalı bir
+     seri eklenirse aynı hata döner. */
   const tikler = [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * son)))];
   return { son, gx, gy, cizgi, alan: `${cizgi} L320,90 L0,90 Z`, tikler };
 }
@@ -502,7 +529,12 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
             {/* ⚠️ Dar ekranda ALT ALTA. Yan yana bırakılınca dört sekme
                 genişliği yiyor, "AI Görünürlük Aktivitesi" üç satıra ve
                 altyazı dört satıra kırılıyordu (390px'te ölçüldü). Sekme
-                sayısı artarsa bu kırılım noktasını yeniden bak. */}
+                sayısı artarsa bu kırılım noktasını yeniden bak.
+                NOT (2026-09-14): bu not iki yönden eskidi. Kap bugün önek
+                taşımayan `flex-row`: panel her genişlikte masaüstü düzeninde
+                çiziliyor ve mobilde bütün olarak küçültülüyor (yukarıdaki
+                önek yasağı notu). Sekme sayısı da 4'ten 3'e indi (Yıllık
+                kalktı, SERILER notu), yani yan yana düzen daha az yer istiyor. */}
             <div className="flex flex-row items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-white/90">AI Görünürlülüğü</p>
@@ -589,11 +621,15 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
               }}
               onBlur={() => sec(null)}
               onKeyDown={tusaBas}
-              /* ⚠️ BURAYA focus-visible SINIFI EKLEME. globals.css:198'deki
-                 `:focus-visible { outline: 2px solid var(--color-ac) }` KATMANSIZ
-                 CSS; @layer utilities'i yeniyor, yani Tailwind'in odak sınıfları
-                 sessizce hiçbir şey yapmıyor. Bir ara yeşil halka verilmişti,
-                 ölçünce turuncu çıktı. Odak rengi sayfa genelinde tek olsun. */
+              /* ⚠️ BURAYA focus-visible SINIFI EKLEME: odak rengi sayfa
+                 genelinde tek olsun, bu öğe globals.css'teki genel
+                 `:focus-visible` kuralının terrakota halkasını alıyor.
+                 ⚠️ 2026-09-13'TE GEREKÇE DEĞİŞTİ. Bu not "kural katmansız,
+                    Tailwind'in odak sınıfları sessizce hiçbir şey yapmıyor"
+                    diyordu (bir ara yeşil halka verilmiş, ölçünce turuncu
+                    çıkmıştı). O gün kural `@layer base`e alındı: artık bir
+                    sınıf yazarsan GERÇEKTEN uygulanır ve bu grafik sayfanın
+                    geri kalanından ayrışır. */
               className="relative mt-3 cursor-crosshair touch-pan-y rounded-md"
             >
               {/* ⚠️ overflow-visible ŞART: son nokta x=320'de, yani viewBox'ın tam
@@ -747,7 +783,8 @@ export function LivePanel({ hemenOynat = false }: { hemenOynat?: boolean } = {})
               <ul className="flex-1 text-xs">
                 {[
                   ["Bu dönem", `%${SKOR}`, "bg-pos"],
-                  ["Sektör hedefi", `%${SEKTOR_HEDEFI}`, "bg-white"],
+                  /* 2026-09-14: "Sektör hedefi" %45 idi; gerekçe RAKIP_ORTALAMASI notunda. */
+                  ["Rakip ortalaması", `%${RAKIP_ORTALAMASI}`, "bg-white"],
                   ["Geçen dönem", `%${GECEN_DONEM}`, "bg-white/30"],
                 ].map(([l, v, dot], i) => (
                   <li

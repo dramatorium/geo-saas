@@ -61,28 +61,48 @@ export function RevealItem({
   );
 }
 
-/** İki satırlı başlık motifi — gri üst satır + koyu alt satır.
- *  Gri satır artık .55 alfa (3,75:1). Eskisi .30 idi → 1,91:1, AA altı. */
-/* ⚠️ `ledeClass` VARSAYILANI `text-lead` (17px) VE SAYFADA YEDİ YERDE
-   KULLANILIYOR (hero, SSS, nasil, kimler, fiyat...). Tek bir bölümün lede'sini
-   küçültmek için `--text-lead` token'ına ya da buradaki varsayılana DOKUNMA:
-   yedisi birden değişir. Sadece o bölüme `ledeClass` geç. */
+/** Bölüm başlığı: h2, isteğe bağlı üst satır (`eyebrow`) ve lede.
+ *  İki satırlı motif: `eyebrow` verilirse h2'nin içinde gri bir üst satır
+ *  basılıyor; rengi `.eyebrow-line` kuralında (globals.css, t3). Burada eskiden
+ *  ".55 alfa (3,75:1)" yazıyordu; krem dönemin değeriydi, geçerli değil. */
+/* ⚠️⚠️ BAŞLIK VARSAYILANI (2026-09-13, kullanıcının onayladığı "tek bölüm
+   başlığı ölçeği" planı). h2 önceden SINIFSIZDI ve taban kuraldan
+   `--font-head` (o gün Urbanist) ile `--text-h2` (44px) alıyordu; anlatı
+   bölümlerinin başlıkları ise Archivo ve `text-bolum`. Aynı sayfada iki
+   başlık sistemi okunuyordu. Varsayılan artık anlatı başlıklarının sınıfı:
+   Archivo, `text-bolum` (1440px'te 56px), 1.1 satır aralığı.
+   ⚠️ ÇAĞIRANLAR: Pricing, Faq, Contact (ana sayfada), Audiences ve ScanChat
+      (sayfada değil). Hiçbiri `titleClass` geçmiyor, beşi birden değişti.
+   ⚠️ Tek bir bölümün başlığını ayırmak için yalnız o bölüme `titleClass`
+      geç; varsayılana dokunursan beşi birden değişir.
+   ⚠️ Geri almak için varsayılanı "" yap: h2 taban kurala düşer (44px; aile
+      o kuralda da artık Archivo). */
+/* ⚠️ `ledeClass` VARSAYILANI `text-lead` (17px). Tek bir bölümün lede'sini
+   küçültmek için `--text-lead` jetonuna ya da buradaki varsayılana DOKUNMA,
+   bu bileşeni kullanan her bölüm birden değişir; yalnız o bölüme `ledeClass`
+   geç (Fiyat öyle yapıyor). Eski not "sayfada yedi yerde" diyordu; 2026-09-13
+   taramasında lede basan çağıranlar yalnız Pricing ve Audiences. */
 export function SectionHead({
   eyebrow,
   title,
   lede,
   ledeClass = "text-lead",
+  titleClass = "font-display text-bolum leading-[1.1] font-semibold tracking-[-0.03em] text-balance text-t1",
   className = "",
 }: {
   eyebrow?: string;
   title: string;
-  lede?: string;
+  /* DÜĞÜM KABUL EDİYOR (2026-09-14): fiyat bölümünün lede'i Yöntem bölümüne
+     bağlantı veriyor (`Pricing.tsx`, lede notu). Düz metin geçen çağıranlar
+     değişmedi. */
+  lede?: React.ReactNode;
   ledeClass?: string;
+  titleClass?: string;
   className?: string;
 }) {
   return (
     <div className={className}>
-      <RevealItem as="h2">
+      <RevealItem as="h2" className={titleClass}>
         {eyebrow && <span className="eyebrow-line">{eyebrow}</span>}
         {title}
       </RevealItem>

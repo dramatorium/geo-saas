@@ -5,7 +5,7 @@
  *    çalışıyoruz" bölümünde giriş başlığı ile içerik katmanı ÜST ÜSTE
  *    biniyordu: "01 / 03" sayacı ve aşama metni başlığın arkasından okunuyordu.
  *    ÖLÇÜLDÜ (1440px, gerçek sayfa): `ham=0`da içerik opaklığı 0,89 · %5'te
- *    0,63 · %10'da 0,38 · %15'te 0,12 — yani AZALARAK geliyordu, oysa satır
+ *    0,63 · %10'da 0,38 · %15'te 0,12, yani AZALARAK geliyordu, oysa satır
  *    `[0.19, 0.27, 1] -> [0, 1, 1]` diyordu.
  *
  * ⚠️⚠️ SEBEP DOSYADA ZATEN YAZILIYDI, EKSİK UYGULANMIŞTI. Motion, doğrudan
@@ -56,7 +56,8 @@ test('⚠️⚠️ kaydırmaya bağlı her `useTransform` SIFIRDAN başlıyor', 
 
     /* ⚠️⚠️ ÖLÇÜT "İLK KARE > 0" DEĞİL, "BAŞTA GÖRÜNMEZ OLMASI GEREKEN".
        İlk yazımda her `ilk > 0` işaretlendi ve `Sonuc.tsx`in çıkış opaklığını
-       (`[0.3, 0.7] -> [1, 0]`) haksız yere kırmızı verdi. TARAYICIDA ÖLÇÜLDÜ:
+       (`[0.3, 0.7] -> [1, 0]`; o dönüşüm 2026-09-13'te tur kaydırmadan çıkınca
+       kalktı, ders geçerli) haksız yere kırmızı verdi. TARAYICIDA ÖLÇÜLDÜ:
        o satır yedi kaydırma noktasında da 1,00 çiziyor, yani orada kusur YOK.
        Fark yönde: kusur, elemanın başta GÖRÜNMEZ olması gerekirken tarayıcının
        araya bir değer uydurmasıydı (Buyume: ham=0'da 0,89 çizildi). Çıktısı
@@ -72,23 +73,32 @@ test('⚠️⚠️ kaydırmaya bağlı her `useTransform` SIFIRDAN başlıyor', 
       if (Number.isNaN(ilk) || Number.isNaN(ilkCikti)) continue;
       if (ilk > 0 && ilkCikti === 0) {
         const satir = kod.slice(0, m.index).split('\n').length;
-        kacaklar.push(`${ad}:${satir}  ilk kare ${ilk}, ilk çıktı 0 — ${tam.slice(0, 72)}`);
+        kacaklar.push(`${ad}:${satir}  ilk kare ${ilk}, ilk çıktı 0: ${tam.slice(0, 72)}`);
       }
     }
   }
 
   /* ⚠️⚠️ SESSİZ YEŞİL KORUMASI, VE SAYI ÖLÇÜLDÜ. Desen bozulursa hiç eşleşme
      olmaz, hiç kaçak bulunmaz ve test sessizce yeşil kalır.
-     ⚠️ EŞİK 4, 8 DEĞİL: ilk yazımda 8 kondu ve haksız kırmızı verdi. Ölçüldü,
-        sekiz bölüm dosyasında 38 `useTransform` var ama yalnız 4'ü bu tuzağa
-        açık. Kapsam dışı kalan ikisi ve SEBEPLERİ:
-          · girdisi `useScrubSpring`ten gelen bir spring olanlar (`p`) —
+     ⚠️⚠️ EŞİK 3 (2026-09-13'te 4'ten indi). `Sonuc.tsx`in panel turu o gün
+        kaydırmadan çıktı (kullanıcı: "aşağı kaydırınca değişmesin biz
+        değiştirelim"); tur artık düğmelerle ilerliyor ve dosyada
+        `scrollYProgress` kalmadı. Taranan dördüncü dönüşüm onun çıkış
+        opaklığıydı. SAYILDI (2026-09-13): kalan üçünün üçü de `Buyume.tsx`te;
+        Capabilities, Odak ve Statement `scrollYProgress` yıkıyor ama
+        dönüşümleri bu desene girmiyor.
+        ⚠️ Eşiği bir daha düşürmeden önce SAY: düşüş gerçekten bir dönüşümün
+           kalkmasından mı geliyor, desenin körleşmesinden mi.
+     ⚠️ İLK EŞİK 8 İDİ ve haksız kırmızı verdi. Ölçüldü, sekiz bölüm
+        dosyasında 38 `useTransform` vardı ama yalnız 4'ü bu tuzağa açıktı.
+        Kapsam dışı kalan ikisi ve SEBEPLERİ:
+          · girdisi `useScrubSpring`ten gelen bir spring olanlar (`p`):
             SPRING NATIVE YOLA DEVREDİLMİYOR, tuzak yok
           · ikinci argümanı DİZİ değil FONKSİYON olanlar
-            (`useTransform(ham, (v) => …)`) — kare noktası yok, native yola
+            (`useTransform(ham, (v) => …)`): kare noktası yok, native yola
             devredilmiyor
         Kapsamın dar olması kusur değil, doğru olması. */
-  assert.ok(taranan >= 4, `beklenenden az kaydırma dönüşümü tarandı (${taranan}); desen bozulmuş olabilir`);
+  assert.ok(taranan >= 3, `beklenenden az kaydırma dönüşümü tarandı (${taranan}); desen bozulmuş olabilir`);
 
   /* ⚠️ İkinci koruma: `scrollYProgress` YIKAN her dosyada bir ilerleme
      değişkeni bulunabilmeli. Adlandırma değişirse (yıkım yerine `.` erişimi)

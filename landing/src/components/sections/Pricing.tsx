@@ -70,11 +70,18 @@ import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
 /* ——— İNDİRİM MODELİ ———
    `PAKETLER[].ayl` LİSTE FİYATIDIR, ödenen fiyat DEĞİL. İki dönemin ikisi de
    listenin altında duruyor:
-     liste             → 10.000 / 15.000 / 20.000
-     aylık  → %10 indirim →  9.000 / 13.500 / 18.000   (YALNIZ İLK 3 AY)
-     yıllık → %20 indirim →  8.000 / 12.000 / 16.000   (12 ay yerine 9,6 ay)
+     liste                → `ayl`
+     aylık  → %10 indirim → `ayl × AY_CARPAN`   (YALNIZ İLK 3 AY)
+     yıllık → %20 indirim → aylık karşılık `ayl × YIL_CARPAN / 12` (12 ay
+                            yerine 9,6 ay); kart notu yıllık toplamı
+                            `Math.round(ayl × YIL_CARPAN)` ile yazıyor
    Kartlarda liste fiyatı ÜSTÜ ÇİZİLİ olarak görünüyor; görünmezse "%10
    indirim" rozeti neyin indirimi olduğunu söylemeyen boş bir iddia olur.
+   BU NOTA RAKAM YAZMA (2026-09-14). Buradaki tablo "liste 10.000 / 15.000 /
+      20.000 · aylık 9.000 / 13.500 / 18.000 · yıllık 8.000 / 12.000 / 16.000"
+      yazıyordu; fiyat 2026-09-07'de düştü ve not bir hafta eski merdiveni
+      anlattı. Gerçek rakamlar yalnız `lib/paketler.ts` fiyat alanlarında
+      (oradaki kardeş not da aynı sebeple rakamsız).
 
    ⚠️ AYLIK EskiDEN TAM FİYATTI (rozetsiz, 7.500). Kullanıcı "aylıkta %10
       indirim olsun" dedi ve tabanı seçti: liste sabit kalsın, aylık insin.
@@ -87,8 +94,17 @@ import { PAKETLER, YIL_CARPAN, AY_CARPAN, AY_INDIRIM_AY } from "@/lib/paketler";
    ⚠️ ORANLAR NEDEN BUNLAR: üçü de yuvarlak rakam veriyor. Yıllıkta "iki ay
       bedava" (×10) denenmişti, 6.250 / 8.333 / 12.500 çıkıyordu — ortadaki
       kırık rakam ucuz duruyor.
-   ⚠️ Katalogda (`config/plans.js`) ne yıllık ne de indirim var; ikisi de
-      benim koyduğum varsayılan, backend'e taşınırken oraya da geçmeli. */
+   KATALOG ARTIK İKİSİNİ DE TAŞIYOR (2026-09-14 düzeltmesi). Burada
+      "Katalogda ne yıllık ne de indirim var; ikisi de benim koyduğum
+      varsayılan" yazıyordu ve bayattı. Bugün: aylık indirim `config/plans.js`
+      `indirimliTRY` + `indirimAySayisi` (:396-397, :418-419); yıllık çarpan
+      `YILLIK_AY_CARPANI` (:631) ve yuvarlanmış yıllık tutar `tekCekimTuret`
+      -> `priceTRY: Math.round(...)` (:656). Eşitliği
+      `test/billing-landing-fiyat.test.js` kolluyor.
+      Yıllık paket katalogda VAR ama SATIN ALINAMIYOR: iyzico işlem limiti
+         20.000 TL (`config/plans.js:621-626`) ve panel yalnız aylık tek çekim
+         kardeşlerini listeliyor (`controllers/billingController.js:88-96`).
+         Ayrı bir karar, bu notun konusu değil. */
 
 
 const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
@@ -190,17 +206,27 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      hakkını ya da elle girmesi gerektiğini öğrenemiyor. */
   { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true] },
   { ad: "Genel SEO çalışması", d: [false, true, true, true] },
-  { ad: "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)", d: [false, true, true, true] },
+  /* "(JSON-LD · llms.txt)" EKİ 2026-09-14'te KALKTI; gerekçe, eski etiket ve
+     dayanak `lib/paketler.ts` temel paket kartındaki aynı maddenin üstünde. */
+  { ad: "Tanıtım kodlarını siteye yayınlama", d: [false, true, true, true] },
   { ad: "Öncesi ve sonrası", d: [false, true, true, true] },
   /* ⚠️ `contentDrafts` kotası: FREE 0, SEO 0, PRO 30, AGENCY 300. Ayırt edici
      ve matriste hiç yoktu; başarısız sorgular için içerik taslağı üretimi
      ücretli kademelerin somut bir çıktısı. */
   { ad: "İçerik taslağı üretimi", d: [false, "Ayda 30", "Ayda 30", "Ayda 300"] },
-  { ad: "Daha geniş içerik kapsamı", d: [false, false, true, true] },
+  /* 2026-09-14: ÜÇ SATIR SİLİNDİ, BİRİ YENİDEN ADLANDI (kartlarla aynı tur;
+     gerekçeler ve kod dayanakları `lib/paketler.ts` Pro ve Ajans kartlarının
+     maddeleri arasında). Geri almak için silinen satırlar ve hücreleri:
+       Daha geniş içerik kapsamı  -> false, false, true, true
+       Çok kiracılı panel         -> false, false, false, true
+       Ekip & roller              -> false, false, false, true
+     Yeniden adlanan: White-label rapor. Kısaca: içerik kotası Pro ile temel
+     pakette aynı (`config/plans.js:255`, `:432`); Ajans'a özel panel ya da rol
+     yok (`panel/05-genel-bakis.js:1608`, `prisma/schema.prisma:92-95`); marka
+     yalnız paylaşılan rapora işleniyor (`controllers/authController.js:497-503`,
+     `services/growth/sharedReport.js:34-40`). */
   { ad: "Öncelikli destek", d: [false, false, true, true] },
-  { ad: "Çok kiracılı panel", d: [false, false, false, true] },
-  { ad: "Ekip & roller", d: [false, false, false, true] },
-  { ad: "White-label rapor", d: [false, false, false, true] },
+  { ad: "Kendi markanızla paylaşılan rapor", d: [false, false, false, true] },
 ];
 
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
@@ -269,7 +295,7 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   }, [hedef, gorunur, mv, reduce]);
 
   const buyuk =
-    "font-display text-[clamp(1.6rem,2.1vw,2rem)] leading-none font-bold tracking-tight";
+    "font-display text-kart leading-none font-bold tracking-tight";
 
   /* ⚠️ "Teklif" İDİ, "Özel fiyat" OLDU (kullanıcı kararı). Butondaki "Teklif
      al" AYNEN KALIYOR: rakamın yeri fiyatın NE OLDUĞUNU söylüyor (sana özel),
@@ -288,7 +314,7 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
   );
 }
 
-/* ⚠️⚠️ #fiyat YÜZEYİ `deep` DEĞİL `panel` — TEK RENK OLAYI DEĞİL, KADEME.
+/* ⚠️⚠️ #fiyat YÜZEYİ `deep` DEĞİL `panel`: TEK RENK OLAYI DEĞİL, KADEME.
    Sorun sayfada renk azlığı değildi (Statement terrakota, Büyüme krem — iki
    güçlü olay var); sorun DAĞILIM: ikisi de %15-55 arasında sıkışmış, son %45
    (fiyat + SSS + iletişim) tek parça `deep` idi ve bölüm sınırları
@@ -298,7 +324,11 @@ function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
    kullanılıyordu. `deep`ten `panel`e 15 basamak: bu oturumda 1-2 basamağın
    görünmez, 5-7'nin zar zor seçildiği ölçüldü, 15 net.
    ⚠️ NEDEN TAM BU BÖLÜM: son üçlü içinde sakinleşmesi GEREKMEYEN tek yer
-      burası — karar anı. SSS ve iletişim denouement.
+      burası, karar anı. SSS ve iletişim denouement.
+   ⚠️ 2026-09-13 SIRASI: güven şeridi (`Guvence`, `bg`) · fiyat (`panel`) ·
+      SSS (`deep`) · kapanış kartı (`anlat/Cagri.tsx`, zeminsiz, gövde rengi)
+      · İletişim (`bg`). O gün fiyatın önüne şerit, SSS ile İletişim arasına
+      kart girdi; kademe mantığı değişmedi.
    ⚠️ Terrakotaya ya da yeni bir renge ÇEVİRME: Statement panelinin gücü
       sayfadaki tek renk olayı olmasından geliyor; ikincisi ikisini de
       zayıflatır.
@@ -319,7 +349,8 @@ export function Pricing() {
         karşılaştırma sürekli açık kalsın" demişti ve aç-kapa kaldırılmıştı.
         Karar yine kullanıcının; ikisi de kayıtlı.
      ⚠️ KAPALI BAŞLIYOR ama İÇERİK DOM'DA: `hidden` ile gizleniyor, koşullu
-        render EDİLMİYOR. Tablo 15 satır × 6 sütun karşılaştırma verisi, yani
+        render EDİLMİYOR. Tablo 13 satır × 4 paket karşılaştırma verisi
+        (2026-09-14; bu not "15 satır × 6 sütun" diyordu), yani
         sayfanın en yoğun SEO içeriği; DOM'dan çıkarmak onu indekslenemez
         yapardı. Aynı gerekçe fiyat kartlarının katlanmasında da yazılı. */
   const [tabloAcik, setTabloAcik] = useState(false);
@@ -351,14 +382,66 @@ export function Pricing() {
             title="Fiyatlandırma"
             /* ⚠️ YALNIZ BU BÖLÜMDE 15px (varsayılan `text-lead` 17px). Kullanıcı
                "biraz küçült" dedi. Token'ı ya da SectionHead varsayılanını
-               değiştirme — aynı bileşen yedi bölümde lede basıyor, hepsi
-               birden küçülür. */
+               değiştirme; bileşeni kullanan her bölüm birden değişir. (Burada
+               "yedi bölümde lede basıyor" yazıyordu; 2026-09-13 taramasında
+               lede basan çağıranlar yalnız bu bölüm ve sayfada olmayan
+               Audiences, `Reveal.tsx` notu.) */
             ledeClass="text-[0.9375rem]"
             /* ⚠️⚠️ "Her pakette tüm rakiplerinizi görürsünüz" İDİ VE YANLIŞTI:
                kodda rakip sayısı pakete göre 1/25 (`config/plans.js`). Cümle
                artık bir vaat değil, tabloya yönlendirme; sayıyı tek yerde
-               (matriste) tutmak sürüklenme yüzeyini de daraltıyor. */
-            lede="Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Takip edilen rakip sayısı ve tarama sıklığı pakete göre değişir."
+               (matriste) tutmak sürüklenme yüzeyini de daraltıyor.
+               İKİNCİ CÜMLE 2026-09-14'TE DEĞİŞTİ (ziyaretçi değerlendirmesi):
+                  kartlardaki "Ayda 30 AI görünürlük ölçümü" maddesinin BİRİMİ
+                  hiçbir yerde yazmıyordu (bir soru mu, bir tarama mı). Eski
+                  ikinci cümle, geri almak için: "Takip edilen rakip sayısı ve
+                  tarama sıklığı pakete göre değişir." O bilgi kartlarda ve
+                  matriste zaten yazılı.
+               BİRİM TANIMININ DAYANAĞI:
+                  · 1 ölçüm = 1 tarama isteği = 1 hak: `routes/tenants.js:133-143`
+                    (`usageGuard(USAGE_OPERATIONS.MANUAL_SCAN)`).
+                  · Taramanın kapsamı sorular × tekrar × paketteki motorlar:
+                    `services/queue/processors/citationScannerProcessor.js`
+                    `motorlariTavanaKes` (:395-415), `tekrarSayisi` (:417-422)
+                    ve `scanFn` çağrısı (:610-617).
+                  · Otomatik taramalar bu haktan düşmüyor: SCHEDULED_SCAN ayrı
+                    kova (`services/billing/usageService.js:183-188`).
+               TANIM TEK YERDE, YÖNTEM BÖLÜMÜNDE (2026-09-14 denetimi): lede
+                  ilk hâlinde tanımı kısaca yazıyordu, Yöntem'in "1 ölçüm ne
+                  demek" maddesi de aynı cümleyle başlıyordu (`Yontem.tsx`).
+                  Aynı sayfadaki kelimesi kelimesine iki kopya ziyaretçiye yeni
+                  bilgi vermiyordu ve biri değişince öteki eskiyecekti. Tam
+                  tanım Yöntem'de kaldı (kurulumdaki ilk ölçüm ve soruları
+                  yeniden ürettirmek de orada), lede oraya bağlantı veriyor.
+                  BAĞLANTI ŞART, düz "o bölümde yazıyor" yetmez: hero'nun
+                  "Fiyatları incele" bağlantısı Yöntem'i atlayıp doğrudan
+                  buraya iniyor. Sınıf `Contact.tsx`teki KVKK bağlantısının
+                  aynısı; altı çizili, yalnız renkle ayırt edilmiyor.
+                  Eski lede, geri almak için: "Ücretsiz ölçün, sonra kapsamınıza
+                  göre paket seçin. 1 ölçüm, sorularınızın paketinizdeki bütün
+                  yapay zekâlarda bir kez baştan sona taranmasıdır; otomatik
+                  taramalar bu haktan düşmez."
+               ÖLÇÜLDÜ (2026-09-14, düzeltme turu 2, yerel geliştirme sunucusu):
+                  lede 1024, 1280, 1400, 1440, 1512px'te 2 satır, 390px'te 4
+                  satır (tanımlı eski hâliyle aynı). "1" ile "ölçümün" arası ve
+                  bağlantının iki kelimesi bölünmez boşlukla bağlı: 1440'ta "1"
+                  satır sonunda yalnız kalıyordu. Kontrast bölüm zemininde
+                  (rgb 35,35,39) metin 10,2:1, bağlantı 14,6:1 ve altı çizili.
+                  Bağlantıya tıklayınca Yöntem başlığı görünümün 69px altına
+                  iniyor (globals.css `scroll-padding-top`).
+               Kart maddesi "Ayda 30 AI görünürlük ölçümü" DEĞİŞMEDİ:
+                  `test/landing-paket-merdiveni.test.js:114` onu
+                  `Ayda (\d+) AI görünürlük ölçümü` kalıbıyla katalogla
+                  karşılaştırıyor. */
+            lede={
+              <>
+                {"Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Otomatik taramalar ölçüm hakkınızdan düşmez; 1 ölçümün neyi kapsadığını "}
+                <a href="#olcum" className="font-medium text-t1 underline underline-offset-2">
+                  {"Nasıl ölçüyoruz"}
+                </a>
+                {" bölümünde anlattık."}
+              </>
+            }
           />
         </Reveal>
 
@@ -397,7 +480,10 @@ export function Pricing() {
                   type="button"
                   onClick={() => setYillik(v)}
                   aria-pressed={secili}
-                  className={`relative cursor-pointer rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors duration-200 sm:px-5 ${
+                  /* ⚠️ `min-h-11` (2026-09-13): masaüstünde tek satırlık seçenek
+                     40px ölçüldü (1512px), dokunma hedefi 44px'in altındaydı.
+                     Mobilde rozet alt satıra indiği için düğme zaten 56px. */
+                  className={`relative min-h-11 cursor-pointer rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors duration-200 sm:px-5 ${
                     secili ? "text-bg" : "text-t2 hover:text-t1"
                   }`}
                 >
@@ -463,10 +549,49 @@ export function Pricing() {
             {/* ⚠️ 2026-08-28, kullanıcının kendi cümlesi (sayfa 11). Eskisi
                 "Kredi kartıyla aylık abonelik, banka kartıyla tek çekim" idi;
                 "tek çekim" ne anlama geldiği belirsizdi. Yenisi ödemenin
-                OTOMATİK mi ELDE mi olduğunu söylüyor — müşterinin sorduğu şey bu.
+                OTOMATİK mi ELDE mi olduğunu söylüyor; müşterinin sorduğu şey bu.
                 ⚠️ İÇERİK AYNI KALDI: kredi kartı yinelenen abonelik, banka
-                   kartı yinelenmeyen. Yalnız anlatım değişti. */}
-            Fiyatlara KDV dahildir. Kredi kartı ile otomatik, banka kartı ile manuel ödeme
+                   kartı yinelenmeyen. Yalnız anlatım değişti.
+                2026-09-14: cümle aynı, yalnız sonuna nokta kondu; altına
+                   ikinci satır geldi ve iki satır ayrı cümleler olarak okunmalı. */}
+            Fiyatlara KDV dahildir. Kredi kartı ile otomatik, banka kartı ile manuel ödeme.
+          </p>
+          {/* TAAHHÜT VE İPTAL SATIRI (2026-09-14, ziyaretçi değerlendirmesi):
+              koşul yalnız footer'daki /iade bağlantısındaydı ve karar anında
+              görünmüyordu.
+              DAYANAKLAR:
+                · Taahhüt yok, panelden istediğiniz an iptal, ödenen dönemin
+                  sonuna kadar kullanım: `landing/src/app/iade/page.tsx:66-86`;
+                  panel düğmesi `panel/02-hesap.js:594-603`; iptal cevabı
+                  `controllers/billingController.js:258`.
+                · Banka kartı = 1 ay peşin, kendiliğinden yenilenmez:
+                  `config/plans.js:604-607` (tek çekimde yenileme yok); banka
+                  kartı yolu yalnız aylık tek çekim kardeşi
+                  (`controllers/billingController.js:88-96`); sihirbaz metni
+                  `panel/01-sihirbaz.js:214` ve `:251`.
+                · Banka kartında ilk 3 ay indirimi yok: `config/plans.js:657-658`;
+                  sihirbaz `panel/01-sihirbaz.js:105-108` ve `:217-219`.
+              İNDİRİM YAN CÜMLESİNİ SİLME: kartın büyük rakamı ve notu
+                 indirimli tutarı gösteriyor ("İlk 3 ay, sonra ..."). Banka
+                 kartını anan cümle bunu söylemezse banka kartıyla ödeyen kişi
+                 indirimli tutarı bekler, liste fiyatını öder.
+              AYRINTI BURADA DEĞİL: kısmi iade /iade sayfasında yazılı;
+                 hatırlatma e-postası ve paket değişikliği SSS'te,
+                 `lib/sss.ts` `satin-alma-taahhut-ve-iptal` girdisinde. Burada
+                 tekrar etme; iki yerde yazılan koşul zamanla ayrışır.
+              DİKKAT, POLİTİKA METNİ KULLANICI KARARI BEKLİYOR (2026-09-14
+                 denetimi): "ödediğiniz dönemin sonuna kadar kullanırsınız"
+                 cümlesi Pro abonelikte tam doğru değil; günlük otomatik tarama
+                 iptalle birlikte haftalığa iniyor, dönem sonunu beklemiyor
+                 (kaynak zinciri o SSS girdisinin notunda). SSS cevabı koda göre
+                 daraltıldı; bu cümle gevşek olduğu ve politika metni olduğu
+                 için dokunulmadı.
+              ÖLÇÜLDÜ (2026-09-14): 1024-1512px'te 2 satır, 390px'te 5 satır;
+                 `text-t3` bölüm zemininde 5,46:1 (AA). Mobilde kartlar bu satır
+                 ve ledenin fazladan satırı yüzünden 128px aşağı indi.
+              `mt-1`: üstteki satıra yakın dursun, iki satır tek bilgi bloğu. */}
+          <p className="mt-1 text-sm text-t3">
+            Taahhüt yok: kredi kartıyla aboneliği panelden istediğiniz an iptal edersiniz, ödediğiniz dönemin sonuna kadar kullanırsınız. Banka kartıyla bir aylık peşin ödenir, kendiliğinden yenilenmez ve ilk 3 ay indirimi uygulanmaz.
           </p>
         </Reveal>
 
@@ -561,8 +686,16 @@ export function Pricing() {
                   {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 11): "Paketlerin altına
                       hangi tür kuruluşlar için uygun olduğunu yazabilirsin
                       (kobi vs)." Metin `paketler.ts`te, kartla tabloda tek
-                      kaynak olsun diye. */}
-                  <p className="text-mini text-t3">{p.kitle}</p>
+                      kaynak olsun diye.
+                      ⚠️ PUNTO 13 YERİNE 14px (2026-09-13, onaylı plan: fiyat
+                         kartlarındaki 12-13px metinler). Ölçüldü (390, 1024,
+                         1280, 1400, 1512px): dört kartta da tek satır; satır
+                         kutusu 20,8'den 20px'e indi (`text-sm` kendi satır
+                         yüksekliğini taşıyor, `text-mini` gövdenin 1,6'sını
+                         devralıyordu). Başlık bloğu 100px'te kaldı, `min-h`
+                         yetiyor. Metni uzatırsan en dar kartta iki satıra
+                         çıkıp çıkmadığını yeniden ölç. */}
+                  <p className="text-sm text-t3">{p.kitle}</p>
                 </div>
 
                 {/* ⚠️ ÜSTÜ ÇİZİLİ LİSTE FİYATI — anahtardaki "%10/%20 indirim"
@@ -574,8 +707,15 @@ export function Pricing() {
                        kartlarında çizili fiyat yok, ölçü olmazsa o iki kartın
                        büyük rakamı diğer üçünden yukarıda kalıyor.
                     ⚠️ `aria-hidden` DEĞİL: ekran okuyucu indirimli fiyatı
-                       tek başına duyarsa listeyi hiç duymuyor. */}
-                <p className="mt-3 min-h-[1.05rem] text-xs text-t3">
+                       tek başına duyarsa listeyi hiç duymuyor.
+                    ⚠️ PUNTO 12 YERİNE 13px, `min-h` 1,05rem YERİNE 1,3rem
+                       (2026-09-13). `text-mini` satır yüksekliğini gövdeden
+                       (1,6) alıyor, yani dolu satır 20,8px. `min-h` eski
+                       değerde kalsaydı çizili fiyatı olmayan Test et ve Ajans
+                       kartları bu satırda 4px kısa kalır, büyük rakam hizadan
+                       çıkardı. Ölçüldü (beş genişlikte): dört kartta satır
+                       20,8px, fiyat satırı ve düğme aynı hizada. */}
+                <p className="mt-3 min-h-[1.3rem] text-mini text-t3">
                   {p.ayl !== null && p.ayl > 0 && (
                     <s className="tabular-nums">{TL(p.ayl)}</s>
                   )}
@@ -592,14 +732,33 @@ export function Pricing() {
                     ₺7.500 tek başına YETMİYOR: o "eski fiyat" diye okunuyor,
                     "3 ay sonra geri döneceğin fiyat" diye değil.
                     ⚠️ YILLIKTA SÜRE YOK: %20 dönem boyunca geçerli, o yüzden
-                       not yıllık toplamı yazıyor. İkisini aynı metne bağlama. */}
-                <p className="mt-1.5 min-h-[1.1rem] text-xs text-t3">
+                       not yıllık toplamı yazıyor. İkisini aynı metne bağlama.
+                    ⚠️ PUNTO 12 YERİNE 13px (2026-09-13). Satır kutusu 20,8px
+                       oldu; `min-h` de 1,3rem'e eşitlendi ki boş kalan bir dal
+                       gelirse hiza yine bozulmasın. Bu iki satır yüzünden
+                       düğme 7,2px aşağı indi, dört kartta eşit (ölçüldü). */}
+                <p className="mt-1.5 min-h-[1.3rem] text-mini text-t3">
                   {/* ⚠️ 100 TL ALTINDA İNDİRİM NOTU YOK: fiyat sayacı da o
                       eşiğin altında indirim uygulamıyor (yukarıdaki `hedef`
                       notu), dolayısıyla "İlk 3 ay, sonra ₺1/ay" yazmak
                       olmayan bir indirimi ilan etmek olurdu. 1 TL'lik test
                       fiyatında görüldü; gerçek kademeler bu eşiğin çok
                       üstünde, onlarda not aynen duruyor. */}
+                  {/* YILLIK TOPLAM YUVARLANIYOR (2026-09-14, ziyaretçi
+                      değerlendirmesi). Eskisi `TL(p.ayl * YIL_CARPAN)` idi ve
+                      Pro kartında "₺143.990,4" diye küsuratlı çıkıyordu (liste
+                      fiyatı 9,6 ile tam sayı vermiyor). Katalog aynı tutarı
+                      zaten yuvarlıyor (`config/plans.js:656`,
+                      `priceTRY: Math.round(...)`); kart artık onunla aynı
+                      sayıyı yazıyor.
+                      Büyük rakam aylık karşılığı AYRICA yuvarlıyor (`hedef`);
+                         onun 12 katı bu toplamdan birkaç lira sapabilir
+                         (2026-09-14'te en büyük fark 2 TL). Fark sayfada
+                         yazılmadığı sürece çelişki değil. Toplamı büyük
+                         rakamdan türetme: katalog `ayl × YIL_CARPAN` üzerinden
+                         yuvarlıyor.
+                      Yıllık paket bugün satın alınamıyor (dosya başındaki
+                         İNDİRİM MODELİ notu); bu satır yalnız tutarı düzeltir. */}
                   {p.ayl === null
                     ? "Kapsama göre"
                     : p.ayl === 0
@@ -607,24 +766,27 @@ export function Pricing() {
                       : p.ayl < 100
                         ? "Aylık abonelik"
                         : yillik
-                          ? `Yıllık ${TL(p.ayl * YIL_CARPAN)}`
+                          ? `Yıllık ${TL(Math.round(p.ayl * YIL_CARPAN))}`
                           : `İlk ${AY_INDIRIM_AY} ay, sonra ${TL(p.ayl)}/ay`}
                 </p>
 
-                {/* ⚠️ POPÜLER BUTON YEREL OLARAK GEÇERSİZ KILINIYOR, `variant` ile
-                    DEĞİL. Button.tsx'te `primary` ile `secondary` BİREBİR AYNI
-                    stili taşıyor (ikisi de beyaz gradyan) — yani variant
-                    vermek hiçbir şey değiştirmiyordu ve popüler kart
-                    diğerlerinden ayrışmıyordu. Paylaşılan bileşeni
-                    değiştirmek sayfadaki her butonu etkilerdi; burada yalnız
-                    bu buton terrakotaya boyanıyor (rozet ve kart çerçevesiyle
-                    aynı renk).
-                    ⚠️ `!` ŞART. Önce önemsiz yazıldı ve BUTON BOMBOŞ ÇIKTI:
-                       `bg-white` ile `bg-ac-fill` aynı türde yardımcı, kazananı
-                       sınıf dizisindeki sıra değil üretilen CSS'teki sıra
-                       belirliyor — beyaz zemin kaldı, üstüne beyaz metin
-                       geldi, yazı görünmez oldu. `!bg-none` da şart, yoksa
-                       variant'ın gradyanı düz rengin üstünü örtüyor. */}
+                {/* ⚠️⚠️ POPÜLER PAKET BİRİNCİL (MAVİ), DİĞER ÜÇÜ İKİNCİL (2026-09-13,
+                    onaylı plan: "tek ana düğme rengi"). Button.tsx'te iki varyant
+                    artık gerçekten ayrışıyor: birincil mavi dolgu, ikincil
+                    dolgusuz ince halka. Ayrım `variant` ile kuruluyor, sınıf
+                    ezmesi GEREKMİYOR. Popüler rozeti de mavi (`bg-mavi`), yani
+                    rozet ile düğme aynı renkte.
+                    ⚠️ ESKİ HÂL: popüler düğme `!` ezmeleriyle terrakota dolguya
+                       boyanıyordu, çünkü o gün `primary` ile `secondary` birebir
+                       aynı beyaz gradyanı taşıyordu ve `variant` hiçbir şey
+                       değiştirmiyordu. Eski not "rozet ve kart çerçevesiyle aynı
+                       renk" diyordu; ikisi de bayattı (rozet maviydi, turuncu
+                       kart halkası 2026-09-09'da kalkmıştı).
+                    ⚠️ Terrakota artık yalnız vurgu rengi (etiket, çizgi, rozet);
+                       bu düğmeyi yeniden boyamadan önce sor. Renk ezmesi bir gün
+                       yine gerekirse teknik ders geçerli: `Button` sınıfları düz
+                       birleştiriyor, `!` şart (önemsiz yazıldığında kazananı
+                       üretilen CSS'teki sıra belirledi ve yazı görünmez oldu). */}
                 {/* ⚠️ Teklif satırı butonun HEMEN ÜSTÜNDE: kartın vaadi, tıklama
                     kararının verildiği yerde okunuyor. `text-t1` bilerek —
                     üstündeki fiyat notu `text-t3`, ikisi aynı tonda olursa
@@ -648,11 +810,8 @@ export function Pricing() {
                 <Button
                   href={p.cta.href}
                   size="md"
-                  className={
-                    p.populer
-                      ? "mt-5 w-full !bg-ac-fill !bg-none !text-white !shadow-none hover:!bg-ac"
-                      : "mt-5 w-full"
-                  }
+                  variant={p.populer ? "primary" : "secondary"}
+                  className="mt-5 w-full"
                 >
                   {p.cta.et}
                 </Button>
@@ -739,6 +898,53 @@ export function Pricing() {
               </motion.div>
             </RevealItem>
           ))}
+        </Reveal>
+
+        {/* ÖLÇÜLEN YAPAY ZEKÂLAR ADIYLA (2026-09-14, ziyaretçi değerlendirmesi):
+            kartlar "3 AI motorunda", "4 AI motorunda" diyordu ama hangileri
+            olduğu hiçbir yerde yazmıyordu.
+            DAYANAKLAR:
+              · Test et: açık liste `config/plans.js:211` (gemini, openai,
+                ai_mode).
+              · SEO + AI SEO Paketi: tavan 4 (`config/plans.js:407`), liste
+                öncelik sırasının ilk 4'ü (`services/citation/engines/index.js:83`
+                ALL_ENGINES; kesim
+                `services/queue/processors/citationScannerProcessor.js`
+                `motorlariTavanaKes`, tavanda `slice(0, tavan)`).
+              · Pro ve Ajans: kademe tavanı 8, yani hepsi (`config/plans.js:243`,
+                `:277`; Pro paketinde motor övergüsü yok, `:432`).
+              · Adlar motor dosyalarının `label` alanından
+                (`services/citation/engines/*.js`). Copilot'un etiketi
+                "Microsoft Copilot (Bing)", burada kısaltıldı.
+            BU CÜMLE SESSİZCE ESKİYEBİLİR, NÖBETÇİSİ YOK. Motor ADLARINI
+               kilitleyen test yok (`test/motor-sayisi-iddiasi.test.js` ad
+               listesini yalnız llms.txt ve outreach dosyalarında arıyor). Üç
+               şey bu listeyi değiştirir:
+                 1) ALL_ENGINES sırası (temel paket ilk 4'ü alıyor),
+                 2) FREE paketinin açık motor listesi,
+                 3) CANLI ORTAMIN ANAHTAR DURUMU: `getEnabledEngines`
+                    (`services/citation/engines/index.js:101-108`) anahtarı
+                    olmayan motoru eliyor ve tavan ELENMİŞ listeden kesiliyor.
+                    Örnek: Perplexity anahtarı düşerse temel paketin 4. motoru
+                    Google AI Overviews olur, bu cümle yine Perplexity der.
+               Katalogda ya da sırada değişiklik yaparsan bu cümleyi de güncelle.
+            Ücretsiz pakette Google AI Mode olup temel pakette olmaması bu
+               cümleyle görünür oluyor; kullanıcı kararı (2026-09-07, FREE açık
+               listesi), yazım hatası değil.
+            Aynı liste SSS'te de yazılı: `lib/sss.ts`
+               `satin-alma-hangi-yapay-zekalar` girdisi. İki yerden fazlasına
+               yazma; biri değişirse öteki de değişmeli.
+            Sayı YAZMA: `motor-sayisi-iddiasi` kalıbı ("N motor") bu cümlede
+               eşleşmiyor ve sayılar kartlarda ile matriste katalogdan kolluyor.
+            Metin JS dizesi olarak yazıldı: kesme işaretleri (Test et'te)
+               JSX metninde kaçış istiyor, dize içinde istemiyor.
+            ÖLÇÜLDÜ (2026-09-14): 1024-1512px'te 3 satır, 390px'te 6 satır;
+               `text-t3` bölüm zemininde 5,46:1 (AA); sayfada yatay taşma yok
+               (390, 1024, 1280, 1400, 1440, 1512px). */}
+        <Reveal className="mt-8">
+          <p className="mx-auto max-w-[46rem] text-center text-sm leading-relaxed text-t3">
+            {"Ölçülen yapay zekâlar: Test et'te Gemini, ChatGPT ve Google AI Mode; SEO + AI SEO Paketi'nde Gemini, ChatGPT, Perplexity ve Claude; SEO + AI SEO Paketi Pro ve Ajans Ortaklığı'nda bunlara ek olarak Google AI Overviews, Google AI Mode, Microsoft Copilot ve Grok."}
+          </p>
         </Reveal>
 
         {/* ——— DETAYLI KARŞILAŞTIRMA ———

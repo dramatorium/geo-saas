@@ -44,15 +44,24 @@ const KOYU = "#1b1b1e";
 /* ⚠️ ARALIKLAR KULLANICININ VERDİĞİ ORANLAR — değiştirirken üçünün de
    toplamının 1 olduğuna dikkat et, yoksa arada boş kare oluşuyor.
 
-   ⚠️ PİST UZUNLUĞU (kap 400svh → pist 300svh = 2700px) bilerek böyle.
-      300svh iken pist 1800px'ti, yani AŞAMA BAŞINA 600px; kullanıcı "bu kısım
-      çok hızlı geçiliyor" dedi. Şimdi aşama başına ~900px, yani tam bir ekran
-      boyu — kaydırma hikâyelerinin doğal ritmi.
-      ⚠️ YÜKSEKLİK `lg:` ile SINIRLANMAMALI. Bir ara yalnız `lg:h-[400svh]`
-         yazılmıştı ve ÖLÇÜLDÜ: 1024px altında kap tam 100svh kalıyor, yani
-         useScroll aralığı SIFIR uzunlukta oluyor, ilerleme tek karede 0'dan
-         1'e sıçrıyor ve bölüm MOBİLDE TAMAMEN BOŞ bir ekran olarak çiziliyor.
-         Mobilde pist daha kısa (250svh) ama SIFIR DEĞİL.
+   ⚠️ PİST UZUNLUĞU bilerek uzun. Kap 300svh iken pist 1800px'ti, yani AŞAMA
+      BAŞINA 600px; kullanıcı "bu kısım çok hızlı geçiliyor" dedi ve kap
+      400svh'ye çıkarıldı (pist 2700px, aşama başına ~900px, kaydırma
+      hikâyelerinin doğal ritmi). Bugün kap `lg:h-[460svh]`: pist 360svh,
+      900px ekranda 3240px.
+      ⚠️⚠️ 2026-09-13 İSKELET PLANI "Kimlerle bölümünü yarıya indir" diyordu;
+         YAPILMADI, bilerek, çünkü bu notla çelişiyor: pist yarıya inerse
+         ilk kitlenin aralığı ~600px'ten ~300px'e düşer (hesap: 3240 ve
+         1620px pist, `icerikP` ile), yani kullanıcının "çok hızlı" dediği
+         mesafenin de altına. Kısaltmak istenirse önce kullanıcıya sor.
+      ⚠️ YÜKSEKLİK `lg:` ile SINIRLANMAMALI (mobil dal gelmeden önceki ders).
+         Bir ara yalnız `lg:h-[400svh]` yazılmıştı ve ÖLÇÜLDÜ: 1024px altında
+         kap tam 100svh kalıyor, yani useScroll aralığı SIFIR uzunlukta
+         oluyor, ilerleme tek karede 0'dan 1'e sıçrıyor ve bölüm MOBİLDE
+         TAMAMEN BOŞ bir ekran olarak çiziliyordu. Bugün mobil ayrı dal
+         (sabitlenme yok, 2026-08-24) ve masaüstü dalı yalnız 1024px ve
+         üstünde basılıyor; `h-[320svh]` taban değeri pratikte uygulanmıyor,
+         emniyet olarak duruyor.
       ⚠️ Bu bölüm zincirin SONUNCUSU, üstüne binen bir şey YOK; o yüzden
          PanelSonuc/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
          tamamı kullanılabiliyor. Sonradan bir bölüm bindirilirse o desen
@@ -95,11 +104,15 @@ const ASAMALAR = [
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ajansın
        ihtiyacını varsayıyordu ("…satmak ve …yönetmek istiyorsunuz"); yenisi
        doğrudan eylem veriyor.
-       ⚠️ İKİ İDDİANIN DA SAYFADA KARŞILIĞI VAR, kontrol edildi: fiyat
-          karşılaştırma tablosunda "Çok kiracılı panel" ve "White-label rapor"
-          satırları Ajans Ortaklığı sütununda işaretli. Bu bölümün geçmişinde
-          karşılığı olmayan iddialar eleniyordu; bu ikisi elenmedi çünkü
-          gerçekten var. Tabloyu değiştirirsen buraya da bak.
+       İKİ İDDİA NOTU ESKİDİ (2026-09-14 denetimi). Burada "fiyat tablosunda
+          'Çok kiracılı panel' ve 'White-label rapor' satırları Ajans Ortaklığı
+          sütununda işaretli" yazıyordu; o iki satır eski ajans metninin
+          dayanağıydı. Bugün tabloda ikisi de yok: "Çok kiracılı panel"
+          silindi (Ajans'a özel bir panel yok), "White-label rapor" da "Kendi
+          markanızla paylaşılan rapor" oldu (`Pricing.tsx`, karşılaştırma
+          tablosu satırları arasındaki "ÜÇ SATIR SİLİNDİ" notu). Şimdiki KOBİ
+          metni bu satırlara dayanmıyor. Metni yeniden ajanslara çevirirsen
+          dayanağı o nottan oku, silinen satırları anma.
        ⚠️ Aynı cümle sayfada olmayan `Audiences.tsx`te de vardı, o da güncellendi. */
     metin:
       "Müşterileriniz artık yapay zekâya soruyor. O cevaplarda sizin de adınızın geçmesini sağlıyoruz.",
@@ -164,7 +177,8 @@ const CIZGI = NOKTA.map(([x, y], i) => `${i ? "L" : "M"} ${x} ${y}`).join(" ");
    ⚠️ 0,06 İDİ, 0,035'E İNDİRİLDİ. Ölçüldü: 0,06'da çapraz sönüm 648px
       sürüyordu ve o boyunca İKİ BAŞLIK ÜST ÜSTE basılıyor, iki paragraf satır
       satır iç içe geçiyordu (aşamalar absolute, aynı yerde duruyorlar).
-      0,035'te geçiş ~380px; hâlâ yumuşak ama okunacak kadar uzun değil.
+      0,035'te geçiş ~380px idi (o günkü pistte); bugünkü pistte hesap ~168px
+      (2 × 0,035 × 0,74 × 3240). Hâlâ yumuşak ama okunacak kadar uzun değil.
       Daha da büyütürsen çakışma geri gelir. */
 const PAY = 0.035;
 
@@ -196,8 +210,13 @@ function Asama({
       <p className="font-mono text-xs font-bold tracking-[0.14em] uppercase" style={{ color: "#b8481f" }}>
         {String(i + 1).padStart(2, "0")} / 03
       </p>
+      {/* ⚠️ `text-kart` (2026-09-13 tek başlık planı). Önce keyfi
+          `clamp(1.6rem,3vw,2.5rem)` idi (1440px'te 40px) ve globals.css'teki
+          "yeni clamp yazma" kuralının dışındaydı. Aşama başlığı bölüm başlığı
+          (`text-bolum`, 56px) ile gövde arasında bir kart başlığı; `text-kart`
+          1440px'te ~30px. Geri almak için eski keyfi değer. */}
       <h3
-        className="mt-4 font-display text-[clamp(1.6rem,3vw,2.5rem)] leading-[1.15] font-semibold tracking-[-0.02em]"
+        className="mt-4 font-display text-kart leading-[1.15] font-semibold tracking-[-0.02em]"
         style={{ color: "#1f1a16" }}
       >
         {a.baslik}
@@ -445,14 +464,24 @@ export function Buyume() {
         id="kimler"
       >
         <div className="wrap">
+          {/* ETİKET DEĞİŞTİ (2026-09-14, ziyaretçi değerlendirmesi, sentez 4.9).
+              "Elinize ne geçer" idi; altında kazanç değil kitle listesi durduğu
+              için (ASAMALAR kartları, "01 / 03" numaralı üç aşama) etiketin
+              sözü karşılıksız okunuyordu. Yeni etiket altındakini adlandırıyor.
+              Sayı elle yazılı: ASAMALAR'a kart eklenirse burayı da değiştir.
+              Sahne kısaltılmadı, yalnız etiket. Geri almak için "Elinize ne geçer". */}
           <p
             className="font-mono text-xs font-bold tracking-[0.14em] uppercase"
             style={{ color: "#8b8377" }}
           >
-            Elinize ne geçer
+            Üç büyüme aşaması
           </p>
+          {/* ⚠️ `text-bolum` (2026-09-13 tek bölüm başlığı ölçeği). Önce
+              `text-bolum-2` idi: 390px'te fark 1px'in altında (28,9 → 28px),
+              768px'te 36 → 30px; öteki bölüm başlıklarıyla aynı basamak.
+              Geri almak için `text-bolum-2`. */}
           <h2
-            className="mt-3 font-display text-[clamp(1.75rem,7.4vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.028em] text-balance"
+            className="mt-3 font-display text-bolum leading-[1.1] font-semibold tracking-[-0.028em] text-balance"
             style={{ color: "#1f1a16" }}
           >
             Kimlerle çalışıyoruz
@@ -502,7 +531,7 @@ export function Buyume() {
                   {String(i + 1).padStart(2, "0")} / 0{ASAMALAR.length}
                 </p>
                 <h3
-                  className="mt-2 font-display text-[1.5rem] leading-[1.18] font-semibold tracking-[-0.02em]"
+                  className="mt-2 font-display text-h3 leading-[1.18] font-semibold tracking-[-0.02em]"
                   style={{ color: "#1f1a16" }}
                 >
                   {a.baslik}
@@ -526,9 +555,15 @@ export function Buyume() {
                     Kartın kendi numarası zaten kartın üstünde
                     ("01 / 03", `padStart` ile üretiliyor).
               ⚠️ Sayı `ASAMALAR.length`ten TÜRETİLİYOR: kart eklenirse burası
-                 kendiliğinden doğru kalır. */}
+                 kendiliğinden doğru kalır.
+              NOT (2026-09-14): TEK ŞABLON DİZESİ. Sayı ile metin ayrı JSX
+                 parçasıyken kaynakta boşluk olduğu hâlde tarayıcıda metin
+                 "3kart · yana kaydırın" ölçüldü (390px, yerel sunucu,
+                 textContent; sunucu çıktısında sayı ile metin arasında yorum
+                 düğümü vardı). Tek dize tek metin düğümü üretiyor. Geri ayrık
+                 yazma. */}
           <p className="mt-3 text-center font-mono text-[0.6875rem] tracking-[0.14em]" style={{ color: "#8b8377" }}>
-            {ASAMALAR.length} kart &middot; yana kaydırın
+            {`${ASAMALAR.length} kart · yana kaydırın`}
           </p>
         </div>
       </section>
@@ -588,12 +623,16 @@ export function Buyume() {
                 className="w-full max-w-[26rem] shrink-0 overflow-visible"
                 aria-hidden
               >
-                {/* taban ekseni + sıfır çizgisi */}
+                {/* taban ekseni + dikey eksen
+                    NOT (2026-09-14): EKSENDEKİ "0" YAZISI KALDIRILDI (ziyaretçi
+                    değerlendirmesi, sentez 4.8). Grafik dekoratif (aria-hidden,
+                    arkasında veri yok) ama tek başına duran "0" onu ölçülmüş
+                    bir veri gibi okutuyordu. İki eksen çizgisi ve eğri kaldı;
+                    sahne boyu değişmedi. Geri almak için iki çizginin altına:
+                    <text x="0" y="99" fill="#8b8377" fontSize="7"
+                    fontFamily="ui-monospace, monospace">0</text> */}
                 <line x1="4" y1="96" x2="196" y2="96" stroke="#ddd6c9" strokeWidth="1" />
                 <line x1="4" y1="96" x2="4" y2="6" stroke="#ddd6c9" strokeWidth="1" />
-                <text x="0" y="99" fill="#8b8377" fontSize="7" fontFamily="ui-monospace, monospace">
-                  0
-                </text>
                 {/* ⚠️ SOLUK "HAYALET" EĞRİ BURADAYDI, KALDIRILDI — geri ekleme.
                     Tam yolu önceden gösteren `#e3ddd0` bir kopyaydı; kullanıcı
                     "çizginin hayaleti gözükmesin" dedi. Çizgi artık boşluğa
@@ -656,8 +695,9 @@ export function Buyume() {
       tam da sönmeye başladığı anda oynar. `useInView` bölüm ekrana girer
       girmez tetikleniyor, yani kelimeler yükselirken başlık hâlâ tam opak.
 
-   ⚠️⚠️ `once: true` — kullanıcı yukarı kaydırıp geri dönünce tekrar oynamasın.
-      Bu bölüm 320svh; giriş ekranı gidiş dönüşte birkaç kez görünüyor.
+   ⚠️⚠️ `once: true`: kullanıcı yukarı kaydırıp geri dönünce tekrar oynamasın.
+      Bu bölüm masaüstünde 460svh; giriş ekranı gidiş dönüşte birkaç kez
+      görünüyor.
 
    ⚠️ ATA `opacity` İLE ÇARPIŞMIYOR: dıştaki `motion.div`in opaklığı `style`
       ile (MotionValue) sürülüyor, buradaki `animate` ise kendi elemanının
@@ -665,8 +705,14 @@ export function Buyume() {
       Ata `animate={{opacity}}` KULLANSAYDI durum tersine dönerdi — motion
       varyantı çocuklara iner ve buradaki değeri ezerdi.
 
-   ⚠️ `blur` bilerek küçük (6px): büyük değerlerde 96px'lik başlıkta kare
-      düşüyor, filtre her karede yeniden rasterize ediliyor.
+   ⚠️ `blur` bilerek küçük (6px): büyük değerlerde başlıkta kare düşüyor,
+      filtre her karede yeniden rasterize ediliyor. Not 96px'lik başlık için
+      yazılmıştı; başlık bugün `text-bolum` (1440px'te 56px).
+
+   ⚠️ BOYUT `text-bolum` (2026-09-13, kullanıcının onayladığı "tek bölüm
+      başlığı ölçeği" planı). Önce `text-h1` idi (1440px'te 76px) ve sayfanın
+      en büyük bölüm başlığıydı; artık fiyat, SSS, masa ve süreç ile aynı
+      basamak. Geri almak için `text-h1`.
 
    ⚠️ Reduce-motion'da kelimeler yerinde ve opak duruyor; hiçbir şey oynamıyor. */
 function GirisBasligi({ reduce }: { reduce: boolean }) {
@@ -677,7 +723,7 @@ function GirisBasligi({ reduce }: { reduce: boolean }) {
   return (
     <h2
       ref={ref}
-      className="max-w-[16ch] font-display text-h1 leading-[1.05] font-semibold tracking-[-0.03em] text-t1"
+      className="max-w-[16ch] font-display text-bolum leading-[1.05] font-semibold tracking-[-0.03em] text-t1"
     >
       {/* ⚠️ Başlık `h2`nin İÇİNDE kelime kelime açılıyor; alt açıklama
           BAŞLIĞIN DIŞINDA, `GirisBasligi`i çağıran yerde (aşağıya bak).

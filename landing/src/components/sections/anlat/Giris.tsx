@@ -1,0 +1,150 @@
+import Image from "next/image";
+import { ENGINES } from "@/components/ui/EngineLogos";
+
+/**
+ * ANLAT · O1 — GİRİŞ
+ *
+ * Odak bölümünün yerini alan beş bölümün ilki. Odak kaydırmaya bağlı 18 satırlık
+ * bir sahneydi; burada aynı argüman ortalanmış, sabit ve kısa bir girişe indi.
+ *
+ * ⚠️ METİN ODAK'TAN DEVRALINDI VE O METİN BİR DÜRÜSTLÜK FİLTRESİNDEN GEÇMİŞTİ.
+ *    Odak.tsx'teki uzun yorumda elenen iddialar ve gerekçeleri tek tek yazılı:
+ *    "sitende biz yayına alıyoruz" (fiyat tablosuyla çelişiyordu), "motorlar
+ *    yeniden tarayınca tekrar sorarız" (otomatik yeniden ölçüm ima ediyordu),
+ *    "sekiz motor sekiz ayrı cevap" (karşılığı olan ekran sayfadan çıkınca
+ *    doğrulanmamış kaldı). Buraya vaat EKLEME; bu bölüm yalnız problemi kuruyor,
+ *    ürün vaadi aşağıdaki bölümlerin işi.
+ * ⚠️ MOTOR SAYISI İDDİA EDİLMİYOR. Sayı yalnız logo şeridinde ve o şerit
+ *    `ENGINES` üzerinden `ALL_ENGINES`e bağlı, nöbetçi testi var. Metne
+ *    "sekiz motor" yazma, şeritle metin ayrışır.
+ */
+export function Giris() {
+  return (
+    <section className="band-genis" aria-labelledby="anlat-giris-baslik">
+      <div className="wrap">
+        <div className="mx-auto max-w-[48rem] text-center">
+          {/* ⚠️⚠️ MASKOT, BÜYÜTEÇLİ POZ (2026-09-13 kullanıcı: "bunun yukarısında
+              kurt maskotumuz olsun poz versin", dört pozdan "büyüteçli olanı
+              koy"). Elenenler: uzağa bakan, omuz silken, seslenen.
+              ⚠️ ÜRETİM: `gpt_image_2`, markanın mat kurdunun üç görünüşlü
+                 referans sayfasıyla (Bento ve masa sahnesiyle aynı kaynak),
+                 düz gri stüdyo zemininde; arka plan Higgsfield'ın kaldırıcısıyla
+                 alındı, saydam kenar kırpıldı, 355x720 webp.
+              ⚠️ BU POZ BAŞKA YERDE KULLANILMIYOR ve kullanılmamalı. Kullanıcının
+                 kalıcı şartı: her yerde ayrı poz. Yeni bir yere kurt gerekirse
+                 yeni poz üret.
+              ⚠️ DEKORATİF: `alt=""`. Bölümün anlamını başlık taşıyor; ekran
+                 okuyucunun "büyüteçli kurt" duyması bir şey katmıyor.
+              ⚠️ `style={{ width: "auto" }}` ŞART: yükseklik sınıfla veriliyor,
+                 genişlik verilmezse Next tek boyutun değiştiği uyarısını basıyor.
+              ⚠️ Görsel değişirse dosya adını da değiştir; aynı yola yazmak
+                 `_next/image` önbelleğini geçersiz kılmıyor. */}
+          <Image
+            src="/img/anlat/kurt-buyutec.webp"
+            alt=""
+            width={355}
+            height={720}
+            sizes="(min-width: 1024px) 114px, 84px"
+            className="mx-auto mb-7 h-[170px] lg:h-[230px]"
+            style={{ width: "auto" }}
+          />
+          {/* ÜST ETİKET — sitenin kendi editoryal idiyomu (Capabilities'te de
+              aynı mono/tracking değerleri). Yeni bir stil getirmiyor, mevcut
+              olanı bu bloğa taşıyor. */}
+          <p className="etiket">
+            Yapay zekâ görünürlüğü
+          </p>
+          <h2
+            id="anlat-giris-baslik"
+            /* ⚠️ `text-bolum` (2026-09-13, kullanıcının onayladığı "tek bölüm
+               başlığı ölçeği" planı). Önce `text-bolum-2` (36px) idi ve iki
+               gerekçesi vardı: bir tur `bolum` denenmiş, 1440px'te 68px'e
+               çıkıp dört satıra yayılmış ve hemen altındaki imza cümlesiyle
+               (`text-anlati`) yarışmıştı. İkisi de kalktı: imza cümlesi
+               ("Görünmüyorsunuz.") aynı gün kullanıcı isteğiyle kaldırıldı ve
+               `bolum` artık 1440px'te 56px. Ölçüldü (aynı gün, yerel sunucu):
+               1440px'te 3 satır, 1024px'te 2 satır, 390px'te 28px ile 3 satır.
+               Geri almak için `text-bolum-2`. */
+            className="mt-6 font-display text-bolum leading-[1.12] font-semibold tracking-[-0.03em] text-balance text-t1"
+          >
+            Google&rsquo;da görünmek başka, yapay zekânın cevabında yer almak
+            başka.
+          </h2>
+
+          {/* SON CÜMLE ONARILDI (2026-09-14, ziyaretçi değerlendirmesi, sentez 4.9).
+              Eskisi: "Markanız orada değilse, geride değilsiniz." Devamı olan
+              imza cümlesi ("Görünmüyorsunuz.") 09-13'te kaldırılınca cümle
+              yarım kaldı ve dört personanın dördü onu "sorun yok" diye okudu.
+              Yeni cümle ürün vaadi değil, problem cümlesi (dosya başındaki
+              kural); motor sayısı da yok. Dayanak: aynı fikir SSS'de, Faq.tsx
+              "GEO neden önemli?" cevabı (09-14 itibarıyla :72, "bir AI
+              cevabında geçmiyorsanız kullanıcı sizi hiç görmüyor"). Burada
+              bilerek daha temkinli: "görmeyebilir".
+              Geri almak için eski cümleyi yaz; ama devamı olmadan ters okunur. */}
+          <p className="mx-auto mt-6 max-w-[38rem] text-lead leading-relaxed text-t3">
+            Google bir liste verir; onuncu sıradaysanız bile kullanıcı aşağı iner
+            ve sizi bulabilir. Yapay zekâda durum farklı: tek bir cevap verir, o
+            cevapta yalnız birkaç marka öne çıkar. Markanız o cevapta yoksa,
+            kullanıcı sizi hiç görmeyebilir.
+          </p>
+
+          {/* ⚠️⚠️ İMZA ANI VE ARDINDAKİ PARAGRAF KALDIRILDI (2026-09-13 kullanıcı,
+              bu bloğu gösterip "şunu kaldır"). Giden metin:
+                "Görünmüyorsunuz." (text-anlati, sayfanın tek imza cümlesi)
+                "İkinci sayfa yok; kullanıcı sizi görmediğini bile bilmiyor.
+                 Üstelik her platformun cevabı aynı değil. ChatGPT sizi
+                 önerebilir, Gemini önermeyebilir. Yani bir yerde görünür olmak,
+                 her yerde görünür olduğunuz anlamına gelmiyor."
+              Geri istenirse iki `<p>` buraya, ilk paragrafın altına döner
+              (imza `mt-12 font-display text-anlati leading-[0.98] font-semibold
+              tracking-[-0.045em] text-t1`, paragraf `mx-auto mt-8 max-w-[38rem]
+              text-lead leading-relaxed text-t3`).
+              ⚠️ Motor şeridi KALDI; "her platformun cevabı aynı değil" fikri
+                 artık yalnız şeridin kendisiyle taşınıyor.
+              NOT (2026-09-14): imza gidince ilk paragrafın son cümlesi yarım
+                 kaldı ve ters okundu; yarım kalan cümle onarıldı (gerekçe
+                 paragrafın üstündeki notta). */}
+        </div>
+
+        {/* MOTOR ŞERİDİ — Odak'tan taşındı, erişilebilirlik davranışı korunarak.
+            ⚠️ ADLAR `sr-only sm:not-sr-only` İLE GİZLENİYOR, `hidden` İLE DEĞİL.
+               `hidden` = `display:none`, yani dar ekranda motor adları
+               erişilebilirlik ağacından da düşüyor ve ekran okuyucu şeritten
+               hiçbir şey duymuyordu.
+            ⚠️ `kisa` taşıyan iki satır (Google AI Overviews / AI Mode) dar
+               ekranda da yazı gösteriyor: ikisi aynı Google işaretini paylaşıyor
+               ve işaret tek başına hangisi olduğunu söylemiyor.
+            ⚠️⚠️ `opacity-45` KALDIRILDI (2026-09-13, kullanıcının onayladığı cila
+               planı: motor logolarının kontrastı). `text-t3` %45 opaklıkla
+               #050505 zeminde 2,20:1 veriyordu, yazı da ikon da neredeyse
+               görünmüyordu; %100'de 7,11:1 (WCAG formülüyle hesaplandı).
+               `grayscale` KALDI: planda yalnız opaklık vardı.
+               Geri almak için satır sınıfına `opacity-45` ekle. */}
+        <p className="etiket mt-20 block text-center">
+          Ölçtüğümüz yüzeyler
+        </p>
+        <ul className="mx-auto mt-7 flex max-w-[52rem] flex-wrap items-center justify-center gap-x-7 gap-y-3 sm:gap-x-9">
+          {ENGINES.map((e) => (
+            <li
+              key={e.name}
+              className="inline-flex items-center gap-2 text-sm font-normal text-t3 grayscale"
+            >
+              <span className="grid size-[20px] shrink-0 place-items-center">
+                {e.icon}
+              </span>
+              {/* ⚠️ Kısa etiket `aria-hidden`: tam ad hemen yanındaki `sr-only`
+                  kalemde zaten okunuyor, ikisi birden okunsa "AI Mode Google AI
+                  Mode" diye çift anons olurdu. */}
+              {e.kisa ? (
+                <span aria-hidden className="sm:hidden">
+                  {e.kisa}
+                </span>
+              ) : null}
+              <span className="sr-only sm:not-sr-only">{e.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

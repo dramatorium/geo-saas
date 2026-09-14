@@ -52,6 +52,12 @@ import { ease } from "@/lib/motion";
         önündeki gerçek engellerdi ve artık sayfada cevapsız.
    ⚠️ Beşinci ve altıncı soru olarak ikisini geri eklemek en ucuz çözüm; liste
       dört soruyla sınırlı değil, bölüm uzuyor o kadar.
+   2026-09-14: 2) numaralı OPERASYONEL CEVAPLAR /sss'e girdi, bu bölüme
+      DEĞİL: lib/sss.ts "Paketler, ödeme ve kurulum" kategorisi (iptal, kart
+      bilgisi, sitem yoksa, siteye ne kuruluyor, ilk sonuç süresi, hangi yapay
+      zekâlar). Oradaki süre cevabı "2 dakika" DEMİYOR, ölçülen ortanca ~8
+      dakika (services/observability/slo.js:62); buraya taşınırsa o cümleyle
+      taşı. Bu bölümün dört sorusu değişmedi.
 
    ⚠️ EM DASH YOK: kullanıcının açık kuralı (08-07). Cevaplarda tire ile cümle
       bölme yasak, virgül/noktalı virgül/iki nokta kullan.
@@ -132,7 +138,11 @@ export function Faq() {
                     <motion.span
                       animate={{ rotate: open === i ? 180 : 0 }}
                       transition={ease}
-                      className="grid shrink-0 text-mavi"
+                      /* ⚠️ GRİ, MAVİ DEĞİL (2026-09-13 kullanıcı: "ssslerdeki mavi ya
+                         onu değiştir gri falan yap"). Mavi artık yalnız ana eylem
+                         rengi; ok bir eylem değil, açılır satırın işareti.
+                         `text-t3` bg-deep üstünde ~6:1, simge için 3:1 yeterli. */
+                      className="grid shrink-0 text-t3"
                     >
                       <ChevronDown className="size-4" />
                     </motion.span>

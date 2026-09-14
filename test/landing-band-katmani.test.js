@@ -61,7 +61,11 @@ describe('landing: .band katmanda mı', () => {
        düzeltmesi de sebepsiz kalır ve bir sonraki kişi geri alabilir. */
     const sonuc = readFileSync('landing/src/components/sections/Sonuc.tsx', 'utf8');
     const bolum = sonuc.slice(sonuc.indexOf('id="nasil"') - 200, sonuc.indexOf('id="nasil"') + 40);
-    for (const sinif of ['pt-[50svh]', 'pb-0', 'md:pt-[100svh]']) {
+    /* ⚠️ 2026-09-12: kullanıcı hero ile panel arasındaki boşluğu adım adım
+       sıfırlattı (`pt-[50svh] md:pt-[100svh]` -> `pt-0`). Sonra tur Anlat
+       bloğunun içine taşındı. Testin amacı değişmedi: bölüm dolguyu hâlâ
+       yardımcı sınıflarla veriyor, o yüzden `.band` katmanda kalmalı. */
+    for (const sinif of ['pt-0', 'pb-0']) {
       assert.ok(bolum.includes(sinif), `#nasil bölümünde ${sinif} yok`);
     }
   });

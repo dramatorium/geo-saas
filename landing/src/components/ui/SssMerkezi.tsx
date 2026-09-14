@@ -20,8 +20,10 @@ import { SSS, SSS_KATEGORILER, rehberVar, type SssGirdi } from "@/lib/sss";
          üretir.
 
    ⚠️⚠️ BU BİLEŞEN İSTEMCİ, AMA İÇERİK YİNE DE SUNUCUDA BASILIYOR. Next
-      istemci bileşenlerini de SSR ediyor; yani `view-source` çıktısında 35
-      soru ve cevabın tamamı var. İstemci olmasının tek sebebi ARAMA durumu.
+      istemci bileşenlerini de SSR ediyor; yani `view-source` çıktısında
+      soruların ve cevapların tamamı var (2026-09-14'e kadar burada sabit bir
+      sayı yazıyordu ve bayattı; güncel sayı SSS.length). İstemci olmasının
+      tek sebebi ARAMA durumu.
       Veri prop olarak GEÇİLMİYOR, doğrudan `@/lib/sss`ten import ediliyor:
       prop olarak geçseydi aynı metin hem HTML'de hem RSC yükünde iki kez
       taşınırdı.

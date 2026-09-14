@@ -29,10 +29,16 @@ export const YIL_CARPAN = 9.6;
 export const AY_CARPAN = 0.9;
 /* ⚠️ AYLIK İNDİRİM SÜRELİ, YILLIK DEĞİL. 4. aydan itibaren liste fiyatı
    işliyor. Yıllık %20 ise dönem boyunca geçerli.
-   ⚠️ BURAYA FİYAT YAZMA. Bu not bir tur boyunca eski merdiveni
-      (₺7.500 / 10.000 / 15.000) anlatıyordu; gerçek liste 10.000 / 15.000 /
-      20.000 ve aşağıdaki `ayl` alanlarında yazılı. İkinci bir yere yazılan
-      fiyat bu dosyada iki kez sürüklendi. */
+   BURAYA FİYAT YAZMA. Bu not önce eski merdiveni (₺7.500 / 10.000 /
+      15.000) anlatıyordu; düzeltilirken yazılan "gerçek liste 10.000 /
+      15.000 / 20.000" de 2026-09-07 fiyat kararıyla eskidi ve 2026-09-14'e
+      kadar öyle kaldı. Gerçek liste YALNIZ aşağıdaki fiyat alanlarında.
+      İkinci bir yere yazılan fiyat bu dosyada iki kez sürüklendi; bu not
+      üçüncüsüydü.
+   YILLIK TOPLAM YUVARLANARAK YAZILIYOR (2026-09-14): kart notu
+      `Math.round(ayl × YIL_CARPAN)` (`Pricing.tsx` fiyat notu), katalog da
+      aynısını yapıyor (`config/plans.js:656`, `tekCekimTuret` ->
+      `priceTRY: Math.round(...)`). Çarpanı değiştirirsen ikisi birlikte. */
 export const AY_INDIRIM_AY = 3;
 
 /* ⚠️⚠️ DIŞA AKTARILDI — `/odeme/[paket]` sayfası BURADAN okuyor. Fiyatı
@@ -62,16 +68,28 @@ export const PAKETLER = [
     cta: { et: "Ücretsiz dene", href: "/register" },
     /* ⚠️ TEKLİF SATIRI YALNIZ BU KARTTA (kullanıcı isteği, 08-08). Fiyat notu
        ile buton arasında duruyor; butonun etiketi kısa kalsın diye cümle
-       butona değil üstüne konuldu ("Ücretsiz AEO ve GEO Raporunuzu bugün alın"
-       41 karakter, dar kartta butonu üç satıra bölüyordu).
+       butona değil üstüne konuldu (o günkü cümle 41 karakterdi ve dar kartta
+       butonu üç satıra bölüyordu).
        ⚠️ Alan opsiyonel: diğer kartlarda `undefined`, o yüzden onlarda hiçbir
           şey render edilmiyor ve buton hizası bozulmuyor (kartlar `flex-col`
           + butonda `mt-auto` yok ama kart yüksekliği grid'den geliyor;
           ölçüldü, beş butonun üstü aynı hizada). Yeni bir karta eklersen
           hizayı YENİDEN ÖLÇ.
-       ⚠️ "AEO ve GEO" ikilisi Odak bölümüyle tutarlı; orada da iki terim
-          birlikte anlatılıyor. Birini kaldırırsan diğerine de bak. */
-    teklif: "Ücretsiz AEO ve GEO Raporunuzu bugün alın",
+       METİN 2026-09-14'TE DEĞİŞTİ (ziyaretçi değerlendirmesi). Eskisi,
+          geri almak için: "Ücretsiz AEO ve GEO Raporunuzu bugün alın". "AEO"
+          ana sayfanın hiçbir yerinde açıklanmıyordu ve ziyaretçi ona tam
+          karar anında takılıyordu.
+          Dayanak: bu kartın fiyatı ₺0 (yukarıdaki fiyat alanı), kapsamı
+          "Ömür boyu 1 ölçüm" (aşağıdaki `ozet`), fiyat notu "Ödeme gerekmez"
+          (`Pricing.tsx` fiyat notunun ücretsiz dalı).
+          40 karakter, eskisinden kısa. `Pricing.tsx` teklif yuvası iki
+             satıra göre ayrılıyor (`min-h-[2.4rem]`). Ölçüldü (2026-09-14; 390, 1024,
+             1280, 1400, 1440, 1512px): yeni cümle de altı genişlikte iki
+             satır, yuva 38,4px ile eskisiyle aynı, düğme üstleri dört kartta
+             aynı hizada (1024px'te iki sütunlu ızgaranın her satırında eşit).
+          Eski notun "AEO ve GEO ikilisi Odak bölümüyle tutarlı" uyarısı bu
+             değişiklikle bayatladı ve silindi. */
+    teklif: "Yapay zekâdaki durumunuzu ücretsiz görün",
     /* ⚠️⚠️ "TÜM RAKİPLER" İDİ VE YALANDI (08-14 ölçümü). Kod ücretsiz kademede
        site başına 1 rakip takip ediyor (`config/plans.js` → `PLAN_LIMITS.FREE.
        competitorsPerSite: 1`); kart beş kademede de "Tüm rakipler" diyordu.
@@ -91,11 +109,25 @@ export const PAKETLER = [
     /* ⚠️ 2026-09-07: 2 -> 3. Ücretsiz pakete Google AI Mode eklendi (kullanıcı
        kararı); `config/plans.js` -> FREE `motorlar` listesi açık liste, sayı da
        o listenin uzunluğu. */
+    /* "1 rakip takibi" İDİ; "(kurulumda bir kez)" EKİ 2026-09-14'te geldi
+       (ziyaretçi değerlendirmesi). Madde sürekli takip gibi okunuyordu.
+       Gerçek: ücretsiz kademede haftalık nöbet kapalı ve tek ölçüm hakkı ömür
+       boyu 1 (`config/plans.js:213-216`: `manualScans: 1`, `LIFETIME`,
+       `scheduledScans: false`), yani rakip yalnız kurulumdaki ölçümde bir kez
+       taranıyor (`config/plans.js:56-58`).
+       "1 rakip takibi" parçası BİTİŞİK kalmalı: nöbetçiler maddeyi
+          "N rakip takibi" ve "N rakip" kalıbıyla katalogla karşılaştırıyor
+          (`test/landing-paket-merdiveni.test.js:108`,
+          `test/landing-paket-matrisi.test.js:183`). Ek bu yüzden sona yazıldı.
+       Ölçüldü (2026-09-14): madde 1024-1512px'te ve 390px'te açılan
+          detayda tek satır. Kartta iki satıra inen tek madde zaten "Tanıtım
+          kodlarını siteye yayınlama yok". Düğme maddelerin üstünde, hizayı
+          etkilemez. */
     ozet: [
       "3 AI motorunda ölçüm",
       "AI görünürlük skoru",
       "1 site",
-      "1 rakip takibi",
+      "1 rakip takibi (kurulumda bir kez)",
       "Ömür boyu 1 ölçüm",
     ],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
@@ -157,7 +189,19 @@ export const PAKETLER = [
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
       "Rakipleri sizin yerinize bulma",
-      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      /* "(JSON-LD · llms.txt)" EKİ 2026-09-14'te KALKTI (ziyaretçi
+         değerlendirmesi): karar anında açıklanmayan yabancı terimdi. Eski
+         madde, geri almak için: "Tanıtım kodlarını siteye yayınlama (JSON-LD ·
+         llms.txt)". Aynı değişiklik Pro ve Ajans kartlarında ve `Pricing.tsx`
+         matris satırında.
+         Dayanak (maddenin kapsamı değişmedi): `config/plans.js:218` FREE
+         `injector: false`, `:254` PRO ve `:288` AGENCY `injector: true`;
+         eklenti indirme ucu `routes/edge.js:39` (`requirePlanFeature`).
+         Teknik adların Türkçe açıklaması kartın değil SSS'in işi ve girdi
+            VAR: `lib/sss.ts` `satin-alma-siteme-ne-kuruluyor` (JSON-LD ve
+            llms.txt adlarıyla, /sss sayfasında). Teknik adları karta geri
+            koyma; girdi bir gün kalkarsa açıklamayı yine SSS'e yaz. */
+      "Tanıtım kodlarını siteye yayınlama",
       "Ayda 30 içerik taslağı",
       "Öncesi ve sonrası",
     ],
@@ -165,12 +209,18 @@ export const PAKETLER = [
   },
   {
     /* ⚠️ "SEO + AI SEO Paketi Pro" İDİ. "Pro" bu kademenin ne kattığını
-       söylemiyordu (geniş içerik kapsamı + günlük tarama + öncelikli destek)
-       ve dört kelime kartta iki satıra sarıyordu. "Kurumsal" üçünü birden
-       ima ediyor.
+       söylemiyordu (günlük tarama + öncelikli destek; o gün bir de "geniş
+       içerik kapsamı" sayılıyordu, 2026-09-14'te karşılıksız olduğu için
+       karttan kalktı) ve dört kelime kartta iki satıra sarıyordu. "Kurumsal"
+       hepsini birden ima ediyor.
        ⚠️ 5. KADEMEDEN AYRIMI KORU: Kurumsal = kendi markası için yaptıran
-          şirket, Ajans Ortaklığı = müşterisine satan ajans (çok kiracılı
-          panel + white-label onda). İkisini "kurumsal" diye birleştirme. */
+          şirket, Ajans Ortaklığı = müşterisine satan ajans (25 site ve kendi
+          markasıyla paylaşılan rapor onda). İkisini "kurumsal" diye
+          birleştirme.
+          Bu not 2026-09-14'e kadar ayrımı "çok kiracılı panel +
+             white-label" diye anlatıyordu. Birincisinin kodda Ajans'a özel
+             karşılığı yok, ikincisi yalnız paylaşılan raporu kapsıyor;
+             gerekçeler Ajans kartının maddeleri arasında. */
     id: "kurumsal-danismanlik",
     ad: "SEO + AI SEO Paketi Pro",
     kitle: "Büyük ve kurumsal şirketler",
@@ -189,10 +239,22 @@ export const PAKETLER = [
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
       "Rakipleri sizin yerinize bulma",
-      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      "Tanıtım kodlarını siteye yayınlama",
       "Ayda 30 içerik taslağı",
       "Öncesi ve sonrası",
-      "Daha geniş içerik kapsamı",
+      /* "Daha geniş içerik kapsamı" MADDESİ 2026-09-14'te KALKTI (ziyaretçi
+         değerlendirmesi). Kodda karşılığı yok: bu paket ile temel paket aynı
+         kademe ve içerik kotası aynı (`config/plans.js:255` PRO
+         `contentDrafts: 30`); bu paketin kısıtları yalnız `injector` ve günlük
+         sıklık (`config/plans.js:432`). Tek iz bir yorumdu
+         (`config/plans.js:422`). Geri almak için madde buraya, "Öncelikli
+         destek"ten önceye yazılır; önce katalogda bir karşılığı olmalı. Matris
+         satırı da aynı turda silindi.
+         Kart artık 13 madde, temel paket 12: `test/landing-paket-merdiveni`
+            üst paketin listesinin alttakinden kısa olmamasını istiyor.
+         "Öncelikli destek" maddesinin de katalogda bir alanı yok (elle
+            verilen bir hizmet olabilir). Bu tur ona dokunmadı; karar
+            kullanıcıda. */
       "Öncelikli destek",
     ],
     yok: null,
@@ -213,14 +275,37 @@ export const PAKETLER = [
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
       "Rakipleri sizin yerinize bulma",
-      "Tanıtım kodlarını siteye yayınlama (JSON-LD · llms.txt)",
+      "Tanıtım kodlarını siteye yayınlama",
       "Ayda 300 içerik taslağı",
       "Öncesi ve sonrası",
-      "Daha geniş içerik kapsamı",
       "Öncelikli destek",
-      "Çok kiracılı panel",
-      "Ekip & roller",
-      "White-label rapor",
+      /* 2026-09-14 (ziyaretçi değerlendirmesi): ÜÇ MADDE KALKTI, BİRİ
+         YENİDEN ADLANDI. Landing backend ile çelişiyordu, landing backend'e
+         uyduruldu. Geri almak için eski maddeler sırasıyla: "Daha geniş içerik
+         kapsamı", "Çok kiracılı panel", "Ekip & roller", "White-label rapor".
+         · Daha geniş içerik kapsamı: gerekçe Pro kartında; bu kademede de
+           içerik için ayrı bir kapsam alanı yok, kota zaten yukarıda yazılı.
+         · Çok kiracılı panel: Ajans'a özel bir panel yok. Site seçici her
+           pakette var (`panel/05-genel-bakis.js:1608`), erişim çalışma alanı
+           genelinde (`middleware/auth.js:290-291`). Koddaki gerçek fark site
+           hakkı, o da yukarıdaki site maddesinde.
+         · Ekip & roller: davet her pakette açık, paket kapısı yok
+           (`routes/auth.js:120`, `controllers/authController.js:624-660`);
+           rol listesinde yalnız ADMIN ve CLIENT var
+           (`prisma/schema.prisma:92-95`) ve davetli hep CLIENT
+           (`controllers/authController.js:710`).
+         · White-label rapor, aşağıdaki adla: marka ayarı yalnız AGENCY'de
+           (`controllers/authController.js:497-503`) ve marka giriş
+           gerektirmeyen paylaşılan rapora işleniyor
+           (`services/growth/sharedReport.js:1-8`, `:34-40`; alanlar
+           `prisma/schema.prisma:934-937`). Paylaşılan raporun kendisi her
+           pakette açık (`routes/insights.js:138-145`), maddenin ayırt ettiği
+           şey MARKA. Markalı panel, kendi alan adı ya da müşteri girişi YOK;
+           yazma.
+         Ajans teklifinde bunlar elle veriliyorsa kullanıcı söylesin, o
+            durumda somut tanımla geri gelir. Matris satırları da aynı turda
+            değişti (`Pricing.tsx` MATRIS). */
+      "Kendi markanızla paylaşılan rapor",
     ],
     yok: null,
   },

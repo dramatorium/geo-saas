@@ -22,13 +22,26 @@ export const metadata: Metadata = {
       koymak listeyi rakam çorbasına çeviriyor ve hiçbiri okunmuyor. Tamamı
       detay sayfasında, kaynaklarıyla birlikte.
    ⚠️ Boş durum metni bilerek duruyor: ilerde tek vaka kalmayacak, dizi
-      boşalırsa (ör. bir vaka yayından kaldırılırsa) sayfa yine düzgün açılsın. */
+      boşalırsa (ör. bir vaka yayından kaldırılırsa) sayfa yine düzgün açılsın.
+   ⚠️⚠️ GİRİŞ CÜMLESİNİN KAYNAĞI `vakalar.ts`TEKİ `kaynak` ALANLARI (2026-09-13
+      denetim bulgusu). Cümle "sayılar panelin kendi kayıtlarından geliyor"
+      diyordu; oysa tek vakanın dört metriği Search Console ve Google İşletme
+      Profili'nden (`vakalar.ts`, `metrikler[].kaynak`), gövdedeki 480/38 de
+      Search Console ekranının açıklamasında. Ana sayfadaki güven şeridi
+      (`components/sections/Guvence.tsx`, "Yayımlanan vaka" maddesi) bu
+      sayfaya "rakamların kaynağı yazılı" diye bağlanıyor; bu cümle yanlışsa
+      şeridin tek bağlantısı yanlış kaynak söyleyen bir sayfaya iniyor.
+      ⚠️ YENİ VAKA EKLERKEN ya da bir `kaynak` değişirken bu cümleyi oku: yeni
+         bir araç gelirse (ör. panelin kendi ölçümü) cümleye onu da ekle.
+      ⚠️ "Her rakamın hemen yanında" YAZMA: kaynak satırı yalnız dört
+         metrikte var, gövdedeki rakamların kaynağı ekran görüntüsü
+         açıklamasında. */
 export default function BasariHikayeleri() {
   return (
     <YaziSayfasi
       baslik="Başarı hikayeleri"
       ozet="Ölçülmüş sonuçlar: hangi işletmede ne yapıldı, ne kadar sürdü, hangi araçla doğrulandı."
-      giris="Her vaka gerçek bir müşteriyle ve gerçek ölçümle yapıldı. Ekran görüntüleri rötuşsuz, sayılar panelin kendi kayıtlarından geliyor. Listemiz kısa çünkü uydurmuyoruz; yenisi geldikçe buraya ekleyeceğiz."
+      giris="Her vaka gerçek bir müşteriyle ve gerçek ölçümle yapıldı. Sayılar Search Console ve Google İşletme Profili kayıtlarından geliyor; kaynakları vaka sayfasında rakamların altında ve ekran görüntülerinin açıklamasında yazıyor. Ekran görüntüleri rötuşsuz. Listemiz kısa çünkü uydurmuyoruz; yenisi geldikçe buraya ekleyeceğiz."
       bosluk="Henüz yayımlanmış vaka yok."
     >
       {VAKALAR.length > 0 ? (

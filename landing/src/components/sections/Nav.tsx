@@ -61,36 +61,21 @@ const LINKS = [
      ⚠️ Bağlantı eklerken hapın taşmadığını ÖLÇ — kap `w-fit`, sessizce
         büyüyor ve dar masaüstünde (1024-1280px) kenara dayanabiliyor. */
   { label: "Blog", href: "/blog" },
-  /* ⚠️ İletişim SAYFA İÇİ `#iletisim`e gidiyor, ayrı sayfaya DEĞİL. Bölüm
-     sayfadaki tek gelir yolu: fiyat kartlarındaki dört CTA'nın (üç "Görüşme
-     al" + "Teklif al") hepsi oraya iniyor ve ücretli kademelerde self-servis
-     checkout YOK. Ayrı sayfaya taşınırsa en yüksek niyet anına bir sayfa
-     yüklemesi girer. */
+  /* ⚠️ İletişim SAYFA İÇİ `#iletisim`e gidiyor, ayrı sayfaya DEĞİL: teklif
+     usulü işin (Ajans kartı, "Teklif al") inişi orası ve ayrı sayfaya
+     taşınırsa en yüksek niyet anına bir sayfa yüklemesi girer.
+     ⚠️ 2026-09-13 düzeltmesi: bu not "fiyat kartlarındaki dört CTA'nın hepsi
+        oraya iniyor, ücretli kademelerde self-servis checkout YOK" diyordu;
+        2026-08-28'den beri doğru değil. Kartlar kayda gidiyor (`/register`,
+        ücretli paketler `?paket=` ile, ödeme adımı sihirbazda); yalnız Ajans
+        kartı `#iletisim`e iniyor (`lib/paketler.ts` `cta.href`, Pricing.tsx
+        dosya başı). */
   { label: "İletişim", href: "/#iletisim" },
 ];
-
-/** Bu değerin altında çubuk HER ZAMAN açık: tepedeki minik oynamalar
-    nav'ı kaybettirmesin. */
-const GIZLENME_ESIGI = 120;
-
-/** Yön kararı için ölü bölge (px). iOS momentum/lastik-bant kaydırması yön
-    değiştiriyormuş gibi minik tikler üretiyor; bu eşik çubuğu titretmiyor. */
-const ADIM = 6;
-
-/** Çubuğun içinde klavye odağı var mı. Odaklı öğeyi ekrandan çıkarmak WCAG
-    2.4.11'e aykırı; o hâlde gizlenmiyoruz. */
-function basliktaOdakVar() {
-  if (typeof document === "undefined") return false;
-  const a = document.activeElement;
-  if (!a || a === document.body) return false;
-  return Boolean(a.closest("header"));
-}
 
 export function Nav() {
   const [open, setOpen] = useState(false);
   const [lifted, setLifted] = useState(false);
-  const [gizli, setGizli] = useState(false);
-  const sonY = useRef(0);
   const { scrollY } = useScroll();
   /* ⚠️⚠️ LOGONUN `href`İ ARTIK HER SAYFADA `/` (08-14 düzeltmesi).
      Ana sayfada `href="#"` idi ve ölçümde tek ölü bağlantı olarak çıktı:
@@ -107,30 +92,21 @@ export function Nav() {
   const panelRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
-  /* ——— AŞAĞI KAYDIRINCA GİZLEN, YUKARI ÇIKINCA GERİ GEL (2026-09-09) ———
-     ⚠️ EŞİK VAR (`GIZLENME_ESIGI`): sayfanın en üstünde birkaç piksellik
-        oynama nav'ı kaybetmesin. Tepedeyken çubuk HER ZAMAN açık.
-     ⚠️ ÖLÜ BÖLGE (`ADIM`) iOS için şart: momentum ve lastik-bant kaydırması
-        yön değiştiriyormuş gibi minik tikler üretiyor; eşiksiz bir yön
-        karşılaştırması çubuğu titretirdi.
-     ⚠️⚠️ ÜÇ DURUMDA GİZLENMİYOR, üçü de kullanıcıyı kilitlerdi:
-        · mobil çekmece AÇIKKEN (menü ekranı kaplıyor, altındaki çubuğu
-          kaydırmak menüyü de götürürdü),
-        · çubuğun İÇİNDE klavye odağı varken (odaklı öğeyi ekrandan çıkarmak
-          WCAG 2.4.11'e aykırı ve klavye kullanıcısını kör eder),
-        · `reduce` açıkken geçiş süresi sıfırlanıyor (aşağıdaki `duration`),
-          hareket tercihine saygı. */
+  /* ⚠️⚠️ NAV ARTIK GİZLENMİYOR (2026-09-12 kullanıcı: "navbar kaybolmasın").
+     2026-09-09'da "aşağı kaydırınca gizlen, yukarı çıkınca geri gel"
+     davranışı eklenmişti (yön algılama, iOS momentumu için ölü bölge, mobil
+     çekmece ve klavye odağı istisnaları). Hepsi kaldırıldı; çubuk her zaman
+     ekranda.
+     ⚠️ `lifted` KALDI ve ayrı bir iş yapıyor: sayfa birkaç piksel kayınca
+        çubuğun zemini bir tık opaklaşıyor, altındaki içerik üstüne geldiğinde
+        metin okunur kalsın diye. Bunu gizlenmeyle karıştırma.
+     ⚠️ Geri istersen tamamı SİLİNDİ, git geçmişinden al (2026-09-09 commit'i
+        `aa66551`): `gizli` state'i, `sonY` ref'i, `GIZLENME_ESIGI`/`ADIM`
+        sabitleri, `basliktaOdakVar()` yardımcısı ve `header`in `transform`
+        stili. Klavye odağı ve açık çekmece istisnaları erişilebilirlik
+        şartıydı, onlarsız geri getirme. */
   useMotionValueEvent(scrollY, "change", (y) => {
     setLifted(y > 12);
-
-    const oncekiY = sonY.current;
-    sonY.current = y;
-    if (y <= GIZLENME_ESIGI) { setGizli(false); return; }
-    const fark = y - oncekiY;
-    if (Math.abs(fark) < ADIM) return;
-    if (open) { setGizli(false); return; }
-    if (basliktaOdakVar()) { setGizli(false); return; }
-    setGizli(fark > 0);
   });
 
   /* Ana sayfada logoya tıklama: gezinme yerine tepeye kaydır.
@@ -209,50 +185,51 @@ export function Nav() {
 
   return (
     <header
-      className="sticky top-0 z-50 pt-1.5 will-change-transform"
-      style={{
-        /* ⚠️ `transform`, `top` DEĞİL: `top` düzeni yeniden hesaplatıyor ve
-           yapışkan çubukta her karede yeniden yerleşim demek. Dönüşüm yalnız
-           birleştirme katmanında çalışıyor.
-           ⚠️ Yüzde ile taşınıyor (`-120%`): çubuğun boyu ekrana ve dile göre
-              değişiyor, sabit bir piksel değeri bazı boylarda çubuğu tam
-              çıkarmıyordu. %120 gölge ve arkadaki ikinci katman için pay
-              bırakıyor. */
-        transform: gizli ? "translateY(-120%)" : "translateY(0)",
-        transition: reduce ? "none" : "transform 260ms cubic-bezier(0.22,0.61,0.36,1)",
-      }}
+      className="sticky top-0 z-50 will-change-transform"
     >
-      {/* ORTALANMIŞ YÜZEN HAP — eski landing'in kalıbı (ölçüldü: 621px, radius 22,
-          üstten 6px, dolgu 6px 6px 6px 14px). Tam genişlik bar denenmişti; kullanıcı
-          "böyle uzun olmasın" dedi. Genişlik içeriğe göre (w-fit), dar ekranda
-          gutter kadar pay bırakıp kısalıyor. */}
-      {/* ⚠️⚠️ KATMAN HAPIN ARKASINDA, GÖLGE DEĞİL (2026-09-08 kullanıcı
-          referansı). Beyaz hapın altından soluk mavi-gri, KENDİ yuvarlak
-          kenarı olan ikinci bir yüzey çıkıyor; kartın arkasına konmuş ikinci
-          bir kart gibi. Bulanık gölgeyle taklit edilemez, çünkü gölgenin
-          kenarı yok.
-          ⚠️ `relative` kap ŞART: katman `absolute` ve hapın kendisiyle aynı
-             kutuyu referans alıyor. Kap `w-fit` olduğu için genişliği hap
-             belirliyor, katman da onunla birlikte büyüyor.
-          ⚠️ `aria-hidden` + `pointer-events-none`: süs, okunacak ya da
-             tıklanacak bir şey değil. */}
-      <div className="relative mx-auto w-[calc(100%-var(--gutter)*2)] md:w-fit">
-      <div
-        aria-hidden
-        /* ⚠️ ÜST İNCE, ALT BİR TIK KALIN (kullanıcı: "yukarısı daha kısa
-           olsun" + "altta birazcık"). Taşma artık ASİMETRİK ve bilerek:
-           üstte 1px yalnız ince bir kenar çizgisi bırakıyor, alttaki 6px ise
-           "arkada duran ikinci kart" okumasını taşıyan asıl kısım. İkisini
-           eşitlemek katmanı hapın çevresine halka gibi sarardı.
-           ⚠️ Tarihçe: 7/18 (kalın alt bant) -> -4/7 (yukarı kaydırıldı) ->
-              -1/6 (üst kısaldı).
-           ⚠️ Yanlara taşma 3px'te KALDI: onu da büyütmek katmanı hapın
-              çevresine halka gibi sarar ve "arkadaki ikinci kart" okuması
-              bozulur.
-           ⚠️ Köşe yarıçapı 28: hapın 22'sinden büyük olmalı, yoksa katmanın
-              köşesi hapın köşesinin içinde kalıp kırık görünüyor. */
-        className="pointer-events-none absolute inset-x-[-2px] top-0 bottom-[-4px] rounded-[24px] bg-[#d9dfee]"
-      />
+      {/* ⚠️⚠️ TAM GENİŞLİK BAR, YÜZEN HAP DEĞİL (2026-09-12 kullanıcı:
+          "incelt burayı apple gibi navbar olsun" -> "uzat" -> "çok uzat sağda
+          ve solda boşluk olmasın"). Aynı gün üç adımda buraya gelindi:
+            yüzen hap 820px -> sayfa kolonu 1140px -> ekranın tamamı.
+          ⚠️ TARİHÇE ÖNEMLİ: eskiden de tam genişlikti ve kullanıcı "böyle
+             uzun olmasın" deyip yüzen hapa geçirtmişti. Bugün tersini istedi.
+             İki yön arasında gidip gelindi; birini "yanlış" diye geri alma.
+          ⚠️ Köşe yarıçapı ve çevre kenarı KALKTI: ekran genişliğinde yuvarlak
+             köşe kırık görünüyor, çevre kenarı da yanlarda hiçbir yere
+             oturmuyor. Yerine yalnız ALT kıl çizgi.
+          ⚠️ `header`in üstündeki 6px pay da kalktı; bar ekranın tepesine
+             yapışıyor.
+          ⚠️⚠️ KOYU DENENDİ, GERİ ALINDI (2026-09-13). Kullanıcı "navbarı koyu
+             renk yap" dedi, koyu palet uygulandı (zemin `#1b1b1e` %74-86, ay
+             rozeti, varsayılan beyaz düğmeler; bağlantı kontrastı ~9:1 ölçüldü),
+             aynı gün "geri al navbarı" dedi. Açık bar kullanıcının son kararı;
+             koyuya yeniden dönmeden önce sor.
+          ⚠️⚠️ AÇIK BAR AMA SAF BEYAZ DEĞİL (2026-09-12 kullanıcı: "navbar göz
+             yormayacak beyaz olsun"). Üç şey birlikte yumuşatıyor:
+               · zemin `#f7f7f5` (sayfanın kendi kırık beyazı), `#fff` değil
+               · saydamlık %76-84 + güçlü blur: ARKADAKİ İÇERİK ÇOK HAFİF
+                 OKUNUYOR (2026-09-12 kullanıcı: "navbarın arkasında bir şey
+                 varsa hafif görünür olsun çok hafif"). Blur `2xl`, yani
+                 arkadaki şey tanınmıyor, yalnız rengi ve hareketi seziliyor.
+                 ⚠️ Daha da saydamlaştırırsan mürekkep kontrastını ÖLÇ: koyu
+                    metin açık barda duruyor ve bar koyu bir sahnenin üstüne
+                    gelince efektif zemin koyulaşıyor.
+               · mürekkep `text-bg/80`: saf siyah metin açık zeminde sertti
+             Saf beyaza çekersen üçünü de gözden geçir; koyu sayfada tam
+             opak beyaz bir şerit gözü yoruyor, sebep bu.
+          ⚠️ RENGİ BELİRLEYEN YER `animate.backgroundColor`, className DEĞİL
+             (satır içi stil Tailwind'i ezer). İkisi birden değişmeli.
+          ⚠️ Açık barda ROZET koyu daire + krem kurt; ay rozetinin krem
+             dairesi beyazda kayboluyor. Mobil çekmece KOYU kaldı, orada ay
+             rozeti ve açık mürekkep geçerli. */}
+      {/* ⚠️ TEK KATMAN (2026-09-12 kullanıcı: "navbar 2 katman olmasın").
+          Hapın arkasında kendi yuvarlak kenarı olan ikinci bir yüzey vardı
+          ("arkaya konmuş ikinci kart"); 09-08'de eklenip birkaç turda
+          inceltilmişti. Katman da onu konumlandırmak için var olan `relative`
+          sarmalayıcı da kaldırıldı, genişlik sınıfları hapın kendisine geri
+          döndü. Geri istersen: hapı `relative` bir kaba al, kabın içine
+          `absolute inset-x-[-2px] top-0 bottom-[-4px] rounded-[24px]` bir div
+          koy ve hapa `w-full` ver. */}
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
            `animate.backgroundColor`u SATIR İÇİ stile yazıyor ve satır içi stil
@@ -277,8 +254,8 @@ export function Nav() {
               kaydırma durumunda biri güncellenip diğeri kalırdı. */
         animate={{
           backgroundColor: lifted
-            ? "rgba(255,255,255,0.97)"
-            : "rgba(255,255,255,0.92)",
+            ? "rgba(247,247,245,0.84)"
+            : "rgba(247,247,245,0.76)",
           /* ⚠️⚠️ `box-shadow` HİÇ YOK, bilerek (kullanıcı: "ışığı kaldır sadece
              o ikinci katmanı uzat"). Önce bulanık bir hale denendi ve üç turda
              büyütüldü; yanlış yoldu, çünkü referanstaki şey dağılan bir ışık
@@ -300,17 +277,45 @@ export function Nav() {
               (`bg-bg`), çubuğun devamı değil. İçindeki marka yazısı ve
               düğmeler bu yüzden `text-t1` kalıyor.
            ⚠️ Saydamlık korundu (`/92` + blur): çubuk kaydıkça altındaki koyu
-              içerik hafifçe okunuyor ve bar sayfadan kopmuyor. */
-        className="relative w-full rounded-[22px] border border-black/10 bg-white/92 backdrop-blur-xl"
+              içerik hafifçe okunuyor ve bar sayfadan kopmuyor.
+           ⚠️⚠️ ODAK HALKASI BU ÇUBUKTA KOYU (2026-09-13). Sınıf dizesinin
+              sonundaki keyfi özellik sınıfı `--odak-rengi` değişkenini gövde
+              koyusuna (`--color-bg`) çeviriyor; globals.css'teki genel
+              `:focus-visible` kuralı rengini bu değişkenden okuyor. Sebep hesap
+              (WCAG formülü; çubuğun efektif zemini koyu sayfa üstünde %76'da
+              #c2c2c1, %84'te #d4d4d3, krem bölüm üstünde #f6f6f2): terrakota
+              halka 1,62 ile 2,67:1, mavi 2,64 ile 4,35:1, ikisi de odak
+              göstergesi için gereken 3:1'in altına düşüyor; koyu (#1b1b1e)
+              9,64 ile 15,86:1.
+              ⚠️ Değişken yalnız bu kabın torunlarına iniyor. Mobil çekmece
+                 bu kabın DIŞINDA ve koyu, orada varsayılan halka kalıyor.
+              ⚠️ `Button` kendi mavi halka sınıfını taşıdığı için değişkeni
+                 görmez; çubuktaki iki düğme `focus-visible:!outline-bg` ile
+                 ayrıca koyulaştırıldı.
+              ⚠️⚠️ BU YORUMA SINIFIN KÖŞELİ PARANTEZLİ YAZIMINI KOPYALAMA, örnek
+                 değerle bile. Tailwind yorumları da aday sınıf diye tarıyor.
+                 Bu notun ilk hâli o yazımı üç noktalı bir değerle örnek
+                 vermişti ve derlenen CSS'e hiçbir öğenin taşımadığı, değeri
+                 geçersiz bir kural girmişti (2026-09-13, yerel sunucunun CSS
+                 çıktısında görüldü). Zararsızdı ama çöptü; sınıfın tam adını
+                 yalnız aşağıdaki `className` dizesi taşısın. */
+        className="w-full border-b border-black/10 bg-[#f7f7f5]/76 backdrop-blur-2xl [--odak-rengi:var(--color-bg)]"
       >
-        <div className="flex items-center gap-4 py-[7px] pr-2 pl-3.5">
+        {/* ⚠️ İNCE ÇUBUK (2026-09-12 kullanıcı: "incelt burayı apple gibi navbar
+            olsun"). Hap 52px'ten 40px'e indi. Apple'ın çubuğu ~44px ve 12px
+            metin; burada metin 13px kaldı çünkü Türkçe etiketler daha uzun ve
+            12px'te "Başarı hikayeleri" okunaksızlaşıyor.
+            ⚠️ ÜÇÜ BİRLİKTE İNCELDİ, birini geri büyütürsen hap yine şişer:
+               kabın dikey dolgusu, bağlantıların dikey dolgusu, CTA'nın boyu. */}
+        <div className="flex items-center gap-3.5 py-[5px] pr-[max(12px,calc(var(--gutter)-8px))] pl-[var(--gutter)]">
           {/* Kelime markası METİN — SVG'nin içindeki koyu yazı gecede kayboluyordu.
             ⚠️⚠️ ROZET BU ÇUBUKTA TERS (2026-09-07). Ay rozeti KREM DAİRE + koyu
                kurt ve koyu zemin için çizilmişti; çubuk beyaza dönünce krem
                daire beyazın içinde eriyip kayboldu (kullanıcı ekran görüntüsü).
                Bu yüzden yalnız NAV'da koyu daire + krem kurt kullanılıyor:
                beyazda okunuyor ve aynı çubuktaki koyu CTA hapıyla aynı dili
-               konuşuyor.
+               konuşuyor. (2026-09-13 notu: masaüstü CTA artık mavi; koyu hap
+               yalnız mobildeki "Giriş yap"ta kaldı.)
             ⚠️ AY ROZETİ SİLİNMEDİ. Koyu yüzeylerde (mobil çekmece, LivePanel,
                ScanChat, JSON-LD `logo`) aynen duruyor; orada doğru olan o.
             ⚠️ YENİ DOSYA ADI, aynı yola YAZMA: `_next/image` önbelleği aynı
@@ -328,11 +333,11 @@ export function Nav() {
               width={134}
               height={134}
               priority
-              className="size-[30px]"
+              className="size-[26px]"
             />
             {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı).
                 Gerekçe ve maliyet notu layout.tsx içindeki Outfit kaydında. */}
-            <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-bg">
+            <span className="font-marka text-[13.5px] font-bold tracking-[-0.025em] text-bg">
               Okami
             </span>
           </a>
@@ -345,7 +350,7 @@ export function Nav() {
               <a
                 key={l.href}
                 href={l.href}
-                className="rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg"
+                className="rounded-lg px-[10px] py-1.5 text-[13px] leading-[1.35] text-bg/80 transition-colors duration-200 hover:bg-black/[0.06] hover:text-bg"
               >
                 {l.label}
               </a>
@@ -371,16 +376,21 @@ export function Nav() {
                    çubukta 4 karakter fark yer kazandırıyor. Hedef aynı.
 
                 ⚠️ Çapa `/#fiyat`: alt sayfalarda da yaşasın diye mutlak
-                   (aynı kural `LINKS` başındaki notta). */}
+                   (aynı kural `LINKS` başındaki notta).
+
+                ⚠️ DOKUNMA ALANI 44px, GÖRÜNEN BOYUT AYNI (2026-09-13). Ölçüldü
+                   (390px): bağlantı 58,6x29,5px idi. Yükseklik verilseydi
+                   ince bar kalınlaşırdı; `Button` `sm` ölçüsündeki görünmez
+                   `::after` kalıbı kullanıldı, alan dikeyde 44px. */}
             <a
               href="/#fiyat"
-              className="hidden rounded-lg px-2.5 py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:bg-black/5 hover:text-bg min-[360px]:inline-flex lg:hidden"
+              className="relative hidden rounded-lg px-2 py-1.5 text-[13px] leading-[1.35] text-bg/80 transition-colors duration-200 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[''] hover:bg-black/[0.06] hover:text-bg min-[360px]:inline-flex lg:hidden"
             >
               Fiyatlar
             </a>
             <a
               href="/login"
-              className="hidden rounded-lg px-[11px] py-2 text-sm leading-5 text-bg/70 transition-colors duration-200 hover:text-bg lg:inline-flex"
+              className="hidden rounded-lg px-[10px] py-1.5 text-[13px] leading-[1.35] text-bg/80 transition-colors duration-200 hover:text-bg lg:inline-flex"
             >
               Giriş yap
             </a>
@@ -414,8 +424,10 @@ export function Nav() {
                  istedi. Diğer ikisini de eylem diline çevirmek istersen
                  Footer.tsx ve Pricing.tsx'e bak.
               ⚠️ Pricing'deki ÜCRETLİ CTA'lar ayrı iş: "Hemen başla" ve
-                 `#iletisim`e gidiyor (hizmet paketi, gerçekten görüşme).
-                 Onları bununla eşitleme. */}
+                 paket seçili kayda gidiyor (`/register?paket=...`,
+                 lib/paketler.ts), Ajans kartı "Teklif al" ile `#iletisim`e.
+                 Onları bununla eşitleme. (2026-09-13 düzeltmesi: burada
+                 hepsinin `#iletisim`e gittiği yazıyordu, kod öyle değildi.) */}
             {/* ⚠️⚠️ BURADA `hidden sm:inline-flex` VARDI VE HİÇ ÇALIŞMIYORDU —
                 ÖLÇÜLDÜ: 390px'te buton 135px genişlikte, yani görünür. Sebep
                 `Button.tsx`teki `base` dizisinin `inline-flex` ile başlaması:
@@ -460,44 +472,66 @@ export function Nav() {
                    `inline-flex` ile başlıyor ve öneksiz `hidden` cascade'de
                    yeniliyor. Görünürlük bu yüzden kaplarda. */}
             <span className="inline-flex sm:hidden">
-              {/* ⚠️ KOYU HAP, tıpkı masaüstündeki kardeşi gibi. `Button`ın
-                  birincil varyantı BEYAZ ve koyu zemin için tasarlandı; çubuk
-                  beyaza döndükten sonra bu düğme beyaz üstünde beyaz kalıyordu
-                  (iPhone 17 simülatöründe görüldü). Aynı `!` ezmeleri, aynı
-                  gerekçe: `Button` sınıfları düz birleştiriyor, `twMerge` yok.
-                  ⚠️ Masaüstündeki gibi BÜYÜTÜLMEDİ (`!px-5` vb. yok): dar
+              {/* ⚠️⚠️ KOYU HAP, MAVİ DEĞİL, BİLEREK (2026-09-13). `Button`ın
+                  birincil varyantı artık mavi ("tek ana düğme rengi") ve mavi
+                  sayfanın ana eylemine, yani "Ücretsiz başla"ya ayrıldı. "Giriş
+                  yap" mevcut kullanıcının hesap eylemi; mavi olsa mobil çubukta
+                  ana eylemle aynı ağırlıkta okunurdu. Koyu hap açık barda
+                  belirgin: hesapla 9,64:1 (bar %76, koyu sayfanın üstünde).
+                  ⚠️ İLK GEREKÇE BAŞKAYDI: birincil varyant o gün BEYAZDI ve
+                     beyaza dönen çubukta beyaz üstünde beyaz kalıyordu (iPhone
+                     17 simülatöründe görüldü). `!` ezmeleri hâlâ şart: `Button`
+                     sınıfları düz birleştiriyor, `twMerge` yok.
+                  ⚠️ Masaüstündeki ölçü ezmeleri (`!px-4` vb.) burada YOK: dar
                      çubukta "Fiyatlar" ve hamburger ile yan yana duruyor,
                      fazladan genişlik taşırıyor. */}
               <Button
                 href="/login"
                 arrow
                 size="sm"
-                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev"
+                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev focus-visible:!outline-bg"
               >
                 Giriş yap
               </Button>
             </span>
             <span className="hidden sm:inline-flex">
-              {/* ⚠️⚠️ KOYU HAP, BEYAZ DEĞİL. `Button` birincil varyantı beyaz
-                  ve koyu zemin için tasarlandı; beyaz çubukta görünmez oluyordu.
-                  Sınıflar `!` ile eziliyor çünkü `Button` sınıfları düz metin
-                  birleştiriyor (`twMerge` yok) ve çakışan Tailwind sınıfları
-                  kaynak sırasına göre çözülüyor, string sırasına göre değil.
-                  ⚠️ Varyant EKLENMEDİ: `Button.tsx`e yeni bir koyu varyant
-                     koymak sayfadaki diğer beyaz düğmeleri de ilgilendiren bir
-                     karar olurdu; bu değişiklik yalnız nav'ı kapsıyor. */}
+              {/* ⚠️⚠️ MAVİ HAP, 2026-09-13'TEN BERİ (kullanıcının onayladığı plan:
+                  "tek ana düğme rengi"). Bu düğme sayfanın ana eylemi ve artık
+                  Hero'daki ana düğmeyle aynı rengi taşıyor. `Button`ın varsayılan
+                  birincil varyantı mavi olduğu için RENK EZMESİ KALKTI; yalnız
+                  ölçü ezmesi duruyor.
+                  ⚠️ KONTRAST (hesap): beyaz etiket mavide 4,70:1, AA geçiyor.
+                     Hapın kendisi açık bara karşı zayıf ayrışıyor: %76 bar koyu
+                     sayfanın üstünde ~#c2c2c1 eder ve mavi ona karşı 2,64:1
+                     (kaydırınca %84 bar, 3,17:1); eski koyu hap 9,64:1 idi.
+                     Düğmeyi tanıtan beyaz etiket olduğu için karar uygulandı.
+                     Barın rengine dokunmadan önce yukarıdaki "KOYU DENENDİ,
+                     GERİ ALINDI" notunu oku.
+                  ⚠️ GERİ ALMAK İÇİN (koyu hap): sınıfın başına
+                     `!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev`
+                     ekle. O günkü gerekçe: birincil varyant BEYAZDI ve beyaz
+                     çubukta görünmüyordu.
+                  ⚠️ Mobil "Giriş yap" koyu kaldı, gerekçesi hemen yukarıda.
+                  ⚠️ ODAK HALKASI KOYU (`focus-visible:!outline-bg`, 2026-09-13):
+                     `Button`ın mavi halkası bu açık çubukta 2,64:1 kalıyordu;
+                     hesap ve gerekçe çubuğun kabındaki notta. `!` şart: iki
+                     renk yardımcısı aynı öğede yarışıyor ve `twMerge` yok. */}
               <Button
                 href="/register"
                 arrow
                 size="sm"
-                /* ⚠️ BÜYÜTME `size` DEĞİŞTİRİLEREK DEĞİL, SINIF EZMESİYLE (2026-09-08
-                   kullanıcı: "navbardaki butonu biraz büyüt"). `size="md"`
+                /* ⚠️ ÖLÇÜ `size` DEĞİŞTİRİLEREK DEĞİL, SINIF EZMESİYLE. `size="md"`
                    `min-h-11` getiriyor ve çubuğun kendi yüksekliğini bir anda
-                   sıçratıyordu; burada yalnız dolgu ve punto bir kademe
-                   büyütüldü, hap oranı korunuyor.
+                   sıçratıyordu; burada yalnız dolgu ve punto eziliyor, hap
+                   oranı korunuyor.
+                   · 2026-09-08 "navbardaki butonu biraz büyüt": dolgu 20/9px,
+                     punto 14px.
+                   · 2026-09-12 "incelt burayı apple gibi navbar olsun": dolgu
+                     16/6px, punto 13px (bugünkü değerler).
+                   Ölçü nöbetçisi: test/landing-nav-cta-olcusu.test.js.
                    ⚠️ `size="sm"`in görünmez 44px dokunma hedefi (`after:`)
                       KORUNUYOR: `size` değişmediği için o kural yerinde. */
-                className="!bg-bg !bg-none !text-t1 !shadow-none hover:!bg-elev !px-5 !py-[9px] !text-[0.875rem]"
+                className="!px-4 !py-[6px] !text-[0.8125rem] focus-visible:!outline-bg"
               >
                 Ücretsiz başla
               </Button>
@@ -505,7 +539,20 @@ export function Nav() {
 
             {/* ⚠️ İKON ARTIK HEP `Menu`: panel açıkken bu düğme zaten tam ekran
                 panelin ALTINDA kalıyor (panel `z-[60]`, başlık `z-50`), yani
-                "kapat" ikonunu kimse görmüyordu. Kapatma panelin kendi × 'i. */}
+                "kapat" ikonunu kimse görmüyordu. Kapatma panelin kendi × 'i.
+                ⚠️ DOKUNMA ALANI 44x44, GÖRÜNEN 36x36 (2026-09-13). `size-11`
+                   barı 8px kalınlaştırırdı (2026-09-12 ince bar kararı);
+                   onun yerine görünmez `::after` büyüyor.
+                   ⚠️⚠️ İNSET 5px, 4px DEĞİL: mutlak konumlu `::after` kenarlık
+                      kutusundan değil DOLGU kutusundan hesaplanıyor ve
+                      düğmede 1px kenarlık var: 36 - 2 = 34, her yöne 5px ile
+                      44. İlk yazımda `-inset-1` (4px) vardı ve alan 42x42
+                      ölçüldü (2026-09-13 denetimi); not da test de yanlış
+                      ölçüyü "44" diye kaydetmişti. Kenarlık kalınlığı
+                      değişirse inset'i yeniden hesapla.
+                   Alan kenarlık kutusunun 4px dışına taşıyor; solda "Giriş
+                   yap" ile 8px, sağda bar payı en az 12px var, komşu hedefe
+                   binmiyor. */}
             <motion.button
               ref={hamburgerRef}
               type="button"
@@ -515,14 +562,13 @@ export function Nav() {
               aria-expanded={open}
               aria-controls="mobil-menu"
               aria-label="Menüyü aç"
-              className="grid size-11 cursor-pointer place-items-center rounded-xl border border-black/10 text-bg lg:hidden"
+              className="relative grid size-9 cursor-pointer place-items-center rounded-lg border border-black/12 text-bg after:absolute after:-inset-[5px] after:content-[''] lg:hidden"
             >
               <Menu />
             </motion.button>
           </div>
         </div>
       </motion.div>
-      </div>
 
       {/* ——— MOBİL MENÜ: TAM EKRAN ———
           ⚠️⚠️ ESKİDEN NAVBAR ALTINDA AÇILAN KÜÇÜK HAPTI (08-09'da değişti,
@@ -568,11 +614,11 @@ export function Nav() {
                   alt=""
                   width={134}
                   height={134}
-                  className="size-[30px]"
+                  className="size-[26px]"
                 />
                 {/* Marka kelimesi Outfit + bold (08-15 kullanıcı kararı).
                     Gerekçe ve maliyet notu layout.tsx içindeki Outfit kaydında. */}
-                <span className="font-marka text-[15px] font-bold tracking-[-0.025em] text-t1">
+                <span className="font-marka text-[13.5px] font-bold tracking-[-0.025em] text-t1">
                   Okami
                 </span>
               </span>
@@ -616,9 +662,13 @@ export function Nav() {
                 ⚠️ `pb-[max(...)]`: çentikli telefonlarda ana sayfa çubuğu
                    butonun üstüne biniyordu; `safe-area-inset-bottom` payı
                    olmadan buton fiilen tıklanamıyor.
-                ⚠️ Etiket TAM: "Hesap oluştur". Üst çubuktaki "Başla"
-                   kısaltması yalnız yer darlığı yüzündendi, burada satır tam
-                   genişlikte — kısaltma. */}
+                ⚠️ Etiket "Ücretsiz başla", masaüstü çubuktakiyle AYNI. (2026-09-13
+                   düzeltmesi: burada "Hesap oluştur" yazıyordu; etiket
+                   değişmiş, not geride kalmıştı.) Satır tam genişlikte,
+                   kısaltma gerekmiyor.
+                ⚠️ RENK: varsayılan birincil, yani 2026-09-13'ten beri MAVİ hap
+                   ("tek ana düğme rengi"). Çekmece koyu (`bg-bg`), beyaz
+                   etiket mavide 4,70:1. */}
             <div className="border-line-2 border-t px-[var(--gutter)] pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <Button
                 href="/register"

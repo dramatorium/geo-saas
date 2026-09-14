@@ -9,6 +9,8 @@
  * ⚠️ "SADECE MOBİLDE" ŞARTI YAPISAL: kartlar `if (!masaustu)` dalının içinde,
  *    yani masaüstünde HİÇ render edilmiyorlar. Ölçüldü (1440 ve 1024px):
  *    yapışkan kart sayısı 0, bölüm boyu 3240px (masaüstü sahnesi) değişmedi.
+ *    (2026-09-13 notu: masaüstü sahnesi o gün 360svh'den 260svh'ye kısaldı,
+ *    900px yükseklikte bugün 2340px; 3240 bu satırın tarihindeki ölçüm.)
  *    ⚠️ Bu ayrımı `lg:` sınıfıyla kurmak YANLIŞ olurdu: CSS `lg:` kuralları
  *       JS'in ne render ettiğinden BAĞIMSIZ uygulanır ve bu depoda tam o tuzak
  *       bir kez ölçüldü (mobil DOM'a masaüstü sahne stilleri binmişti).

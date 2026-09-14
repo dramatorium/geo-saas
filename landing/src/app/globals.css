@@ -34,15 +34,90 @@
   --color-ac-dim: #d46a3c;
   --color-ac-glow: #e8794a1f;
 
-  /* — eylem mavisi — ŞU AN TEK KULLANICI hero'daki ana düğme.
+  /* EYLEM MAVİSİ: 2026-09-13'ten beri sayfanın TEK ANA DÜĞME RENGİ
+     (kullanıcının onayladığı iskelet planı: "tek ana düğme rengi"). Bu not
+     önceden "tek kullanıcı hero'daki ana düğme" diyordu; bugün `Button`ın
+     birincil varyantı, Hero'nun ana düğmesi, kapanış kartı, "Gönder", mobil
+     alt çubuk ve metin seçimi bu jetonda, ayrıca birkaç küçük vurgu
+     (popüler paket rozeti, SSS oku, karşılaştırma tablosunun tiki).
      ⚠️ Bir gün tur rayı da bu jetonu kullanıyordu (2026-09-08); ertesi gün
         kullanıcı rayı beyaza çevirtti ve üçüncü ton (`--color-mavi-sonuk`)
         kullanıcısız kaldığı için silindi. Yeni bir mavi yüzey eklersen hex
         yazma, buradan al.
      ⚠️ Aksanın (`--color-ac`) YERİNE GEÇMİYOR: turuncu hâlâ sayfanın sıcak
-        noktası, mavi yalnız EYLEM rengi. Etiket/metin aksanlarını çevirme. */
-  --color-mavi: #2f6ceb;        /* ana eylem · koyu zeminde 4,92:1 */
-  --color-mavi-parlak: #3b78f0; /* üzerine gelince */
+        noktası, mavi yalnız EYLEM rengi. Etiket/metin aksanlarını çevirme.
+     ⚠️ KONTRAST (2026-09-13, WCAG formülüyle hesap): beyaz metin mavide
+        4,70:1. Mavinin kendisi gövde zemininde (#1b1b1e) 3,65:1: ikon ve
+        çizgi için yeterli, KÜÇÜK METİN RENGİ olarak AA altı. Burada eskiden
+        "koyu zeminde 4,92:1" yazıyordu, yeniden üretilemedi. */
+  --color-mavi: #2f6ceb;        /* ana eylem · beyaz metinle 4,70:1 */
+  /* ⚠️⚠️ ÜZERİNE GELİNCE KOYULAŞIYOR, AÇILMIYOR (2026-09-13 denetim bulgusu).
+     Değer #3b78f0 idi ve beyaz etiketle 4,09:1 veriyordu: normal metin
+     eşiğinin (4,5) altı. Aynı gün ton bütün birincil düğmelere yayılınca
+     ihlal her ana eyleme taşındı. #2a62d8 beyazla 5,47:1 (hesap).
+     ⚠️ AD TARİHSEL: "parlak" artık ana maviden KOYU. Beş kullanımın beşi
+        (Button, Hero, anlat/Cagri, Contact, MobilKabuk) hover ZEMİNİ; metin
+        rengi olarak kullanan yok. Yeniden adlandırırsan beşini birlikte
+        değiştir.
+     Geri almak için değer: #3b78f0. */
+  --color-mavi-parlak: #2a62d8;
+
+  /* ANLAT BLOĞU (2026-09-10): Odak'ın yerine gelen anlatım bloğu.
+     ⚠️ BU NOTUN İLK HÂLİ ESKİDİ (2026-09-13'te düzeltildi). İlk yazımda blok
+        sayfadan KASITLI olarak koyuydu ve üst/alt kenarında gövde rengine
+        yumuşak geçiş vardı. Bugün blok zemini gövde rengi (`.anlat-blok`,
+        2026-09-12 kullanıcı isteği) ve sipsiyah olan İÇİNDEKİ ÜÇ KAP: giriş,
+        panel turu, bento + süreç (`Anlat.tsx` zemin notu; kapların geçiş
+        kuralı `.anlat-gece` notunda).
+     Siyahın gerekçesi değişmedi: referans kompozisyon neredeyse saf siyah
+     zemin üstünde kuruluyor ve renkli bento kartları ancak o zeminde
+     patlıyor. Bu jetonları sayfanın geri kalanına TAŞIMA; tek istisna
+     hero'nun dip sönümü, çünkü altındaki giriş kabına bağlanıyor. */
+  --color-gece: #050505;     /* blok zemini */
+  --color-gece-2: #111113;   /* blok içi ikincil yüzey · kart */
+
+  /* Bento kartlarının üç rengi. Metin rengi kart başına DEĞİŞİYOR ve bu
+     keyfi değil, ölçüldü (WCAG, saf beyaz #fff ve koyu #0a0a0b ile):
+       mor   #8652ef → beyaz 4,70:1                → beyaz metin
+       mavi  #2f6ceb → beyaz 4,70:1                → beyaz metin
+       amber #e9a008 → beyaz 2,21:1 (KALIR)        → KOYU metin, 8,95:1
+     (2026-09-13: burada 9,50 yazıyordu. WCAG formülüyle yeniden hesaplandı,
+     8,95 çıktı; Bento.tsx'teki not da 8,95 diyor.)
+     Amber kartta beyaz metin YAZMA. Referans öyle yapıyor ve o kart
+     okunmuyor.
+     ⚠️⚠️ 4,70 SAF BEYAZA (%100) GÖRE. Gövde metni 2026-09-13'e kadar
+     `text-white/90` idi: jetonun kendisi üstünde 4,12:1 (mor 4,13), yani
+     gövde için AA ALTI (2026-09-11 ölçümü; eski "4,72" notu yeniden
+     üretilemedi). 2026-09-13'te iki gövde paragrafı `text-white` (%100)
+     oldu (kullanıcının onayladığı cila planı), jeton durağında da 4,70:1.
+     ⚠️ 2026-09-13'TEN BERİ BENTO YÜZEYİ DÜZ RENK (kullanıcı "kartlardaki
+     hafif ışıkları kaldır"): radyal gradyan ve renkli dış hale kalktı,
+     kartlar ORTA durakta (mor-orta, mavi-kart-orta, amber). Beyaz gövde
+     kartın her yerinde aşağıdaki orta durak değerini veriyor; jeton
+     (en açık durak) artık yüzeyde yok. Gradyana dönülürse eski kural
+     geçerli: en açık durak yalnız görsel öğenin arkasında, metin
+     sütunu orta/koyu uçta.
+     Beyaz gövde (2026-09-13, WCAG formülüyle hesaplandı):
+       mor   orta #7343df 5,84 · koyu #6a3bd9 6,48
+       mavi  orta #245ad1 6,07 · koyu #2153c9 6,68
+     Beyaz/90 iken ölçülenler (2026-09-11): mor 5,05 · 5,57, mavi 5,25 · 5,74.
+     Amber gövde #0a0a0b/75 (2026-09-11 ölçümü, değişmedi):
+       amber açık #eeac1a 6,17 · koyu #d99506 5,23 (koyu/100: 9,94 / 7,78)
+     Geri almak için Bento.tsx'teki iki gövde paragrafına `text-white/90`.
+     Duraklar arası luminans farkı: mor 1,38 · mavi 1,42 · amber 1,28 (metin
+     koyu olduğu için amber aralığı dar). Beyaz metinli kartların yüzeyini
+     ÜSTTEN AÇMA; bir durağı değiştirirsen Bento.tsx'teki noktalarda yeniden
+     ölç. */
+  --color-mor: #8652ef;
+  --color-mor-orta: #7343df;
+  --color-mor-koyu: #6a3bd9;
+  --color-mavi-kart: #2f6ceb;
+  --color-mavi-kart-orta: #245ad1;
+  --color-mavi-kart-koyu: #2153c9;
+  --color-amber: #e9a008;
+  --color-amber-acik: #eeac1a;
+  --color-amber-koyu: #d99506;
+  --color-amber-ink: #0a0a0b; /* amber kartın metni */
 
   /* — durum · panelle aynı — */
   --color-pos: #4ade80;
@@ -52,7 +127,36 @@
 
   /* — tipografi — */
   --font-display: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
-  --font-head: var(--font-urbanist), var(--font-pjs), system-ui, sans-serif;
+  /* ⚠️⚠️ TEK BAŞLIK AİLESİ (2026-09-13, kullanıcının onayladığı iskelet planı:
+     "tek başlık fontu"). `--font-head` Urbanist'ti ve sayfada iki başlık
+     ailesi yan yana duruyordu: Fiyat, SSS ve İletişim başlıkları
+     (`SectionHead`, o gün sınıfsız h2) Urbanist, anlatı bölümleri Archivo.
+     Değer artık `--font-display` ile aynı.
+     Bu jetona bağlı olup BİLEREK birlikte değişenler:
+       · taban h1-h4 kuralı (aşağıda, `@layer base`): sınıfsız her h2/h3/h4
+       · Nav.tsx mobil çekmecesinin bağlantıları (`font-head` sınıfı)
+       · alt sayfalarda YALNIZ /sss soru başlıkları (sınıfsız h3). Bir önceki
+         yazımda burada "blog, sss, rehber, yasal sayfalar, başarı
+         hikâyeleri: site genelinde tek başlık ailesi" yazıyordu ve ÖLÇÜMLE
+         ÇELİŞTİ (2026-09-13 denetimi, Chromium 1440px, main ve article
+         içindeki h1-h4): /blog, /basari-hikayeleri, /kvkk, /rehber, /geo,
+         /seo, /degisiklikler, /sozlesme ve /danismanlik başlıkları sınıflı
+         (`.baslik-duz` gibi) ve PJS, bu jetondan etkilenmedi. /sss'te h1 ve
+         h2 PJS, soru başlıkları (h3) Archivo; sayfa iki aileli, önceden de
+         öyleydi (h3'ler Urbanist'ti).
+         ⚠️ "Tek başlık ailesi" ANA SAYFA için doğru, alt sayfalar için
+            değil; alt sayfaların PJS'i 08-07 tablo registri kararı
+            (`.baslik-duz` notu). /sss h3'lerinin hangi ailede kalacağı
+            kullanıcıya sorulacak, karar verilmeden kodu değiştirme.
+     ⚠️ Urbanist kaydı layout.tsx'te DURUYOR: `--font-marka`nın yedeği hâlâ
+        ona bakıyor. Ölçüldü (2026-09-13, yerel sunucu, 1440, 1400, 1512 ve
+        390px, sayfa sonuna kadar kaydırıldı): ana sayfada Urbanist dosyası
+        HİÇ istenmiyor (`preload: false`, marka kelimesini Outfit karşılıyor).
+        Kalan bedel yalnız CSS'teki @font-face tanımı; silmeden önce marka
+        kelimesinin yedeğini düşün.
+     ⚠️ Geri almak için değer:
+        var(--font-urbanist), var(--font-pjs), system-ui, sans-serif */
+  --font-head: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
   /* Marka kelimesi ("Okami") — 08-15 kullanıcı kararı. YALNIZ marka için;
      başlıklara ya da gövdeye uygulama, beşinci aile tek kelime için taşınıyor
      (gerekçe layout.tsx içindeki Outfit kaydında). */
@@ -77,6 +181,46 @@
   --text-h3: 1.5rem;         /* 24 */
   --text-h2: clamp(1.875rem, 3.2vw, 2.75rem);   /* 30 → 44 */
   --text-h1: clamp(2.5rem, 5.4vw, 4.75rem);     /* 40 → 76 */
+
+  /* ⚠️⚠️ BÖLÜM BAŞLIĞI MERDİVENİ — 2026-09-10'da ÖLÇÜLEREK çıkarıldı, icat
+     edilmedi. O gün sayfada 14 farklı `clamp(...)` vardı ve bölümlerin çoğu
+     `--text-h1/h2` jetonlarını atlayıp kendi ölçeğini yazıyordu. Aşağıdaki beş
+     basamak, sitede ZATEN kullanılan değerlerden seçildi:
+       anlati  ← Statement.tsx        (sayfanın tek büyük anlatı anı)
+       bolum   ← Capabilities.tsx     (bölümün ana başlığı)
+       bolum-2 ← Buyume + Capabilities (bölüm içi ikincil başlık)
+       kart    ← Pricing.tsx          (kart başlığı)
+       kart-s  ← Capabilities.tsx     (kart içi küçük başlık)
+     ⚠️ YENİ BİR `clamp()` YAZMA. Yeni bir bölüm başlığı gerekiyorsa buradan
+        bir basamak seç; uymuyorsa basamağı BURADA değiştir, bileşende değil.
+        Bir tur bu kural yokken beş bölüm yedi yeni basamak üretti ve sayfa
+        tek bir sistem gibi okunmayı bıraktı.
+     ⚠️⚠️ TEK BÖLÜM BAŞLIĞI ÖLÇEĞİ (2026-09-13, kullanıcının onayladığı plan).
+        `bolum` 5vw / 4.25rem idi (1440px'te 68px); bugün 3.9vw / 3.5rem
+        (1440px'te 56px). Yeni bir clamp değil, mevcut basamağın değeri.
+        Masa, süreç, giriş, kimler, panel ("Kullanımı basit panel"), fiyat,
+        SSS ve iletişim bölümlerinin ana başlığı AYNI boyutta; fiyat, SSS ve
+        iletişim onu `SectionHead` varsayılanından alıyor. Kart içi başlıklar
+        `bolum-2` (36px) kademesinde: çağrı kartı, bento mor kartı.
+        Geri almak için: clamp(1.75rem, 5vw, 4.25rem).
+     ⚠️⚠️ HİZALAMA KURALI (aynı gün): metin bloğu tek başına ortada duruyorsa
+        ortalı; altında ya da yanında sola yaslı içerik varsa sola yaslı.
+        Ortalı olanlar: hero, giriş (altında ortalı motor şeridi) ve panel
+        (altında ortalı üç isim). Geri kalan bölüm başlıklarının hepsi sola
+        yaslı. Süreç bu kuralla sola alındı: altındaki adım listesi sola
+        yaslı. */
+  --text-anlati: clamp(2.6rem, 7.4vw, 5.6rem);
+  --text-bolum: clamp(1.75rem, 3.9vw, 3.5rem);
+  /* ⚠️ KART KADEMESİ HER GENİŞLİKTE BÖLÜM BAŞLIĞININ ALTINDA (2026-09-13).
+     `clamp(1.75rem, 7.4vw, 2.25rem)` idi: 390px'te 28,9px ve 768px'te 36px
+     veriyordu, yani çağrı kartı ile ara çağrı başlığı mobilde ve tablette
+     bölüm başlığından (28 / 30px) BÜYÜK kalıyor, kademe ters dönüyordu.
+     Şimdi 390: 24px, 768: 24px, 1024: 25,6px, 1440: 36px. Kullananlar:
+     anlat/Cagri.tsx, AraCagri.tsx, Bento mor kart (yalnız lg), parktaki Galeri.
+     Geri almak için: clamp(1.75rem, 7.4vw, 2.25rem). */
+  --text-bolum-2: clamp(1.5rem, 2.5vw, 2.25rem);
+  --text-kart: clamp(1.6rem, 2.1vw, 2rem);
+  --text-kart-s: clamp(1rem, 1.9vw, 1.55rem);
 
   /* boşluk merdiveni */
   --spacing-s1: 0.5rem;
@@ -191,7 +335,196 @@
 @layer base {
   .band { padding-block: var(--spacing-s6); }
   @media (min-width: 768px) { .band { padding-block: var(--spacing-s7); } }
-}
+  /* Anlat bloğunun bölüm boşluğu `.band`den GENİŞ: referans kompozisyon
+     boşlukla nefes alıyor, 96px orada sıkışık duruyordu. 72 / 128px.
+     ⚠️ Kapanış kartı (`anlat/Cagri.tsx`) 2026-09-13'te bloktan çıkıp SSS ile
+        İletişim arasına taşındı ve bu sınıfı yanında götürdü. Masaüstünde
+        kartın iki yanında da 224px var (hesap: SSS'in `band` 96px'i ile
+        kartın 128px'i, kartın 128px'i ile İletişim'in 96px'i). Boşluğu tek
+        taraftan kısaltırsan kart iki komşusu arasında ortadan kayar. */
+  /* ÜST ETİKET — bölüm başlıklarının üstündeki mono küçük satır. Sayfada beş
+     yerde birebir aynı dizeyle tekrarlanıyordu ve üç yerde de birbirine yakın
+     ama farklı değerlerle; tek sınıfa alındı.
+     ⚠️ Rengi `--color-t4`: bu jeton "YALNIZ DEKORATİF" diye işaretli ve gövde
+        metninde kullanılmıyor. Üst etiket gövde metni değil, bir işaret. */
+  .etiket {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--color-t4);
+  }
+
+  .band-genis { padding-block: 72px; }
+  @media (min-width: 768px) { .band-genis { padding-block: 128px; } }
+
+  /* ANLAT BLOĞU KABI — sayfanın #1b1b1e zemininden #050505'e iner ve geri
+     çıkar. Geçiş `background-image` ile, ayrı bir örtü elemanıyla DEĞİL:
+     örtü koyulsa bento kartlarının üstüne binerdi (kartlar bu kabın içinde).
+     Üst ve alt 96px'lik dilim geçiş, ortası düz siyah. */
+  /* PANEL TURU ZEMİNİ — hero'nun ÜSTÜNE kayan sarmalayıcı.
+     ⚠️ Gövdesi OPAK siyah olmak zorunda: saydam kalırsa arkasındaki hero
+        okunuyor (kural `page.tsx`te).
+     ⚠️ ÜST 160px BİLEREK SAYDAM. Zemin #1b1b1e'den #050505'e çevrilince
+        sarmalayıcının üst kenarı, arkasındaki daha açık hero'ya karşı SERT bir
+        yatay hat çiziyordu (ölçüldü, 1440px). Bu dilim geçişi yumuşatıyor:
+        kayarken hero yavaşça kararıyor, kenar görünmüyor.
+        Dilimi kısaltırsan hat geri gelir; uzatırsan hero'nun içeriği panel
+        turunun ilk ekranına sızmaya başlar. */
+  /* ⚠️ ŞU AN KULLANILMIYOR (2026-09-11). Bu sınıf BİNDİRME düzeni içindi:
+     panel turu hero'nun ÜSTÜNE kayıyordu ve üst dilimin saydam olması
+     gerekiyordu ki arkadaki hero görünsün. Bindirme kaldırıldı; bugün
+     kullanılan `.panel-tur-gecis`. Silinmedi çünkü bindirmeyi geri açmanın
+     yolu `page.tsx`te anlatılıyor ve o yol bu sınıfa bağlı.
+     ⚠️ BİNDİRMESİZ DÜZENDE BUNU KULLANMA: saydam üst dilimin arkasında
+        gösterilecek bir şey yok, geçiş görünmez. */
+  .panel-tur-zemin {
+    /* ⚠️⚠️ `background-color` YOK VE OLMAMALI. Bir tur şöyle yazıldı:
+         background-color: var(--color-gece);
+         background-image: linear-gradient(transparent 0, var(--color-gece) 160px);
+       ve geçiş HİÇ görünmedi. Sebebi: saydam dilimin ARKASINDA opak siyah
+       duruyordu, saydamın üstüne siyah binince sonuç yine siyah. Ölçüldü
+       (1440px, x=700): y=680 rgb(27,27,30) → y=700 rgb(5,5,5), tek satırda
+       sıçrama. Geçişin işi ARKADAKİ hero'yu göstermek; katman gerçekten
+       saydam olmak zorunda.
+
+       ⚠️⚠️ DURAKLAR DÜZ DEĞİL, SMOOTHSTEP EĞRİSİNDE (3t²-2t³) ve bu şart.
+       İkinci tur 160px'lik DÜZ bir gradyan denendi; başlangıcı iyiydi ama
+       BİTİŞİ bant gibi okunuyordu. Sebebi uzunluk değil eğrinin ucu: düz bir
+       rampada eğim bitiş noktasında bir anda sıfıra düşüyor ve göz o kırılmayı
+       düz koyu yüzeyde Mach bandı olarak görüyor. Smoothstep'te eğim iki uçta
+       da sıfıra YAKLAŞARAK gidiyor, kırılma kalmıyor.
+       ⚠️ Durak sayısını azaltma; sekiz ara durak eğriyi taşıyan şey.
+       ⚠️ 420px'ten kısaltırsan bant geri gelir, uzatırsan hero'nun içeriği
+          panel turunun ilk ekranına sızmaya başlar.
+       ⚠️ `color-mix` kullanılıyor ki renk `--color-gece` jetonuna bağlı kalsın;
+          hex yazma, palet değişince burası da kaymalı. */
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-gece) 0%, transparent) 0px,
+      color-mix(in srgb, var(--color-gece) 4%, transparent) 52px,
+      color-mix(in srgb, var(--color-gece) 16%, transparent) 105px,
+      color-mix(in srgb, var(--color-gece) 32%, transparent) 158px,
+      color-mix(in srgb, var(--color-gece) 50%, transparent) 210px,
+      color-mix(in srgb, var(--color-gece) 68%, transparent) 262px,
+      color-mix(in srgb, var(--color-gece) 84%, transparent) 315px,
+      color-mix(in srgb, var(--color-gece) 96%, transparent) 368px,
+      var(--color-gece) 420px
+    );
+  }
+  /* PANEL TURU ZEMİNİ — bindirmesiz düzen, DÜZ SİYAH, geçiş YOK.
+     ⚠️⚠️ GRADYAN EKLEME (2026-09-11 kullanıcı kararı). Aynı gün iki tur
+     yumuşatma denendi ve ikisi de geri alındı:
+       · 160px düz rampa   -> bitişi bant gibi okunuyordu
+       · 420px smoothstep  -> geçiş ölçülebilir şekilde pürüzsüzdü (en büyük
+         tek-satır sıçraması 22'den 2'ye indi) ama sonuç hero'nun dibinde uzun
+         gri bir kuyruk oldu ve kullanıcı onu istemedi.
+     İstenen şey KESKİN bir kesim: hero sahnesi dibine kadar tam güçte gidiyor,
+     burada bir anda siyah başlıyor. Bu kenar bir kusur değil, kasıtlı.
+     ⚠️ Kesimin diğer yarısı `Hero.tsx`teki sahne maskesi (alt sönümü yok).
+        Birine yumuşatma eklersen diğerini de değiştirmen gerekir. */
+  /* ⚠️ ŞU AN KULLANILMIYOR. 2026-09-12'de panel turunun zemini kullanıcı
+     isteğiyle gövde rengine (`bg-bg`) dönmüştü ve bu sınıf siyah zemin
+     dönemine aitti. 2026-09-13'te tur `Anlat.tsx` içine, masa sahnesinin
+     altına taşındı ve kabı YİNE siyah; ama o siyahı bu sınıf değil `bg-gece`
+     yardımcısı veriyor (bu not o gün "panel turu gövde renginde" diye bayat
+     kalmıştı). Silinmedi: `page.tsx`teki bindirme geri alma notu bu sınıfa
+     atıf yapıyor. */
+  .panel-tur-gecis {
+    background-color: var(--color-gece);
+  }
+
+  /* HERO DİBİ: HAFİF SÖNÜM (2026-09-12 kullanıcı: "hafif smooth").
+     ⚠️⚠️ KISA OLMAK ZORUNDA. Bu kenarın tarihçesi uzun ve üç deneme geri
+     alındı; dördüncüsü olan bu sürüm yalnız KENARI yumuşatıyor, geçiş
+     yapmıyor:
+       · maskeye düz rampa %70        -> kenar yine sert
+       · maskeye %45 + smoothstep     -> sahnenin dibi uzun gri kuyruk
+       · üste 200px opak smoothstep   -> ölçümde pürüzsüz ama kullanıcı
+                                          "smooth olmasın keskin olsun" dedi
+       · BUGÜN: 48px opak smoothstep  -> kesim duruyor, yalnız kenarı yumuşak
+     ⚠️ UZATMA. 200px'te kullanıcı geri aldırdı; 48px "hafif" olanı.
+     ⚠️ ALTTAKİ BÖLÜMÜN RENGİYLE BİTİYOR (`--color-gece`). Altındaki bölüm
+        2026-09-13'ten beri Anlat'ın siyah GİRİŞ kabı (`Anlat.tsx`,
+        `.anlat-gece`); o gün panel turu bloğun içine taşındı, bu not "panel
+        bölümü" diye bayat kalmıştı. O kabın rengi değişirse burası da
+        değişmeli, yoksa sönümün bittiği yerde ikinci bir kenar çıkar. */
+  /* ⚠️ 2026-09-13'TEN BERİ KULLANILMIYOR: kullanıcı hero kenarını yine keskin
+     istedi ("şu smoothluk olmasın keskin olsun"), sönüm katmanı Hero.tsx'ten
+     çıkarıldı. Kural geri alma kolay olsun diye duruyor; ayrıntı Hero.tsx notunda. */
+  .hero-dip-sonum {
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-gece) 0%, transparent) 0px,
+      color-mix(in srgb, var(--color-gece) 4%, transparent) 6px,
+      color-mix(in srgb, var(--color-gece) 15%, transparent) 12px,
+      color-mix(in srgb, var(--color-gece) 31%, transparent) 18px,
+      color-mix(in srgb, var(--color-gece) 50%, transparent) 24px,
+      color-mix(in srgb, var(--color-gece) 69%, transparent) 30px,
+      color-mix(in srgb, var(--color-gece) 85%, transparent) 36px,
+      color-mix(in srgb, var(--color-gece) 96%, transparent) 42px,
+      var(--color-gece) 48px
+    );
+  }
+
+
+  /* ⚠️⚠️ BLOK ARTIK SİPSİYAH DEĞİL (2026-09-12 kullanıcı: "bu sipsiyah
+     kısımlar da o renkte olsun", panel bölümünün rengini işaret etti).
+     Zemin `--color-gece` (#050505) idi; şimdi sayfanın gövde rengi
+     `--color-bg` (#1b1b1e), yani blok sayfadan AYRIŞMIYOR.
+     ⚠️ ALT GEÇİŞ KALKTI: geçiş zaten `--color-bg`ye gidiyordu, iki taraf
+        aynı renk olunca işlevsiz kaldı.
+     ⚠️ BUNA BAĞLI OLAN HER ŞEY BİRLİKTE DEĞİŞTİ, birini geri alırsan
+        hepsine bak: galeri kart dibi ve kenar perdeleri (galeri 09-13'te
+        sayfadan çıktı, dosyası parkta), masa sahnesinin iki
+        perdesi ve o görselin İÇİNE pişmiş alt sönümü, çağrı bandının kart
+        yüzeyi (kart 2026-09-13'te bloktan çıkıp SSS ile İletişim arasına
+        taşındı, yüzeyi `bg-panel`). Hepsi `--color-gece` ile bitiyordu ve
+        açık zeminde koyu leke bırakıyorlardı.
+     ⚠️ `--color-gece` jetonu SİLİNMEDİ: bento kartlarının renkli parıltısı
+        ve `.panel-tur-gecis` hâlâ ona bakıyor. */
+  .anlat-blok {
+    background-color: var(--color-bg);
+  }
+
+  /* ANLAT BLOĞUNUN SİPSİYAH KAPLARI (giriş · bento + süreç).
+     ⚠️ ALT GEÇİŞ YALNIZ MASAÜSTÜNDE ŞART. Bento + Süreç kabı 2026-09-13'ten
+        beri bloğun SONU ve altında Kimler (`Buyume`) var; masaüstünde Kimler
+        sahnesi gövde renginde (#1b1b1e) başlıyor ve geçiş olmadan orada
+        siyahtan koyu griye yatay bir kenar çıkıyor. (O güne kadar altında
+        gövde renkli çağrı kartı vardı; kart SSS'nin altına taşındı. Bu not
+        o gün "altındaki bölüm gövde renginde, geçiş şart" diye bayat
+        kalmıştı.)
+     ⚠️⚠️ LG ALTINDA KAPALI (`Anlat.tsx`, `max-lg:bg-none`). Mobilde Kimler
+        KREM başlıyor; 48px'lik geçiş kremin üstüne düşünce siyah, gri şerit
+        ve krem art arda geliyordu (390'da görüldü). Geçişi mobilde "şart"
+        diye GERİ AÇMA. Yardımcının bu sınıfı yenebilmesi, kuralın `@layer
+        base` içinde durmasına bağlı.
+     ⚠️ GİRİŞ KABINDA KAPALI (2026-09-13): galeri çıkınca altına koyu masa
+        görseli geldi ve gri geçiş şeridi üstünde açık çizgi bırakıyordu.
+        Orada geçiş YOK: 2026-09-13'ten beri siyahtan masa görseline keskin
+        bir kenar var (kullanıcı "burası da keskin olsun"; önce sahnenin
+        kendi tepe sönümü yapıyordu, `MasaSahnesi.tsx` notu). Bento + Süreç
+        kabında geçiş masaüstünde açık ve şart.
+     ⚠️ GEÇİŞ KISA: 48px (2026-09-12 kullanıcı: "şu yerde de biraz
+        keskinleştir"). Önce 120px'ti ve uzun bir rampa gibi okunuyordu.
+        O gün hero'nun dip sönümüyle aynı ölçüydü; 2026-09-13'te hero alt
+        kenarı ve masa sahnesinin üst kenarı keskinleştirildi, sönüm yok.
+        Bu kalan tek yumuşak geçiş, ve kremle birleştiği yerde ayrıca lg
+        altında kapalı.
+     ⚠️ ÜSTTE GEÇİŞ YOK ve gerek de yok: Bento + Süreç kabının üstünde
+        2026-09-13'ten beri PANEL TURU var ve onun kabı da `bg-gece`, yani
+        iki siyah yan yana. Önceden burada masa sahnesi vardı; onun görseline
+        pişmiş alt sönüm de bu renkle bitiyordu. Aradaki bölüm gövde renkli bir
+        şeye dönerse buraya üst geçiş eklemen gerekir. */
+  .anlat-gece {
+    background-color: var(--color-gece);
+    background-image: linear-gradient(to top, var(--color-bg) 0, transparent 48px);
+    background-repeat: no-repeat;
+    background-size: 100% 48px;
+    background-position: bottom;
+  }}
 
 /* ⚠️ @layer base ŞART — bu blok başta KATMANSIZ yazılmıştı ve katmansız CSS,
    Tailwind'in `@layer utilities` içindeki yardımcılarını YENER. Sonuç: `p{margin:0}`
@@ -222,8 +555,13 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Başlıklar — tracking BOYUTA BAĞLI: ≤24px'te -.012em, ≥32px'te -.022em.
-     Linear'ın title-1…title-6 merdiveninin kuralı bu. */
+  /* Başlıklar: tracking BOYUTA BAĞLI, ≤24px'te -.012em, ≥32px'te -.022em.
+     Linear'ın title-1…title-6 merdiveninin kuralı bu.
+     ⚠️ Aile `--font-head`, 2026-09-13'ten beri Archivo (gerekçe jetonun
+        yanında): sınıfsız her h2/h3/h4 Archivo. Alt sayfaların başlıkları
+        çoğunlukla sınıflı (`.baslik-duz`, PJS) ve etkilenmedi; sınıfsız
+        başlık taşıyan tek alt sayfa /sss (soru başlıkları). Ölçüm jetonun
+        notunda. */
   h1, h2, h3, h4 {
     margin: 0;
     color: var(--color-t1);
@@ -407,6 +745,43 @@
   }
 }
 
+/* ═══════════ HERO METİN PERDESİ ═══════════
+   Neden var ve nasıl ölçüldü: Hero.tsx "METİN PERDESİ" notu. Öğe orada
+   (`hero-perde md:-bottom-18`); kutuyu Tailwind sınıfları konumluyor, rengi
+   bu kural veriyor.
+   ⚠️ 2026-09-13'E KADAR SATIR İÇİ `style` İDİ (B turu, kullanıcı onayı):
+      masaüstü gradyanı ayrıldı ve satır içi stil medya sorgusu taşıyamıyor.
+   ⚠️⚠️ TABAN (MOBİL) ESKİ SATIR İÇİ DEĞERİN BİREBİR AYNISI, 390px ölçümü
+      değişmedi. Masaüstünde merkez %46 -> %52, orta durak .56@%48 ->
+      .58@%52, sönüm %82 yerine %80'de bitiyor.
+   ⚠️⚠️ YARIÇAP, MERKEZ VE KUTUNUN ALT UCU BİRBİRİNE BAĞLI: alt kenar
+      merkezden %48 / %60 = 0,80 uzakta, yani tam sönümün bittiği yerde; yan
+      kenarlar %50 / %62 = 0,81. Kenarda alfa sıfır, dikdörtgen iz yok.
+      Birini tek başına değiştirirsen kenarda yarı saydam bir çizgi çıkar
+      (önizlemede .86 sönümle ölçüldü: kenarda .14-.24 alfa). ÖLÇ.
+   ⚠️ `@layer base` İÇİNDE, bu dosyada üç kez ölçülmüş kural gereği (`.band`,
+      başlık marjı ve odak halkası notları): katmansız yazılsaydı bu öğeye
+      ileride verilen bir `bg-*` yardımcısını sessizce ezerdi.
+   ⚠️⚠️ SORGU `48rem`, `768px` DEĞİL (2026-09-13 denetim bulgusu). Kutunun
+      alt ucu Hero.tsx'te `md:-bottom-18` ile değişiyor ve Tailwind `md:`
+      bir rem eşiği (48rem). Medya sorgusundaki rem sayfanın değil
+      tarayıcının VARSAYILAN puntosuna göre hesaplanıyor; ilk yazımdaki
+      `768px` yalnız 16px varsayılanda md ile çakışıyordu. Ölçüldü (CDP ile
+      varsayılan punto 20px, 900x700): `48rem` kapalı, `768px` açık; perde
+      masaüstü gradyanını alıyor ama alt uç -50px ve düzen mobil, gradyanın
+      merkezi metne göre aşağı kayıyor. Eşiği md ile aynı birimde tut.
+   Geri almak için: medya sorgusunu ve Hero.tsx'teki `md:-bottom-18`i sil. */
+@layer base {
+  .hero-perde {
+    background: radial-gradient(62% 58% at 50% 46%, rgba(9, 9, 11, 0.78) 0%, rgba(9, 9, 11, 0.56) 48%, rgba(9, 9, 11, 0) 82%);
+  }
+  @media (min-width: 48rem) {
+    .hero-perde {
+      background: radial-gradient(62% 60% at 50% 52%, rgba(9, 9, 11, 0.78) 0%, rgba(9, 9, 11, 0.58) 52%, rgba(9, 9, 11, 0) 80%);
+    }
+  }
+}
+
 @keyframes okami-parilti {
   from {
     filter: saturate(1.55) drop-shadow(0 0 14px rgba(155, 114, 203, 0.55)) hue-rotate(0deg);
@@ -460,11 +835,41 @@
   letter-spacing: -0.0126em;
 }
 
-/* odak — Linear focus-ring-width 2px */
-:focus-visible {
-  outline: 2px solid var(--color-ac);
-  outline-offset: 3px;
-  border-radius: 4px;
+/* ODAK HALKASI (Linear focus-ring-width 2px).
+   ⚠️⚠️ @layer base ŞART (2026-09-13 denetim bulgusu). Bu dosyada aynı hata
+   sınıfının ÜÇÜNCÜ örneği: ilk ikisi `.band` dolgusu ve başlık/paragraf
+   marjıydı (yukarıdaki iki `@layer base` notu). Kural katmansızdı ve
+   katmansız CSS `@layer utilities`i yendiği için bileşenlerdeki bütün
+   `focus-visible:outline-*` sınıfları sessizce etkisizdi. Ölçüldü (1440x900,
+   Tab ile klavye kipi, düzeltmeden önce): 16 odak noktasının 16'sında halka
+   terrakota, ofset 3px, köşe 4px; mavi hap düğmeler odakta köşeli
+   dikdörtgene dönüyordu. Artık bu kural yalnız VARSAYILAN: sınıf yazmayan
+   öğe bu halkayı alır, sınıf yazan öğenin sınıfı kazanır.
+   ⚠️ `border-radius: 4px` KALDIRILDI: odak bir öğenin şeklini değiştirmemeli,
+      outline öğenin kendi köşesini izliyor. Katmanda kalsaydı yardımcılar onu
+      ezerdi ama köşesiz öğelerde (metin bağlantısı, çizgi-altı form alanı)
+      köşe odakta yine sıçrardı.
+   ⚠️⚠️ KATMANA ALMANIN YAN ETKİSİ: `outline-none` yardımcısı artık bu kuralı
+      YENİYOR. Tailwind v4'te `outline-none` yalnız stili değil
+      `--tw-outline-style` değişkenini de `none` yapıyor, yani aynı öğedeki
+      `focus-visible:outline-2` de çizgi çizemiyor. İletişim formunun
+      alanları `focus:outline-none` taşıyordu ve halkasını kaybedecekti; sınıf
+      Contact.tsx'ten çıkarıldı. Yeni bir öğeye `outline-none` yazarsan odak
+      göstergesini kendin ver (nöbetçi: test/landing-odak-halkasi.test.js).
+   ⚠️ RENK `--odak-rengi` değişkeninden, tanımsızsa terrakota. Açık yüzeyde
+      terrakota halka okunmuyor (nav çubuğunda 1,62:1, odak göstergesi için
+      3:1 gerekiyor); açık yüzey değişkeni kendi kabında koyuya çeviriyor
+      (Nav.tsx, çubuğun kabı).
+   ⚠️ `.no-ring` KATMANSIZ KALDI, bilerek: halkayı kapatan tek kaçış kapısı,
+      her şeyi yenmesi isteniyor.
+   Geri almak ÖNERİLMEZ (hata geri gelir): bloğu katmandan çıkar, rengi
+   `var(--color-ac)` yap, `border-radius: 4px` ekle, Contact.tsx'teki
+   alanlara `focus:outline-none` geri ver. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--odak-rengi, var(--color-ac));
+    outline-offset: 3px;
+  }
 }
 .no-ring:focus-visible { outline: none; }
 

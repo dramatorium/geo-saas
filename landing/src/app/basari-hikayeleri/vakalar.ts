@@ -60,13 +60,43 @@ export const VAKALAR: Vaka[] = [
     dilim: "lagant-yapi",
     musteri: "Lagant Boya Yapı Dekorasyon",
     musteriKisa: "Lagant Yapı",
+    /* "LİDER" İDDİASI KALDIRILDI (2026-09-14, ziyaretçi değerlendirmesinin
+       4.3 bulgusu). Meta "nasıl lider oldu", başlık "bölgesel liderlik", özet
+       "yerel pazarda lider konuma getirdik" diyordu. Liderlik rakiplerle
+       kıyaslanmış bir ölçü ister; bu vakanın rakamlarının hepsi işletmenin
+       KENDİ Google verisi (aşağıdaki `kaynak` alanları: Search Console ve
+       Google İşletme Profili), rakip kıyası yok. Üç alan artık yalnız ölçülen
+       şeyi söylüyor, parça parça kaynağı:
+         · "6 ayda 4.350 gösterim ve 154 tıklama": `metrikler[0]` ve
+           `metrikler[1]`, kaynak "Search Console · son 6 ay"
+         · "reklamsız": Search Console reklam tıklamasını saymıyor, yalnız
+           organik sonuç; görsel 2'nin açıklaması da harita paketi ile
+           organik sonucun ikisinin de reklamsız olduğunu söylüyor
+           (`sonuc[1].aciklama`); reklam bütçesi harcanmadığı bilgisi bizim
+           beyanımız (`bolumler[2]` son cümle)
+         · "sıfırdan": "dijitalde hiç yoktular" bölümü (`bolumler[0]`) ve
+           `donem` "Şubat 2026'dan bu yana"
+       UZUNLUK ÖLÇÜLDÜ (2026-09-14): `metaOzet` 140 karakter (tavan 160);
+          başlık ile " · Lagant Yapı" birlikte 57 karakter (tavan 60, tip
+          notu yukarıda).
+       "Lider", "pazar lideri", "bir numara" gibi bir kelime GERİ GELMESİN.
+          Gelecekse önce rakiplerle aynı araçla ölçülmüş bir sıra bu dosyaya
+          `kaynak` alanıyla girmeli.
+       Geri almak için eski değerler:
+         metaOzet: "Rize'de boya ve dekorasyon hizmeti veren Lagant Yapı sıfır
+           reklam bütçesiyle yerel pazarda nasıl lider oldu? Site, Google
+           Haritalar, SEO ve GEO çalışması."
+         baslik: "Sıfır reklam bütçesi ile bölgesel liderlik"
+         ozet, ikinci cümle: "SEO ve yapay zekâ görünürlüğü (GEO)
+           çalışmalarımızla dijitalde Lagant Yapı'yı hiçbir reklam bütçesi
+           harcamadan yerel pazarda lider konuma getirdik." */
     metaOzet:
-      "Rize'de boya ve dekorasyon hizmeti veren Lagant Yapı sıfır reklam bütçesiyle yerel pazarda nasıl lider oldu? Site, Google Haritalar, SEO ve GEO çalışması.",
+      "Rize'de boya ve dekorasyon işletmesi Lagant Yapı, reklamsız 6 ayda Google'da 154 tıklama aldı. Site, Google Haritalar, SEO ve GEO çalışması.",
     sektor: "Boya & Dekorasyon",
     donem: "Şubat 2026'dan bu yana",
-    baslik: "Sıfır reklam bütçesi ile bölgesel liderlik",
+    baslik: "Reklamsız, sıfırdan Google'da görünür olmak",
     ozet:
-      "Rize'de boyacılık ve dekorasyon hizmeti veren Lagant Yapı için WordPress altyapılı, hızlı ve mobil uyumlu bir web sitesi ve Google Haritalar işletmesi kurduk. SEO ve yapay zekâ görünürlüğü (GEO) çalışmalarımızla dijitalde Lagant Yapı'yı hiçbir reklam bütçesi harcamadan yerel pazarda lider konuma getirdik.",
+      "Rize'de boyacılık ve dekorasyon hizmeti veren Lagant Yapı için WordPress altyapılı, hızlı ve mobil uyumlu bir web sitesi ve Google Haritalar işletmesi kurduk. SEO ve yapay zekâ görünürlüğü (GEO) çalışmalarıyla, hiçbir reklam bütçesi harcamadan site 6 ayda Google aramalarında 4.350 gösterim ve 154 tıklama aldı.",
     site: "lagantyapi.com",
     /* ⚠️ Güven şeridindeki (`Sonuc.tsx`) dosyanın AYNISI — ikinci bir kopya
        üretme, ikisi ayrışır. Boyutlar da oradan. */
@@ -77,9 +107,17 @@ export const VAKALAR: Vaka[] = [
       "Lokal SEO",
       "Yapay zekâ görünürlüğü (GEO)",
     ],
+    /* İLK İKİ ETİKET "GOOGLE" DİYOR (2026-09-14). Liste kartı
+       (`basari-hikayeleri/page.tsx:77-83`) metriklerin yalnız ilk ikisini ve
+       KAYNAK SATIRI OLMADAN basıyor. "Organik tıklama" orada tek başına
+       okununca rakamın bizim yapay zekâ ölçümümüz mü, Google verisi mi olduğu
+       anlaşılmıyordu; etiket artık kaynağın adını kendisi taşıyor.
+       `etiket` aynı zamanda React `key`i (`[dilim]/page.tsx:116`, liste
+          `page.tsx:78`): iki metriğe aynı etiketi verme.
+       Geri almak için: "Organik tıklama", "Arama gösterimi". */
     metrikler: [
-      { deger: "154", etiket: "Organik tıklama", kaynak: "Search Console · son 6 ay" },
-      { deger: "4.350", etiket: "Arama gösterimi", kaynak: "Search Console · son 6 ay" },
+      { deger: "154", etiket: "Google'dan organik tıklama", kaynak: "Search Console · son 6 ay" },
+      { deger: "4.350", etiket: "Google arama gösterimi", kaynak: "Search Console · son 6 ay" },
       {
         deger: "118",
         etiket: "İşletme profili etkileşimi",
@@ -98,15 +136,46 @@ export const VAKALAR: Vaka[] = [
         metin:
           "Önce işletmeyi haritada görünür kıldık: Google Haritalar işletme kaydını açıp doğruladık; kategori, hizmet alanı, çalışma saatleri ve görselleriyle eksiksiz yapılandırdık. Ardından WordPress altyapısında, mobilde hızlı açılan ve arama motorlarının rahat okuyabildiği bir web sitesi kurduk. İçeriği insanların gerçekten arattığı ifadelere (\"Rize boyacı\", \"duvar kâğıdı ustası\", \"tadilat\") göre kurguladık; teknik SEO altyapısını, yapılandırılmış veri işaretlemesini ve yerel arama sinyallerini baştan doğru kurduk. Buna paralel olarak GEO (yapay zekâ görünürlüğü) çalışması yürüttük: içeriği ChatGPT ve Gemini gibi üretken arama motorlarının anlayıp alıntılayabileceği biçimde yapılandırdık.",
       },
+      /* 2026-09-14: başlık "Sonuç: aranan marka oldular" idi ve gövdede
+         "3,2'ye yerleşti"nin arkasında "; yani işletme, hedef aramalarda
+         çoğunlukla ilk sayfanın üst kısmında çıkıyor" yan cümlesi vardı.
+         İkisi de ölçüden geniş:
+           · "aranan marka": markanın ADIYLA kaç kez arandığı ölçülmedi;
+             elimizdeki Google'daki gösterim ve tıklama
+           · 3,2 TÜM SORGULARIN ortalama konumu (`metrikler[3].kaynak`
+             "Search Console · tüm sorgular"). Ortalama bir dağılımı söylemez;
+             "hedef aramaların çoğu ilk sayfanın üstünde" ancak sorgu bazında
+             konumla yazılabilir
+         Geri almak için başlığı ve yan cümleyi yukarıdaki hâline çevir. */
       {
-        baslik: "Sonuç: aranan marka oldular",
+        baslik: "Sonuç: Google'da bulunur oldular",
         metin:
-          "Şubat 2026'da sıfırdan başlayan profil, altı ay içinde 118 işletme profili etkileşimine ulaştı. Web sitesi aynı dönemde 4.350 arama gösterimi ve 154 organik tıklama aldı; ortalama sıralama 3,2'ye yerleşti; yani işletme, hedef aramalarda çoğunlukla ilk sayfanın üst kısmında çıkıyor. En güçlü sonuç ise ana hedef kelimede geldi: \"rize boyacı\" sorgusunda 480 gösterim ve 38 tıklama. Bunlar reklam harcamasıyla değil, organik görünürlükle elde edilen rakamlar.",
+          "Şubat 2026'da sıfırdan başlayan profil, altı ay içinde 118 işletme profili etkileşimine ulaştı. Web sitesi aynı dönemde 4.350 arama gösterimi ve 154 organik tıklama aldı; ortalama sıralama 3,2'ye yerleşti. En güçlü sonuç ise ana hedef kelimede geldi: \"rize boyacı\" sorgusunda 480 gösterim ve 38 tıklama. Bunlar reklam harcamasıyla değil, organik görünürlükle elde edilen rakamlar.",
       },
+      /* 2026-09-14: son cümle "Klasik SEO'nun ulaşamadığı bu yeni kanalda
+         görünür olmak, rakiplerin çoğunun henüz farkında bile olmadığı bir
+         avantaj." idi; rakiplerin ne bildiği ölçülmedi. Yerine gelen cümle
+         ekran görüntülerinin SINIRINI söylüyor: cevap zamanla değişir, tek
+         bir görüntü düzenli ölçümün yerini tutmaz.
+         "AŞAĞIDAKİ", "Bu" DEĞİL: bölüm metinleri ekran görüntüsü
+            destesinden ÖNCE basılıyor (`[dilim]/page.tsx:134-139` metinler,
+            :150-157 deste); "Bu ekran görüntüleri" diye gösterilecek yakın
+            bir görsel yok.
+         "Aynı soru": ChatGPT ve Gemini görüntülerinde soru "bana rizede
+            boyacı önerir misin?", üçüncü asistanda "Rize'de boyacı önerir
+            misin?" (`public/img/vaka/lagant-04`, `-05`, `-06`; 2026-09-14'te
+            görüntülerin kendisine bakıldı). Aynı soru, yazımı farklı.
+         DENETİMDE DARALTILDI (2026-09-14): cümle "Aşağıdaki ekran görüntüleri
+            tek bir sorunun belirli bir andaki cevapları" idi ve destenin
+            tamamını kapsıyordu. Destenin ilk üç görüntüsü (İşletme Profili,
+            Google araması, Search Console; aşağıdaki `sonuc` dizisi) bir
+            sorunun cevabı değil. Cümle artık yapay zekâ görüntülerini ADIYLA
+            anıyor, sıraya bağlı değil. Desteye yeni bir yapay zekâ görüntüsü
+            eklenirse bu listeyi de güncelle. */
       {
         baslik: "Yapay zekâ da onları öneriyor",
         metin:
-          "Bugün insanların bir kısmı artık Google'a değil, doğrudan yapay zekâya soruyor. GEO çalışmamızın sonucu tam da burada görünür hâle geliyor: \"Bana Rize'de boyacı önerir misin?\" sorusuna hem ChatGPT hem Google Gemini, Lagant Yapı'yı önerilen işletmeler arasında gösteriyor. Üstelik hizmet açıklaması ve iletişim bilgisiyle birlikte. Klasik SEO'nun ulaşamadığı bu yeni kanalda görünür olmak, rakiplerin çoğunun henüz farkında bile olmadığı bir avantaj.",
+          "Bugün insanların bir kısmı artık Google'a değil, doğrudan yapay zekâya soruyor. GEO çalışmamızın sonucu tam da burada görünür hâle geliyor: \"Bana Rize'de boyacı önerir misin?\" sorusuna hem ChatGPT hem Google Gemini, Lagant Yapı'yı önerilen işletmeler arasında gösteriyor. Üstelik hizmet açıklaması ve iletişim bilgisiyle birlikte. Aşağıdaki ekran görüntülerinden ChatGPT, Gemini ve üçüncü bir asistana ait olanlar, aynı sorunun belirli bir andaki cevaplarıdır; yapay zekâ cevapları değiştiği için bunu düzenli ölçmek gerekiyor.",
       },
     ],
     /* ⚠️⚠️ SIRA ANLATIYI TAKİP EDİYOR, dosya adını değil: önce klasik kanallar
@@ -124,7 +193,13 @@ export const VAKALAR: Vaka[] = [
        ⚠️ YAYINA ALMADAN ÖNCE BAK: Search Console görüntüsünde hesap avatarı,
           işletme profili görüntüsünün altında Google'ın "₺8.000 reklam
           kredisi" tanıtımı var — ikincisi sonucun parçası değil, kırpılabilir.
-          Görsellerdeki telefon numarası işletmenin herkese açık bilgisi. */
+          Görsellerdeki telefon numarası işletmenin herkese açık bilgisi.
+       GÖRSELİN İÇİNE BASILI BAŞLIKLAR (2026-09-14'te bakıldı): 04 ve 05'te
+          "AI cevabında markaya atıf" yazıyor. "Atıf" görünür metinde yasak
+          kelime (sözlükte karşılığı "anılma"), ama yazı pikselde olduğu için
+          `test/gorunen-dil-sade.test.js` onu göremiyor. Görseller yeniden
+          üretilirse başlık da sadeleşmeli ve dosya adı değişmeli (yukarıdaki
+          önbellek notu). */
     sonuc: [
       {
         src: "/img/vaka/lagant-01-google-isletme-profili.webp",
@@ -155,11 +230,16 @@ export const VAKALAR: Vaka[] = [
         alt: "Google Gemini yanıtında Lagant Yapı önerisi",
         aciklama: "Gemini aynı soruda işletmeyi hizmet açıklaması ve iletişim bilgisiyle listeliyor.",
       },
+      /* 2026-09-14: açıklama "Aynı sonuç üçüncü bir asistanda da
+         görünüyor; tek motora bağlı bir tesadüf değil." idi. Üç ekran
+         görüntüsü tesadüf olmadığını göstermez: her biri tek bir anın cevabı,
+         tekrar yok. Yeni cümle yalnız görüntüde olanı söylüyor. "Aynı soruda"
+         yazılabiliyor çünkü görüntüdeki soru ("Rize'de boyacı önerir
+         misin?") ChatGPT ve Gemini'deki soruyla aynı, yazımı farklı. */
       {
         src: "/img/vaka/lagant-06-ai-asistani.webp",
         alt: "Üçüncü bir AI asistanının yanıtında Lagant Yapı önerisi",
-        aciklama:
-          "Aynı sonuç üçüncü bir asistanda da görünüyor; tek motora bağlı bir tesadüf değil.",
+        aciklama: "Aynı soruda üçüncü bir asistan da işletmeyi gösteriyor.",
       },
     ],
   },

@@ -72,11 +72,20 @@ import { ease, usePress } from "@/lib/motion";
         #70707a          3,76 ✓ · #9d988f (t3) 6,41 ✓ ama saç çizgisi için
                                    fazla güçlü, form tablo gibi okunuyor
       #70707a seçildi: eşiği payla geçiyor, sessiz kalıyor. Tonu koyultursan
-      yeniden ölç. */
+      yeniden ölç.
+   ⚠️⚠️ `focus:outline-none` KALDIRILDI (2026-09-13), GERİ EKLEME. globals.css'teki
+      genel odak kuralı o gün `@layer base`e alındı. Tailwind v4'te
+      `outline-none` `--tw-outline-style` değişkenini de `none` yapıyor; aynı
+      öğedeki `focus-visible:outline-2` artık çizgi çizemeyecekti ve alanlar
+      klavye odağında halkasız kalacaktı. Metin alanında fareyle odakta da
+      `:focus-visible` eşleşiyor, yani o sınıf hiçbir durumu halkasız
+      bırakmıyordu; kaldırmak yalnız halkayı korudu. Halka rengi aynı
+      (terrakota), ofset artık alanın kendi sınıfından (4px); önce genel
+      kuraldan 3px geliyordu. */
 const field =
   "w-full min-h-11 rounded-none border-0 border-b border-[#70707a] bg-transparent px-0 py-2.5 text-body text-t1 " +
   "placeholder:text-t3 transition-colors duration-200 hover:border-t2 " +
-  "focus:border-mavi focus:border-b-2 focus:outline-none " +
+  "focus:border-mavi focus:border-b-2 " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ac";
 
 /* ——— ALAN HATASI ———
@@ -215,11 +224,14 @@ export function Contact() {
   }
 
   return (
-    /* ⚠️ YÜZEY `deep` DEĞİL `bg`: son üçlü artık panel → deep → bg diye üç
-       kademe geziyor (gerekçe Pricing.tsx'te). Zemin OPAK KALMALI.
-       ⚠️ `lg:sticky` — footer bunun üzerine biniyor (globals.css
-       `--footer-bindirme`). `bg-deep` OPAK KALMALI: saydam olsa altındaki
-       SSS bölümü yapışık dururken içinden görünür.
+    /* ⚠️ YÜZEY `deep` DEĞİL `bg`: fiyat `panel`, SSS `deep`, bu bölüm `bg`
+       diye kademe geziliyor (gerekçe Pricing.tsx'te). 2026-09-13'ten beri
+       SSS ile bu bölümün arasında kapanış kartı var (`anlat/Cagri.tsx`,
+       zeminsiz, yani gövde rengi); kart ile İletişim aynı renk, aralarında
+       kenar yok. Bu not o güne kadar "altındaki SSS bölümü" diyordu.
+       ⚠️ `lg:sticky`: footer bunun üzerine biniyor (globals.css
+       `--footer-bindirme`). Zemin OPAK KALMALI: yapışık dururken saydam olsa
+       altından kayan içerik içinden okunur (yapışkan yüzey kuralı).
        ⚠️ `z-0` gerekli: footer `z-10`. İkisi de auto olsaydı DOM sırası
           kazanır, footer yine üste gelirdi ama iletişimdeki `sticky`
           kendi yığın bağlamını kurduğu için sıralama kırılgan olurdu. */
@@ -402,8 +414,16 @@ export function Contact() {
                 onChange={() => temizle("consent")}
                 aria-invalid={hata.consent ? true : undefined}
                 aria-describedby={hata.consent ? "consent-hata" : undefined}
+                /* ⚠️ HATA HALKASI KLAVYE ODAĞINDA TERRAKOTAYA DÖNÜYOR (2026-09-13).
+                   Genel `:focus-visible` kuralı o gün `@layer base`e alındı ve
+                   artık yardımcı sınıflar ona üstün geliyor. Bu satır olmasa
+                   hata hâlindeki kırmızı halka odakta HİÇ değişmezdi, yani
+                   kutunun odağı görünmezdi. Katman değişikliğinden önce genel
+                   kural kırmızıyı eziyor ve odakta terrakota halka çiziyordu;
+                   `focus-visible:outline-ac` o davranışı geri veriyor. Hatasız
+                   kutu genel kuraldan aynı rengi alıyor. */
                 className={`mt-0.5 size-6 shrink-0 cursor-pointer accent-[var(--color-mavi)] ${
-                  hata.consent ? "outline outline-2 outline-offset-2 outline-neg" : ""
+                  hata.consent ? "outline outline-2 outline-offset-2 outline-neg focus-visible:outline-ac" : ""
                 }`}
               />
               <label htmlFor="cf-consent" className="cursor-pointer text-sm leading-relaxed text-t2">
@@ -422,11 +442,24 @@ export function Contact() {
               <Hata ad="consent" metin={hata.consent} />
             </div>
 
+            {/* ⚠️ MAVİ HAP (2026-09-13, onaylı plan: "tek ana düğme rengi").
+                Önceden `Button`ın beyaz gradyanlı 6px birincilinin elle
+                kopyasıydı; `Button` maviye dönünce bu kopya geride kalıp
+                sayfada ikinci bir birincil dil olarak duracaktı. Değerler
+                Hero'daki ana düğmeyle aynı.
+                ⚠️ `Button` KULLANILMIYOR, bilerek: bileşen `disabled` almıyor,
+                   gönderim sürerken düğme kilitlenmeli. Basma efekti (`press`)
+                   aynı kaynaktan (`usePress`) geliyor.
+                ⚠️ Odak sınıfları 2026-09-13'e kadar globals.css'teki katmansız
+                   genel odak kuralına yeniliyordu (halka terrakota, köşe
+                   4px). Kural o gün `@layer base`e alındı; buradaki mavi
+                   halka ve hap köşe artık uygulanıyor. Ölçüm `Button.tsx`
+                   notunda. */}
             <motion.button
               type="submit"
               disabled={state === "sending"}
               {...press}
-              className="mt-7 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-white bg-gradient-to-b from-white to-[#e6e4df] px-6 font-semibold text-bg shadow-[inset_0_1px_0_rgba(255,255,255,.9),0_1px_2px_rgba(0,0,0,.4)] transition-[background] duration-200 hover:to-white disabled:cursor-wait disabled:opacity-70"
+              className="mt-7 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-mavi px-6 font-semibold text-white transition-colors duration-200 hover:bg-mavi-parlak focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mavi disabled:cursor-wait disabled:opacity-70"
             >
               {state === "sending" ? "Gönderiliyor…" : "Gönder"}
               {state !== "sending" && <ArrowRight className="size-[18px]" />}
