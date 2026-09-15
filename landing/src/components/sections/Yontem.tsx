@@ -256,7 +256,7 @@ export function Yontem() {
   return (
     <section id="olcum" aria-labelledby="olcum-baslik">
       <div className="wrap">
-        <div className="mx-auto max-w-[40rem]">
+        <div className="mx-auto max-w-[40rem] md:mx-0 md:max-w-none">
           <h2
             id="olcum-baslik"
             className="font-display text-bolum leading-[1.15] font-semibold tracking-[-0.025em] text-balance text-t1"
@@ -265,24 +265,35 @@ export function Yontem() {
           </h2>
         </div>
 
-        {/* Satır kalıbı Süreç listesiyle aynı; gerekçe dosya başında.
-            ⚠️ MASAÜSTÜNDE İKİ SÜTUN (2026-09-14): cevaplar `max-w-[52ch]` ile
-               kolonun soluna sıkışıyordu ve 1440'ta her satırın sağ yarısı boş
-               kalıyordu (ayraç çizgisi 640px, metin 364px). md ve üstünde başlık
-               solda 11rem, cevap sağda kalan genişlikte; kolonun sol kenarı
-               Süreç başlığıyla aynı (40rem) kalıyor. Mobil tek sütun, değişmedi.
-               Geri almak için: satırdan `md:grid ...` sınıflarını, cevaptan
-               `md:mt-1`i sil ve cevaba `max-w-[52ch]` geri ver. */}
-        <dl className="mx-auto mt-10 max-w-[40rem]">
+        {/* Satır kalıbı Süreç bölümüyle ortak; gerekçe dosya başında.
+            768px VE ÜSTÜNDE 2x2 (2026-09-14, kullanıcı kararı; iki bölümün
+               yatay önizlemesini görüp onayladı). Başlık `.wrap`in sol
+               kenarında, dört madde iki sütunda iki satır, her maddenin üstünde
+               ayraç (ilkinde de, `md:first:border-t`). Mobil tek sütun; bu
+               bloğa eklenen sınıfların hepsi md ya da xl önekli.
+               Sütun aralığı (`md:gap-x-8 xl:gap-x-10`) `anlat/Surec.tsx`
+                  `ol`u ve globals.css `.surec-serit` çizgisiyle senkron.
+               Maddelerin alt dolgusu 768 ve üstünde yok (`md:pb-0`); satırlar
+                  arası `md:gap-y-10`, son satırın payı `dl`de (`md:pb-5`,
+                  gerekçe dosya başında "Dikey dolgu yok" notunda).
+               Bir önceki tur (aynı gün) her maddeyi satır içinde iki sütuna
+                  bölmüştü: başlık solda 11rem, cevap sağda, kolon 40rem ortada.
+               Geri almak için (satır içi iki sütun): başlık kabından ve `dl`den
+                  md ve xl önekli sınıfları, satırdan `md:pb-0 md:first:border-t`,
+                  cevaptan `md:max-w-[62ch]` sil; satıra `md:grid
+                  md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8`, cevaba `md:mt-1`
+                  ver. Tek kolona dönmek için bunları da verme, cevaba
+                  `max-w-[52ch]` ver. */}
+        <dl className="mx-auto mt-10 max-w-[40rem] md:mx-0 md:mt-16 md:grid md:max-w-none md:grid-cols-2 md:items-start md:gap-x-8 md:gap-y-10 md:pb-5 xl:gap-x-10">
           {MADDELER.map((m) => (
             <div
               key={m.soru}
-              className="border-t border-line-2 py-5 first:border-0 md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8"
+              className="border-t border-line-2 py-5 first:border-0 md:pb-0 md:first:border-t"
             >
               <dt className="font-display text-h4 leading-snug font-semibold tracking-[-0.015em] text-t1">
                 {m.soru}
               </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-t3 md:mt-1">{m.cevap}</dd>
+              <dd className="mt-2 text-sm leading-relaxed text-t3 md:max-w-[62ch]">{m.cevap}</dd>
             </div>
           ))}
         </dl>

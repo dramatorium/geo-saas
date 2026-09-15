@@ -524,7 +524,91 @@
     background-repeat: no-repeat;
     background-size: 100% 48px;
     background-position: bottom;
-  }}
+  }
+
+  /* SÜREÇ ADIM ŞERİDİ VE SİMGE KAROLARI (2026-09-14, kullanıcı kararı;
+     önizlemesini görüp onayladı). Bileşenler `anlat/Surec.tsx`
+     (`ol.surec-serit`) ve `anlat/SurecSimgeleri.tsx` (`.surec-karo`). Izgaranın
+     kendisi bileşende md, lg ve xl önekli Tailwind sınıflarıyla; burada yalnız
+     sınıfla yazılamayanlar var: numaraları bağlayan çizgi (sıraya göre görünüp
+     kayboluyor), 2x2'de ilk satırın alt payı ve karonun ölçüleri.
+     `@layer base` İÇİNDE, bu dosyada üç kez ölçülmüş kural gereği:
+        katmansız yazılsaydı `li`nin yardımcılarını (`py-5`, `gap-4`, `md:p-0`)
+        sessizce yenerdi.
+        BEDELİ MOBİL KARODA. Önizleme 768px altında `li`ye 20px satır aralığı
+        ve ilk adıma 0 üst dolgu veriyordu; base katmanındaki bir kural `gap-4`
+        ile `py-5`i ezemediği için aynı geometri KARONUN KENDİ MARJIYLA
+        kuruldu: alt marj 4px (16px satır aralığıyla 20px), ilk adımda üst marj
+        -20px (`py-5`in üst dolgusunu geri alıyor). `gap-4` ya da `py-5`
+        değişirse bu iki değer de değişmeli.
+     ÇİZGİNİN SAĞ UCU SÜTUN ARALIĞINA BAĞLI: `right` içindeki 2rem ve
+        2,5rem, `ol`daki `md:gap-x-8` ve `xl:gap-x-10` ile aynı. Aralık değişip
+        burası değişmezse çizgi sonraki numaranın üstüne biner ya da ondan
+        kopar. `Yontem.tsx` `dl`i de aynı aralığı kullanıyor.
+     ÇİZGİNİN DİKEY YERİ KAROYA BAĞLI: karo 88px + karo altı 1,75rem +
+        numara satırının yarısı 0,625rem - 0,5px. Karosuz düzende
+        `calc(0.625rem - 0.5px)` idi (geri almak için).
+     `1ch` numaranın genişliği; doğru ölçülsün diye ::after ve mobil karo
+        numarayla aynı yazıda (mono, `--text-mini`).
+     SEÇİCİLER `li`nin iç sırasına bağlı: karo ilk çocuk, not son `span`in
+        son `span`i (`Surec.tsx` notu).
+     HAREKET YOK, reduce-motion için ayrı kural gerekmiyor.
+     Geri almak için bu bloğu sil ve `Surec.tsx`teki geri alma notunu uygula. */
+  .surec-karo {
+    display: block;
+    width: 88px;
+    height: 88px;
+    line-height: 0;
+  }
+  .surec-karo > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.7)) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+  }
+  @media (max-width: 767.98px) {
+    .surec-serit > li { flex-wrap: wrap; }
+    .surec-serit > li > .surec-karo {
+      flex: 0 0 100%;
+      width: auto;
+      height: 64px;
+      margin-bottom: 0.25rem;
+      /* adım adıyla aynı sol kenar: numara (1ch) + `gap-4` (1rem) */
+      padding-left: calc(1ch + 1rem);
+      font-family: var(--font-mono);
+      font-size: var(--text-mini);
+    }
+    .surec-serit > li:first-child > .surec-karo { margin-top: -1.25rem; }
+    .surec-serit > li > .surec-karo > svg { width: 64px; height: 64px; }
+  }
+  @media (min-width: 768px) {
+    .surec-serit > li > .surec-karo { margin-bottom: 1.75rem; }
+    /* 2x2'de satırlar arası boşluk ilk satırın notunda: alt ızgarada üst
+       ızgaranın satır aralığı karo, numara, ad ve not arasına da girerdi. */
+    .surec-serit > li:nth-child(-n + 2) > span:last-child > span:last-child { padding-bottom: 3rem; }
+    .surec-serit > li::after {
+      content: "";
+      position: absolute;
+      top: calc(88px + 1.75rem + 0.625rem - 0.5px);
+      left: calc(1ch + 0.75rem);
+      right: calc(0.75rem - 2rem);
+      height: 1px;
+      background: var(--color-line-3);
+      font-family: var(--font-mono);
+      font-size: var(--text-mini);
+    }
+    .surec-serit > li:nth-child(2n)::after { display: none; }
+  }
+  @media (min-width: 1024px) {
+    .surec-serit > li:nth-child(-n + 2) > span:last-child > span:last-child { padding-bottom: 0; }
+    .surec-serit > li:nth-child(2n)::after { display: block; }
+    .surec-serit > li:last-child::after { display: none; }
+  }
+  @media (min-width: 1280px) {
+    .surec-serit > li::after { right: calc(0.75rem - 2.5rem); }
+  }
+}
 
 /* ⚠️ @layer base ŞART — bu blok başta KATMANSIZ yazılmıştı ve katmansız CSS,
    Tailwind'in `@layer utilities` içindeki yardımcılarını YENER. Sonuç: `p{margin:0}`

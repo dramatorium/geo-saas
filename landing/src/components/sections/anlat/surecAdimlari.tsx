@@ -22,6 +22,8 @@
  *    ⚠️ Panelde de aynısını yapmak istersen bu bir ÜRÜN kararı, önce sor.
  */
 
+import type { SimgeAdi } from "./SurecSimgeleri";
+
 function Baslik({ ust, alt }: { ust: string; alt?: string }) {
   return (
     <div className="mb-3.5">
@@ -92,10 +94,15 @@ function Secenek({
   );
 }
 
-export const ADIMLAR: { ad: string; not: string; ekran: React.ReactNode }[] = [
+/* `simge` (2026-09-14): ana sayfadaki Süreç şeridinde adımın üstündeki karonun
+   simgesi (`SurecSimgeleri.tsx`). Eşleme adla, dizinle değil: adımların sırası
+   değişirse simge adımıyla birlikte taşınsın. Telefon ekranı (`ekran`) bu
+   alanı kullanmıyor. */
+export const ADIMLAR: { ad: string; not: string; simge: SimgeAdi; ekran: React.ReactNode }[] = [
   {
     ad: "Site adresinizi girin",
     not: "Başlamak için web sitenizin adresini yazıyorsunuz; marka profilinizi sizin için siteden çıkarıyoruz.",
+    simge: "site",
     ekran: (
       <>
         <Baslik ust="Hoş geldiniz" alt="Adresinizi girin, profilinizi çıkaralım." />
@@ -109,6 +116,7 @@ export const ADIMLAR: { ad: string; not: string; ekran: React.ReactNode }[] = [
   {
     ad: "Marka profilinizi inceleyin",
     not: "Sitenize dayalı bir marka profili çıkarıyoruz. İnceleyip düzeltebiliyorsunuz; bot koruması erişimi kısıtlamışsa bunu da söylüyoruz.",
+    simge: "profil",
     ekran: (
       <>
         <Baslik ust="Marka profiliniz" alt="Sitenizden çıkardık. İnceleyip düzenleyin." />
@@ -121,6 +129,7 @@ export const ADIMLAR: { ad: string; not: string; ekran: React.ReactNode }[] = [
   {
     ad: "Rakiplerinizi belirleyin",
     not: "Rakipler pazar konumunuzu çıkarmamıza yarıyor. Listeyi inceleyip düzenleyebilir, kendiniz de ekleyebilirsiniz.",
+    simge: "rakip",
     ekran: (
       <>
         <Baslik ust="Rakipleriniz" alt="Pazar konumunuzu bunlara göre çıkarıyoruz." />
@@ -165,6 +174,7 @@ export const ADIMLAR: { ad: string; not: string; ekran: React.ReactNode }[] = [
        ÖLÇÜM (2026-09-14, ana sayfa, Chromium): not 1440x900 ve 390x844'te 2
        satırdan 4 satıra çıktı (46px'ten 91px'e); öteki üç adım 3 satır. */
     not: "WordPress eklentisi, Cloudflare ya da elle kurulumdan birini seçip ilk taramayı başlatıyorsunuz; tarama bağlantıyı beklemez. Sitenize bilgi ekleme ücretli paketlerde açılır.",
+    simge: "kurulum",
     ekran: (
       <>
         <Baslik ust="Kurulumu tamamlayın" alt="Bağlantı yolunu seçin, taramayı başlatalım." />
