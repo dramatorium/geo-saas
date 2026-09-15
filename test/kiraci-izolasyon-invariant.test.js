@@ -184,6 +184,9 @@ const ISTISNALAR = new Map(Object.entries({
   'services/scheduler/studioNobet.js::contentDeployment.count': 'Stüdyo nöbeti: sistem geneli ilerleme sayacı.',
   'services/studio/impactService.js::contentDeployment.findMany': 'Etki ölçümü nöbeti: olgunlaşmış tüm yayınları gezer.',
   'services/billing/faturaTakibi.js::invoice.findMany': 'Fatura nöbeti: bekleyen tüm faturaları gezer.',
+  'services/email/hosgeldin.js::user.updateMany': 'Hoş geldin kilidi: tek satır, `id` birincil anahtarla sahipleniliyor; kiracıdan bağımsız.',
+  'services/email/hosgeldin.js::user.findMany': 'Hoş geldin nöbeti ve operatör toplu betiği: e-posta almamış tüm hesapları gezer (platform geneli).',
+  'services/email/hosgeldin.js::user.count': 'Toplu hoş geldin betiğinin kuru koşusu: platform geneli bekleyen hesap sayacı.',
   'services/payments/abonelikYukseltme.js::billingSubscription.findMany': 'Abonelik nöbeti: aktif iyzico aboneliklerini gezer.',
 
   /* ─── SUNUCU TARAFI ATOMİK GUARD'LAR (`where: { id, <beklenen eski durum> }`) ───

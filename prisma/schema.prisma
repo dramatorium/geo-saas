@@ -631,6 +631,21 @@ model User {
   workspaceId       String?
   workspace         Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
   emailVerifiedAt   DateTime?
+  /**
+   * HOŞ GELDİN MEKTUBU (2026-09-15, kira ayrımı 09-16).
+   * `hosgeldinSahiplenildiAt`: gönderim KİRASI. Nöbet ve toplu betik satırı
+   * gönderimden ÖNCE koşullu `updateMany` ile sahipleniyor; aynı anda
+   * yakalasalar da yalnız biri alır. Süreç gönderim ortasında ölürse kira
+   * 15 dakika sonra düşer ve satır yeniden aday olur.
+   * `hosgeldinGonderildiAt`: YALNIZ SMTP iletiyi kabul ettikten sonra yazılıyor.
+   * ⚠️⚠️ İKİSİ TEK KOLON OLAMAZ: kilit aynı zamanda "gönderildi" işareti
+   * olunca, gönderim sırasında gelen bir deploy mektubu sessizce ve kalıcı
+   * olarak kaybettiriyordu. Kuralın tamamı `services/email/hosgeldin.js`te.
+   */
+  hosgeldinSahiplenildiAt DateTime?
+  hosgeldinGonderildiAt DateTime?
+  /// Alıcıya özgü kalıcı red sayısı (SMTP RCPT TO 5xx); `MAKS_DENEME`e ulaşan satır bir daha denenmiyor. Sağlayıcı arızası ve deploy kesintisi SAYMIYOR.
+  hosgeldinDenemeSayisi Int      @default(0)
   sessionVersion    Int            @default(0)
   // 2FA / TOTP (#4): secret base32, secretBox AES-256-GCM ile ŞİFRELİ; backup kodları sha256.
   totpSecret        String?

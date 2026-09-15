@@ -1,25 +1,20 @@
 /**
- * Turkish transactional email templates for auth flows.
+ * E-posta şablonları (Türkçe).
+ *
+ * ⚠️ 09-15'TE HEPSİ ORTAK KABUĞA TAŞINDI (`kabuk.js`): logo, renk, düğme ve alt
+ *    bilgi tek yerde. Buradaki fonksiyonlar yalnız konu, metin ve gövdeyi
+ *    kuruyor. İmzaları DEĞİŞMEDİ; çağıranlar etkilenmiyor.
+ * ⚠️ Her e-postanın DÜZ METİN sürümü var. Bazı kurumsal istemciler HTML'i
+ *    kapatıyor, spam filtreleri de metinsiz HTML'i şüpheli sayıyor.
  */
 
-const BRAND = 'Okami';
+import { domainToUnicode } from 'node:url';
+import {
+  kabuk, baslik, paragraf, dugme, yedekBaglanti, detayTablosu, dipNot, mektupImzasi, metinKapanisi, siteAdresi, MARKA,
+} from './kabuk.js';
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function layout({ title, intro, actionText, link, note }) {
-  const safeTitle = escapeHtml(title);
-  const safeIntro = escapeHtml(intro);
-  const safeAction = escapeHtml(actionText);
-  const safeLink = escapeHtml(link);
-  const safeNote = escapeHtml(note);
-
+/** Tek düğmeli işlem e-postası (doğrulama, davet, sıfırlama, hatırlatma). */
+function layout({ title, intro, actionText, link, note, onBaslik = '', neden }) {
   const text = [
     title,
     '',
@@ -28,67 +23,31 @@ function layout({ title, intro, actionText, link, note }) {
     `${actionText}: ${link}`,
     '',
     note,
-    '',
-    `${BRAND} ekibi`,
+    metinKapanisi(),
   ].join('\n');
 
-  const html = `<!doctype html>
-<html lang="tr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${safeTitle}</title>
-  </head>
-  <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8fb;padding:32px 12px;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e5e9f0;border-radius:8px;">
-            <tr>
-              <td style="padding:28px 28px 10px;font-size:14px;font-weight:700;color:#0f766e;">${BRAND}</td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 8px;">
-                <h1 style="margin:0;font-size:22px;line-height:1.35;color:#18212f;">${safeTitle}</h1>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 22px;font-size:15px;line-height:1.6;color:#334155;">${safeIntro}</td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 24px;">
-                <a href="${safeLink}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 18px;border-radius:6px;">${safeAction}</a>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 20px;font-size:13px;line-height:1.55;color:#64748b;">
-                Buton çalışmazsa bu bağlantıyı tarayıcınıza yapıştırın:<br>
-                <a href="${safeLink}" style="color:#0f766e;word-break:break-all;">${safeLink}</a>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:18px 28px 28px;border-top:1px solid #e5e9f0;font-size:13px;line-height:1.55;color:#64748b;">${safeNote}</td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const govde = [
+    baslik(title),
+    paragraf(intro),
+    dugme(actionText, link),
+    yedekBaglanti(link),
+    dipNot(note),
+  ].join('\n');
 
-  return { text, html };
+  return { text, html: kabuk({ sayfaBasligi: title, onBaslik, govde, neden }) };
 }
 
 export function renderAuthEmail({ purpose, link, text }) {
   if (purpose === 'verify-email') {
     return {
-      subject: 'Okami email doğrulama',
+      subject: `${MARKA} · E-posta doğrulama`,
       ...layout({
-        title: 'Email adresinizi doğrulayın',
-        intro: text || 'Okami hesabınızı kullanmaya başlamak için email adresinizi doğrulayın.',
-        actionText: 'Emailimi doğrula',
+        title: 'E-posta adresinizi doğrulayın',
+        intro: text || 'Okami hesabınızı kullanmaya devam etmek için e-posta adresinizi doğrulayın. Tek tıklama yeterli.',
+        actionText: 'E-posta adresimi doğrula',
         link,
-        note: 'Bu doğrulama bağlantısı süreli ve tek kullanımlıktır. Bu işlemi siz başlatmadıysanız bu emaili yok sayabilirsiniz.',
+        onBaslik: 'Hesabınızı doğrulamak için tek tıklama yeterli.',
+        note: 'Bu doğrulama bağlantısı süreli ve tek kullanımlıktır. Bu işlemi siz başlatmadıysanız bu e-postayı yok sayabilirsiniz.',
       }),
     };
   }
@@ -105,40 +64,179 @@ export function renderAuthEmail({ purpose, link, text }) {
      `controllers/authController.js` -> `createWorkspaceInvite` başında. */
   if (purpose === 'workspace-invite') {
     return {
-      subject: 'Okami ekip daveti',
+      subject: `${MARKA} · Ekip daveti`,
       ...layout({
         title: 'Ekibe davet edildiniz',
         intro: text || 'Bir Okami hesabı sizi kendi çalışma alanına davet etti.',
         actionText: 'Daveti kabul et',
         link,
-        note: 'Bu davet bağlantısı süreli ve tek kullanımlıktır. Beklemediğiniz bir davetse bu epostayı yok sayabilirsiniz; hesabınızda hiçbir şey değişmez.',
+        onBaslik: 'Bir Okami çalışma alanına davet edildiniz.',
+        note: 'Bu davet bağlantısı süreli ve tek kullanımlıktır. Beklemediğiniz bir davetse bu e-postayı yok sayabilirsiniz; hesabınızda hiçbir şey değişmez.',
+        /* Davet edilenin henüz hesabı yok; "hesabınızla ilgili" demek yanlış olurdu. */
+        neden: 'Bu e-postayı, bir Okami kullanıcısı sizi çalışma alanına davet ettiği için aldınız.',
       }),
     };
   }
 
   if (purpose === 'reset-password') {
     return {
-      subject: 'Okami şifre sıfırlama',
+      subject: `${MARKA} · Şifre sıfırlama`,
       ...layout({
         title: 'Şifrenizi sıfırlayın',
         intro: text || 'Okami hesabınız için şifre sıfırlama isteği aldık.',
         actionText: 'Şifremi sıfırla',
         link,
+        onBaslik: 'Şifre sıfırlama isteğiniz.',
         note: 'Bu sıfırlama bağlantısı süreli ve tek kullanımlıktır. Bu isteği siz yapmadıysanız şifreniz değişmez.',
       }),
     };
   }
 
   return {
-    subject: 'Okami bildirimi',
+    subject: `${MARKA} bildirimi`,
     ...layout({
       title: 'Okami bildirimi',
       intro: text || 'Okami hesabınızla ilgili bir işlem var.',
       actionText: 'Bağlantıyı aç',
       link,
-      note: 'Bu bağlantı süreli olabilir. Bu işlemi siz başlatmadıysanız bu emaili yok sayabilirsiniz.',
+      note: 'Bu bağlantı süreli olabilir. Bu işlemi siz başlatmadıysanız bu e-postayı yok sayabilirsiniz.',
     }),
   };
+}
+
+/* ═══════════ HOŞ GELDİN MEKTUBU (09-15, kullanıcının şablonu) ═══════════
+ *
+ * Kayıttan bir saat sonra kurucu ortağın imzasıyla giden kişisel mektup.
+ * Gönderim kuralları (kime, ne zaman, neden bir kez) `hosgeldin.js`te.
+ *
+ * ⚠️⚠️ METİN KULLANICININ ŞABLONU (Kadirhan Aydın, 09-15). Üç bilinçli sapma:
+ *    1. Şablon "web sitemizi ziyaret ettiğinizi fark ettik" diyordu. Alıcı
+ *       ziyaretçi değil, KAYITLI kullanıcı; ziyaretin izlendiğini ima eden
+ *       cümle hem yanlış hem çerez rızası açısından sorunlu olurdu.
+ *       "Kaydolduğunuzu gördük" yazıyor.
+ *    2. Yardım paragrafına "bu e-postayı yanıtlamanız yeterli" eklendi. Gönderen
+ *       `noreply@` olduğu için okuyan kişi yanıtın okunmayacağını varsayar;
+ *       yanıt adresi `CONTACT_INBOX` (mailer.js -> `varsayilanYanitAdresi`).
+ *    3. Eski hesaplarda (`mevcut`, yalnız toplu betik) giriş "Okami’yi tercih
+ *       ettiğiniz için teşekkür ederiz" ve konu "Okami’den kısa bir not":
+ *       aylardır kayıtlı birine "yakın zamanda kaydoldunuz, hoş geldiniz"
+ *       demek yanlış. Şablonun ikinci cümlesi bu türde de AYNEN korunuyor.
+ * ⚠️⚠️ ÖZEL MESAJ YALNIZ GERÇEK VERİDEN. Şablonun köşeli parantezli bölümü "özel
+ *    detay yoksa bu bölüm çıkar" diyor. Uydurma kişiselleştirme ("ilginizi
+ *    çeken hizmet") yazılmıyor; elde yalnız kurulumda eklenen site, kayıtta
+ *    yazılan site ve ekibe katılım var. Hiçbiri yoksa paragraf HİÇ basılmıyor.
+ * ⚠️ ÜRÜNDE OLMAYAN BİR ŞEY VAAT ETME, TANITIM EKLEME (kampanya, indirim):
+ *    eklenirse mektup ticari ileti sayılır ve rızaya bağlanmalı
+ *    (gerekçe `hosgeldin.js` başında).
+ */
+
+export const MEKTUP_IMZASI = { kapanis: 'Saygılarımla,', ad: 'Kadirhan Aydın', unvan: 'Kurucu Ortak', sirket: 'Okami' };
+
+/**
+ * Adresten gösterilecek alan adı ("https://www.Ornek.com/yol" -> "ornek.com").
+ * ⚠️ Geçerli bir alan adı değilse null: kullanıcı kayıtta serbest metin
+ *    yazabiliyor ve mektupta "adresini eklediniz: şirketim" gibi bir cümle
+ *    kurmak özensiz görünür.
+ */
+export function alanAdi(adres) {
+  const ham = String(adres || '').trim();
+  if (!ham) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(ham) ? ham : `https://${ham}`);
+    if (!/^https?:$/.test(url.protocol)) return null;
+    const host = url.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host)) return null;
+    /* ⚠️ Türkçe karakterli alan adı `URL` içinde punycode'a dönüyor
+       ("xn--ztrkinaat-..."). Doğrulama ASCII biçimde, mektuba okunur biçim
+       basılıyor (09-16 denetimi). */
+    return domainToUnicode(host) || host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mektubun kişisel paragrafı; veri yoksa null.
+ * Öncelik: ekibe katılım > kurulumda eklenen site > kayıtta yazılan site.
+ *
+ * @param {object} p
+ * @param {'yeni'|'davet'|'mevcut'} p.tur
+ * @param {string|null} [p.siteAdresi]   Çalışma alanının ilk sitesi (`Tenant.url`)
+ * @param {string|null} [p.kayitSitesi]  Kayıt formunda yazılan site (`signupMeta.website`)
+ */
+export function ozelMesaj({ tur, siteAdresi: eklenenAdres = null, kayitSitesi = null }) {
+  const eklenen = alanAdi(eklenenAdres);
+  if (tur === 'davet') {
+    /* ⚠️ İkinci cümle yalnız çalışma alanında site VARSA (09-16 denetimi):
+       sitesi olmayan bir ekibe "ölçümler sizi bekliyor" demek boş bir vaatti. */
+    return eklenen
+      ? `Ekibinizin Okami çalışma alanına katıldığınızı gördük. ${eklenen} için sonuçları panelinizden takip edebilirsiniz.`
+      : 'Ekibinizin Okami çalışma alanına katıldığınızı gördük.';
+  }
+  if (eklenen) {
+    return tur === 'mevcut'
+      /* Cümle alan adıyla BAŞLAMIYOR: "ornek.com için..." küçük harfle açılan bir cümle gibi okunuyordu.
+         "Ölçümleriniz sizi bekliyor" DENMİYOR: sitesi olup hiç taranmamış eski hesap da var. */
+      ? `Panelinizden ${eklenen} için sonuçları takip edebilirsiniz.`
+      : `Kurulumda ${eklenen} adresini eklediğinizi gördük. Okami, yapay zekâ asistanlarının cevaplarında ${eklenen} için ne kadar yer aldığınızı ölçüyor; tarama sonuçları hazır olduğunda panelinizde görünecek.`;
+  }
+  const yazilan = alanAdi(kayitSitesi);
+  if (yazilan) {
+    return `Kayıt sırasında ${yazilan} adresini paylaşmıştınız. Kurulumu panelden tamamladığınızda ${yazilan} için ilk tarama başlıyor.`;
+  }
+  return null;
+}
+
+/**
+ * Hoş geldin mektubu.
+ *
+ * @param {object} p
+ * @param {string|null} [p.ad]           Kullanıcının kayıtta yazdığı ad soyad
+ * @param {'yeni'|'davet'|'mevcut'} [p.tur]
+ * @param {string|null} [p.siteAdresi]
+ * @param {string|null} [p.kayitSitesi]
+ */
+export function renderHosgeldinEmail({ ad = null, tur = 'yeni', siteAdresi: eklenenAdres = null, kayitSitesi = null }) {
+  const isim = String(ad || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  const selam = isim ? `Esenlikler, ${isim}.` : 'Esenlikler.';
+  const tanitim = 'Ben Kadirhan Aydın, Okami’nin kurucu ortaklarından ve Okamihub web sitesinin yöneticisiyim.';
+  /* ⚠️ Eski hesaba "yakın zamanda kaydoldunuz, hoş geldiniz" demek yanlış olurdu
+     (toplu betikle giden `mevcut` türü). */
+  const giris = tur === 'mevcut'
+    ? 'Okami’yi tercih ettiğiniz için teşekkür ederiz. Okami’nin hizmetleriyle ilgilendiğinizi görmekten memnuniyet duyuyoruz.'
+    : 'Yakın zamanda Okami’ye kaydolduğunuzu gördük. Öncelikle hoş geldiniz! Okami’nin hizmetleriyle ilgilendiğinizi görmekten memnuniyet duyuyoruz.';
+  const kisisel = ozelMesaj({ tur, siteAdresi: eklenenAdres, kayitSitesi });
+  const yardim = 'Herhangi bir sorunuz olması veya hizmetlerimiz hakkında daha fazla bilgi almak istemeniz hâlinde size memnuniyetle yardımcı oluruz; bu e-postayı yanıtlamanız yeterli. İhtiyaçlarınıza uygun çözümler sunmak bizim için önemlidir.';
+  const geriBildirim = 'Ayrıca, web sitemizdeki deneyiminizi bizimle paylaşmanızdan büyük memnuniyet duyarız. Geri bildirimleriniz, müşteri deneyimini geliştirmemiz açısından bizim için oldukça değerlidir.';
+
+  const paragraflar = [selam, tanitim, giris, kisisel, yardim, geriBildirim].filter(Boolean);
+  const { kapanis, ad: imzaAdi, unvan, sirket } = MEKTUP_IMZASI;
+
+  const subject = tur === 'mevcut' ? `${MARKA}’den kısa bir not` : `${MARKA}’ye hoş geldiniz`;
+  const onBaslik = 'Okami’nin kurucu ortağından kısa bir not.';
+
+  const text = [
+    ...paragraflar.flatMap((p) => [p, '']),
+    kapanis,
+    '',
+    imzaAdi,
+    unvan,
+    sirket,
+    '',
+    `${MARKA} · ${siteAdresi()}`,
+  ].join('\n');
+
+  const govde = [
+    ...paragraflar.map((p) => paragraf(p)),
+    mektupImzasi(MEKTUP_IMZASI),
+  ].join('\n');
+
+  /* Alt bilginin "neden aldınız" cümlesi mektuba özgü: genel "hesabınızla ilgili
+     bilgilendirme" cümlesi bir kez gelen kişisel mektubu anlatmıyor. */
+  const neden = tur === 'mevcut'
+    ? 'Bu e-postayı Okami hesabınız olduğu için bir kez aldınız.'
+    : 'Bu e-postayı Okami’de hesap açtığınız için bir kez aldınız.';
+  return { subject, text, html: kabuk({ sayfaBasligi: subject, onBaslik, govde, neden }) };
 }
 
 /* ═══════════ ÖDEME ONAY E-POSTASI (08-18) ═══════════
@@ -162,18 +260,6 @@ export function renderAuthEmail({ purpose, link, text }) {
  *    aynı cümleyi kurmak zorunda; ayrışırsa müşteri iki farklı sayı görür.
  */
 
-/** Ödeme onayının satır tablosu (etiket/değer çiftleri). */
-function detaySatirlari(satirlar) {
-  return satirlar
-    .filter(([, deger]) => deger !== null && deger !== undefined && deger !== '')
-    .map(([etiket, deger]) => `
-            <tr>
-              <td style="padding:7px 0;font-size:14px;color:#64748b;">${escapeHtml(etiket)}</td>
-              <td style="padding:7px 0;font-size:14px;color:#18212f;text-align:right;font-weight:600;">${escapeHtml(deger)}</td>
-            </tr>`)
-    .join('');
-}
-
 /**
  * Ödeme onay e-postası.
  *
@@ -188,13 +274,14 @@ function detaySatirlari(satirlar) {
 export function renderOdemeOnayEmail({
   paketAdi, tutarYazi, tarihYazi, odemeKimligi, panelLinki = null, yenileme = false,
 }) {
-  const baslik = yenileme ? 'Aboneliğiniz yenilendi' : 'Ödemeniz alındı';
+  const baslikMetni = yenileme ? 'Aboneliğiniz yenilendi' : 'Ödemeniz alındı';
   /* ⚠️ YENİLEMEDE FARKLI CÜMLE, bilerek: aboneliğini unutmuş bir müşteriye
      "ödemeniz alındı" demek yetmiyor, PARANIN NEDEN ÇEKİLDİĞİNİ söylemek
      gerekiyor. Bunu söylememek itiraz ve iade talebi üretir. */
   const giris = yenileme
     ? 'Aboneliğiniz yenilendi ve ödemeniz kartınızdan tahsil edildi.'
     : 'Ödemeniz başarıyla alındı, planınız hesabınıza tanımlandı.';
+  const faturaCumlesi = 'Faturanız hazırlanıyor ve hazır olduğunda tarafınıza iletilecek.';
 
   const satirlar = [
     ['Paket', paketAdi],
@@ -204,68 +291,33 @@ export function renderOdemeOnayEmail({
   ];
 
   const metin = [
-    baslik,
+    baslikMetni,
     '',
     giris,
     '',
     ...satirlar.filter(([, d]) => d).map(([e, d]) => `${e}: ${d}`),
     '',
-    'Faturanız hazırlanıyor ve hazır olduğunda tarafınıza iletilecek.',
+    faturaCumlesi,
     ...(panelLinki ? ['', `Ödeme geçmişiniz: ${panelLinki}`] : []),
     '',
     'Bu e-posta bir fatura değildir.',
-    '',
-    `${BRAND} ekibi`,
+    metinKapanisi(),
   ].join('\n');
 
-  const html = `<!doctype html>
-<html lang="tr">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${escapeHtml(baslik)}</title>
-  </head>
-  <body style="margin:0;background:#f6f8fb;color:#18212f;font-family:Arial,Helvetica,sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8fb;padding:32px 12px;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #e5e9f0;border-radius:8px;">
-            <tr>
-              <td style="padding:28px 28px 10px;font-size:14px;font-weight:700;color:#0f766e;">${BRAND}</td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 8px;">
-                <h1 style="margin:0;font-size:22px;line-height:1.35;color:#18212f;">${escapeHtml(baslik)}</h1>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 18px;font-size:15px;line-height:1.6;color:#334155;">${escapeHtml(giris)}</td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 20px;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #e5e9f0;border-bottom:1px solid #e5e9f0;">${detaySatirlari(satirlar)}
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 28px 20px;font-size:14px;line-height:1.6;color:#334155;">Faturanız hazırlanıyor ve hazır olduğunda tarafınıza iletilecek.</td>
-            </tr>${panelLinki ? `
-            <tr>
-              <td style="padding:0 28px 24px;">
-                <a href="${escapeHtml(panelLinki)}" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 18px;border-radius:6px;">Ödeme geçmişim</a>
-              </td>
-            </tr>` : ''}
-            <tr>
-              <td style="padding:18px 28px 28px;border-top:1px solid #e5e9f0;font-size:13px;line-height:1.55;color:#64748b;">Bu e-posta bir fatura değildir. Sorunuz varsa bu iletiyi yanıtlayabilirsiniz.</td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+  const govde = [
+    baslik(baslikMetni),
+    paragraf(giris),
+    detayTablosu(satirlar),
+    paragraf(faturaCumlesi),
+    panelLinki ? dugme('Ödeme geçmişim', panelLinki) : '',
+    dipNot('Bu e-posta bir fatura değildir. Sorunuz varsa bu iletiyi yanıtlayabilirsiniz.'),
+  ].filter(Boolean).join('\n');
 
-  return { subject: `${BRAND} · ${baslik}`, text: metin, html };
+  return {
+    subject: `${MARKA} · ${baslikMetni}`,
+    text: metin,
+    html: kabuk({ sayfaBasligi: baslikMetni, onBaslik: giris, govde }),
+  };
 }
 
 /**
@@ -288,7 +340,7 @@ export function renderOdemeOnayEmail({
  */
 export function renderYenilemeHatirlatmaEmail({ paketAdi, kalanGun, bitisYazi, link }) {
   const doldu = Number(kalanGun) <= 0;
-  const baslik = doldu ? 'Paketinin süresi doldu' : `Paketinin süresine ${kalanGun} gün kaldı`;
+  const baslikMetni = doldu ? 'Paketinin süresi doldu' : `Paketinin süresine ${kalanGun} gün kaldı`;
   const giris = doldu
     ? `${paketAdi} paketinin süresi ${bitisYazi} tarihinde doldu ve hesabın ücretsiz kademeye düştü. `
       + 'Otomatik tarama, rakip takibi ve yapısal sinyal yayını şu anda kapalı. Aynı paketi yenilediğinde '
@@ -297,16 +349,17 @@ export function renderYenilemeHatirlatmaEmail({ paketAdi, kalanGun, bitisYazi, l
       + 'yenileme yok, o yüzden hatırlatıyoruz. Şimdi yenilersen kalan günlerin kaybolmuyor, yeni süre '
       + 'üzerine ekleniyor.';
   return {
-    subject: doldu ? 'Okami paket süresi doldu' : `Okami paket süresi: ${kalanGun} gün kaldı`,
+    subject: doldu ? `${MARKA} · Paket süresi doldu` : `${MARKA} · Paket süresi: ${kalanGun} gün kaldı`,
     ...layout({
-      title: baslik,
+      title: baslikMetni,
       intro: giris,
       actionText: doldu ? 'Paketi yenile' : 'Şimdi yenile',
       link,
+      onBaslik: doldu ? 'Paketini yenilediğinde her şey kaldığı yerden devam ediyor.' : `Paketin ${bitisYazi} tarihinde sona eriyor.`,
       note: 'Kredi kartı kullanıyorsan otomatik yenilemeli aboneliğe geçebilirsin; o zaman bu hatırlatmalar durur. '
         + 'Bu e-posta ödediğin hizmetin süresiyle ilgili işlemsel bir bildirimdir.',
     }),
   };
 }
 
-export default { renderAuthEmail, renderOdemeOnayEmail, renderYenilemeHatirlatmaEmail };
+export default { renderAuthEmail, renderHosgeldinEmail, renderOdemeOnayEmail, renderYenilemeHatirlatmaEmail };

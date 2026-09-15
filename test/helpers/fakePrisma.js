@@ -635,7 +635,9 @@ const TABLES = {
      `password` varsayılanı da aynı sebeple: kolon artık nullable. */
   user: {
     unique: ['id', 'email', 'googleSub', 'username'],
-    defaults: { emailVerifiedAt: null, sessionVersion: 0, password: null, googleSub: null },
+    /* ⚠️ `hosgeldin*` varsayılanları ŞART: sahiplenme `where: { hosgeldinGonderildiAt: null, ... }`
+       ile yapılıyor; varsayılansız satırda alan `undefined` kalır ve eşleşmez. */
+    defaults: { emailVerifiedAt: null, sessionVersion: 0, password: null, googleSub: null, hosgeldinGonderildiAt: null, hosgeldinSahiplenildiAt: null, hosgeldinDenemeSayisi: 0, bannedAt: null },
   },
   tenant: { unique: ['id', 'slug'], composite: [['workspaceId', 'url']], defaults: { isActive: true, siteContentHash: null, siteContentState: null, siteContentScannedAt: null, siteContentChangedAt: null, siteContentBlockReason: null, siteContentBlockDetail: null, siteContentBlockAt: null, siteContentBlockHash: null } },
   /* ⚠️ `consumeFailedAt`/`consumeFailReason` VARSAYILANI ŞART: bekleyen borç

@@ -31,6 +31,7 @@ import { ajaniKosur } from '../agents/kosum.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
 import { yenilemeHatirlatmalariniGonder } from '../billing/yenilemeHatirlatma.js';
+import { hosgeldinSupur } from '../email/hosgeldin.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
 import { enqueueScheduledCitationScan } from './scheduledCitationScan.js';
 import { runDailyScanHeartbeat } from './dailyScanHeartbeat.js';
@@ -80,6 +81,18 @@ let dailyScanTask = null;
 const STUDIO_CRON = '0 5 * * *';
 const STUDIO_LOCK_KEY = 'geo:lock:studio-heartbeat';
 const STUDIO_LOCK_TTL_MS = 10 * 60 * 1000;
+
+/* Hoş geldin mektubu nöbeti (09-15). Beş dakikada bir: mektup kayıttan 60 ile
+   65 dakika sonra gidiyor.
+   ⚠️ Kilit TTL'i turu SINIRLAMIYOR (09-16 denetimi düzeltmesi): `withLock` süreç
+   yaşadıkça kilidi yeniliyor. Turun süresini `hosgeldinSupur` kendisi sınırlıyor
+   (`TUR_SURESI_MS`), SMTP bağlantısını da mailer zaman aşımları. TTL yalnız
+   süreç ölünce kilidin ne kadar sonra düşeceğini belirliyor.
+   Kurallar `services/email/hosgeldin.js`te. */
+const HOSGELDIN_CRON = '*/5 * * * *';
+const HOSGELDIN_LOCK_KEY = 'geo:lock:hosgeldin-mektubu';
+const HOSGELDIN_LOCK_TTL_MS = 4 * 60 * 1000;
+let hosgeldinTask = null;
 let studioTask = null;
 
 /**
@@ -534,7 +547,45 @@ function nobetTuru(ad, fn) {
 }
 
 /** Cron'ları kaydeder (worker sürecinde çağrılır). */
+/**
+ * HOŞ GELDİN MEKTUBU NÖBETİ: kayıttan bir saat sonra.
+ *
+ * ⚠️⚠️ AYRI FONKSİYON ve `startScheduler`in EN BAŞINDA çağrılıyor (09-16
+ *    denetimi): haftalık cron ifadesi geçersizse `startScheduler` erken dönüyor;
+ *    nöbet onun içinde kalsaydı yeni kullanıcılara mektup sessizce hiç gitmezdi.
+ * ⚠️ Kilit şart: worker birden fazla kopya koşarsa iki kopya aynı listeyi
+ *    gezerdi. Sahiplenme ikinci gönderimi zaten engelliyor ama boşuna sorgu ve
+ *    log üretirdi.
+ * ⚠️ `HOSGELDIN_EPOSTASI=false` otomatik gönderimi kapatır (acil durdurma);
+ *    toplu betik bundan etkilenmez, onu operatör elle çalıştırıyor.
+ * ⚠️ İkinci çağrı yeni görev KURMUYOR: aynı süreçte iki cron her turu iki kez
+ *    başlatırdı.
+ */
+export function startHosgeldinNobeti() {
+  if (hosgeldinTask) return hosgeldinTask;
+  if (env.HOSGELDIN_EPOSTASI === 'false') {
+    logger.info('[agent] hoş geldin mektubu nöbeti KAPALI (HOSGELDIN_EPOSTASI=false)');
+    return null;
+  }
+  hosgeldinTask = cron.schedule(
+    HOSGELDIN_CRON,
+    () => {
+      nobetTuru('hosgeldin-mektubu', () => withLock(HOSGELDIN_LOCK_KEY, { ttlMs: HOSGELDIN_LOCK_TTL_MS }, async () => {
+        const { gonderilen, basarisiz, durduruldu } = await hosgeldinSupur();
+        if (gonderilen || basarisiz || durduruldu) {
+          logger.info('[agent] hoş geldin mektubu turu', { gonderilen, basarisiz, durduruldu });
+        }
+      }))
+        .catch((err) => logger.error('[agent] hoş geldin mektubu nöbeti hata verdi', { error: err.message }));
+    },
+    { timezone: TZ }
+  );
+  logger.info(`[agent] hoş geldin mektubu nöbeti kuruldu (cron="${HOSGELDIN_CRON}")`);
+  return hosgeldinTask;
+}
+
 export function startScheduler() {
+  startHosgeldinNobeti();
   if (!cron.validate(WEEKLY_CRON)) {
     logger.error('[agent] geçersiz cron ifadesi, zamanlayıcı başlatılmadı', { WEEKLY_CRON });
     return null;
@@ -611,6 +662,11 @@ export function getDailyScanTask() {
 /** Kurulmuş studio nöbeti (yoksa null). */
 export function getStudioTask() {
   return studioTask;
+}
+
+/** Kurulmuş hoş geldin mektubu nöbeti (kapalıysa null). */
+export function getHosgeldinTask() {
+  return hosgeldinTask;
 }
 
 export default {

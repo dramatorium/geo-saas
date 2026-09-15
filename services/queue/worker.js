@@ -28,7 +28,7 @@ import { izlemIle, isBaglami } from '../observability/izlem.js';
 import { ESZAMANLILIK } from '../../config/kuyrukEszamanlilik.js';
 import env from '../../config/env.js';
 import prisma from '../db/prisma.js';
-import { startScheduler } from '../scheduler/agentHeartbeat.js';
+import { startScheduler, getHosgeldinTask } from '../scheduler/agentHeartbeat.js';
 import { startAbonelikYukseltme } from '../payments/abonelikYukseltme.js';
 import { releaseUsageReservation } from '../billing/usageService.js';
 import { initSentry, captureException } from '../observability/sentry.js';
@@ -304,6 +304,15 @@ async function shutdown(signal) {
   if (kapaniyor) return;
   kapaniyor = true;
   logger.info(`[${signal}] worker'lar kapatılıyor...`, { tavanMs: KAPANIS_TAVANI_MS });
+
+  /* ⚠️ Hoş geldin mektubu nöbeti kapanışta YENİ tur başlatmasın (09-16 doğrulama
+     bulgusu). Süren turu beklemek gerekmiyor: kira 15 dk sonra düşüyor ve yarım
+     kalan mektup yeniden deneniyor (services/email/hosgeldin.js). */
+  try {
+    getHosgeldinTask()?.stop();
+  } catch (err) {
+    logger.warn('[shutdown] hoş geldin nöbeti durdurulamadı', { error: err?.message });
+  }
 
   let zamanAsti = false;
   const tavan = new Promise((cozumle) => {

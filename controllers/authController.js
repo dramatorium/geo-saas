@@ -632,7 +632,7 @@ export async function createWorkspaceInvite(req, res) {
 
   const davetPostasi = await sendEmail({
     to: email,
-    subject: 'Okami ekip daveti',
+    subject: 'Okami · Ekip daveti',
     purpose: 'workspace-invite',
     link,
     text: 'Bir Okami hesabı sizi kendi çalışma alanına davet etti.',
@@ -823,10 +823,10 @@ export async function register(req, res) {
   const verificationLink = authLink('/verify-email', created.verificationToken);
   const verificationEmail = await sendEmail({
     to: email,
-    subject: 'Okami email doğrulama',
+    subject: 'Okami · E-posta doğrulama',
     purpose: 'verify-email',
     link: verificationLink,
-    text: 'Okami hesabınızı doğrulamak için bağlantıyı kullanın.',
+    text: 'Okami hesabınızı kullanmaya devam etmek için e-posta adresinizi doğrulayın. Tek tıklama yeterli.',
   });
 
   /* ——— META DÖNÜŞÜMÜ (CompleteRegistration) ———
@@ -911,10 +911,10 @@ export async function resendVerification(req, res) {
     verificationLink = authLink('/verify-email', issued.rawToken);
     verificationEmail = await sendEmail({
       to: user.email,
-      subject: 'Okami email doğrulama',
+      subject: 'Okami · E-posta doğrulama',
       purpose: 'verify-email',
       link: verificationLink,
-      text: 'Okami hesabınızı doğrulamak için bağlantıyı kullanın.',
+      text: 'Okami hesabınızı kullanmaya devam etmek için e-posta adresinizi doğrulayın. Tek tıklama yeterli.',
     });
   }
 
@@ -952,7 +952,7 @@ export async function forgotPassword(req, res) {
     resetLink = authLink('/reset-password', issued.rawToken);
     resetEmail = await sendEmail({
       to: user.email,
-      subject: 'Okami şifre sıfırlama',
+      subject: 'Okami · Şifre sıfırlama',
       purpose: 'reset-password',
       link: resetLink,
       text: 'Okami şifrenizi sıfırlamak için bağlantıyı kullanın.',

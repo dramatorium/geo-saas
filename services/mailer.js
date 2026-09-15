@@ -19,6 +19,15 @@ function mailFrom() {
   return name ? `${name} <${address}>` : address;
 }
 
+/**
+ * Tek e-posta için görünen gönderen adı (09-15, kurucu mektubu). ⚠️ ADRES
+ * DEĞİŞMİYOR, yalnız ad: SPF/DKIM `MAIL_FROM`a ait; başka adresten göndermek
+ * spam klasörüne düşürür. Ad verilmezse ortam varsayılanı (`MAIL_FROM_NAME`).
+ */
+export function gonderenAdresi(fromName) {
+  return fromName ? { name: fromName, address: env.MAIL_FROM } : mailFrom();
+}
+
 export function missingMailConfig() {
   const required = ['MAIL_HOST', 'MAIL_USER', 'MAIL_PASS', 'MAIL_FROM'];
   return required.filter((key) => !env[key]);
@@ -34,6 +43,13 @@ function transporter() {
       host: env.MAIL_HOST,
       port: env.MAIL_PORT,
       secure: env.MAIL_SECURE === 'true',
+      /* ⚠️ Zaman aşımları AÇIK (09-16 denetimi). nodemailer varsayılanları
+         dakikalar sürüyor; SMTP paket düşürünce hoş geldin nöbetinin tek turu
+         saatlere uzuyordu. Aynı sınır doğrulama ve sıfırlama e-postalarında da
+         isteği gereksiz yere bekletmiyor. */
+      connectionTimeout: 15_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
       auth: {
         user: env.MAIL_USER,
         pass: env.MAIL_PASS,
@@ -43,11 +59,21 @@ function transporter() {
   return cachedTransporter;
 }
 
+/**
+ * Yanıt adresi (09-15). Gönderen `noreply@` olabilir; müşteri "Yanıtla" deyince
+ * mesaj okunan bir kutuya düşmeli. Şablonlar "bu e-postayı yanıtlayabilirsiniz"
+ * diyor, bu satır o cümleyi doğru kılıyor.
+ */
+export function varsayilanYanitAdresi() {
+  return env.MAIL_REPLY_TO || env.CONTACT_INBOX || undefined;
+}
+
 export function buildMailOptions({ to, subject, purpose, link, text }) {
   const rendered = renderAuthEmail({ purpose, link, text });
   return {
     from: mailFrom(),
     to,
+    replyTo: varsayilanYanitAdresi(),
     subject: subject || rendered.subject,
     text: rendered.text,
     html: rendered.html,
@@ -123,12 +149,13 @@ export async function sendEmail({ to, subject, text, link, purpose }) {
  *    `MAIL_FROM` olmak zorunda (SPF/DKIM bize ait), ama operatör gelen kutuda
  *    "Yanıtla" deyince mesaj MÜŞTERİYE gitmeli; `replyTo` olmadan yanıt kendi
  *    gönderen adresimize dönüyordu.
- * ⚠️ Verilmediğinde davranış DEĞİŞMİYOR: `undefined` alanı nodemailer yok
- *    sayıyor, yani mevcut tüm çağıranlar etkilenmiyor.
+ * ⚠️ Verilmediğinde `varsayilanYanitAdresi()` (09-15). Önceden boş kalıyordu ve
+ *    yanıt `MAIL_FROM`a dönüyordu; gönderen `noreply@` olunca yanıt okunmayan
+ *    bir kutuya düşerdi.
  * ⚠️ Landing iletişim formu (`contactController`) bunu HENÜZ kullanmıyor;
  *    orada da mantıklı ama ayrı bir karar, bu turda kapsam dışı bırakıldı.
  */
-export async function sendRawEmail({ to, subject, html, text, replyTo, purpose = 'notification' }) {
+export async function sendRawEmail({ to, subject, html, text, replyTo, fromName, purpose = 'notification' }) {
   const missing = missingMailConfig();
   if (missing.length) {
     logger.info('[mail:fallback] SMTP yapılandırılmamış; email gönderilmedi (loglandı)', {
@@ -138,12 +165,20 @@ export async function sendRawEmail({ to, subject, html, text, replyTo, purpose =
   }
 
   try {
-    const result = await transporter().sendMail({ from: mailFrom(), to, replyTo, subject, text, html });
+    const result = await transporter().sendMail({
+      from: gonderenAdresi(fromName), to, replyTo: replyTo || varsayilanYanitAdresi(), subject, text, html,
+    });
     logger.info('[mail] email gönderildi', { to, purpose, messageId: result.messageId });
     return { delivered: true, configured: true, provider: 'smtp', messageId: result.messageId };
   } catch (err) {
     logger.error('[mail] email gönderilemedi', { to, purpose, error: err.message });
-    return { delivered: false, configured: true, provider: 'smtp', error: err.message };
+    /* `kod`/`komut` (09-16): nodemailer SMTP yanıt kodunu ve komutu dolduruyor.
+       Hoş geldin mektubu yalnız alıcıya özgü kalıcı reddi (RCPT TO 5xx) deneme
+       sayıyor; sağlayıcı geneli arıza kimsenin hakkını tüketmesin. */
+    return {
+      delivered: false, configured: true, provider: 'smtp', error: err.message,
+      kod: err.responseCode ?? null, komut: err.command ?? null,
+    };
   }
 }
 

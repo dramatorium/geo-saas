@@ -134,7 +134,7 @@ test('⚠️⚠️ MAILER: `sendEmail` DEGIL `sendRawEmail` kullaniliyor', () =>
 test('MAILER: auth sablonu bozulmadi (regresyon)', () => {
   const mail = buildMailOptions({ to: 'a@b.com', purpose: 'verify-email', link: 'https://x/y' });
   assert.match(mail.subject, /doğrulama/i);
-  assert.match(mail.html, /Emailimi doğrula/);
+  assert.match(mail.html, /E-posta adresimi doğrula/);
 });
 
 /* ─────────────── biçimlendirme ─────────────── */

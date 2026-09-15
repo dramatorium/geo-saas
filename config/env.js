@@ -385,10 +385,36 @@ const SCHEMA = {
     type: 'string',
     required: false,
   },
+  /* ⚠️ Varsayılan 09-15'e kadar "GEO SaaS"tı: prod env'de ad yazılı değilse
+     müşteri gelen kutusunda eski ürün adını görüyordu. */
   MAIL_FROM_NAME: {
     type: 'string',
     required: false,
-    default: 'GEO SaaS',
+    default: 'Okami',
+  },
+  /* Yanıt adresi. Gönderen `noreply@` olsa da müşteri "Yanıtla" deyince mesaj
+     okunan bir kutuya düşsün. Boşsa `CONTACT_INBOX` kullanılıyor
+     (`services/mailer.js` -> `varsayilanYanitAdresi`). */
+  MAIL_REPLY_TO: {
+    type: 'string',
+    required: false,
+  },
+  /* E-postadaki görsellerin (logo) tabanı. Yerelde de canlı alan adı, çünkü
+     e-posta istemcisi localhost'a erişemez (`services/email/kabuk.js`). */
+  MAIL_ASSET_BASE_URL: {
+    type: 'string',
+    required: false,
+    default: 'https://www.okamihub.com',
+  },
+  /* Hoş geldin mektubunun otomatik gönderimi (kayıttan bir saat sonra, worker
+     nöbeti, `services/scheduler/agentHeartbeat.js`). `false` acil durdurma:
+     yeni kayıtlara mektup gitmez. Toplu betik etkilenmez, onu operatör elle
+     çalıştırıyor. */
+  HOSGELDIN_EPOSTASI: {
+    type: 'enum',
+    required: false,
+    default: 'true',
+    values: ['true', 'false'],
   },
   // Landing "Görüşme al" formunun düştüğü kutu. MAIL_FROM gönderen adresidir,
   // bu ise ALICI — ikisi ayrı olabilsin diye kendi anahtarı var. Varsayılan,
