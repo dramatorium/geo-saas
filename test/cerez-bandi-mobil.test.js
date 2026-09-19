@@ -79,7 +79,11 @@ for (const dosya of IKIZLER) {
       ['(e) tercihin değiştirilebilmesi', /sonradan değiştirebilirsiniz/],
       ['aydınlatma metnine bağlantı', /Çerez Aydınlatma Metni<\/a>/],
       ['yurt dışı aktarımı', /yurt dışına aktarılır/],
-      ['ödeme onay istisnası', /[Öö]deme onay sayfas\S*[^.]*bağımsız/],
+      /* ⚠️⚠️ 09-19: "ödeme onay istisnası" unsuru KALDIRILDI, yerine rıza
+         öncesi aktarımın olmadığı bilgisi geldi. Eski desen
+         `/[Öö]deme onay sayfas\S*[^.]*bağımsız/` idi ve o sayfanın Google
+         etiketini rızasız yüklediği döneme aitti (08-14 -> 09-19). */
+      ['rıza öncesi istek gitmediği', /hiçbir istek gönderilmez/],
     ]) {
       assert.match(bant, desen, `bant metninden DÜŞMÜŞ: ${unsur}`);
     }

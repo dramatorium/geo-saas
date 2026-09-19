@@ -59,13 +59,28 @@ function parcaKaynagi(kaynak, bas, son) {
 
 /* ═════ 1. ONAY SAYFASININ <head> SIRASI (Google'ın şartı) ═════ */
 
-const ETIKET_YUKLEYICI = '<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>';
+/* ⚠️⚠️ 09-19: KOŞULSUZ `<script async src=...>` ETİKETİ KALDIRILDI. Yerine rıza
+   kapısının arkasında çalışan satır içi yükleyici geldi; sabit de onun ayırt
+   edici parçasını tutuyor. Eski hâli `'<script async src="...gtag/js?id=..."></script>'`
+   idi ve tanımı gereği rızadan önce istek atıyordu. */
+const ETIKET_KAYNAGI = 'https://www.googletagmanager.com/gtag/js?id=AW-18344712328';
+const RIZA_KAPISI = 'if (!window.okamiReklamRizasi) return;';
 
-test('Google etiketi <head> içinde ve dönüşüm bloğu HEMEN ARDINDA', () => {
+test('Google etiketi <head> içinde, RIZA KAPISININ ardında ve dönüşüm bloğu HEMEN SONRASINDA', () => {
   const head = TESEKKUR_HTML.slice(0, TESEKKUR_HTML.indexOf('</head>'));
-  assert.ok(head.includes(ETIKET_YUKLEYICI), 'gtag.js yükleyicisi Google\'ın verdiği biçimde değil.');
+  assert.ok(head.includes(ETIKET_KAYNAGI), 'gtag.js kaynağı head\'den düşmüş.');
+  assert.ok(head.includes(RIZA_KAPISI),
+    'Rıza kapısı kaldırılmış: etiket yeniden koşulsuz iniyor demektir.');
+  /* ⚠️ HTML YORUMLARI DÜŞÜLÜYOR: head, kaldırılan koşulsuz etiketi bir yorumda
+     ANLATIYOR ("eskiden burada <script async src=... duruyordu"). Yorum
+     düşülmezse nöbetçi kendi açıklamasına takılır (ölçüldü). */
+  const headKod = head.replace(/<!--[\s\S]*?-->/g, ' ');
+  assert.ok(
+    !/<script[^>]+src\s*=\s*["'][^"']*googletagmanager/i.test(headKod),
+    'Koşulsuz gtag.js script etiketi geri gelmiş; rızadan önce istek atar.',
+  );
 
-  const yukleyiciSon = head.indexOf(ETIKET_YUKLEYICI) + ETIKET_YUKLEYICI.length;
+  const yukleyiciSon = head.indexOf(RIZA_KAPISI) + RIZA_KAPISI.length;
   const configAt = head.indexOf("gtag('config', 'AW-18344712328')");
   const olayAt = head.indexOf("'send_to': 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'");
   assert.ok(configAt > yukleyiciSon, 'gtag config yükleyiciden önce geliyor.');
@@ -119,7 +134,16 @@ function basOrtami({ cookie = '', jeton = '' } = {}) {
     return Array.prototype.push.apply(this, a);
   };
   const win = { dataLayer };
-  const doc = { cookie };
+  /* ⚠️ 09-19: SAHTE BELGE createElement/head TAŞIYOR. Etiket artık rıza varsa
+     `document.createElement('script')` ile ekleniyor; eskiden koşulsuz bir
+     `<script>` etiketiydi ve bu ortam DOM'suz çalışabiliyordu. `betikler`
+     ayrıca ölçümün kendisi: rıza yokken bu dizi BOŞ kalmalı. */
+  const betikler = [];
+  const doc = {
+    cookie,
+    createElement: () => ({ set src(v) { this._src = v; }, get src() { return this._src; } }),
+    head: { appendChild: (el) => betikler.push(el.src) },
+  };
   // eslint-disable-next-line no-new-func
   new Function('window', 'document', 'dataLayer', 'location', 'history', 'URLSearchParams', bloklar.join('\n'))(
     win, doc, dataLayer, adres, gecmis, URLSearchParams,
@@ -133,6 +157,8 @@ function basOrtami({ cookie = '', jeton = '' } = {}) {
       /* ⚠️ `ads_data_redaction`: rıza yokken tıklama kimliğinin (gclid)
          taşınmaması. Ayrı okunuyor çünkü `consent` çağrısı değil, `set`. */
       redaction: cagrilar.some((a) => a[0] === 'set' && a[1] === 'ads_data_redaction' && a[2] === true),
+      /** Üçüncü tarafa GERÇEKTEN inen betiklerin adresleri (rıza yokken boş). */
+      betikler,
     };
   };
   return { win, oku, adres, gecmis, adresIzi };
@@ -158,12 +184,28 @@ test('jeton yoksa adres kurcalanmıyor (gereksiz replaceState yok)', () => {
   assert.equal(o.win.okamiOdemeJetonu, '');
 });
 
-test('sayfa yüklenince Google etiketi KOŞULSUZ yapılandırılıyor, olay kendiliğinden GİTMİYOR', () => {
+test('⚠️⚠️ RIZA YOKKEN etiket ne yapılandırılıyor ne de İNİYOR (rıza öncesi aktarım yok)', () => {
+  /* ⚠️⚠️ BU TEST 09-19'DA TERSİNE ÇEVRİLDİ. Eski hâli "etiket bu sayfada rıza
+     kapısı olmadan çalışmalı" diyordu (08-14 kullanıcı kararı). Kaldırıldı:
+     gtag.js'i indiren istek tek başına IP + User-Agent + sayfa adresi taşıyor,
+     yani rızaya tabi işleme rızadan ÖNCE yapılıyordu (KVKK Çerez Rehberi
+     s.28-29; Kurul 08/08/2024, 2024/1361). */
   const { oku } = basOrtami();
-  const { config, donusumler } = oku();
-  assert.deepEqual(config, ['AW-18344712328'], 'Ads etiketi bu sayfada rıza kapısı olmadan çalışmalı.');
+  const { config, donusumler, betikler } = oku();
+  assert.deepEqual(betikler, [],
+    'Rıza yokken googletagmanager.com\'a istek gidiyor: rıza öncesi yurt dışı aktarım.');
+  assert.deepEqual(config, [],
+    'Rıza yokken gtag config çalışıyor; kapı yalnız betiği değil yapılandırmayı da durdurmalı.');
   assert.deepEqual(donusumler, [],
     'Olay makbuz doğrulanmadan gitmemeli; adresi bilen herkes dönüşüm üretebilirdi.');
+});
+
+test('⚠️ AÇIK RIZA varsa etiket yapılandırılıyor ve İNİYOR (ölçüm gerçekten çalışıyor)', () => {
+  const cookie = 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: true }));
+  const { config, betikler } = basOrtami({ cookie }).oku();
+  assert.deepEqual(config, ['AW-18344712328'], 'Rıza verildiği hâlde etiket yapılandırılmıyor.');
+  assert.deepEqual(betikler, [ETIKET_KAYNAGI],
+    'Rıza verildiği hâlde gtag.js inmiyor: dönüşüm hiç ölçülmez.');
 });
 
 test('olay bloğu Google\'ın yükünü birebir kuruyor (send_to + TRY + gerçek tutar)', () => {
@@ -202,15 +244,11 @@ test('⚠️⚠️ AÇIK RIZA varsa granted; KARAR YOKSA denied', () => {
      kenar durum değil: ziyaretçi landing'de bandı yok sayar, `/odeme`de bant
      zaten çıkmaz (`data-bant="kapali"`), buraya kararsız gelir.
 
-     ⚠️ 08-14 KULLANICI KARARI KORUNDU: Google etiketi bu sayfada KOŞULSUZ
-        yükleniyor (bant ödeme akışının ortasına girmesin diye). Değişen tek şey
-        rıza VARSAYILANI. Ads `denied` altında da modellenmiş dönüşüm üretiyor;
-        kaybedilen şey çerez tabanlı eşleştirme, ölçümün kendisi değil.
-
-     ⚠️ TERS YÖNÜ SEÇMEK DE MEŞRU BİR KARAR: o zaman `/cerezler` sayfasındaki
-        2. madde ve `_gcl_au` tablo satırı "ödeme onay sayfasında tercihinizi
-        hiç belirtmemişseniz de reklam çerezi yazılabilir" istisnasıyla
-        güncellenmeli. İkisinin ayrışık kalması seçenek DEĞİL. */
+     ⚠️ 09-19: 08-14 KULLANICI KARARI GERİ ALINDI. Etiket artık bu sayfada da
+        yalnız açık rızadan sonra yükleniyor, yani `denied` dalında hiçbir şey
+        indirilmiyor ve modellenmiş dönüşüm de üretilmiyor. Bu testin kuralı
+        DEĞİŞMEDİ (varsayılan `denied`), yalnız kapsamı genişledi: artık rıza
+        yokken etiketin kendisi de yok. */
   const acikRiza = 'okami_cerez=' + encodeURIComponent(JSON.stringify({ v: 1, reklam: true }));
   const { consent: kabul } = basOrtami({ cookie: acikRiza }).oku();
   assert.equal(kabul[0].ad_storage, 'granted', 'açık rıza verene çerez yazılmıyor');
@@ -229,10 +267,14 @@ test('⚠️ karar yokken tıklama kimliği de taşınmıyor (ads_data_redaction
     'rıza yokken gclid taşınıyor: rıza verilmemiş her durumda kapalı olmalı');
 });
 
-test('bozuk rıza çerezi consent kararını çökertmiyor', () => {
-  const { consent, config } = basOrtami({ cookie: 'okami_cerez=%7Bbozuk' }).oku();
+test('bozuk rıza çerezi consent kararını çökertmiyor (ve rıza SAYILMIYOR)', () => {
+  const { consent, config, betikler } = basOrtami({ cookie: 'okami_cerez=%7Bbozuk' }).oku();
   assert.equal(consent.length, 1);
-  assert.deepEqual(config, ['AW-18344712328']);
+  assert.equal(consent[0].ad_storage, 'denied');
+  /* ⚠️ 09-19: bozuk çerez rıza değildir, dolayısıyla etiket de yüklenmez.
+     Eskiden config koşulsuz çalıştığı için burada `['AW-...']` bekleniyordu. */
+  assert.deepEqual(config, []);
+  assert.deepEqual(betikler, [], 'Bozuk çerez rıza sayılıp etiket indiriliyor.');
 });
 
 /* ═════ 3. MAKBUZ DOĞRULAMA + DÖNÜŞÜM ÇAĞRISI (tesekkur.js) ═════ */
@@ -562,8 +604,11 @@ test('tanımsız dönüşüm adı sessizce false (kayıt etiketi gelmeden çağr
 });
 
 /* ═════ 6. RIZA METNİ GERÇEĞİ ANLATIYOR MU ═════
-   ⚠️ Onay sayfası etiketi rızasız yüklüyor. Bandda hâlâ koşulsuz "yalnızca açık
-      rızanızla yerleştirilir" yazsaydı bandın kendisi yanlış beyan olurdu. */
+   ⚠️⚠️ 09-19'DA TERSİNE ÇEVRİLDİ. 08-14 ile 09-19 arasında onay sayfası etiketi
+      rızasız yüklüyordu ve bant istisnayı yazmak ZORUNDAYDI. İstisna kalktı;
+      artık koşulsuz "yalnızca açık rızanızla" iddiası DOĞRU ve metin bunu
+      söylemek zorunda. Ters yönde de bağlı: istisnayı geri getiren, cümleyi de
+      geri getirmek zorunda. */
 
 /* ⚠️ METİN KAYNAKTA PARÇALI: `'...' + '...'` biçiminde yazıldığı için ham
    kaynakta cümleler bölünüyor ve düz bir arama yanlış negatif veriyor (ölçüldü:
@@ -572,17 +617,20 @@ test('tanımsız dönüşüm adı sessizce false (kayıt etiketi gelmeden çağr
 const metinBirlestir = (s) => s.replace(/'\s*\+\s*'/g, '');
 
 for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
-  test(`${dosya}: çerez bandı ödeme onay sayfası istisnasını söylüyor`, () => {
+  test(`${dosya}: çerez bandı "rıza yoksa istek gitmez" diyor, istisna YOK`, () => {
     const kaynak = oku(...dosya.split('/'));
     const bant = metinBirlestir(parcaKaynagi(kaynak, 'bant.innerHTML =', 'document.body.appendChild(bant)'));
-    assert.equal(
-      /çerezleri ise yalnızca açık rızanızla/.test(bant), false,
-      'Koşulsuz "yalnızca açık rızanızla" iddiası ödeme onay sayfası için artık doğru değil.',
-    );
-    assert.match(bant, /ödeme onay sayfas/i, 'İstisna bandda geçmiyor.');
     /* ⚠️ `\S*`, `\w*` DEĞİL: `\w` Türkçe harfleri (ı, ş, ğ) kapsamıyor ve
        "rızanızdan" ilk denemede eşleşmedi (ölçüldü). */
-    assert.match(bant, /rıza\S* bağımsız/i);
+    assert.equal(
+      /rıza\S* bağımsız/i.test(bant), false,
+      'Bandda "rızadan bağımsız" istisnası duruyor ama kod artık öyle çalışmıyor.',
+    );
+    assert.match(
+      bant, /hiçbir istek/i,
+      'Bant, rıza verilmezse sağlayıcılara istek gitmediğini söylemiyor. Kod bunu '
+      + 'yapıyor; band söylemezse 1. katman bilgilendirmesi eksik kalır.',
+    );
     assert.match(bant, /yurt dışına aktarılır/, 'Yurt dışı aktarım bilgisi düşmüş.');
   });
 
@@ -607,26 +655,46 @@ for (const dosya of ['public/cerez.js', 'landing/public/cerez.js']) {
        ⚠️ CÜMLEYİ GENELLEŞTİRİP eski hâline döndürme: "bu tercihin dışındadır"
           tek başına Meta'yı da kapsıyormuş gibi okunur ve metin uygulamadan
           GENİŞ olur (kod o sayfada Meta'ya hiçbir şey göndermiyor). */
-    assert.match(panel, /Ödeme onay sayfası .{0,40}bu tercihin dışındadır/);
-    assert.match(panel, /çerezsiz/, 'Reddedene ne olduğu (çerezsiz ölçüm) yazılmalı.');
-    /* ⚠️ Yeni bağ (09-02): panel, istisnanın Meta'yı KAPSAMADIĞINI da söylemek
-       zorunda. Bu cümle düşerse metin, kodun yapmadığı bir şeyi vaat eder. */
+    /* ⚠️⚠️ 09-19: İSTİSNA CÜMLESİ YERİNE KAPSAM CÜMLESİ ARANIYOR. Eski hâli
+       `/Ödeme onay sayfası .{0,40}bu tercihin dışındadır/` idi. */
+    assert.equal(
+      /bu tercihin dışındadır/.test(panel), false,
+      'Ayarlar panelinde ödeme onay sayfası istisnası duruyor ama istisna kalktı.',
+    );
+    assert.equal(
+      /çerezsiz/.test(panel), false,
+      '"Çerezsiz çalışır" advanced kipin kalıntısı: etiket artık rıza yokken hiç yüklenmiyor.',
+    );
     assert.match(
-      panel, /Meta kanalı o sayfada da bu tercihe tabidir/,
-      'İstisnanın Meta\'yı kapsamadığı cümlesi düşmüş: metin uygulamadan geniş kalır.',
+      panel, /ödeme onay sayfası dâhil/i,
+      'Panel, tercihin ödeme onay sayfasını da kapsadığını söylemiyor. O sayfa bir '
+      + 'dönem istisnaydı; okuyucu hâlâ istisna sanmamalı.',
+    );
+    assert.match(
+      panel, /hiç yüklenmez|hiçbir istek/i,
+      'Panel, tercih kapalıyken betiğin hiç yüklenmediğini söylemiyor.',
     );
   });
 }
 
 test('onay sayfası kullanıcıya da söylüyor (sayfanın kendi dipnotu)', () => {
-  assert.match(TESEKKUR_HTML, /Google Ads dönüşüm etiketi rızadan bağımsız/);
+  /* ⚠️ 09-19: dipnot "rızadan bağımsız çalışır"dan tersine döndü. */
+  const dipnot = TESEKKUR_HTML.slice(TESEKKUR_HTML.indexOf('class="tk-not"')).replace(/\s+/g, ' ');
+  assert.match(dipnot, /yalnızca reklam ve ölçüm çerezlerine açık rıza verdiysen çalışır/);
+  assert.match(dipnot, /rıza vermediysen bu sayfada da hiçbir istek gönderilmez/);
+  assert.ok(
+    !/rızadan bağımsız/.test(dipnot),
+    'Dipnotta eski "rızadan bağımsız" cümlesi kalmış; sayfa artık öyle çalışmıyor.',
+  );
   assert.match(TESEKKUR_HTML, /href="\/cerezler"/);
 });
 
 test('onay sayfası cerez.js YÜKLEMİYOR (rıza kapısı etiketi durdururdu)', () => {
   assert.equal(
     /<script[^>]*src="\/cerez\.js"/.test(TESEKKUR_HTML), false,
-    'cerez.js "basic" kipte: rıza gelene kadar etiketi hiç yüklemez ve bu sayfanın tek işi yapılamaz.',
+    'Bu sayfa bandı göstermiyor (ödeme akışının ortası) ve kendi rıza kapısını '
+    + '`okamiReklamRizasi` ile kuruyor; cerez.js\'i de yüklerse bant iki yerden '
+    + 'yönetilir ve karar iki kez okunur.',
   );
 });
 
@@ -651,12 +719,12 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
     fonksiyonKaynagi('function basla()', CEREZ),
     'return basla;',
   ].join('\n');
-  /* ⚠️ `etiketiSirala` da enjekte ediliyor: 08-15'te "advanced" kipe geçildi ve
-     `basla()` etiketi KOŞULSUZ tetikliyor. Enjekte edilmezse test
-     ReferenceError ile patlıyordu.
-     ⚠️ 08-21: enjekte edilen ad `etiketiYukle` değil `etiketiSirala`. Yükleme
-        ilk boyamadan sonraya alındı; `basla()` artık zamanlayıcıyı çağırıyor.
-        BU TESTİN KURALI DEĞİŞMEDİ — "üç senaryoda da koşulsuz tetiklenir".
+  /* ⚠️ `etiketiSirala` enjekte ediliyor: `basla()` onu çağırıyor, enjekte
+     edilmezse test ReferenceError ile patlar.
+     ⚠️⚠️ 09-19: KURAL TERSİNE DÖNDÜ. 08-15 ile 09-19 arasında `basla()` etiketi
+        KOŞULSUZ tetikliyordu ("advanced" kip) ve burada `tetik === 3`
+        bekleniyordu. Artık yalnız KAYITLI VE OLUMLU rıza varsa tetikleniyor,
+        yani üç senaryodan yalnız birinde.
         Zamanlayıcının gerçekten yüklemeye vardığı ve İKİ KİMLİĞİ birlikte
         götürdüğü `test/etiket-gecikmesi.test.js`te çalıştırılarak ölçülüyor. */
   const cagri = { riza: [], bant: 0, tetik: 0 };
@@ -682,9 +750,36 @@ test('bant kapalı kipte KAYITLI rıza yine uygulanıyor (etiket yüklenebiliyor
   kur(false, null);
   assert.equal(cagri.bant, 1, 'Diğer sayfalarda bant hâlâ çıkmalı (rıza sorulacak yer orası).');
 
-  /* ADVANCED KİP: etiket ÜÇ turda da tetiklenmiş olmalı, karar olsun olmasın ve
-     bant kapalı olsun olmasın. Google'ın kurulum talimatı "her sayfa" diyor;
-     kullanıcı kararı bu (gerekçe ve bedeli cerez.js başında). */
-  assert.equal(cagri.tetik, 3,
-    'etiket koşulsuz tetiklenmiyor: rıza vermemiş ziyaretçide GA4 hiç veri görmez ve Google etiketi doğrulayamaz.');
+  /* ⚠️⚠️ BASIC KİP: etiket YALNIZ birinci turda (kayıtlı olumlu rıza) tetiklendi.
+     İkinci tur (bant kapalı + karar yok) ve üçüncü tur (bant açık + karar yok)
+     hiçbir şey yüklememeli; yükleseydi rıza alınmadan googletagmanager.com'a
+     IP + User-Agent + sayfa adresi taşıyan bir istek giderdi. */
+  assert.equal(cagri.tetik, 1,
+    'etiket rıza olmadan tetikleniyor: rıza öncesi yurt dışı aktarım (KVKK Çerez '
+    + 'Rehberi s.28-29; Kurul 08/08/2024, 2024/1361).');
+});
+
+test('⚠️⚠️ KAYITLI RET de etiketi tetiklemiyor (karar var ama olumsuz)', () => {
+  /* Kenar durum: `kararOku()` bir karar döndürüyor ama `reklam:false`. Kapı
+     "karar var mı" değil "rıza var mı" diye sormak zorunda; ilk yazımda bu
+     ayrım kaybolursa reddeden ziyaretçiye de etiket iner. */
+  const govde = [
+    fonksiyonKaynagi('function basla()', CEREZ),
+    'return basla;',
+  ].join('\n');
+  const cagri = { riza: [], bant: 0, tetik: 0 };
+  // eslint-disable-next-line no-new-func
+  const fn = new Function(
+    'kararOku', 'rizayiUygula', 'bandiGoster', 'BANT_KAPALI', 'etiketiSirala', govde,
+  )(
+    () => ({ v: 1, reklam: false }),
+    (r) => cagri.riza.push(r),
+    () => { cagri.bant += 1; },
+    false,
+    () => { cagri.tetik += 1; },
+  );
+  fn();
+  assert.deepEqual(cagri.riza, [false]);
+  assert.equal(cagri.tetik, 0, 'Reddeden ziyaretçide etiket yükleniyor.');
+  assert.equal(cagri.bant, 0, 'Karar verilmiş; bant yeniden gösterilmemeli.');
 });

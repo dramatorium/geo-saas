@@ -36,7 +36,7 @@ for (const dosya of KOPYALAR) {
     assert.ok(oku(dosya).includes(OLCUM_KIMLIGI), 'ölçüm kimliği yok.');
   });
 
-  test(`${dosya}: etiket her sayfada, ama TEK yükleyici`, () => {
+  test(`${dosya}: TEK yükleyici ve tetik RIZA KAPISININ arkasında`, () => {
     const kaynak = oku(dosya);
     const yukleyiciSayisi = (kaynak.match(/googletagmanager\.com\/gtag\/js/g) || []).length;
     assert.equal(yukleyiciSayisi, 1,
@@ -44,26 +44,31 @@ for (const dosya of KOPYALAR) {
     assert.ok(!/<script[^>]*googletagmanager/i.test(kaynak),
       'ham Google bloğu yapıştırılmış: yükleyici iki kez eklenir ve consent sırası bozulur.');
 
-    /* ADVANCED KİP: yükleme `basla()` içinden KOŞULSUZ tetikleniyor, yani rıza
-       kararından bağımsız. Bu tetik kaldırılırsa GA4 rıza verilene kadar hiç
-       veri görmez ve Google etiketi doğrulayamaz.
-       ⚠️⚠️ KURALA BAĞLI, ÇAĞRININ ADINA DEĞİL (08-21 düzeltmesi). Eskiden burada
-          birebir `etiketiYukle([ADS_KIMLIK, GA_KIMLIK])` dizgisi aranıyordu;
-          yükleme ilk boyamadan sonraya alınıp `etiketiSirala()`ya taşınınca bu
-          nöbetçi, DAVRANIŞ hiç değişmediği hâlde kırmızıya döndü. Korunan kural
-          şu ve yalnız bu: tetik KARAR OKUMADAN ÖNCE ve KOŞULSUZ.
-          Zincirin gerçekten yüklemeye vardığı, iki kimliği birlikte götürdüğü ve
-          veri kaybetmediği `test/etiket-gecikmesi.test.js`te ÇALIŞTIRILARAK
-          doğrulanıyor; burası yalnız koşulsuzluğu kolluyor. */
+    /* ⚠️⚠️ BU KURAL 09-19'DA TERSİNE ÇEVRİLDİ. 08-15 ile 09-19 arasında
+       "advanced" kip yürürlükteydi ve burada tetiğin KOŞULSUZ olması
+       kollanıyordu ("basla() etiketi koşulsuz tetiklemeli"). Kaldırıldı:
+       yükleme isteği tek başına IP + User-Agent + sayfa adresi taşıyor, yani
+       rızaya tabi işleme rızadan önce yapılıyordu (KVKK Çerez Rehberi s.28-29;
+       Kurul 08/08/2024, 2024/1361). Şimdi kollanan kural şu: tetik VAR ama
+       KOŞULA bağlı ve koşul rızanın kendisi.
+       ⚠️ ÇAĞRININ ADINA DEĞİL KURALA BAĞLI (08-21 dersi korundu): yükleme
+          `etiketiYukle` -> `etiketiSirala` diye taşındığında bu nöbetçi
+          davranış hiç değişmediği hâlde kırmızıya dönmüştü.
+       ⚠️ Zincirin gerçekten yüklemeye vardığı, iki kimliği birlikte götürdüğü
+          ve veri kaybetmediği `test/etiket-gecikmesi.test.js`te; rıza yokken
+          hiçbir betiğin inmediği `test/cerez-uctan-uca.test.js`te
+          ÇALIŞTIRILARAK ölçülüyor. */
     const basla = kaynak.slice(kaynak.indexOf('function basla()'));
     const govde = basla.slice(0, basla.indexOf('\n  }'));
     const tetik = govde.search(/etiketi(Sirala|SimdiYukle|Yukle)\s*\(/);
     assert.notEqual(tetik, -1,
-      'basla() etiketi hiç tetiklemiyor: Google talimatı "her sayfa" diyor.');
-    assert.ok(!/\bif\s*\([^\n]*\)\s*etiketi(Sirala|SimdiYukle|Yukle)\s*\(/.test(govde),
-      'tetikleme bir koşula bağlanmış; advanced kipte koşulsuz olmalı.');
-    assert.ok(tetik < govde.indexOf('kararOku'),
-      'yükleme karar okumaya bağlanmış; koşulsuz olmalı.');
+      'basla() etiketi hiç tetiklemiyor: rıza verildiğinde de ölçüm çalışmaz.');
+    const kararAt = govde.search(/kararOku\s*\(/);
+    assert.ok(kararAt > -1 && kararAt < tetik,
+      'Etiket, karar OKUNMADAN tetikleniyor: rıza öncesi istek gider.');
+    assert.match(govde, /if\s*\(\s*k\.reklam\s*\)\s*etiketi(Sirala|SimdiYukle|Yukle)\s*\(/,
+      'Tetik rıza koşuluna bağlı değil. Kapı "karar var mı" değil "RIZA var mı" '
+      + 'diye sormalı; reddeden ziyaretçide de etiket inerse ihlal sürer.');
   });
 
   test(`${dosya}: analytics_storage varsayılanda denied, rızayla granted`, () => {
@@ -115,28 +120,35 @@ test('iki kopya ayrışmamış', () => {
     'cerez.js kopyaları farklı; üretimde landing kopyası servis ediliyor, panel ise Express kopyasını referans alıyor.');
 });
 
-test('yasal metinler "rıza öncesi istek gitmez" DEMİYOR (advanced kip)', () => {
-  /* ⚠️⚠️ EN KRİTİK NÖBETÇİ. Basic kipte üç metin de "rıza vermezseniz Google'a
-     hiçbir istek gitmez" diyordu ve o gün DOĞRUYDU. Advanced kipe geçince o
-     cümle yalan oldu; üçü birden düzeltildi. Kipi geri alan biri metinleri de
-     geri almazsa bu test kırmızıya döner ve sebebini söyler. */
+test('⚠️⚠️ yasal metinler "rıza öncesi istek gitmez" DİYOR (basic kip)', () => {
+  /* ⚠️⚠️ EN KRİTİK NÖBETÇİ VE 09-19'DA TERSİNE ÇEVRİLDİ. 08-15 ile 09-19
+     arasında kod advanced kipteydi ve bu test tam tersini kolluyordu: üç metin
+     de "rıza öncesi istek gitmez" DEMEMELİYDİ, çünkü o cümle o gün yalandı.
+     Kip basic'e döndü, cümleler geri geldi, nöbetçi de yönünü değiştirdi.
+     Kipi bir daha oynatan, üç metni de oynatmak zorunda; oynatmazsa burası
+     kırmızıya döner ve sebebini söyler. */
   const iddialar = [
-    ['landing/src/app/cerezler/page.tsx', /hiçbir istek\s*\n?\s*gönderilmez/],
-    ['landing/src/app/cerezler/page.tsx', /Google&apos;a hiçbir istek gitmez/],
-    ['landing/src/app/gizlilik/page.tsx', /rıza vermezseniz etiket hiç yüklenmez/],
-    ['landing/src/app/kvkk/page.tsx', /ne\s*\n?\s*çerez yazılır ne de Google&rsquo;a herhangi bir istek gönderilir/],
+    ['landing/src/app/cerezler/page.tsx', /hiçbir istek gönderilmez/],
+    ['landing/src/app/gizlilik/page.tsx', /hiçbir istek gönderilmez/],
+    ['landing/src/app/kvkk/page.tsx', /hiçbir istek gönderilmez/],
   ];
   for (const [sayfa, desen] of iddialar) {
-    assert.ok(!desen.test(oku(sayfa)),
-      `${sayfa} hâlâ "rıza öncesi istek gitmez" diyor; etiket artık koşulsuz yükleniyor, bu cümle yalan.`);
+    assert.match(oku(sayfa).replace(/\s+/g, ' '), desen,
+      `${sayfa} rıza öncesi hiçbir istek gitmediğini söylemiyor; kod bunu yapıyor, `
+      + 'metin söylemezse bilgilendirme eksik kalır.');
   }
-  /* Ve yerine gerçeği söylüyor olmalı. */
-  assert.match(oku('landing/src/app/cerezler/page.tsx'), /her hâlükârda yüklenir/,
-    'çerez metni etiketin koşulsuz yüklendiğini söylemiyor.');
-  assert.match(oku('landing/src/app/kvkk/page.tsx'), /rızadan bağımsız yüklenir/,
-    'KVKK metni etiketin koşulsuz yüklendiğini söylemiyor.');
-  assert.match(oku('landing/src/app/gizlilik/page.tsx'), /her hâlükârda yüklenir/,
-    'gizlilik metni etiketin koşulsuz yüklendiğini söylemiyor.');
+  /* Ve advanced kipin kalıntıları TEMİZLENMİŞ olmalı. */
+  for (const sayfa of [
+    'landing/src/app/cerezler/page.tsx',
+    'landing/src/app/gizlilik/page.tsx',
+    'landing/src/app/kvkk/page.tsx',
+  ]) {
+    const govde = oku(sayfa).replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ');
+    assert.ok(!/her hâlükârda yüklenir/.test(govde),
+      `${sayfa} hâlâ "etiket her hâlükârda yüklenir" diyor; advanced kip kalıntısı.`);
+    assert.ok(!/rızadan bağımsız/.test(govde),
+      `${sayfa} hâlâ "rızadan bağımsız" diyor; kod artık öyle çalışmıyor.`);
+  }
 });
 
 test('yasal metinler GA4ü anlatıyor', () => {

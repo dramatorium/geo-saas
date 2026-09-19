@@ -56,48 +56,45 @@ export default function Gizlilik() {
         {/* ⚠️⚠️ 08-07 DENETİMİ: ESKİ CÜMLE "reklam amacıyla paylaşılmaz" DİYORDU VE
             YANLIŞTI — sitede Google Ads dönüşüm ölçüm etiketi yüklü ve ziyaretçi
             verisini Google ile paylaşıyor. Ayrım netleştirildi: HESAP verileri
-            reklamda kullanılmıyor (bu doğru), ama SİTE ZİYARETİ ölçülüyor.
-            ⚠️ İhlal sürüyor (rıza yok) — gerekçe KVKK sayfasının 8. maddesinde. */}
-        {/* KRİTİK: 08-15 DENETİMİ: BU PARAGRAF GERÇEĞE AYKIRIYDI. "Rıza vermezseniz
-            etiket hiç yüklenmez" cümlesi ödeme onay sayfası (`public/tesekkur.html`)
-            eklendikten sonra yanlış hâle geldi: o sayfa cerez.js'i bilerek
-            yüklemiyor ve Google etiketini koşulsuz çağırıyor. İstisna cümlesi
-            /cerezler sayfasındakiyle (2. madde) AYNI OLGUYU anlatıyor; birini
-            değiştirirsen üçünü birden değiştir (gizlilik + kvkk + cerezler).
+            reklamda kullanılmıyor (bu doğru), ama SİTE ZİYARETİ ölçülüyor. */}
+        {/* KRİTİK: 09-19: "RIZA VERMEZSENİZ ETİKET HİÇ YÜKLENMEZ" CÜMLESİ GERİ GELDİ.
+            08-15 ile 09-19 arasında cümle gerçeğe aykırıydı: `public/cerez.js`
+            advanced kipteydi ve `public/tesekkur.html` Google etiketini koşulsuz
+            çağırıyordu. İkisi de düzeltildi; rıza gelmeden hiçbir yüzeyde üçüncü
+            taraf isteği yok. Aynı olguyu /kvkk ve /cerezler de anlatıyor; birini
+            değiştirirsen üçünü birden değiştir.
             Bağı `test/yasal-cerez-istisnasi.test.js` tutuyor. */}
         <p>
           Bunun dışında, sitemizde reklam performansımızı ölçmek amacıyla Google Ads dönüşüm ölçüm
           etiketi ve site kullanımını ölçmek amacıyla Google Analytics 4 kullanılmaktadır; bu
           etiketler site ziyaretine ilişkin verileri Google ile
-          paylaşır. <V>Çerez ve kimliğe bağlı işleme yalnızca açık rızanızla olur:</V> rıza
-          vermediğiniz sürece cihazınıza çerez yazılmaz ve ziyaretiniz bir kimliğe bağlanmaz.
-          Etiketin kendisi ise sayfa açılırken her hâlükârda yüklenir ve bu sırada
-          Google&rsquo;a IP adresinizi, tarayıcı bilginizi ve sayfa adresini içeren bir istek
-          gider.
-          Tek istisna <V>ödeme onay sayfasıdır</V>: satın alma tamamlandığında Google Ads dönüşüm
-          etiketi orada rızadan bağımsız yüklenir. Reklam tercihiniz kapalıysa etiket çerezsiz
-          çalışır ve cihazınıza reklam çerezi yazılmaz. Kullanılan çerezlerin tam listesi ve tercih
-          paneli <Bag href="/cerezler">Çerez Aydınlatma Metnindedir</Bag>.
+          paylaşır. <V>Bunların tamamı yalnızca açık rızanızla olur:</V> rıza vermediğiniz
+          sürece etiket hiç yüklenmez, Google&rsquo;a hiçbir istek gönderilmez, cihazınıza
+          çerez yazılmaz ve ziyaretiniz bir kimliğe bağlanmaz. Bu kural{" "}
+          <V>ödeme onay sayfası dâhil sitenin tamamında</V> geçerlidir. Kullanılan çerezlerin
+          tam listesi ve tercih paneli{" "}
+          <Bag href="/cerezler">Çerez Aydınlatma Metnindedir</Bag>.
         </p>
         {/* ⚠️⚠️ META (09-02). Üstteki paragraf alıcı olarak yalnız Google'ı
             sayıyordu; Meta'yı eklemek onu eksik bırakırdı. Ayrı paragraf
             olmasının sebebi Google ile aynı davranmaması:
-              · piksel rıza yokken HİÇBİR olay göndermiyor (çerezsiz kip yok),
-              · ölçüm ayrıca SUNUCUDAN da yapılıyor (Dönüşüm API'si),
-              · ödeme onay sayfası istisnası Meta'yı KAPSAMIYOR.
+              · piksel rıza yokken HİÇ İNMİYOR ve hiçbir olay göndermiyor
+                (Google'ın "çerezsiz sinyal" ara kipinin Meta'da karşılığı yok),
+              · ölçüm ayrıca SUNUCUDAN da yapılıyor (Dönüşüm API'si).
             Üçü de kodun birebir karşılığı (`public/cerez.js` ve
             `services/attribution/metaCapi.js`). Kodu değiştirmeden metni
             değiştirme; metni değiştirmeden kodu değiştirme. */}
         <p>
           Aynı amaçla <V>Meta (Facebook, Instagram)</V> pikseli ve Dönüşüm API&rsquo;si
-          kullanılmaktadır. Piksel dosyası sayfa açılırken indirilir ve bu sırada Meta&rsquo;ya
-          IP adresinizi, tarayıcı bilginizi ve sayfa adresini içeren bir istek gider; ancak{" "}
-          <V>rıza vermediğiniz sürece hiçbir olay gönderilmez</V> ve cihazınıza çerez yazılmaz.
+          kullanılmaktadır. Piksel dosyası{" "}
+          <V>yalnızca açık rızanızdan sonra indirilir</V>: rıza vermediğiniz sürece
+          Meta&rsquo;ya hiçbir istek gönderilmez, hiçbir olay iletilmez ve cihazınıza çerez
+          yazılmaz.
           Ölçüm ayrıca sunucumuz üzerinden de yapılır: form gönderimi, kayıt ve satın alma
           olayları sunucumuzdan Meta&rsquo;ya iletilir ve e-posta ile telefon bilginiz
           gönderilmeden önce geri döndürülemez biçimde (SHA-256) şifrelenir. Bu kanal da aynı
-          rızaya tabidir ve <V>ödeme onay sayfası istisnası Meta için geçerli değildir</V>:
-          reklam tercihiniz kapalıyken satın alma dahil hiçbir olay Meta&rsquo;ya gönderilmez.
+          rızaya tabidir: reklam tercihiniz kapalıyken, ödeme onay sayfası dâhil, satın alma
+          dahil hiçbir olay Meta&rsquo;ya gönderilmez.
           Panele giriş yaptığınızda Meta pikseli hiç yüklenmez.
         </p>
       </Madde>

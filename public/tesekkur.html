@@ -73,23 +73,23 @@
     </script>
 
     <!-- ══════════ CONSENT MODE VARSAYILANLARI (Google etiketinden ÖNCE) ══════════
-         ⚠️⚠️ ÇEREZ TAAHHÜDÜ BU SAYFADA BİLEREK FARKLI (kullanıcı kararı,
-            2026-08-14): Google etiketi burada KOŞULSUZ yükleniyor, çünkü Ads'in
-            dönüşüm modeli bunu varsayıyor. ⚠️ Sitenin geri kalanı (panel +
-            landing) 08-15'ten beri "advanced" kipte: cerez.js etiketi her
-            sayfada yüklüyor ama `consent default` hepsini `denied` başlatıyor,
-            yani rıza gelene kadar çerez YAZILMIYOR. (Eski metin burada
-            "basic: tek istek bile gitmiyor" diyordu; 2026-08-22'de ölçüldü,
-            doğru değil.) Bu sayfa cerez.js'i
-            BİLEREK YÜKLEMİYOR; yükleseydi rıza kapısı etiketi durdurur ve
-            sayfanın tek işi yapılamazdı.
-         ⚠️ AÇIK REDDİ YİNE DE ONURLANDIRIYORUZ: kullanıcı bandda "Hepsini
-            Reddet" dediyse (okami_cerez çerezi, reklam:false) consent
-            varsayılanı denied yazılıyor. Sonuç: dönüşüm yine ölçülüyor ama
-            çerezsiz (Google tarafında modelleniyor) ve cihaza _gcl_au
-            yazılmıyor. Karar yoksa granted, çünkü bu sayfanın taahhüdü artık
-            "ödeme onay sayfasında ölçüm rızadan bağımsız çalışır" ve çerez
-            bandının metni de bunu söylüyor.
+         ⚠️⚠️ BU SAYFA ARTIK İSTİSNA DEĞİL (2026-09-19 kullanıcı kararı).
+            08-14 ile 09-19 arasında Google etiketi burada KOŞULSUZ yükleniyordu,
+            çünkü Ads'in dönüşüm modeli bunu varsayıyor. Kaldırıldı: rıza
+            alınmadan googletagmanager.com'a giden istek tek başına IP,
+            User-Agent ve sayfa adresi taşıyor, yani rızaya tabi bir işlemeyi
+            rızadan önce yapmak oluyordu (KVKK Çerez Rehberi s.28-29 ve Kurul'un
+            08/08/2024 tarihli 2024/1361 sayılı kararı; gerekçenin tamamı
+            cerez.js dosyasının başında).
+         ⚠️⚠️ BEDELİ AÇIK: rıza vermeyen alıcının dönüşümü Ads'te HİÇ ölçülmüyor.
+            Eskiden çerezsiz sinyal gidip Google tarafında modelleniyordu, artık
+            o da yok. Bilinerek kabul edildi.
+         ⚠️ SAYFA cerez.js'i YİNE YÜKLEMİYOR: burada bant gösterilmiyor, tercih
+            landing'de ya da panelde veriliyor. Karar `okami_cerez` çerezinden
+            okunuyor (aşağıdaki blok) ve etiket yalnız `reklam === true` ise
+            yükleniyor.
+         ⚠️ KARAR YOKSA ya da çerez BOZUKSA: rıza yok sayılır, etiket yüklenmez.
+            Sessizce "kabul" saymak Rehber'e aykırı olurdu.
          ⚠️ Değer BİREBİR granted/denied olmalı; Google'ın API'sinde başka her
             değer sessizce denied sayılıyor.
          ⚠️ SIRA HAYATİ: consent blokları gtag.js'ten SONRA çalışırsa yok
@@ -140,17 +140,42 @@
         });
         /* Açık rıza yoksa tıklama kimliği de taşınmasın (reddedeni de kapsıyor). */
         if (!acikRiza) okamiGtag('set', 'ads_data_redaction', true);
+        /* ⚠️ Kararı aşağıdaki yükleyiciye taşıyor. Çerezi iki kez okumak yerine
+           tek kaynak: iki okuma ayrışırsa etiket rıza yokken yüklenebilirdi. */
+        window.okamiReklamRizasi = acikRiza;
       })();
     </script>
 
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18344712328"></script>
+    <!-- ══════════ GOOGLE ETİKETİ (YALNIZ AÇIK RIZA VARSA) ══════════
+         ⚠️⚠️ BETİK ETİKETİ KALDIRILDI, YERİNE KOŞULLU YÜKLEYİCİ GELDİ (09-19).
+            Eskiden burada `<script async src="googletagmanager.com/gtag/js">`
+            duruyordu ve belge ayrıştırılırken KOŞULSUZ iniyordu. Artık istek
+            yalnız `okami_cerez` çerezinde `reklam: true` varsa gidiyor.
+         ⚠️ `gtag` RIZA OLMASA DA TANIMLI ve bu bilerek: tesekkur.js dönüşümü
+            çağırdığında hata vermesin. Rıza yokken çağrı `dataLayer` dizisine
+            giriyor ve orada kalıyor; uzak betik hiç inmediği için ağa bir şey
+            gitmiyor.
+         ⚠️ SIRA HAYATİ: `consent default` bir üstteki blokta zaten kuyruğa
+            girdi. Bu bloğu oraya taşıma, Google kendi uyarısında consent
+            bloklarının etiketten ÖNCE koşmasını şart koşuyor. -->
     <script>
+      /* ⚠️ `gtag` BİLDİRİM OLARAK DURUYOR (window'a atama DEĞİL): dönüşüm bloğu
+         onu çıplak adıyla çağırıyor ve nöbetçi testler bu betikleri sahte bir
+         DOM'da eval ediyor. Orada `window.gtag = ...` çıplak `gtag` bağını
+         üretmez ve olay bloğu ReferenceError verir (ilk yazımın hatası). */
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'AW-18344712328');
+      function gtag() { window.dataLayer.push(arguments); }
+      window.gtag = gtag;
+      (function () {
+        'use strict';
+        if (!window.okamiReklamRizasi) return;
+        gtag('js', new Date());
+        gtag('config', 'AW-18344712328');
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18344712328';
+        document.head.appendChild(s);
+      })();
     </script>
 
     <!-- Event snippet for Abonelik Başlatıldı - 1 conversion page -->
@@ -309,13 +334,15 @@
         </div>
       </section>
 
-      <!-- ⚠️ AÇIKLAMA HER DALDA GÖRÜNÜR: Google etiketi bu sayfada koşulsuz
-           yükleniyor, yani makbuz olmasa da googletagmanager'a istek gidiyor.
-           Bunu yalnız onay dalında söylemek eksik bilgilendirme olurdu. -->
+      <!-- ⚠️ AÇIKLAMA HER DALDA GÖRÜNÜR (makbuz gelmese de): ziyaretçi ölçümün
+           neye bağlı olduğunu her durumda okuyabilmeli.
+           ⚠️ 09-19: cümle "rızadan bağımsız çalışır"dan bunun tersine döndü,
+           çünkü koşulsuz etiket kaldırıldı. Etiketi geri koyan bir değişiklik
+           yaparsan bu cümleyi de geri al. -->
       <p class="tk-not">
-        Ödemeni ölçebilmek için bu onay sayfasında Google Ads dönüşüm etiketi rızadan bağımsız
-        çalışır ve verileri yurt dışına aktarılır; sitenin geri kalanında reklam çerezleri
-        yalnızca açık rızanla yerleştirilir.
+        Ödemeni ölçmek için kullandığımız Google Ads dönüşüm etiketi yalnızca reklam ve ölçüm
+        çerezlerine açık rıza verdiysen çalışır ve verileri yurt dışına aktarılır; rıza
+        vermediysen bu sayfada da hiçbir istek gönderilmez.
         <a href="/cerezler">Çerez Aydınlatma Metni</a>
       </p>
     </main>

@@ -315,29 +315,30 @@ export default function Kvkk() {
           Hizmetin çalışması için zorunlu yerel depolama kayıtları tutulur (tema tercihi, oturum
           anahtarı).
         </p>
-        {/* KRİTİK: 08-15 DENETİMİ: "tercihinizi belirtmeden ne çerez yazılır ne de
-            Google'a herhangi bir istek gönderilir" cümlesi ödeme onay sayfası
-            eklendikten sonra gerçeğe aykırı hâle geldi. `public/tesekkur.html`
-            cerez.js'i bilerek yüklemiyor; kararı olmayan kullanıcı oraya
-            düştüğünde consent varsayılanı granted yazılıyor, yani hem
-            googletagmanager'a istek gidiyor hem _gcl_au yazılabiliyor.
-            İstisna cümlesi /cerezler ve /gizlilik ile AYNI olguyu anlatıyor;
-            üçü birlikte güncellenmeli. Bağı `test/yasal-cerez-istisnasi.test.js`
-            tutuyor: tesekkur.html cerez.js yüklemediği sürece üç sayfa da bu
-            istisnayı taşımak zorunda. */}
+        {/* KRİTİK: 09-19: İSTİSNA CÜMLESİ KALDIRILDI ÇÜNKÜ İSTİSNA KALKTI.
+            08-15 ile 09-19 arasında iki ayrı olgu bu maddeyi kirletiyordu:
+              1. `public/cerez.js` "advanced" kipteydi, etiket rızadan bağımsız
+                 her sayfada yükleniyordu.
+              2. `public/tesekkur.html` kendi gtag betiğini koşulsuz yüklüyordu.
+            İkisi de kaldırıldı; artık rıza gelmeden hiçbir yüzeyde üçüncü taraf
+            isteği yok. Metin bunu söylüyor.
+            ⚠️ Bağı `test/yasal-cerez-istisnasi.test.js` tutuyor: tesekkur.html
+               koşulsuz etiket taşımadığı sürece üç sayfa da "rıza vermezseniz
+               hiçbir istek gönderilmez" demek ZORUNDA. Etiketi geri koyarsan
+               nöbetçi kırmızıya döner ve üç metni birden geri almanı ister. */}
         <p>
           Bunun yanında, reklam performansımızı ölçmek amacıyla sitemizde{" "}
           <V>Google Ads dönüşüm ölçüm etiketi</V>, site kullanımını ölçmek amacıyla da{" "}
           <V>Google Analytics 4</V> kullanılmaktadır. Bu etiketlerin yerleştirdiği
           çerezler (örneğin <V>_gcl_au</V> ve <V>_ga</V>) <V>yalnızca açık rızanızla</V> cihazınıza kaydedilir;
           tercihinizi belirtmediğiniz sürece çerez yazılmaz, reklam kimliğiniz ve kullanım
-          veriniz işlenmez. Etiketler ise sayfa açılırken <V>rızadan bağımsız yüklenir</V> ve bu
-          sırada Google&rsquo;a IP adresinizi, tarayıcı bilginizi ve görüntülediğiniz sayfanın
-          adresini içeren bir istek gider; bu, açık rızanız olmadan gerçekleşen bir yurt dışı
-          aktarımıdır. Ödeme onay sayfasında ayrıca dönüşüm ölçümü tercihinizden bağımsız
-          çalışır. Reklam tercihiniz kapalıysa etiket çerezsiz çalışır ve cihazınıza reklam
-          çerezi yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup,
-          bu kapsamdaki veriler yurt dışına aktarılmaktadır.
+          veriniz işlenmez. Etiketlerin kendisi de{" "}
+          <V>yalnızca açık rızanızdan sonra yüklenir</V>: rıza vermediğiniz sürece Google&rsquo;a{" "}
+          <V>hiçbir istek gönderilmez</V>, dolayısıyla IP adresiniz, tarayıcı bilginiz ve
+          görüntülediğiniz sayfanın adresi de aktarılmaz. Bu kural{" "}
+          <V>ödeme onay sayfası dâhil sitenin tamamında</V> geçerlidir. Sağlayıcı Google
+          Ireland Limited ve Google LLC olup, bu kapsamdaki veriler yurt dışına
+          aktarılmaktadır.
         </p>
         {/* ⚠️⚠️ META AYRI PARAGRAF (09-02) ÇÜNKÜ ÜÇ NOKTADA GOOGLE'DAN AYRILIYOR
             ve üçü de kodun birebir karşılığı:
@@ -355,18 +356,16 @@ export default function Kvkk() {
         <p>
           Ayrıca Facebook ve Instagram reklamlarımızın performansını ölçmek amacıyla{" "}
           <V>Meta pikseli</V> ve <V>Meta Dönüşüm API&rsquo;si</V> kullanılmaktadır. Piksel
-          dosyası sayfa açılırken indirilir ve bu sırada Meta&rsquo;ya IP adresinizi, tarayıcı
-          bilginizi ve sayfa adresini içeren bir istek gider; bu, açık rızanız olmadan
-          gerçekleşen bir yurt dışı aktarımıdır. Buna karşılık{" "}
-          <V>rıza vermediğiniz sürece piksel hiçbir olay göndermez</V> ve cihazınıza{" "}
-          <V>_fbp</V> ile <V>_fbc</V> çerezleri yazılmaz. Ölçüm ayrıca sunucumuz üzerinden de
+          dosyası <V>yalnızca açık rızanızdan sonra indirilir</V>: rıza vermediğiniz sürece
+          Meta&rsquo;ya <V>hiçbir istek gönderilmez</V>, piksel hiçbir olay göndermez ve
+          cihazınıza <V>_fbp</V> ile <V>_fbc</V> çerezleri yazılmaz. Ölçüm ayrıca sunucumuz üzerinden de
           yapılır: iletişim formu gönderimi, kayıt, ödeme başlatma ve satın alma olayları
           sunucumuzdan Meta&rsquo;ya iletilir; bu kanalda e-posta ve telefon bilginiz{" "}
           <V>SHA-256 ile geri döndürülemez biçimde şifrelenerek</V>, IP adresiniz ve tarayıcı
           bilginiz ise ham olarak aktarılır. Sunucu kanalı da{" "}
-          <V>açık rızanıza tabidir</V> ve <V>ödeme onay sayfası istisnası Meta bakımından
-          geçerli değildir</V>: reklam tercihiniz kapalıyken satın alma dahil hiçbir olay
-          gönderilmez. Panele giriş yaptığınızda Meta pikseli hiç yüklenmez. Sağlayıcı{" "}
+          <V>açık rızanıza tabidir</V>: reklam tercihiniz kapalıyken, ödeme onay sayfası
+          dâhil, satın alma dahil hiçbir olay gönderilmez. Panele giriş yaptığınızda Meta
+          pikseli hiç yüklenmez. Sağlayıcı{" "}
           Meta Platforms Ireland Limited olup, bu kapsamdaki veriler yurt dışına
           aktarılmaktadır.
         </p>

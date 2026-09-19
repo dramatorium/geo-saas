@@ -182,15 +182,24 @@ test('gtag consent default dört sinyalde de denied', () => {
   }
 });
 
-/* ═══ 3) RIZA YOKKEN: BETİK İNER, OLAY GİTMEZ ═══ */
+/* ═══ 3) RIZA YOKKEN: HİÇBİR BETİK İNMEZ, OLAY GİTMEZ ═══ */
 
-test('⚠️⚠️ rıza YOKKEN piksel iniyor ama consent hâlâ revoke (Meta\'da çerezsiz kip yok)', () => {
+test('⚠️⚠️ rıza YOKKEN ne piksel ne etiket iniyor (vana tetiklense bile)', () => {
+  /* ⚠️⚠️ BU TEST 09-19'DA TERSİNE ÇEVRİLDİ. Eski hâli "piksel iniyor ama
+     consent hâlâ revoke" diyordu: "advanced" kipte betikler rızadan bağımsız
+     iniyordu ve Meta'da çerezsiz ara kip olmadığı için rıza öncesi aktarım
+     betiğin kendi isteğinden ibaretti. O istek bile rızaya tabi bir işlemeydi
+     (KVKK Çerez Rehberi s.28-29; Kurul 08/08/2024, 2024/1361), kaldırıldı.
+     ⚠️ VANA TETİKLENİYOR ve bu testin bütün gücü orada: `basla()` etiketi
+        sıraya hiç sokmasa bile, vana yolları (boşta kalma / ilk etkileşim /
+        sekmenin gizlenmesi) yanlışlıkla bağlı kalsaydı betik yine inerdi. */
   const o = kos({ cerez: RIZA_YOK });
   o.tetikle();
   const betikler = o.yuklenenBetikler();
-  assert.ok(
-    betikler.some((s) => s.includes('connect.facebook.net')),
-    'Piksel hiç inmiyor: "advanced" kipin Meta karşılığı betiğin inmesi.',
+  assert.deepEqual(
+    betikler, [],
+    'Rıza YOKKEN üçüncü taraf betiği iniyor: istek tek başına IP + User-Agent + '
+    + 'sayfa adresi taşır, yani rıza öncesi yurt dışı aktarımdır.',
   );
   const kuyruk = o.fbqKuyrugu();
   assert.equal(

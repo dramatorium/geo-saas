@@ -1,20 +1,30 @@
 /**
- * ÖDEME ONAY SAYFASININ ÇEREZ İSTİSNASI ÜÇ YASAL METİNDE DE YAZILI OLMALI.
+ * RIZA ÖNCESİ ÜÇÜNCÜ TARAF İSTEĞİ YOK — VE ÜÇ YASAL METİN BUNU SÖYLÜYOR.
  *
- * KRİTİK: TETİKLEYİCİ (08-15 denetimi): `public/tesekkur.html` Google Ads etiketini
- *    RIZADAN BAĞIMSIZ yüklüyor (kullanıcı kararı, 08-14) ve `cerez.js`i bilerek
- *    yüklemiyor. Taahhüt dört yüzeyde güncellendi (bant, tercih paneli,
- *    /cerezler, teşekkür dipnotu) ama iki yasal sayfa sweep dışında kaldı:
- *      · /gizlilik  "rıza vermezseniz etiket hiç yüklenmez" diyordu,
- *      · /kvkk      "tercihinizi belirtmeden ne çerez yazılır ne de Google'a
- *                    herhangi bir istek gönderilir" diyordu.
- *    Kararı olmayan kullanıcı /tesekkur'a düştüğünde consent varsayılanı
- *    `granted` yazılıyor: hem googletagmanager'a istek gidiyor hem `_gcl_au`
- *    yazılabiliyor. Yani iki cümle de gerçeğe aykırıydı.
+ * KRİTİK: BU DOSYA 09-19'DA TERSİNE ÇEVRİLDİ. Eski hâli ödeme onay sayfasının
+ *    ÇEREZ İSTİSNASINI sabitliyordu: `public/tesekkur.html` Google Ads etiketini
+ *    rızadan bağımsız yüklüyordu (08-14 kullanıcı kararı) ve üç yasal metin bu
+ *    istisnayı yazmak ZORUNDAYDI, yoksa yayınlanmış metin yalan olurdu.
+ *    İstisna kaldırıldı, nöbetçi de karşı yöne çevrildi.
  *
- * UYARI: BAĞ TEK YÖNLÜ DEĞİL: sayfa bir gün `cerez.js`i yüklemeye başlarsa (yani
- *    istisna kalkarsa) bu test kırmızı verir ve üç metnin yeniden okunmasını
- *    zorlar. İstisnayı sessizce kaldırmak da sessizce eklemek kadar tehlikeli.
+ * NEDEN KALDIRILDI: etiket yüklenirken googletagmanager.com'a giden istek tek
+ *    başına IP, User-Agent ve tam sayfa adresi taşıyor. Bu, rızaya tabi bir
+ *    işlemeyi rızadan ÖNCE yapmak demek. KVKK Çerez Rehberi (Yayın No: 69,
+ *    Temmuz 2025) rıza gerektiren çerezin YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını
+ *    istiyor (s.28-29); Kurul'un 08/08/2024 tarihli 2024/1361 sayılı kararı da
+ *    "kesinlikle gerekli olmayan" çerezlerle yapılan işlemenin geçerli açık rıza
+ *    olmadan Kanun'un 5'inci maddesindeki hiçbir şarta dayanmadığını söylüyor.
+ *    Kendi reklam/analitik ölçümümüz "kesinlikle gerekli" değil.
+ *
+ * UYARI: SONRADAN KAPATMAK İHLALİ GERİ ALMIYOR. Ayar panelindeki anahtar
+ *    kapatıldığında aktarım duruyor, ama rıza alınmadan önce gitmiş istek
+ *    gitmiş oluyor. Kapı bu yüzden `consent` sinyalinde DEĞİL, yüklemenin
+ *    kendisinde; testler de yüklemeye bakıyor.
+ *
+ * UYARI: BAĞ ÇİFT YÖNLÜ. Sayfa bir gün etiketi yeniden koşulsuz yüklemeye
+ *    başlarsa bu test kırmızı verir ve üç metnin birlikte geri alınmasını
+ *    zorlar. İstisnayı sessizce geri getirmek, sessizce kaldırmak kadar
+ *    tehlikeli.
  *
  * UYARI: JSX YORUMLARI ÖNCE DÜŞÜLÜYOR: cümleyi yalnız yorumda anlatan bir sayfa
  *    testi geçmemeli (mutasyonla sınandı).
@@ -29,8 +39,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 
 const TESEKKUR_HTML = readFileSync(path.join(ROOT, 'public', 'tesekkur.html'), 'utf8');
-/* UYARI: HTML yorumları düşülüyor: dosya cerez.js'i "bilerek yüklemiyoruz" diye
-   ANLATIYOR. Yorumdaki ad, yüklenen betikle karıştırılırsa nöbetçi kendi
+/* UYARI: HTML yorumları düşülüyor: dosya eski koşulsuz etiketi "kaldırıldı" diye
+   ANLATIYOR. Yorumdaki betik adı gerçek betikle karıştırılırsa nöbetçi kendi
    açıklamasına takılır (bu dosyanın ilk sürümü tam olarak buna düştü). */
 const TESEKKUR_KOD = TESEKKUR_HTML.replace(/<!--[\s\S]*?-->/g, ' ');
 
@@ -51,49 +61,70 @@ const YASAL_SAYFALAR = [
   ['/kvkk', ['landing', 'src', 'app', 'kvkk', 'page.tsx']],
 ];
 
-/* ═════════ 1. ÖNERMENİN KENDİSİ: SAYFA GERÇEKTEN RIZASIZ ÖLÇÜYOR ═════════ */
+/* ═════════ 1. ÖNERMENİN KENDİSİ: SAYFA RIZASIZ İSTEK ATMIYOR ═════════ */
 
-test('ödeme onay sayfası cerez.js YÜKLEMİYOR ve Google etiketini koşulsuz çağırıyor', () => {
+test('⚠️⚠️ ödeme onay sayfası Google etiketini KOŞULSUZ yüklemiyor', () => {
+  /* Belge ayrıştırılırken inen bir `<script src=googletagmanager...>` etiketi,
+     tanımı gereği rızadan önce istek atar. Böyle bir etiket olmamalı. */
   assert.ok(
-    !/cerez\.js/.test(TESEKKUR_KOD),
-    'public/tesekkur.html artık cerez.js yüklüyor. Bu, rıza kapısının o sayfada da '
-    + 'çalıştığı anlamına gelir; üç yasal metindeki "tek istisna ödeme onay sayfasıdır" '
-    + 'cümlesi o zaman YANLIŞ olur. Metinleri ve bu testi birlikte gözden geçir.',
-  );
-  assert.match(
-    TESEKKUR_KOD, /googletagmanager\.com\/gtag\/js/,
-    'Sayfa Google etiketini hiç yüklemiyorsa istisna cümlesine de gerek yok; '
-    + 'önce sayfanın ne yaptığına karar ver.',
+    !/<script[^>]+src\s*=\s*["'][^"']*googletagmanager\.com/i.test(TESEKKUR_KOD),
+    'public/tesekkur.html Google etiketini yeniden KOŞULSUZ yüklüyor. Bu, rıza '
+    + 'alınmadan googletagmanager.com\'a IP + User-Agent + sayfa adresi taşıyan bir '
+    + 'istek gitmesi demek. Geri almak istiyorsan üç yasal metni de geri al '
+    + '(/cerezler, /gizlilik, /kvkk) ve bu testi birlikte gözden geçir.',
   );
 });
 
-/* ═════════ 2. ÜÇ METİN DE İSTİSNAYI TAŞIYOR ═════════ */
+test('⚠️⚠️ etiket rıza kapısının ARKASINDA yükleniyor (kapı gerçekten var)', () => {
+  assert.match(
+    TESEKKUR_KOD, /okamiReklamRizasi/,
+    'Rıza bayrağı kaybolmuş. Etiket yükleyicisi kararı `okami_cerez` çerezinden '
+    + 'okunan bu bayrağa bakmak zorunda.',
+  );
+  assert.match(
+    TESEKKUR_KOD, /if\s*\(\s*!\s*window\.okamiReklamRizasi\s*\)\s*return/,
+    'Yükleyicideki erken çıkış kaldırılmış: rıza yokken de gtag/js indirilir.',
+  );
+  /* Kapı SONRA gelirse hiçbir işe yaramaz: erken çıkış, betiği ekleyen satırdan
+     önce olmak zorunda (mutasyonla sınandı). */
+  const kapi = TESEKKUR_KOD.indexOf('okamiReklamRizasi) return');
+  const yukleme = TESEKKUR_KOD.indexOf('googletagmanager.com/gtag/js');
+  assert.ok(kapi > -1 && yukleme > -1 && kapi < yukleme,
+    'Rıza kapısı betiği ekleyen satırdan SONRA çalışıyor; bu kapı değil süstür.');
+});
+
+/* ═════════ 2. ÜÇ METİN DE "RIZA ÖNCESİ İSTEK YOK" DİYOR ═════════ */
 
 for (const [yol, parcalar] of YASAL_SAYFALAR) {
-  test(`${yol} metni ödeme onay sayfası istisnasını yazıyor`, () => {
+  test(`${yol} metni "rıza vermezseniz istek gönderilmez" diyor`, () => {
     const metin = gorunenMetin(...parcalar);
     assert.match(
-      metin, /ödeme onay sayfas/i,
-      `${yol} sayfası rıza taahhüdünü koşulsuz anlatıyor; ödeme onay sayfası istisnası eksik. `
-      + 'Kullanıcı /tesekkur adresine düştüğünde bu metin gerçeğe aykırı oluyor.',
+      metin, /hiçbir istek/i,
+      `${yol} sayfası rıza öncesi hiçbir istek gitmediğini söylemiyor. Kod bunu `
+      + 'yapıyor; metin söylemezse kullanıcı eksik bilgilendirilmiş olur.',
     );
     assert.match(
-      metin, /rızadan bağımsız/i,
-      `${yol} sayfası istisnanın NE OLDUĞUNU söylemiyor (etiket rızadan bağımsız yükleniyor).`,
+      metin, /ödeme onay sayfası dâhil/i,
+      `${yol} sayfası kuralın ödeme onay sayfasını da kapsadığını söylemiyor. `
+      + 'O sayfa 08-14 ile 09-19 arasında istisnaydı; okuyucunun hâlâ istisna '
+      + 'olduğunu sanmaması için kapsam açıkça yazılmalı.',
+    );
+  });
+
+  test(`${yol} metninde ESKİ istisna cümlesi kalmamış`, () => {
+    const metin = gorunenMetin(...parcalar);
+    assert.ok(
+      !/rızadan bağımsız/i.test(metin),
+      `${yol} sayfasında "rızadan bağımsız" cümlesi duruyor ama kod artık öyle `
+      + 'çalışmıyor. Metin uygulamadan GENİŞ kalırsa yayınlanmış yalan olur.',
+    );
+    assert.ok(
+      !/çerezsiz çalışır/i.test(metin),
+      `${yol}: "etiket çerezsiz çalışır" cümlesi advanced kipin kalıntısı. Etiket `
+      + 'artık rıza yokken hiç yüklenmiyor, dolayısıyla çerezsiz de çalışmıyor.',
     );
   });
 }
-
-test('istisna cümlesi reklam tercihi kapalıyken ne olduğunu da söylüyor', () => {
-  for (const [yol, parcalar] of YASAL_SAYFALAR) {
-    const metin = gorunenMetin(...parcalar);
-    assert.match(
-      metin, /çerezsiz çalışır/i,
-      `${yol}: açık RED durumunun karşılığı yazılmamış. Sayfa reddi onurlandırıyor `
-      + '(consent denied + ads_data_redaction), metin bunu söylemezse eksik bilgilendirme olur.',
-    );
-  }
-});
 
 /* ═════════ 3. JETON ÜÇÜNCÜ TARAFA SAYFA ADRESİ OLARAK GİTMİYOR ═════════ */
 
@@ -104,8 +135,9 @@ test('jeton adresten Google etiketinden ÖNCE siliniyor', () => {
   assert.ok(jetonSilme > -1, 'Jetonu adresten silen blok kaldırılmış.');
   assert.ok(
     jetonSilme < etiket && jetonSilme < config,
-    'ÖLÇÜLMÜŞ SIZINTI: gtag config satırı belge ayrıştırılırken koşuyor. Jeton adresten '
-    + 'daha önce silinmezse ?jeton=<43 karakter> Google\'a sayfa adresi olarak bildiriliyor.',
+    'ÖLÇÜLMÜŞ SIZINTI: rıza varsa gtag config satırı belge ayrıştırılırken koşuyor. '
+    + 'Jeton adresten daha önce silinmezse ?jeton=<43 karakter> Google\'a sayfa '
+    + 'adresi olarak bildiriliyor.',
   );
   assert.match(
     TESEKKUR_KOD, /history\.replaceState/,

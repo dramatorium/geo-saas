@@ -60,21 +60,21 @@ const CEREZLER: Satir[] = [
   {
     ad: "_gcl_au",
     amac:
-      "Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza çerez yazılmaz. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.",
+      "Google Ads reklamlarımızın hangi ziyaretle sonuçlandığını ölçer. Yalnızca açık rızanızla yerleştirilir; rıza vermediğiniz sürece ödeme onay sayfası dâhil hiçbir sayfada etiket yüklenmez ve Google'a istek gönderilmez. Sağlayıcı Google Ireland Limited ve Google LLC olup veriler yurt dışına aktarılır.",
     tip: "Reklam ve pazarlama, birinci taraf",
     sure: "90 gün",
   },
   {
     ad: "test_cookie",
     amac:
-      "Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza çerez yazılmaz. Sağlayıcı Google, alan adı doubleclick.net.",
+      "Tarayıcınızın çerez desteklediğini sınar. Yalnızca açık rızanızla yerleştirilir; rıza vermediğiniz sürece ödeme onay sayfası dâhil hiçbir sayfada etiket yüklenmez. Sağlayıcı Google, alan adı doubleclick.net.",
     tip: "Reklam ve pazarlama, üçüncü taraf",
     sure: "Oturum süresince",
   },
   {
     ad: "_gcl_ls",
     amac:
-      "Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur. Ödeme onay sayfasında dönüşüm ölçümü rızadan bağımsız çalışır; bu tercih kapalıysa etiket çerezsiz çalışır ve cihazınıza kayıt yazılmaz.",
+      "Google Ads ölçümünün tıklama bilgisini tarayıcınızda tutar. Yalnızca açık rızanızla oluşur; rıza vermediğiniz sürece ödeme onay sayfası dâhil hiçbir sayfada etiket yüklenmez ve kayıt yazılmaz.",
     tip: "Reklam ve pazarlama, birinci taraf (yerel depolama)",
     sure: "Rızanızı geri çekene kadar",
   },
@@ -102,9 +102,9 @@ const CEREZLER: Satir[] = [
      ⚠️ İki çerez de BİRİNCİ TARAF (bizim alan adımıza yazılıyor), üçüncü taraf
         değil. Piksel `connect.facebook.net`ten iniyor ama çerezi kendi
         alan adımızda oluşturuyor; tabloda "üçüncü taraf" yazmak yanlış olurdu.
-     ⚠️ "Ödeme onay sayfası istisnası" BU İKİ SATIRDA YOK ve olmayacak: istisna
-        yalnız Google etiketi için geçerli. Meta kanalı `/tesekkur`da da rızaya
-        tabi (gerekçe `services/attribution/metaCapi.js` -> `rizaVarMi`). */
+     ⚠️ 09-19: "Ödeme onay sayfası istisnası" diye bir şey ARTIK YOK; o sayfadaki
+        koşulsuz Google etiketi kaldırıldı. Meta kanalı zaten hep rızaya tabiydi
+        (gerekçe `services/attribution/metaCapi.js` -> `rizaVarMi`). */
   {
     ad: "_fbp",
     amac:
@@ -147,41 +147,36 @@ export default function Cerezler() {
             `consent default` hepsini `denied` başlattığı için rıza gelene
             kadar ÇEREZ YAZILMIYOR ve reklam sinyali gitmiyor. Kodu
             değiştirirsen bu maddeyi de değiştir, yoksa metin yalan olur.
-            ⚠️⚠️ ESKİ YORUM "rıza gelene kadar etiket HİÇ yüklenmiyor" diyordu;
-            kod 08-15'ten beri advanced kipte ve 2026-08-22'de ölçüldü:
-            etiket her sayfada yükleniyor. Sayfanın KULLANICIYA GÖRÜNEN metni
-            zaten doğruydu ("her hâlükârda yüklenir"); yanlış olan bu yorumdu ve
-            bir sonraki editörü doğru metni bozmaya yönlendirebilirdi.
-            ⚠️⚠️ 08-14 İSTİSNASI: ödeme onay sayfası (`public/tesekkur.html`)
-            Google etiketini rızadan BAĞIMSIZ yüklüyor (kullanıcı kararı).
-            Aşağıdaki istisna cümlesi onun karşılığı; sayfayı değiştirirsen
-            cümleyi de değiştir. */}
+            ⚠️⚠️ 09-19: "RIZA GELENE KADAR ETİKET HİÇ YÜKLENMİYOR" YENİDEN DOĞRU.
+            08-15 ile 09-19 arasında kod advanced kipteydi (etiket her sayfada
+            yükleniyordu) ve ödeme onay sayfası kendi etiketini koşulsuz
+            çağırıyordu; metin o dönemde bunu açıkça söylemek zorundaydı.
+            İkisi de kaldırıldı, metin de geri alındı.
+            ⚠️ Kodu oynatmadan metni oynatma: `public/cerez.js` -> `basla()` ve
+               `public/tesekkur.html` head'i tek gerçek kaynak. */}
         <p>
           Sitenin çalışması için <V>zorunlu</V> olan kayıtlar, hizmeti sunabilmek amacıyla her
           hâlükârda kullanılır ve açık rızaya tabi değildir. Bunların dışındaki{" "}
           <V>reklam, pazarlama ve ölçüm</V> çerezleri ise <V>yalnızca açık rızanızla</V>{" "}
           yerleştirilir: tercihinizi belirtmeden bu çerezler cihazınıza kaydedilmez, reklam
-          kimliğiniz ve kullanım veriniz işlenmez. Google etiketi ise sayfa açılırken{" "}
-          <V>her hâlükârda yüklenir</V> ve bu sırada Google&rsquo;a bir istek gider; bu istek
-          IP adresinizi, tarayıcı bilginizi ve görüntülediğiniz sayfanın adresini içerir.
-          Rıza vermediğiniz sürece etiket <V>çerezsiz</V> çalışır. Ödeme onay sayfasında ise
-          dönüşüm ölçümü tercihinizden bağımsız çalışır; reklam tercihiniz kapalıysa orada da
-          etiket çerezsiz çalışır ve cihazınıza reklam çerezi yazılmaz.
+          kimliğiniz ve kullanım veriniz işlenmez. Google etiketinin kendisi de{" "}
+          <V>yalnızca açık rızanızdan sonra yüklenir</V>: rıza vermediğiniz sürece
+          Google&rsquo;a <V>hiçbir istek gönderilmez</V>, yani IP adresiniz, tarayıcı bilginiz
+          ve görüntülediğiniz sayfanın adresi de aktarılmaz. Bu kural{" "}
+          <V>ödeme onay sayfası dâhil sitenin tamamında</V> geçerlidir.
         </p>
-        {/* ⚠️⚠️ META'NIN DURUMU GOOGLE'INKİNDEN FARKLI VE FARK BURADA AÇIKÇA
-            SÖYLENİYOR (09-02). Google etiketi rıza yokken çerezsiz sinyal
-            göndermeye devam ediyor; Meta pikselinde öyle bir ara kip YOK,
-            `fbq('consent','revoke')` durumunda hiçbir olay gitmiyor. Sunucu
-            kanalı da (`services/attribution/metaCapi.js`) aynı rızaya bağlı,
-            ödeme onay sayfası dahil. Üç cümlenin üçü de kodun birebir
-            karşılığı; birini değiştirmeden önce kodu değiştir.
-            ⚠️ "Ödeme onay sayfası istisnası" cümlesini Meta'yı da kapsayacak
-               şekilde GENELLEŞTİRME: metin uygulamadan geniş olur. */}
+        {/* ⚠️⚠️ META PARAGRAFI AYRI DURUYOR (09-02) ÇÜNKÜ SUNUCU KANALI VAR.
+            Yükleme kapısı 09-19'dan beri Google ile AYNI (rıza yoksa betik hiç
+            inmiyor), ama Meta'da ölçüm ayrıca sunucudan da yapılıyor
+            (`services/attribution/metaCapi.js`) ve o kanal söylenmezse madde
+            eksik kalır. Sunucu kanalı da aynı rızaya bağlı, ödeme onay sayfası
+            dahil. Cümleler kodun birebir karşılığı; birini değiştirmeden önce
+            kodu değiştir. */}
         <p>
-          <V>Meta (Facebook, Instagram) pikseli</V> için durum farklıdır: piksel dosyası sayfa
-          açılırken indirilir (bu sırada Meta&rsquo;ya IP ve tarayıcı bilginizi taşıyan bir istek
-          gider), ancak rıza vermediğiniz sürece <V>hiçbir olay göndermez</V> ve cihazınıza çerez
-          yazmaz. Meta tarafında ölçüm ayrıca <V>sunucumuz üzerinden</V> de yapılır (Dönüşüm
+          <V>Meta (Facebook, Instagram) pikseli</V> de aynı kurala tabidir: piksel dosyası{" "}
+          <V>yalnızca açık rızanızdan sonra indirilir</V>, rıza vermediğiniz sürece
+          Meta&rsquo;ya hiçbir istek gitmez, hiçbir olay gönderilmez ve cihazınıza çerez
+          yazılmaz. Meta tarafında ölçüm ayrıca <V>sunucumuz üzerinden</V> de yapılır (Dönüşüm
           API&rsquo;si): form gönderimi, kayıt ve satın alma gibi olaylar sunucumuzdan Meta&rsquo;ya
           iletilir ve e-posta adresiniz gönderilmeden önce geri döndürülemez biçimde şifrelenir.
           Bu kanal da <V>aynı rızaya tabidir</V>; ödeme onay sayfası dahil, reklam tercihiniz

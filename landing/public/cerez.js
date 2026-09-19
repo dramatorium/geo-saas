@@ -17,26 +17,31 @@
          dosyası iniyor. Yani Meta tarafında rıza öncesi aktarım, betiğin kendi
          isteğinden ibaret.
 
-   ⚠️⚠️ "ADVANCED" KİP (08-15 kullanıcı kararı): ETİKET HER SAYFADA YÜKLENİR,
-      RIZADAN BAĞIMSIZ; rıza yalnız `consent` sinyallerini çevirir.
-      Varsayılan dört sinyalde de `denied`, yani rıza yokken çerez YAZILMAZ ve
-      reklam kimliği/kullanıcı verisi işlenmez; çerezsiz sinyal gider.
+   ⚠️⚠️ "BASIC" KİP (09-19 kullanıcı kararı): ÜÇÜNCÜ TARAF BETİĞİ YALNIZ AÇIK
+      RIZADAN SONRA YÜKLENİR. Rıza yokken googletagmanager.com'a ve
+      connect.facebook.net'e TEK BİR İSTEK BİLE gitmez. Rıza gelince hem
+      `consent` sinyalleri çevrilir hem de betikler yüklenir.
 
-      BU KİP ÖNCE BİLEREK SEÇİLMEMİŞTİ, itiraz hâlâ teknik olarak geçerli:
+      ARADA "ADVANCED" KİP DENENDİ (08-15 -> 09-19) VE GERİ ALINDI. O kipte
+      etiket rızadan bağımsız her sayfada yükleniyordu; `consent default` dört
+      sinyalde de `denied` olduğu için çerez yazılmıyordu, ama:
         · Etiket googletagmanager.com'a istek atar; o istek tek başına IP +
           User-Agent + tam sayfa URL taşır, yani rıza öncesi yurt dışına
           kişisel veri aktarımıdır.
         · KVKK Çerez Rehberi (Yayın No: 69, Temmuz 2025) rıza gerektiren çerezin
           YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını istiyor; "siteye girmiş olmak rıza
           sayılmaz" (s.28-29).
-      NEDEN YİNE DE GEÇİLDİ: kullanıcı Google'ın kurulum talimatını iki kez
-      iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi. Basic kipte
-      GA4 paneli rıza verilene kadar "veri yok" gösteriyor ve Google'ın etiket
-      doğrulaması etiketi hiç bulamıyor. Hukuki risk bilerek alındı.
-      ⚠️ Geri dönmek istersen: `basla()` içindeki koşulsuz `etiketiSirala()`
-         çağrısını kaldırmak yeterli (08-21'de `etiketiYukle` yerine bu geldi;
-         eski tarif eskimişti), ama ÜÇ YASAL METNİ de geri al (aşağıdaki nota
-         bak), yoksa metin yalan olur.
+        · Kurul'un 08/08/2024 tarihli 2024/1361 sayılı kararı: "kesinlikle
+          gerekli olmayan" çerezlerle yapılan işleme, geçerli açık rıza yoksa
+          Kanun'un 5'inci maddesindeki hiçbir işleme şartına dayanmaz. Kendi
+          reklam/analitik ölçümümüz "kesinlikle gerekli" değildir.
+      ⚠️ SONRADAN KAPATMAK İHLALİ GERİ ALMAZ: ayar panelindeki anahtar
+         kapatıldığında aktarım durur, ama rıza alınmadan önce gitmiş istek
+         gitmiştir. Kapı bu yüzden `consent` sinyalinde DEĞİL, yüklemenin
+         kendisinde.
+      ⚠️ Kipi tekrar oynatırsan ÜÇ YASAL METNİ de oynat (aşağıdaki nota bak),
+         yoksa yayınlanmış metin yalan olur. Kapının yeri: `basla()` içinde
+         `etiketiSirala()` çağrısı ve `public/tesekkur.html` head'i.
 
    ⚠️ `consent default denied` YİNE DE ÇAĞRILIYOR (etiket yüklenmese bile). Sebep:
       etiket sonradan yüklendiğinde sıra bozulmasın. Google'ın kendi uyarısı:
@@ -900,13 +905,14 @@
        (b) zorunlu çerezlerin hizmet için kullanıldığı, (c) diğer çerezlerin amacı,
        (d) bunların açık rızaya tabi olduğu, (e) tercihin sonradan değiştirilebileceği
        ve aydınlatma metnine bağlantı. Daha fazla kısaltırsan bunlardan biri düşer. */
-    /* ⚠️⚠️ 2026-08-14: "YALNIZCA AÇIK RIZANIZLA" ARTIK TEK BAŞINA DOĞRU DEĞİL.
-       Ödeme onay sayfası (`/tesekkur`) Google Ads etiketini rıza kapısı olmadan
-       yüklüyor (kullanıcı kararı; gerekçe tesekkur.html başında). Metin bu
-       yüzden istisnayı AÇIKÇA söylüyor: söylemeseydik bandın kendisi yanlış
-       beyan olurdu ve 08-08'de tam olarak bu sınıftan bir yalan temizlenmişti.
-       ⚠️ İstisna cümlesini silmek istiyorsan önce `/tesekkur`daki koşulsuz
-          etiketi kaldır; ikisi birlikte durmak zorunda.
+    /* ⚠️⚠️ 2026-09-19: "YALNIZCA AÇIK RIZANIZLA" ARTIK İSTİSNASIZ DOĞRU.
+       08-14 ile 09-19 arasında ödeme onay sayfası (`/tesekkur`) Google Ads
+       etiketini rıza kapısı olmadan yüklüyordu ve bant bu istisnayı açıkça
+       söylemek zorundaydı. O koşulsuz etiket kaldırıldı, istisna cümlesi de
+       bu yüzden düştü.
+       ⚠️ İstisnayı geri getiren bir değişiklik yaparsan cümleyi de geri koy;
+          ikisi birlikte durmak zorunda, yoksa bandın kendisi yanlış beyan olur
+          (08-08'de tam bu sınıftan bir yalan temizlenmişti).
        ⚠️⚠️ CÜMLE KISA TUTULDU, SÜSLEME DEĞİL BOY MESELESİ: bant `position:fixed`
           ve mobilde ekranın üçte birini kaplıyor; 08-11'de hero'nun dönüşüm
           butonunu ÖRTTÜĞÜ ölçülmüştü. Ölçüm (375x812): eski metin 269px, ilk
@@ -922,8 +928,8 @@
          Kısaltma kazancı buradan DEĞİL, cümle sıkılığından alındı. */
       '<p>Çerezlerle kişisel veriniz işlenir. Zorunlu çerezler siteyi çalıştırır; ' +
       'reklam, pazarlama ve site kullanım ölçümü çerezleri açık rızanızla yerleştirilir, ' +
-      'verileri yurt dışına aktarılır. Ödeme onay sayfasında ölçüm rızanızdan bağımsız ' +
-      'çalışır. Tercihinizi sonradan değiştirebilirsiniz. ' +
+      'verileri yurt dışına aktarılır. Rıza vermezseniz bu sağlayıcılara hiçbir istek ' +
+      'gönderilmez. Tercihinizi sonradan değiştirebilirsiniz. ' +
       '<a href="' + METIN_YOLU + '">Çerez Aydınlatma Metni</a></p>' +
       '<div class="okc-btns">' +
       '<button type="button" class="okc-btn" data-okc="kabul">Hepsini Kabul Et</button>' +
@@ -1004,22 +1010,18 @@
         '<p>Meta tarafında ölçüm iki kanaldan yapılır: tarayıcınızdaki piksel ve ' +
         'sunucumuzdan gönderilen olaylar (e-posta adresiniz gönderilmeden önce geri ' +
         'döndürülemez biçimde şifrelenir). Bu tercih kapalıysa iki kanal da çalışmaz.</p>' +
-        /* ⚠️ İSTİSNA BURADA DA YAZIYOR (bandda kısa hâli var). Anahtarı kapalı
-           bırakan kullanıcı ödeme onay sayfasında da hiçbir şey olmadığını
-           sanmamalı. İkinci cümle uygulamanın birebir karşılığı: o sayfa
-           reddedilmiş tercihi Consent Mode ile `denied` yazıyor, yani olay
-           çerezsiz gidiyor ve cihaza reklam çerezi yazılmıyor. */
-        /* ⚠️ İSTİSNA YALNIZ GOOGLE ETİKETİ İÇİN, cümle bunu AÇIKÇA söylüyor.
-           Meta kanalı `/tesekkur`da da rızaya tabi (gerekçesi
-           `services/attribution/metaCapi.js` -> `rizaVarMi`: Google etiketi rıza
-           yokken çerezsiz sinyal gönderiyor, CAPI'nin öyle bir kipi yok, gönderdiği
-           her olay hash'lenmiş e-posta ve IP taşıyor). "Ödeme onay sayfası bu
-           tercihin dışındadır" cümlesini Meta'yı da kapsayacak şekilde
-           genelleştirme; öyle yazarsan metin uygulamadan GENİŞ olur. */
-        '<p>Ödeme onay sayfası Google etiketi bakımından bu tercihin dışındadır: satın alma ' +
-        'tamamlandığında dönüşüm etiketi orada rızadan bağımsız çalışır. Bu tercih ' +
-        'kapalıysa etiket çerezsiz çalışır, cihazınıza reklam çerezi yazılmaz. Meta ' +
-        'kanalı o sayfada da bu tercihe tabidir.</p>' +
+        /* ⚠️⚠️ 09-19: İSTİSNA CÜMLESİ KALDIRILDI, YERİNE KAPSAM CÜMLESİ GELDİ.
+           Ödeme onay sayfası 08-14 ile 09-19 arasında Google etiketini rıza
+           kapısı olmadan yüklüyordu ve burada bu açıkça yazılmak zorundaydı.
+           O koşulsuz etiket kaldırıldı; artık ödeme onay sayfası da bu
+           tercihe tabi. Aşağıdaki cümle uygulamanın birebir karşılığı:
+           tercih kapalıyken hiçbir sayfada üçüncü taraf betiği yüklenmiyor,
+           yani sağlayıcıya tek bir istek bile gitmiyor.
+           ⚠️ `/tesekkur`a yeniden koşulsuz etiket koyarsan bu cümleyi de geri
+              al; metin uygulamadan GENİŞ kalırsa yanlış beyan olur. */
+        '<p>Bu tercih ödeme onay sayfası dâhil sitenin tamamında geçerlidir: kapalıyken ' +
+        'Google ve Meta betikleri hiç yüklenmez, bu sağlayıcılara hiçbir istek gitmez ve ' +
+        'cihazınıza reklam çerezi yazılmaz.</p>' +
         '<p class="okc-sure">Birinci ve üçüncü taraf. _gcl_au 90 gün, _fbp ve _fbc 90 gün, ' +
         'test_cookie oturum süresince.</p></div>' +
 
@@ -1198,36 +1200,48 @@
 
   /* ——— 6) BAŞLANGIÇ ——— */
   function basla() {
-    /* ——— ETİKET HER SAYFADA YÜKLENİYOR ("advanced" kip, 08-15) ———
-       ⚠️⚠️ BU BİR KULLANICI KARARI VE ÖNCEKİNİN TERSİ. Dosyanın başındaki nota
-          bak: kip önce "basic"ti, yani rıza gelene kadar googletagmanager.com'a
-          HİÇBİR istek gitmiyordu. Kullanıcı Google'ın kurulum talimatını iki kez
-          iletip "düzgün bir şekilde ekle, Google'ın dediği gibi" dedi.
-       NE DEĞİŞTİ: etiket artık rızadan bağımsız, her sayfada yükleniyor.
-       NE DEĞİŞMEDİ: `consent default` hâlâ dört sinyalde de `denied`. Yani rıza
-          yokken Google çerez YAZMIYOR, reklam kimliği ve kullanıcı verisi
-          işlenmiyor; yalnız çerezsiz (cookieless) sinyal gidiyor.
-       BEDELİ, AÇIKÇA: rıza vermeyen ziyaretçi için de Google'a bir istek gidiyor
-          ve o istek tek başına IP, User-Agent ve tam sayfa adresi taşıyor, yani
-          rıza öncesi yurt dışına aktarım anlamına geliyor. Eski notun bu kipe
-          itirazı buydu ve itiraz teknik olarak hâlâ geçerli; karar hukuki riski
-          bilerek almak yönünde verildi.
-       ⚠️⚠️ YASAL METİNLER BUNA GÖRE DÜZELTİLDİ. `/cerezler`, `/gizlilik` ve
-          `/kvkk` "rıza vermezseniz Google'a hiçbir istek gönderilmez" diyordu;
-          bu kipte o cümle YALAN olurdu. Üçü birden değiştirildi. Kipi geri
-          alırsan metinleri de geri al, ayrışmasınlar.
-       ⚠️ `BANT_KAPALI` (yani `/odeme`) DAHİL: Google "her sayfa" diyor ve o sayfa
-          da bir sayfa. Orada yalnız BANT gösterilmiyor, etiket yükleniyor.
-       ⚠️ 08-21: ÇAĞRI `etiketiSirala`YA DÖNDÜ. "Her sayfada yüklenir" kuralı
-          aynen duruyor, yalnız yükleme ilk boyamadan sonraya alındı; gerekçe ve
-          ölçüm o fonksiyonun başında. */
-    etiketiSirala();
-
+    /* ——— ETİKET YALNIZ AÇIK RIZADAN SONRA YÜKLENİR ("basic" kip, 09-19) ———
+       ⚠️⚠️ BU KARAR 08-15'İN TERSİNE DÖNÜŞ. Arada etiket rızadan BAĞIMSIZ her
+          sayfada yükleniyordu ("advanced" kip): `consent default` dört sinyalde
+          de `denied` olduğu için çerez yazılmıyordu, ama etiketin kendisi
+          googletagmanager.com'a bir istek atıyordu ve o istek tek başına IP,
+          User-Agent ve tam sayfa adresi taşıyor. Yani ziyaretçi hiçbir şeye
+          dokunmadan kişisel verisi yurt dışına aktarılmış oluyordu.
+       NEDEN GERİ ALINDI: bu, rızaya tabi bir işlemeyi rızadan önce yapmak
+          demek. KVKK Çerez Rehberi (Yayın No: 69, Temmuz 2025) rıza gerektiren
+          çerezin YERLEŞTİRİLMEDEN ÖNCE rıza alınmasını istiyor ve "siteye
+          girmiş olmak rıza sayılmaz" diyor (s.28-29). Kurul'un 08/08/2024
+          tarihli 2024/1361 sayılı kararı da "kesinlikle gerekli olmayan"
+          çerezler vasıtasıyla yapılan işlemenin geçerli açık rıza olmadan
+          Kanun'un 5'inci maddesindeki hiçbir şarta dayanmadığını söylüyor.
+          Sitenin kendi reklam ve analitik ölçümü "kesinlikle gerekli" değil.
+       ⚠️⚠️ SONRADAN KAPATMAK İHLALİ GERİ ALMAZ. Ayar panelindeki anahtar
+          kapatıldığında aktarım duruyor, ama rıza alınmadan önce gönderilmiş
+          istek çoktan gitmiş oluyor. Kapı bu yüzden yüklemenin KENDİSİNDE.
+       BEDELİ, AÇIKÇA: rıza vermeyen ziyaretçi hiçbir şekilde ölçülmüyor. GA4
+          paneli yalnız rıza verenleri gösterir ve Google'ın etiket doğrulaması
+          rıza verilmeden etiketi bulamaz. Bu kabul edilen bir bedel.
+       ⚠️⚠️ YASAL METİNLER BUNA GÖRE GERİ ALINDI: `/cerezler`, `/gizlilik` ve
+          `/kvkk` artık yeniden "rıza vermezseniz Google'a ve Meta'ya hiçbir
+          istek gönderilmez" diyor. Kipi tekrar oynatırsan üç metni de oynat,
+          ayrışırlarsa yayınlanmış metin yalan olur.
+       ⚠️ `BANT_KAPALI` (yani `/odeme`) DAHİL: orada bant gösterilmiyor, yani
+          ziyaretçi rızasını landing'de vermediyse o sayfada etiket de yok.
+       ⚠️ `/tesekkur` ARTIK İSTİSNA DEĞİL (09-19): o sayfa kendi gtag betiğini
+          head'de koşulsuz yüklüyordu, aynı gerekçeyle rıza kapısının arkasına
+          alındı. Orayı değiştirirken burayı da oku. */
     var k = kararOku();
-    if (k) { rizayiUygula(k.reklam); return; }
-    /* Karar YOKSA: varsayılan `denied` yürürlükte kalır. Sessizce "kabul"
-       saymak KVKK Rehberi'ne aykırı olurdu (s.28-29); bandı göstermek de
-       bant kapalı kipte bilerek atlanıyor. */
+    if (k) {
+      rizayiUygula(k.reklam);
+      /* ⚠️ Etiket YALNIZ rıza varsa sıraya giriyor. `etiketiSirala` yüklemeyi
+         ilk boyamadan sonraya atıyor (gerekçesi ve ölçümü o fonksiyonun
+         başında); rıza kapısı ile zamanlama ayrı iki konu, ikisi de duruyor. */
+      if (k.reklam) etiketiSirala();
+      return;
+    }
+    /* Karar YOKSA: varsayılan `denied` yürürlükte kalır ve HİÇBİR üçüncü taraf
+       betiği yüklenmez. Sessizce "kabul" saymak KVKK Rehberi'ne aykırı olurdu
+       (s.28-29); bandı göstermek de bant kapalı kipte bilerek atlanıyor. */
     if (!BANT_KAPALI) bandiGoster();
   }
 

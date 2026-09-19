@@ -112,16 +112,37 @@ test('⚠️ metinler hash\'i "anonimleştirme" diye SATMIYOR', () => {
   }
 });
 
-/* ═════════ 3. RIZA KAPISI: İSTİSNA META'YI KAPSAMIYOR ═════════ */
+/* ═════════ 3. RIZA KAPISI: META'NIN İKİ KANALI DA RIZAYA TABİ ═════════ */
 
-test('⚠️⚠️ ödeme onay sayfası istisnasının Meta\'yı KAPSAMADIĞI yazılı', () => {
-  /* Kod bunu böyle yapıyor: `metaCapi.rizaVarMi` `/tesekkur` dahil her yerde
+test('⚠️⚠️ Meta\'nın İKİ kanalının da rızaya tabi olduğu yazılı (ödeme onay sayfası dâhil)', () => {
+  /* ⚠️⚠️ 09-19'DA YENİDEN YAZILDI. Eski hâli "ödeme onay sayfası istisnasının
+     Meta'yı KAPSAMADIĞI" cümlesini arıyordu; o istisna (Google etiketinin
+     rızasız yüklenmesi) kaldırıldığı için aranacak cümle de kalmadı. Korunan
+     kural aynı kaldı ve aslında genişledi: metin, Meta'nın hem tarayıcı hem
+     SUNUCU kanalının rızaya bağlı olduğunu söylemek zorunda.
+     Kod bunu böyle yapıyor: `metaCapi.rizaVarMi` `/tesekkur` dahil her yerde
      rıza arıyor. Metin genelleştirilirse uygulamadan GENİŞ olur. */
   for (const [yol, parcalar] of YASAL_SAYFALAR) {
     const metin = gorunenMetin(...parcalar);
+    /* ⚠️ PENCERE, TEK CÜMLE DEĞİL: Meta anlatımı üç sayfada da birkaç cümle
+       sürüyor (piksel + sunucu kanalı + kapsam) ve eski `[^.]{0,160}` deseni
+       ilk noktada kesiliyordu. Anlatımın başladığı yerden 800 karakterlik
+       pencere alınıyor; kural aynı, ölçüm dürüst. */
+    /* ⚠️ ÇIPA ANLATIMIN KENDİSİ, TABLO SATIRI DEĞİL: /cerezler sayfasında çerez
+       tablosundaki `_fbp` açıklaması da "Meta (Facebook, Instagram)" ile
+       başlıyor ve pencere oradan açılınca prose'a hiç varmıyordu (ölçüldü). */
+    const metaAt = metin.search(/Meta \(Facebook, Instagram\) pikseli|Meta pikseli ve/i);
+    assert.ok(metaAt > -1, `${yol}: Meta anlatımı hiç yok.`);
+    const metaBolumu = metin.slice(metaAt, metaAt + 800);
     assert.match(
-      metin, /Meta[^.]{0,120}(tercih|rıza|geçerli değil)/i,
-      `${yol}: istisnanın Meta bakımından geçerli olmadığı söylenmemiş.`,
+      metaBolumu, /(rızaya tabi|açık rızanızdan sonra|açık rızanıza tabi)/i,
+      `${yol}: Meta tarafındaki işlemenin rızaya bağlı olduğu söylenmemiş.`,
+    );
+    assert.match(
+      metin, /ödeme onay sayfası dâhil/i,
+      `${yol}: kuralın ödeme onay sayfasını da kapsadığı söylenmemiş. O sayfa `
+      + '08-14 ile 09-19 arasında Google etiketi bakımından istisnaydı; okuyucu '
+      + 'hâlâ istisna sanmamalı.',
     );
   }
 });
