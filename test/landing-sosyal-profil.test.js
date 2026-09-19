@@ -28,12 +28,35 @@ function semadakiProfiller() {
   return [...m[1].matchAll(/"(https?:\/\/[^"]+)"/g)].map((x) => x[1]);
 }
 
-/** Footer'daki DIŞ profil bağlantıları (mailto ve kendi alan adımız hariç). */
+/* ⚠️⚠️ PROFİL OLMAYAN DIŞ BAĞLANTILAR (2026-09-19). Footer'daki her dış
+   bağlantı sosyal profil DEĞİL ve `sameAs`e girmemeli: `sameAs` AYNI varlığın
+   başka adreslerini bildirir, başka bir varlığa verilen bağlantıyı değil.
+   Buraya bir alan adı eklemek nöbetçiyi gevşetir; yalnız gerçekten profil
+   olmayan ve gerekçesi yazılı bağlantılar için yap.
+     · okamiagency.com — geliştirici künyesi ("Okami Hub, Okami Agency
+       tarafından geliştirilen bir yazılım platformudur"). Ayrı bir iş, ayrı
+       bir varlık; Okami'nin profili değil. */
+const PROFIL_OLMAYAN = ['okamihub.com', 'okamiagency.com'];
+
+/** Footer'daki DIŞ profil bağlantıları (mailto ve profil olmayanlar hariç). */
 function footerdakiProfiller() {
   return [...footer.matchAll(/href="(https?:\/\/[^"]+)"/g)]
     .map((x) => x[1])
-    .filter((u) => !u.includes('okamihub.com'));
+    .filter((u) => !PROFIL_OLMAYAN.some((alan) => u.includes(alan)));
 }
+
+test('SOSYAL: gelistirici kunyesi baglantisi DURUYOR ve nofollow DEGIL', () => {
+  /* ⚠️ Bağlantının amacı ajansa bağlantı değeri geçirmek (kullanıcı isteği,
+     09-19). `nofollow`/`sponsored` eklenirse bağlantı SEO açısından ölür ve
+     istek fiilen geri alınmış olur. Refleksle `rel` ekleyen turlara karşı. */
+  const i = footer.indexOf('okamiagency.com');
+  assert.ok(i > -1, 'Okami Agency baglantisi footer\'dan kaldirilmis (09-19 kullanici istegi).');
+  const pencere = footer.slice(Math.max(0, i - 200), i + 200);
+  assert.ok(
+    !/rel="[^"]*(nofollow|sponsored|ugc)/.test(pencere),
+    'Okami Agency baglantisina nofollow/sponsored eklenmis; baglanti degeri gecmez.',
+  );
+});
 
 test('SOSYAL: footer ve `sameAs` AYNI adresleri tasiyor', () => {
   const sema = semadakiProfiller().slice().sort();

@@ -378,7 +378,18 @@ export function Pricing() {
               ⚠️ SİZ dili: sayfanın geri kalanı (SSS "alırsınız", iletişim
                  "Adınız") sizli. Eski metin senli idi ("ölç/seç/görürsün") ve
                  tek başına ayrı bir sesten geliyor gibi duruyordu. */}
+          {/* ⚠️ 2026-09-19 (kullanıcı: "fiyatlandırma başlığı ile paketler
+              ortalanmalı"). Başlık ve lede ortalandı; kart ızgarası zaten dört
+              sütunun tamamını kullanıyor, yani kartlar için ayrı bir ortalama
+              gerekmiyor (paket sayısı 4, `xl:grid-cols-4` ile birebir).
+              ⚠️ Lede `measure-wide` ile sınırlı ve `block`; ortalamak için
+                 `mx-auto` ŞART, yalnız `text-center` metni ortalar ama kutuyu
+                 solda bırakır.
+              ⚠️ Paket sayısı değişirse ızgarayı yeniden ölç: 5 pakette son
+                 kart alt satıra tek başına düşer ve ortalanmış başlığın altında
+                 dengesiz durur. */}
           <SectionHead
+            className="text-center"
             title="Fiyatlandırma"
             /* ⚠️ YALNIZ BU BÖLÜMDE 15px (varsayılan `text-lead` 17px). Kullanıcı
                "biraz küçült" dedi. Token'ı ya da SectionHead varsayılanını
@@ -386,7 +397,7 @@ export function Pricing() {
                "yedi bölümde lede basıyor" yazıyordu; 2026-09-13 taramasında
                lede basan çağıranlar yalnız bu bölüm ve sayfada olmayan
                Audiences, `Reveal.tsx` notu.) */
-            ledeClass="text-[0.9375rem]"
+            ledeClass="mx-auto text-[0.9375rem]"
             /* ⚠️⚠️ "Her pakette tüm rakiplerinizi görürsünüz" İDİ VE YANLIŞTI:
                kodda rakip sayısı pakete göre 1/25 (`config/plans.js`). Cümle
                artık bir vaat değil, tabloya yönlendirme; sayıyı tek yerde
@@ -435,11 +446,18 @@ export function Pricing() {
                   karşılaştırıyor. */
             lede={
               <>
+                {/* ⚠️⚠️ ÇAPA `#olcum`DAN `#sss`E ÇEVRİLDİ (2026-09-19). "Nasıl
+                    ölçüyoruz" bölümü (`Yontem.tsx`) sayfadan kaldırıldı ve bu
+                    bağlantı hiçbir yere gitmeyen bir çapaya bakıyordu. "1 ölçüm
+                    ne demek" cevabı SSS'ye taşındı, bağlantı oraya gidiyor.
+                    ⚠️ Bölünmez boşluklar KORUNDU: "1" satır sonunda yalnız
+                       kalıyordu (1440px'te ölçülmüştü) ve bağlantının son iki
+                       kelimesi de bölünmemeli. */}
                 {"Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Otomatik taramalar ölçüm hakkınızdan düşmez; 1 ölçümün neyi kapsadığını "}
-                <a href="#olcum" className="font-medium text-t1 underline underline-offset-2">
-                  {"Nasıl ölçüyoruz"}
+                <a href="#sss" className="font-medium text-t1 underline underline-offset-2">
+                  {"sık sorulan sorularda"}
                 </a>
-                {" bölümünde anlattık."}
+                {" anlattık."}
               </>
             }
           />
@@ -627,7 +645,18 @@ export function Pricing() {
                    iki dalı aynı değeri döndüren ölü bir ternary bırakmamak
                    için. Halka geri istenirse rozetle birlikte düşün: ikisi
                    birden aynı şeyi iki kez söylüyordu. */
-                className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 border border-line"
+                /* ⚠️ 2026-09-19 HOVER (kullanıcı isteği). `useHoverLift` zaten
+                   3px kaldırıyordu ama görsel karşılığı yoktu; imleç kartın
+                   üstündeyken kenarlık belirginleşiyor ve yüzey bir kademe
+                   yükseliyor (`raise` -> `elev`, rampanın zaten tanımlı üst
+                   basamağı; yeni renk eklenmedi).
+                   ⚠️ Kaldırma hareketi Motion'da, renk geçişi CSS'te: ikisini
+                      tek yerde toplamaya çalışma, Motion renk geçişini her
+                      karede yeniden hesaplar.
+                   ⚠️ `reduce` açıkken `useHoverLift` boş dönüyor, yani hareket
+                      yok; renk geçişi kalıyor ve bu doğru, renk değişimi
+                      vestibüler bir sorun değil. */
+                className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 border border-line transition-[background-color,border-color] duration-200 ease-out hover:border-line-2 hover:bg-elev"
               >
                 {/* ikon — lego merdiveni: kademe büyüdükçe tuğla sayısı artıyor
                     ⚠️ DOSYA ADLARI `plan-lego-*` (eskiden `plan-*`). ADI

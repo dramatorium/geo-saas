@@ -62,6 +62,51 @@ function billingAddress(profile) {
   };
 }
 
+/**
+ * iyzico abonelik yanıtından DENEME SÜRESİ bilgisini çıkarır.
+ *
+ * ⚠️⚠️ DENEME iyzico'DAKİ PLANDA TANIMLI, BİZDE DEĞİL. Ödeme planı
+ *    (`pricingPlan`) oluşturulurken `trialPeriodDays` veriliyor; kod onu
+ *    yalnız OKUYOR. Buraya "7" diye sabit yazma: iyzico'daki plan 14 güne
+ *    çekilirse panel yanlış tarih gösterir ve müşteriye yanlış söyleriz.
+ *
+ * ⚠️ ALAN ADI SÜRÜME GÖRE DEĞİŞEBİLİYOR: iyzico yanıtlarında deneme bitişi
+ *    `trialEndDate`, gün sayısı `trialDays` ya da `trialPeriodDays` olarak
+ *    geçebiliyor. Üçü de deneniyor; hiçbiri yoksa deneme YOK sayılıyor.
+ *    "Yoksa deneme yok" tarafı bilerek: emin olmadığımızda parayı çekilmiş
+ *    saymak, çekilmemiş saymaktan daha az zararlı (müşteriye fatura ve onay
+ *    gider, ama yetkisi açılır ve kimse mağdur olmaz).
+ *
+ * @returns {{denemede:boolean, bitis:Date|null, gun:number|null}}
+ */
+export function abonelikDenemesi(data) {
+  const d = data && typeof data === 'object' ? data : {};
+  const gunHam = Number(d.trialDays ?? d.trialPeriodDays ?? 0);
+  const gun = Number.isFinite(gunHam) && gunHam > 0 ? Math.floor(gunHam) : null;
+
+  let bitis = null;
+  const ham = d.trialEndDate ?? d.trialEndsAt ?? null;
+  if (ham !== null && ham !== undefined && ham !== '') {
+    /* Epoch milisaniye ya da ISO dize; ikisi de görüldü. */
+    const n = Number(ham);
+    const t = Number.isFinite(n) && n > 0 ? new Date(n) : new Date(String(ham));
+    if (!Number.isNaN(t.getTime())) bitis = t;
+  }
+
+  /* ⚠️ Bitiş yoksa ama gün sayısı varsa BAŞLANGIÇTAN türetiliyor. Türetme son
+     çare: iyzico'nun kendi tarihi her zaman önce gelir. */
+  if (!bitis && gun && d.startDate) {
+    const n = Number(d.startDate);
+    const bas = Number.isFinite(n) && n > 0 ? new Date(n) : new Date(String(d.startDate));
+    if (!Number.isNaN(bas.getTime())) bitis = new Date(bas.getTime() + gun * 24 * 60 * 60 * 1000);
+  }
+
+  /* ⚠️ GEÇMİŞTE KALAN BİTİŞ DENEME DEĞİLDİR: yenileme webhook'unda da aynı
+     detay geliyor ve deneme çoktan bitmiş oluyor. Tarih geçmişse deneme yok. */
+  const denemede = Boolean(bitis && bitis.getTime() > Date.now());
+  return { denemede, bitis: denemede ? bitis : null, gun: denemede ? gun : null };
+}
+
 export function subscriptionCheckoutRequestBody({
   paymentId,
   user,
@@ -383,4 +428,5 @@ export default {
   retrieveIyzicoSubscriptionDetail,
   createSubscriptionWebhookSignature,
   verifySubscriptionWebhookSignature,
+  abonelikDenemesi,
 };

@@ -61,13 +61,48 @@ after(() => {
   cacheConnection.disconnect();
 });
 
-test('tenant dashboard publishes only the latest complete metric', async () => {
+/* ⚠️⚠️ BU TEST 2026-09-19'DA TERSİNE ÇEVRİLDİ (kullanıcı kararı: "ai taraması
+   yaptığında 1 ai motoru eksik ölçerse bile sonuçları göster").
+   ESKİ KURAL: `currentScore` yalnız TAM kapsamlı ölçümden gelirdi; bir motor
+   kotaya takılınca panel bir önceki taramanın skorunda donuyor ve müşteri
+   taramasının hiç çalışmadığını sanıyordu.
+   YENİ KURAL üç parçalı ve ÜÇÜ BİRDEN korunmalı:
+     1. skor + tarih EN SON ölçümden (tam olmasa da),
+     2. yanıt o ölçümün kapsamını AÇIKÇA bildirir (`currentCoverage`),
+     3. trend ve rakip anılmaları HÂLÂ yalnız tam ölçümlerden.
+   Üçüncüsü pazarlık konusu değil: 2026-06-17'de OpenAI kotası bitince skor
+   %38'den %20'ye "düştü" ve düşüş sahteydi. Eksik ölçümü seriye sokmak o
+   hatayı geri getirir. */
+test('tenant dashboard: skor SON ölçümden (eksik kapsamlı olsa da), trend tam ölçümlerden', async () => {
   const res = mockRes();
   await tenantDashboard(mockReq({ params: { id: 't1' }, method: 'GET' }), res);
 
-  assert.equal(res.body.currentScore, 40);
-  assert.deepEqual(res.body.scoreTrend.map((item) => item.score), [40]);
-  assert.deepEqual(res.body.competitorMentions, { Rakip: 1 });
+  assert.equal(res.body.currentScore, 0, 'eksik kapsamlı son tarama gizleniyor');
+  assert.equal(
+    new Date(res.body.currentScanAt).toISOString(), '2026-06-08T00:00:00.000Z',
+    'son tarama tarihi bir önceki taramada donmuş',
+  );
+  assert.equal(res.body.currentCoverage.complete, false, 'kapsam eksik olduğu bildirilmiyor');
+  assert.ok(
+    res.body.currentCoverage.failedEngines.length > 0,
+    'hangi motorun ölçemediği yazılmıyor; sayı tek başına yetmiyor',
+  );
+
+  /* ⚠️ Trend ve rakip anılmaları DEĞİŞMEDİ: ikisi de karşılaştırmalı. */
+  assert.deepEqual(res.body.scoreTrend.map((item) => item.score), [40],
+    'eksik kapsamlı ölçüm trende sızdı: sahte düşüş üretir');
+  assert.deepEqual(res.body.competitorMentions, { Rakip: 1 },
+    'rakip anılmaları eksik kapsamlı ölçümden okunuyor');
+});
+
+test('portföy satırı da SON ölçümü gösteriyor ve kapsamını bildiriyor', async () => {
+  const { getPortfolio } = await import('../controllers/dashboardController.js');
+  const res = mockRes();
+  await getPortfolio(mockReq({ user: { role: 'ADMIN' }, query: {}, method: 'GET' }), res);
+  const satir = (res.body.tenants || []).find((t) => t.id === 't1');
+  assert.ok(satir, 'portföyde tenant yok');
+  assert.equal(satir.score, 0, 'portföy eksik kapsamlı son taramayı gizliyor');
+  assert.equal(satir.coverage.complete, false, 'portföy satırı kapsamı bildirmiyor');
 });
 
 test('dashboard overview excludes incomplete metrics from recent scans', async () => {

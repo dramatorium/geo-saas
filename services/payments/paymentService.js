@@ -31,6 +31,7 @@ import {
   retrieveIyzicoSubscriptionDetail,
   cancelIyzicoSubscription,
   verifySubscriptionWebhookSignature,
+  abonelikDenemesi,
 } from './iyzicoClient.js';
 /* ⚠️ `TERMINAL_ABONELIK_DURUMLARI` planLimits'ten geliyor, burada yeniden
    TANIMLANMIYOR: aynı iş kuralı iki yerde yaşarsa biri güncellenip diğeri
@@ -43,7 +44,7 @@ import { normalizeBillingProfile } from './billingProfile.js';
 import { faturaKaydiAc } from '../billing/faturaTakibi.js';
 /* ⚠️ Ödeme onayı müşteriye: teşekkür sayfası tek kullanımlık ve 15 dakikalık,
    sekme kapanınca müşterinin elinde yazılı hiçbir şey kalmıyordu. */
-import { odemeOnayiGonder } from '../billing/odemeBildirimi.js';
+import { odemeOnayiGonder, denemeBasladiBildir } from '../billing/odemeBildirimi.js';
 
 const PROVIDER = 'iyzico';
 
@@ -535,9 +536,33 @@ async function provisionSubscriptionCheckout(providerRef, result) {
       throw new AppError(`Abonelik aktif değil (${data.subscriptionStatus || 'UNKNOWN'}).`, 409);
     }
 
+    /* ——— DENEME SÜRESİ (2026-09-19) ———
+       ⚠️⚠️ DENEMEDE PARA ÇEKİLMİYOR AMA ABONELİK ACTIVE OLUYOR. iyzico, planda
+          `trialPeriodDays` varsa aboneliği hemen ACTIVE yapıyor ve ilk siparişi
+          deneme bitince oluşturuyor. Bu satırdan önceki kod, ACTIVE gördüğü an
+          ödemeyi KOŞULSUZ `PAID` yazıyordu; deneme açıldığında bunun anlamı
+          şuydu: hiç çekilmemiş bir tutar için ödeme kaydı, ÜSTÜNE fatura kaydı
+          ve "ödemeniz alındı" e-postası. Yani müşteriye almadığımız paranın
+          faturası.
+       ⚠️ Plan erişimi YİNE AÇILIYOR (aşağıdaki `abonelikDevraldi` değişmedi):
+          deneme zaten ürünü kullandırmak için var.
+       ⚠️ İLK GERÇEK ÇEKİM AYRI BİR SATIR olacak: deneme bitince iyzico
+          `subscription.order.success` gönderiyor ve o yol `orderReferenceCode`
+          ile YENİ bir Payment açıp PAID yazıyor, faturayı orada kesiyoruz.
+          Bu satırı sonradan PAID'e çevirmeye çalışma, iki ayrı olay. */
+    const deneme = abonelikDenemesi(data);
+    const yeniDurum = deneme.denemede ? 'TRIAL' : 'PAID';
+
     const transition = await tx.payment.updateMany({
       where: { id: payment.id, status: 'PENDING' },
-      data: { status: 'PAID', planGranted: pkg.plan, rawPayload: result, paidAt: new Date() },
+      data: {
+        status: yeniDurum,
+        planGranted: pkg.plan,
+        rawPayload: result,
+        /* ⚠️ `paidAt` DENEMEDE NULL: ödeme anı yok. Doldurulursa ciro
+           raporları ve fatura bekleyenler listesi bu satırı ödenmiş sayar. */
+        paidAt: deneme.denemede ? null : new Date(),
+      },
     });
     if (transition.count !== 1) {
       const current = await tx.payment.findUnique({ where: { id: payment.id } });
@@ -555,6 +580,8 @@ async function provisionSubscriptionCheckout(providerRef, result) {
       rawPayload: result,
       startedAt: dateFromEpoch(data.startDate),
       endAt: dateFromEpoch(data.endDate),
+      /* Deneme bitişi = ilk çekim anı. Deneme yoksa null (bugünkü abonelikler). */
+      trialEndsAt: deneme.bitis,
       canceledAt: null,
     };
     const existing = await tx.billingSubscription.findUnique({ where: { workspaceId: payment.workspaceId } });
@@ -569,6 +596,10 @@ async function provisionSubscriptionCheckout(providerRef, result) {
       payment: await tx.payment.findUnique({ where: { id: payment.id } }),
       workspace,
       provisioned: true,
+      /* Çağıran bu bayrağa bakıp fatura + "ödemeniz alındı" e-postasını
+         ATLIYOR. Deneme için ayrı bir bilgilendirme gidiyor. */
+      trial: deneme.denemede,
+      trialEndsAt: deneme.bitis,
       idempotentReplay: false,
     };
   });
@@ -589,9 +620,21 @@ export async function processIyzicoCallback({ token }) {
      işlemi kirletebilir, üstelik fatura kaydı ödeme sağlamasının parçası
      değil. Kayıt açılamazsa ödeme yine geçerli, operatör eksik faturayı
      bekleyenler listesinde görür. */
+  /* ⚠️⚠️ DENEMEDE FATURA YOK, "ÖDEMENİZ ALINDI" E-POSTASI YOK (2026-09-19).
+     Para çekilmedi; fatura kesmek yasal olarak yanlış, onay e-postası ise
+     düpedüz yalan olurdu. İkisi de ilk gerçek çekimde (deneme bitişi
+     webhook'u) kendiliğinden oluyor, çünkü o yol AYRI bir Payment satırını
+     PAID yapıyor.
+     ⚠️ Bunun yerine denemenin başladığını ve İLK ÇEKİMİN NE ZAMAN olacağını
+        söyleyen bir bilgilendirme gidiyor: müşteri kartını verdi, ne zaman
+        para çıkacağını bilmek hakkı. */
   if (provisioned?.provisioned && provisioned.payment) {
-    await faturaKaydiAc(provisioned.payment);
-    await odemeOnayiGonder(provisioned.payment);
+    if (provisioned.trial) {
+      await denemeBasladiBildir(provisioned.payment, provisioned.trialEndsAt);
+    } else {
+      await faturaKaydiAc(provisioned.payment);
+      await odemeOnayiGonder(provisioned.payment);
+    }
   }
   return {
     ...provisioned,

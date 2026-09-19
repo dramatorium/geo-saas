@@ -1,10 +1,10 @@
 "use client";
 
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
 import { HeroFon } from "@/components/sections/HeroFon";
 import { motion } from "motion/react";
 import { useReducedMotion } from "motion/react";
-import { ArrowRight } from "@/components/ui/Icons";
+import { ArrowRight, Search } from "@/components/ui/Icons";
 import { snap } from "@/lib/motion";
 
 /* Denetim bulguları ve karşılıkları:
@@ -90,7 +90,22 @@ const LINES: Parca[][] = [
         (ölçüm + görünürlük skoru) ikincisini anlatıyor.
      ⚠️ Kelime aralığındaki kırılmaz boşluk tuzağı HÂLÂ GEÇERLİ; aşağıdaki
         `\u00A0` notuna bak, tek satıra düşmek onu ortadan kaldırmıyor. */
-  [{ t: "Yapay zekâda görünür olun." }],
+  /* ⚠️⚠️ 2026-09-19, KULLANICININ SEO BRIEF'İ: başlık artık birincil anahtar
+     kelimeyi TAŞIYOR ("yapay zeka görünürlüğü") ve üç fiili sayıyor.
+     Önceki metin "Yapay zekâda görünür olun." idi (25 karakter, tek satır).
+     ⚠️ "zeka" BURADA ŞAPKASIZ, gövde metninde "zekâ": ikisi bilerek ayrı.
+        H1 ve meta alanları aranan biçimle eşleşmek için var, gövde markanın
+        yazım tercihini sürdürüyor. Birini diğerine benzetme.
+     ⚠️ İKİ SATIR: 55 karakter tek satıra sığmıyor. Bölme 25 + 29, dengeli.
+        Üçe bölersen son satır tek kelimeye düşer ve yığın bozulur.
+     ⚠️⚠️ ESKİ NOTLARIN ÖLÇÜMLERİ BU METİNLE GEÇERSİZ: aşağıdaki punto, satır
+        yüksekliği ve düğme konumu ölçümleri 25 karakterlik başlığa aitti.
+        Yeni başlık iki satır ve daha uzun; masaüstü ile mobil satır sayısını
+        ve ana düğmenin y konumunu YENİDEN ÖLÇ (bu tur tarayıcıda ölçülemedi).
+     ⚠️ Kelime aralığındaki kırılmaz boşluk tuzağı HÂLÂ GEÇERLİ; aşağıdaki
+        `\u00A0` notuna bak. */
+  [{ t: "Yapay zeka görünürlüğünüzü" }],
+  [{ t: "ölçün, analiz edin ve artırın" }],
 ];
 
 /* === GEMINI İKONU (başlığın içinde) ===
@@ -168,6 +183,28 @@ export function Hero() {
   useEffect(() => {
     setReduce(Boolean(reduceTercih));
   }, [reduceTercih]);
+
+  /* ——— TARAMA FORMU DURUMU (2026-09-19, form geri geldi) ———
+     ⚠️ Adres DOĞRULANMIYOR, yalnız boş olup olmadığına bakılıyor. Bilerek:
+        "marka adı da girebilirsiniz" diyoruz, yani girdi her zaman URL değil.
+        Buraya `new URL()` denemesi koyarsan marka adı yazan ziyaretçiyi
+        hataya düşürürsün.
+     ⚠️ Hedef Express tarafındaki `/register`; adres `?url=` ile ön
+        dolduruluyor ve kayıt ekranı onu okuyor. Bu davranış 09-08 öncesinde
+        de aynıydı, değişmedi. */
+  const [siteAdresi, setSiteAdresi] = useState("");
+  const [taramaHatasi, setTaramaHatasi] = useState<string | null>(null);
+
+  function taramaGonder(e: FormEvent) {
+    e.preventDefault();
+    const deger = siteAdresi.trim();
+    if (!deger) {
+      setTaramaHatasi("Taramak için bir web sitesi adresi ya da marka adı girin.");
+      return;
+    }
+    setTaramaHatasi(null);
+    window.location.href = `/register?url=${encodeURIComponent(deger)}`;
+  }
 
   /* ⚠️⚠️ HERO GİRİŞİ ARTIK JS DEĞİL, CSS (`.hero-gir`, globals.css).
      Gerekçe ve ölçüm oradaki yorumda; özeti: bu blok Framer Motion'la
@@ -349,10 +386,22 @@ export function Hero() {
               · üste 200px opak smoothstep   -> kullanıcı keskin istedi
               · 09-12 48px opak sönüm        -> "hafif smooth"
               · 09-13 sönüm yok              -> "keskin olsun" (şu an)
-            ⚠️ Geri almak için şu satırı buraya koy (CSS `.hero-dip-sonum`
-               globals.css'te duruyor):
-               <div aria-hidden className="hero-dip-sonum pointer-events-none
-               absolute inset-x-0 bottom-0 h-[32px] md:h-[48px]" /> */}
+            ⚠️⚠️ 2026-09-19: KARAR YİNE DÖNDÜ, SÖNÜM GERİ GELDİ. Kullanıcı
+               "hero section ile altındaki kısmın geçişi çok keskin" dedi.
+               Aşağıdaki satır 09-12'deki 32/48px sönümün AYNISI; o hâli
+               kullanıcı görmüş ve "hafif smooth" demişti, yani bilinen bir
+               durak. Altıncı değişiklik bu.
+               ⚠️ DAHA UZUN BİR RAMPA DENEME (tarihçedeki ilk iki satır):
+                  %45-70'lik maskeler sahnenin dibinde uzun gri bir kuyruk
+                  bırakıyor. Hâlâ keskin bulunursa doğru hamle yüksekliği
+                  kademeli artırmak (48 -> 64 -> 80), maskeye dokunmak değil.
+               ⚠️ `.hero-dip-sonum` gradyanı 48px'te tam opaklığa varıyor
+                  (globals.css); `h-` değerini 48'in ÜSTÜNE çıkarırsan gradyan
+                  erken bitip altında düz bir blok kalır, CSS'i de güncelle. */}
+        <div
+          aria-hidden
+          className="hero-dip-sonum pointer-events-none absolute inset-x-0 bottom-0 h-[32px] md:h-[48px]"
+        />
 
         {/* ⚠️ IZGARA KATMANI KALDIRILDI (2026-09-08 kullanıcı: "herodaki
             grid'i de kaldır"). İki tekrarlayan gradyandan oluşan, radyal
@@ -520,8 +569,12 @@ export function Hero() {
                başlığın tepesi navın altına giriyordu (h1 üstü 61). Kaldırma
                masaüstü dolgusunun karşılığı; mobilde karşılığı yok, orada eski
                düzen (`mb-5`, alt metin `mt-7`: 20 / 28). */}
+        {/* ⚠️ 09-19: ön başlık ürünün KATEGORİSİNİ söylüyor (kullanıcının SEO
+            brief'i). Eskisi "Geleneksel SEO'nun önüne geçin" idi; o cümle
+            artık aşağıdaki "Geleneksel SEO'nun ötesine geçin" bölümünün
+            ön başlığı olarak yaşıyor, yani kaybolmadı, yerini buldu. */}
         <p className="lab mb-5 md:-mt-[16svh] md:mb-6 hero-gir" style={gir(10)}>
-          Geleneksel SEO&rsquo;nun önüne geçin
+          Yapay zeka görünürlüğü yazılımı
         </p>
 
         {/* ⚠️⚠️ HERO BAŞLIĞI KÜRESEL `--text-h1`İ EZİYOR (2026-09-08 kullanıcı:
@@ -698,10 +751,26 @@ export function Hero() {
               `max-[26.875rem]:max-w-[19rem]` ile `md:mt-[18px]`i sil (bu
               sonuncusu ön başlık notundaki geri almanın parçası; taban
               `max-w-[34rem]` zaten B öncesi değer). */}
-          <strong className="font-medium text-t1">Okami</strong>&rsquo;nin sunduğu{" "}
-          <strong className="font-medium text-t1">AI SEO</strong>{" "}
-          <span className="whitespace-nowrap md:text-t3">(yapay zekâ görünürlüğü)</span>{" "}
-          <span className="whitespace-nowrap">hizmeti ile</span> yapay zekâdan müşteri kazanın.
+          {/* ⚠️⚠️ 2026-09-19: METİN KULLANICININ BRIEF'İNDEN BİREBİR.
+              Eski cümle: "Okami'nin sunduğu AI SEO (yapay zekâ görünürlüğü)
+              hizmeti ile yapay zekâdan müşteri kazanın." (122 karakter)
+              Yenisi 157 karakter ve motor adlarını sayıyor.
+              ⚠️ MOTOR ADI LİSTESİ ARTIK VAR, bilerek: eski not "31 global
+                 hero'nun 15'inde var, jenerikleşmiş" diye çıkarmıştı;
+                 kullanıcı 09-19'da geri istedi. Karar onun.
+              ⚠️⚠️ YUKARIDAKİ 430px EŞİK ÖLÇÜMLERİ BU METİNLE GEÇERSİZ.
+                 Metin 35 karakter uzadı, yani satır sayısı ve ana düğmenin
+                 y konumu değişti. `max-[26.875rem]:max-w-[19rem]` eşiği eski
+                 cümlenin enine göre seçilmişti; yeniden ölçülmeden doğru
+                 sayılmamalı. Bu tur tarayıcıda ölçüm yapılamadı.
+              ⚠️ "8 yapay zekâ motoru" sayısı `config`teki etkin motor sayısıyla
+                 ayrışmamalı; motor eklenir/çıkarılırsa bu cümleyi de güncelle. */}
+          <strong className="font-medium text-t1">Okami</strong> ile markanızın{" "}
+          <span className="whitespace-nowrap">ChatGPT, Gemini</span> ve Perplexity dahil{" "}
+          <span className="whitespace-nowrap">8 yapay zekâ motorundaki</span>{" "}
+          <strong className="font-medium text-t1">GEO</strong> ve{" "}
+          <strong className="font-medium text-t1">AI SEO</strong> performansını anlık takip
+          edin ve rakiplerinizin önüne geçin.
         </p>
 
         {/* ⚠️⚠️ TARAMA FORMU KALDIRILDI, YERİNE TEK DÜĞME (2026-09-08
@@ -731,18 +800,78 @@ export function Hero() {
                `mt-6`, 24px, mobilde hâlâ öyle). Eylem grubu metin grubundan
                ayrık, kendi içinde bitişik; gerekçe ve geri alma ön başlık
                notunda. */}
-        <motion.a
+        {/* ——— TARAMA FORMU (2026-09-19: GERİ GELDİ) ———
+            ⚠️⚠️ BU BİR GERİ ALMA. 2026-09-08'de form kaldırılıp yerine tek bir
+               mavi kayıt düğmesi konmuştu (commit `2c59899`); kullanıcı 09-19'da
+               formu geri istedi ve "en önemlisi" dedi. Yukarıdaki 09-08
+               notunun gerekçeleri artık TARİHÇE.
+            ⚠️ İKİ KARAR BİRLEŞTİRİLDİ: form geri geldi ama gönder düğmesi
+               09-08'in MAVİ HAP biçimini koruyor. Eski formun düğmesi beyaz
+               gradyanlıydı; onu da geri getirmek mavi kararını sessizce iptal
+               ederdi. Mavi kullanıcının açık tercihiydi, dokunulmadı.
+            ⚠️⚠️ AYRI BİR "Ücretsiz başla" DÜĞMESİ EKLEME. Formun kendisi
+               birincil eylem; ikisi alt alta durursa hero'da iki rakip çağrı
+               olur ve 09-08'in sadeleştirme kazancı geri gider.
+            ⚠️⚠️ `id="hero-cta"` FORMUN ÜSTÜNDE KALMAK ZORUNDA. `MobilKabuk`
+               bu seçiciyi `IntersectionObserver` ile izliyor ve hero'nun ana
+               eylemi ekrandayken alt çubuğu gizliyor. Kaldırırsan `heroGorunur`
+               sonsuza kadar false kalır ve mobil çubuk hero ekrandayken de
+               açık durur (tam olarak 09-08'de yaşanan hata, notu MobilKabuk'ta).
+               ⚠️ Eski `#scan-url` seçicisine DÖNME: girdi yeniden var ama
+                  MobilKabuk artık formun kendisini izliyor, iki seçici tutmak
+                  aynı hatayı geri getirir.
+            ⚠️ HEDEF `/register?url=...`: adres ön dolduruluyor. 09-08'de
+               kaybolan tek işlevsel şey buydu, geri geldi.
+            ⚠️ Odak halkası KABIN üstünde (`has-[input:focus-visible]`), girdinin
+               değil: girdi saydam ve kenarlıksız, kendi halkası kutunun içinde
+               kaybolurdu. */}
+        <form
           id="hero-cta"
-          href="/register"
-          whileHover={reduce ? undefined : { scale: 1.02 }}
-          whileTap={reduce ? undefined : { scale: 0.97 }}
-          transition={snap}
+          onSubmit={taramaGonder}
+          noValidate
           style={gir(14, 0.36)}
-          className="hero-gir mx-auto mt-6 md:mt-8 inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-mavi px-8 text-[0.975rem] font-semibold text-white transition-colors duration-200 hover:bg-mavi-parlak focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mavi"
+          className="hero-gir mx-auto mt-6 flex w-full max-w-xl flex-col gap-2 rounded-[14px] border border-line bg-panel p-2 sm:flex-row sm:items-center md:mt-8 has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-mavi"
         >
-          Ücretsiz başla
-          <ArrowRight className="size-[18px]" />
-        </motion.a>
+          {/* İkon + alan TEK SATIR: mobilde `flex-col` olunca büyüteç kendi
+              satırına düşüp başıboş bir simge gibi duruyordu (09-08 öncesi
+              formun ölçülmüş tuzağı, aynen korundu). */}
+          <div className="flex flex-1 items-center gap-1 pl-4 sm:pl-5">
+            <span className="pointer-events-none shrink-0 text-t3" aria-hidden>
+              <Search />
+            </span>
+            <label htmlFor="hero-site" className="sr-only">
+              Web sitenizin adresi
+            </label>
+            <input
+              id="hero-site"
+              value={siteAdresi}
+              onChange={(e) => setSiteAdresi(e.target.value)}
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              spellCheck={false}
+              placeholder="Web sitesi veya marka adı girin"
+              aria-describedby={taramaHatasi ? "hero-site-hata" : undefined}
+              className="no-ring min-h-12 w-full bg-transparent px-3 text-body text-t1 placeholder:text-t3 sm:px-2"
+            />
+          </div>
+          <motion.button
+            type="submit"
+            whileHover={reduce ? undefined : { scale: 1.02 }}
+            whileTap={reduce ? undefined : { scale: 0.97 }}
+            transition={snap}
+            className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-mavi px-8 text-[0.975rem] font-semibold text-white transition-colors duration-200 hover:bg-mavi-parlak focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mavi"
+          >
+            Ücretsiz başla
+            <ArrowRight className="size-[18px]" />
+          </motion.button>
+        </form>
+
+        {taramaHatasi && (
+          <p id="hero-site-hata" role="alert" className="mt-3 text-sm font-medium text-neg">
+            {taramaHatasi}
+          </p>
+        )}
 
 
         {/* ⚠️ "Ödeme gerekmez · 2 dakikada sonuç alın" rozetleri kaldırıldı

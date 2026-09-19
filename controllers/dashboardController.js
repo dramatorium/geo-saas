@@ -6,7 +6,49 @@
 import prisma from '../services/db/prisma.js';
 import { shortError } from '../services/jobErrorView.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { completeMetrics, latestCompleteMetric, comparableScoreSeries, detectQuerySetDrift } from '../services/citation/measurement.js';
+import {
+  completeMetrics,
+  latestCompleteMetric,
+  comparableScoreSeries,
+  detectQuerySetDrift,
+  summarizeMetricCoverage,
+} from '../services/citation/measurement.js';
+
+/* ——— EKSİK KAPSAMLI TARAMA DA GÖSTERİLİR (2026-09-19 kullanıcı kararı) ———
+ * İSTEK: "ai taraması yaptığında 1 ai motoru eksik ölçerse bile sonuçları göster".
+ *
+ * ⚠️⚠️ ÖNCEKİ DAVRANIŞ: skor ve son tarama zamanı `latestCompleteMetric` ile
+ *    seçiliyordu. Bir motor kotaya takılınca (SerpApi, xAI, OpenAI) yeni tarama
+ *    kaydediliyor ama panelde GÖRÜNMÜYOR, müşteri bir önceki taramanın skorunu
+ *    ve tarihini görüyordu. Yani "taramam çalışmadı" sanıyordu; oysa çalışmıştı.
+ *
+ * ⚠️⚠️ TRENDE VE KARŞILAŞTIRMAYA KARIŞTIRMA. 2026-06-17'de OpenAI kotası bitti
+ *    ve skor %38'den %20'ye "düştü"; düşüş sahteydi, motor seti değişmişti.
+ *    Bu yüzden `scoreTrend` ve `comparableDelta` HÂLÂ yalnız tam kapsamlı
+ *    ölçümlerden hesaplanıyor. Değişen tek şey: EN SON ÖLÇÜMÜN gösterilmesi,
+ *    ve yanında kapsamının açıkça bildirilmesi.
+ *
+ * ⚠️ `coverage` alanı olmadan bu değişiklik YANLIŞ OLURDU: eksik ölçümü tam
+ *    ölçüm gibi sunmak, tam da kaçındığımız şey. Panel bu alana bakıp rozet
+ *    basmak zorunda.
+ */
+function sonOlcumOzeti(metrikler) {
+  const list = Array.isArray(metrikler) ? metrikler : [];
+  const son = list[0] || null;
+  if (!son) return { son: null, coverage: null };
+  const kapsam = summarizeMetricCoverage(son);
+  return {
+    son,
+    coverage: {
+      complete: kapsam.complete,
+      /* Motor adları: "hangi motor ölçemedi" sorusu panelde cevaplanabilsin.
+         Sayı tek başına yetmiyor (08-28 anomali dersi). */
+      failedEngines: kapsam.failedEngines || [],
+      measuredEngines: kapsam.completedEngines || [],
+      enabledEngines: kapsam.configuredEngines || [],
+    },
+  };
+}
 import { computeDeployNudge } from '../services/boost/deployStatus.js';
 /* "Site değişti ama Boost işlenmedi" kaydını API şekline çeviren TEK eşleyici;
    insights ucu da aynısını kullanıyor (iki uç tek sözleşme). */
@@ -69,7 +111,12 @@ export async function tenantDashboard(req, res) {
   ]);
 
   const validMetrics = completeMetrics(metrics);
-  const latest = latestCompleteMetric(validMetrics);
+  /* ⚠️ `sonTamOlcum` DURUYOR ama artık skor için kullanılmıyor: rakip anılmaları
+     ve trend gibi KARŞILAŞTIRMALI alanlar hâlâ ondan okunuyor. */
+  const sonTamOlcum = latestCompleteMetric(validMetrics);
+  const { son: latest, coverage: sonKapsam } = sonOlcumOzeti(metrics);
+  /* Trend TAM ölçümlerden: eksik kapsamlı bir nokta seriye girerse grafik sahte
+     düşüş gösterir (gerekçe dosyanın başındaki nota yazılı). */
   const scoreTrend = validMetrics
     .map((m) => ({ score: m.score, scannedAt: m.scannedAt }))
     .reverse();
@@ -81,8 +128,14 @@ export async function tenantDashboard(req, res) {
        zaten uyguluyor ve yorumlarında "Secret'ı ASLA döndürme" yazıyor. */
     tenant: (({ ga4ApiSecretEnc, ...rest }) => rest)(tenant),
     currentScore: latest?.score ?? null,
+    currentScanAt: latest?.scannedAt ?? null,
+    /* null = hiç ölçüm yok. `complete:false` = ölçüm var ama bir ya da daha
+       fazla motor cevap veremedi; panel bunu YAZMAK zorunda. */
+    currentCoverage: sonKapsam,
     scoreTrend,
-    competitorMentions: latest?.competitorMentions ?? {},
+    /* ⚠️ Rakip anılmaları son TAM ölçümden: eksik kapsamda rakip sayıları da
+       eksik motorlarla hesaplanıyor ve "rakip geriledi" yanılgısı üretiyor. */
+    competitorMentions: sonTamOlcum?.competitorMentions ?? {},
     assets,
     latestReport,
     openAnomalies,
@@ -238,7 +291,11 @@ export async function getPortfolio(req, res) {
 
   const rows = tenants.map((t) => {
     const tm = (metricsBy.get(t.id) || []).slice(0, 8);
-    const latest = latestCompleteMetric(tm);
+    /* ⚠️⚠️ 2026-09-19: skor ve tarih artık EN SON ölçümden, tam olmasa da.
+       Eskiden `latestCompleteMetric` idi ve bir motor düşünce portföy satırı
+       bir önceki taramada donuyordu; müşteri taramasının çalışmadığını
+       sanıyordu. Gerekçenin tamamı dosyanın başındaki notta. */
+    const { son: latest, coverage: sonKapsam } = sonOlcumOzeti(tm);
     const comparable = comparableScoreSeries(tm);
     const drift = detectQuerySetDrift(tm, t.trackedQueries);
     const nudge = computeDeployNudge(boostsBy.get(t.id) || []);
@@ -246,7 +303,12 @@ export async function getPortfolio(req, res) {
       id: t.id, slug: t.slug, name: t.name, url: t.url, businessType: t.businessType,
       score: latest?.score ?? null,
       lastScanAt: latest?.scannedAt ?? null,
+      /* ⚠️ DELTA HÂLÂ TAM ÖLÇÜMLERDEN (`comparableScoreSeries` kendi içinde
+         `completeMetrics` süzüyor): skor gösterilebilir, karşılaştırma
+         gösterilemez. İkisini aynı kaynağa bağlama. */
       comparableDelta: comparable.available ? comparable.delta : null,
+      /* Panel rozeti: eksik kapsamlı ölçümü tam ölçüm gibi göstermemek için. */
+      coverage: sonKapsam,
       deployNeeded: nudge.needed,
       deployStatus: nudge.status,
       driftWarning: drift.drifted,

@@ -1024,6 +1024,11 @@ enum PaymentStatus {
   PENDING
   PAID
   FAILED
+  /// Abonelik denemeyle başladı: kart alındı, PARA HENÜZ ÇEKİLMEDİ.
+  /// ⚠️ Ciroya SAYMA. `amount` bu satırda gelecekte çekilecek tutar.
+  /// İlk gerçek çekim geldiğinde AYRI bir satır PAID olarak açılıyor
+  /// (webhook `orderReferenceCode` ile; gerekçe paymentService içinde).
+  TRIAL
 }
 
 /// Iyzico abonelik ödeme denetim kaydı. Tutar/plan server-side katalogdan gelir.
@@ -1131,6 +1136,10 @@ model BillingSubscription {
   rawPayload                Json?
   startedAt                 DateTime?
   endAt                     DateTime?
+  /// Deneme süresi bitişi = İLK ÇEKİMİN yapılacağı an. Deneme yoksa null.
+  /// ⚠️ iyzico abonelik detayından yazılıyor, biz hesaplamıyoruz: deneme
+  ///    süresi iyzico'daki PLANDA tanımlı ve tek gerçek kaynak orası.
+  trialEndsAt               DateTime?
   canceledAt                DateTime?
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt

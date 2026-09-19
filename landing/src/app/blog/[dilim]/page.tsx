@@ -5,6 +5,8 @@ import { AltSayfa } from "@/components/ui/AltSayfa";
 import { ArrowRight } from "@/components/ui/Icons";
 import { blogYazisi, tarihYaz } from "@/lib/blogVerisi";
 import { rehberBul } from "@/lib/rehberler";
+import { AiOzetle } from "@/components/ui/AiOzetle";
+import { YaziIcindekiler } from "@/components/ui/YaziIcindekiler";
 
 /* Blog yazısı gövdesi. `blog/page.tsx`in notu bunu istiyordu: "yazı gövdeleri
    için ayrı bir blog/[dilim]/page.tsx gerekecek — ilk yazıyla birlikte
@@ -36,7 +38,11 @@ export async function generateMetadata({
   const { yazi: y } = await blogYazisi(dilim);
   if (!y) return {};
   return {
-    title: `${y.baslik} · Okami`,
+    /* ⚠️ 09-19 (kullanıcı SEO isteği): başlığın sonu artık "| Okami Hub".
+       Eskisi "· Okami" idi. Ayırıcı da marka adı da bilerek değişti; arama
+       sonucunda markanın tam adı görünsün diye. Liste sayfası (`/blog`) ile
+       AYNI biçimi taşımak zorunda, birini değiştiren diğerini de değiştirsin. */
+    title: `${y.baslik} | Okami Hub`,
     description: y.ozet,
     alternates: { canonical: `/blog/${y.dilim}` },
     openGraph: { type: "article", publishedTime: y.yayinTarihi ?? undefined },
@@ -127,6 +133,37 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
         BOŞ cevaplı bir soru basılıyordu (geçersiz FAQPage öğesi). Liste de
         sayfada görünen içerik, dolayısıyla dâhil edilmesi hizayı bozmuyor.
      ⚠️ En az iki soru şartı: tek soruluk FAQPage anlamsız, gürültü üretir. */
+  /* ——— BÖLÜM KİMLİKLERİ (2026-09-19) ———
+     ⚠️⚠️ İÇİNDEKİLER BAĞLANTILARI BUNLARA GİDİYOR. Kimlik başlıktan türetiliyor
+        ve Türkçe harfler önce karşılıklarına çevriliyor: `encodeURIComponent`
+        ile bırakılsaydı çapa `%C3%B6` gibi okunaksız olurdu.
+     ⚠️ AYNI BAŞLIK İKİ KEZ GEÇERSE sonuna sıra numarası ekleniyor; iki özdeş
+        `id` HTML'de geçersiz ve tarayıcı ilkine atlıyor, yani içindekilerdeki
+        ikinci satır yanlış yere gidiyor.
+     ⚠️ Kimlik üretimini istemciye taşıma: `YaziIcindekiler` listeyi hazır
+        alıyor, iki tarafın ayrı ayrı slug üretmesi ilk ayrışmada kırılır. */
+  const TR: Record<string, string> = {
+    ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u",
+  };
+  const kullanilan = new Set<string>();
+  const bolumKimligi = (baslik: string) => {
+    const taban =
+      "bolum-" +
+      baslik
+        .toLocaleLowerCase("tr")
+        .replace(/[çğıöşüâîû]/g, (h) => TR[h] ?? h)
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60);
+    let kimlik = taban;
+    let n = 2;
+    while (kullanilan.has(kimlik)) kimlik = `${taban}-${n++}`;
+    kullanilan.add(kimlik);
+    return kimlik;
+  };
+  const bolumler = y.bolumler.map((b) => ({ ...b, kimlik: bolumKimligi(b.baslik) }));
+  const icindekiler = bolumler.map((b) => ({ id: b.kimlik, baslik: b.baslik }));
+
   const sorular = y.bolumler.filter((b) => b.baslik.trim().endsWith("?"));
   if (sorular.length >= 2) {
     yapisalVeri.push({
@@ -194,14 +231,28 @@ export default async function Yazi({ params }: { params: Promise<{ dilim: string
               </p>
             )}
 
+            {/* ——— YAPAY ZEKÂ İLE ÖZETLE + İÇİNDEKİLER (2026-09-19) ———
+                ⚠️ Düğme girişin ÜSTÜNDE: okuyucu yazıyı okumaya başlamadan
+                   önce görmeli, yoksa işlevi kalmıyor.
+                ⚠️ İçindekiler girişin ALTINDA: giriş paragrafları yazının ne
+                   olduğunu söylüyor, liste ondan sonra anlam kazanıyor. */}
+            <div className="mt-6">
+              <AiOzetle />
+            </div>
+
             {y.giris.map((p) => (
               <p key={p} className="text-lead text-t2 mt-5 leading-relaxed">
                 {p}
               </p>
             ))}
 
-            {y.bolumler.map((b) => (
-              <section key={b.baslik} className="mt-12">
+            <YaziIcindekiler basliklar={icindekiler} />
+
+            {bolumler.map((b) => (
+              /* ⚠️ `scroll-mt`: yapışkan başlık çapaya atlayınca başlığın
+                  üstünü örtüyordu. Değer globals.css'teki
+                  `scroll-padding-top` ile aynı aileden. */
+              <section key={b.baslik} id={b.kimlik} className="mt-12 scroll-mt-24">
                 <h2 className="baslik-duz text-h3 text-t1">{b.baslik}</h2>
                 {b.paragraflar?.map((p) => (
                   <p key={p} className="text-t2 mt-4 leading-relaxed">

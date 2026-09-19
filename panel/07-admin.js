@@ -1351,7 +1351,32 @@ async function bindBilling(root, status, statusHatasi){
   if (sureKart && sureKap){
     const ws = (status && status.workspace) || null;
     const tekCekim = ws && ws.planSource === 'ONE_TIME' && ws.planPaidUntil;
-    if (!tekCekim){
+    /* DENEME SURESI (2026-09-19). Kart alindi ama para cekilmedi; musteri ilk
+       cekimin NE ZAMAN olacagini gorebilmeli. Tek cekim kartiyla ayni yuzeyi
+       paylasiyor cunku ikisi de "su tarihte bir sey olacak" diyor, ama
+       cumleler bilerek AYRI: tek cekimde musteri elle yenilemek zorunda,
+       denemede hicbir sey yapmazsa para KENDILIGINDEN cekilecek. Ikisini tek
+       cumleye indirme.
+       UYARI: Deneme tek cekimden ONCE bakiliyor; ikisi ayni anda olamaz ama
+       sira yine de belirli olsun. */
+    const abonelik = (status && status.workspace && status.workspace.billingSubscription) || null;
+    const denemeBitis = abonelik && abonelik.trialEndsAt ? new Date(abonelik.trialEndsAt) : null;
+    const denemede = Boolean(denemeBitis && denemeBitis.getTime() > Date.now());
+    if (denemede){
+      sureKart.hidden = false;
+      /* Yukari yuvarlama: bitise 6 saat kalana "0 gun" demek yanlis okunuyor
+         (tek cekim kartindaki kuralla ayni). */
+      const kalanGun = Math.max(1, Math.ceil((denemeBitis.getTime() - Date.now()) / 86400000));
+      const paketAdiD = (function(){
+        const k = billingPaketleri.find(function(p){ return p && p.id === abonelik.packageId; });
+        return (k && k.name) ? k.name : 'Paketin';
+      })();
+      const altD = screen.querySelector('#billSureAlt');
+      if (altD) altD.textContent = 'Deneme suresi';
+      sureKap.innerHTML = '<div class="earow"><span><b>' + esc(paketAdiD) + '</b> deneme surende · '
+        + '<b>' + kalanGun + ' gun</b> kaldi. Ilk cekim ' + esc(dateTR(abonelik.trialEndsAt)) + ' tarihinde yapilacak.</span></div>'
+        + '<div class="note2" style="margin-top:10px">Deneme suresi dolmadan iptal edersen hicbir ucret alinmaz. Iptal etmezsen abonelik kendiliginden baslar.</div>';
+    } else if (!tekCekim){
       sureKart.hidden = true;
     } else {
       sureKart.hidden = false;

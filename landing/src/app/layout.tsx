@@ -112,16 +112,21 @@ export const metadata: Metadata = {
           (`lib/kunye.ts`). Aranabilir bir bağlantıya dönüşüyordu.
      ⚠️ Açma. Gerçek telefon numarası eklenirse elle `<a href="tel:">` yaz. */
   formatDetection: { telephone: false },
-  title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü ve GEO Platformu",
+  /* ⚠️⚠️ BAŞLIK VE AÇIKLAMA KULLANICININ SEO BRIEF'İNDEN BİREBİR (2026-09-19).
+     ⚠️ "yapay zeka" BURADA ŞAPKASIZ, bilerek: gövde metninde "zekâ" yazıyoruz
+        ama aranan biçim şapkasız olanı ve meta alanları arama sonucunda
+        eşleşmek için var. İkisini birbirine benzetme.
+     ⚠️ Birincil anahtar kelime "yapay zeka görünürlüğü"; başlık onunla
+        BAŞLIYOR, marka sona gidiyor. Sıralamayı değiştirme.
+     ⚠️ ÖLÇÜLDÜ (09-19): başlık 56, açıklama 147 karakter. Sınırlar 60 ve 160;
+        uzatırsan yeniden ölç, göz kararı verme. */
+  title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
   description:
-    /* ⚠️ 160 KARAKTER SINIRI — arama sonucunda cümle yarım görünmesin.
-     Eskisi 169 krk idi ve "…öncesi ve sonrası ölçümü." kuyruğu kesiliyordu.
-     Uzatırsan ÖLÇ; göz kararı verme. */
-    "AI cevaplarında markanız anılıyor mu? 8 AI motorunda görünürlük ölçümü, eksik yapısal sinyallerin yayına alınması, değişimin öncesi–sonrası karşılaştırması.",
+    "Okami ile ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün. GEO ve AI SEO analizleriyle rakiplerinizin önüne geçin!",
   openGraph: {
-    title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
+    title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
     description:
-      "8 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
+      "ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın.",
     siteName: "Okami",
     locale: "tr_TR",
     type: "website",
@@ -141,9 +146,9 @@ export const metadata: Metadata = {
   /* Kart tipi: görsel eklendiğinde büyük kart çıksın diye şimdiden ayarlı. */
   twitter: {
     card: "summary_large_image",
-    title: "Okami · Yapay Zekâ Görünürlüğü Ölçümü",
+    title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
     description:
-      "8 AI motorunda görünürlüğünüzü ölçün, eksik yapısal sinyalleri yayına alın, değişimi öncesi ve sonrasıyla ölçün.",
+      "ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın.",
   },
   alternates: { canonical: "/" },
 };
@@ -212,6 +217,14 @@ const KURULUS = {
     "https://x.com/okamigeo",
     "https://www.linkedin.com/showcase/okami-hub/",
     "https://www.instagram.com/okamihub.co/",
+    /* ⚠️ 2026-09-19: Pinterest eklendi. Kullanıcı `pin.it/1mIZv5bLS` kısa
+       bağlantısını verdi; ÇÖZÜLDÜ ve kanonik hâli buraya yazıldı.
+       ⚠️⚠️ KISA BAĞLANTIYI (`pin.it/...`) BURAYA YAZMA: yönlendirici bir
+          adres, `sameAs` ise varlığın KENDİ kanonik adresini ister. Ayrıca
+          çözülen adres `?invite_code=...&sender=...` parametreleri taşıyordu;
+          ikisi de kişisel davet izleri, yayımlanmamalı ve profilin kimliğinin
+          parçası değil. */
+    "https://www.pinterest.com/okami_hub/",
   ],
 } as const;
 
@@ -253,13 +266,42 @@ const jsonLd = [
           döndürmeli (istemci filtresi yetmez) ve sayfa kendi adresini yeniden
           yazmamalı. İkisi sağlanmadan eklemek aynı hatayı geri getirir. */
   },
+  /* ——— SoftwareApplication (SaaS) ———
+     ⚠️⚠️ 09-19: ÜRÜNÜN NE OLDUĞU AÇIKÇA YAZILDI (kullanıcının SEO brief'i).
+        Eskiden yalnız ad + kategori + platform vardı; arama motorları ve AI
+        motorları ürünün NİTELİĞİNİ buradan okuyamıyordu.
+     ⚠️ `applicationCategory` İKİ DEĞER TAŞIYOR ve bu bilerek: schema.org'un
+        tanıdığı kanonik değer `BusinessApplication`, ikincisi ise brief'in
+        istediği serbest metin ("AI SEO"). Kanonik olanı SİLME; tek başına
+        "AI SEO" yazmak schema.org sözlüğünde karşılığı olmayan bir değerdir
+        ve doğrulayıcılar uyarı verir.
+     ⚠️ `description` meta açıklamasının KOPYASI DEĞİL: meta tıklama için
+        yazılır, bu alan ürünü tanımlar. İkisini eşitleme.
+     ⚠️ `offers` BİLEREK YOK; gerekçesi bu dizinin başındaki nota yazılı
+        (ilan edilen fiyat ile billing kataloğu ayrı şeyler). */
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": "https://www.okamihub.com/#yazilim",
     name: "Okami",
-    applicationCategory: "BusinessApplication",
+    alternateName: "Okami Hub",
+    applicationCategory: ["BusinessApplication", "AI SEO"],
+    applicationSubCategory: "Generative Engine Optimization (GEO)",
     operatingSystem: "Web",
     inLanguage: "tr-TR",
+    url: "https://www.okamihub.com/",
+    description:
+      "Yapay zeka görünürlüğü platformu. Markanızın ChatGPT, Gemini, Grok, Perplexity, Claude, Copilot ve Google AI Overviews dahil 8 yapay zeka motorundaki görünürlüğünü ölçer, rakiplerle karşılaştırır ve öncelikli aksiyonları çıkarır.",
+    featureList: [
+      "Yapay zeka görünürlüğü ölçümü",
+      "GEO (Generative Engine Optimization) analizi",
+      "AI SEO analizi",
+      "Marka anılma ve kaynak gösterimi takibi",
+      "Sorgu ve prompt kapsaması",
+      "Rakip karşılaştırması",
+      "Görünürlük skoru ve performans takibi",
+      "Öncelikli aksiyonlar",
+    ],
     publisher: { "@id": "https://www.okamihub.com/#kurulus" },
   },
 ];

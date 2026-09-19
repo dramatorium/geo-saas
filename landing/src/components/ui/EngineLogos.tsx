@@ -55,8 +55,27 @@ export const ENGINES: { name: string; kisa?: string; icon: React.ReactNode }[] =
   { name: "Grok", icon: (
     <svg viewBox="0 0 24 24" className="size-[22px]" fill="currentColor"><path d="M6.1 21 17.4 3h-3.25L2.85 21zM18 21l-4.7-7 1.65-2.6L21.2 21z"/></svg>
   ) },
+  /* ⚠️⚠️ COPILOT: ARTIK RESMÎ MARKA İŞARETİ (2026-09-19 kullanıcı isteği).
+     Eskisi bizim çizdiğimiz JENERİK bir konuşma balonuydu (iki göz + antenli
+     kutu) ve Microsoft'un işaretiyle hiç ilgisi yoktu.
+     KAYNAK: Wikimedia Commons, "Microsoft 365 Copilot Icon one-color.svg".
+        Lisans "Public domain" (özgünlük eşiğinin altında), kısıt "trademarked".
+        Yani telif yok, marka hakkı Microsoft'ta; buradaki kullanım NOMİNATİF:
+        ölçtüğümüz motoru adıyla ve işaretiyle tanıtıyoruz. Şeritteki OpenAI,
+        Claude, Perplexity ve Grok işaretleri de aynı durumda.
+     ⚠️ TEK RENK SÜRÜM, renkli olan DEĞİL: şerit varsayılanda `grayscale` ve
+        yalnız hover'da renkleniyor (`Odak.tsx`). Renkli mark burada ya gri
+        görünürdü ya da hover'da diğerlerinden farklı davranırdı. `currentColor`
+        ile metin rengini alıyor, tıpkı Grok gibi.
+     ⚠️ `viewBox` KARE DEĞİL (1322.9x1147.5, kaynağın kendi ölçüsü). Kare kutuda
+        `preserveAspectRatio` varsayılanıyla genişliğe oturup dikeyde
+        ortalanıyor; işaret diğerlerinden bir tık basık duruyor ve bu doğru,
+        işaretin gerçek oranı bu. `viewBox`u 0 0 24 24 diye YENİDEN YAZMA,
+        yol verisi o koordinat sisteminde değil.
+     ⚠️ Yol verisi kaynaktan BİREBİR; elle sadeleştirme, marka işaretini
+        bozarsın. */
   { name: "Copilot", icon: (
-    <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M5 12.6A2.6 2.6 0 0 1 7.6 10h8.8a2.6 2.6 0 0 1 2.6 2.6V15a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M12 10V7.4"/><circle cx="9.4" cy="14.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.6" cy="14.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+    <svg viewBox="0 0 1322.9 1147.5" className="size-[22px]" fill="currentColor"><path d="m711.19 265.2c-27.333 0-46.933 3.07-58.8 9.33 27.067-80.267 47.6-210.13 168-210.13 114.93 0 108.4 138.27 157.87 200.8zm107.33 112.93c-35.467 125.2-70 251.2-110.13 375.33-12.133 36.4-45.733 61.6-84 61.6h-136.27c9.3333-14 16.8-28.933 21.467-45.733 35.467-125.07 70-251.07 110.13-375.33 12.133-36.4 45.733-61.6 84-61.6h136.27c-9.3333 14-16.8 28.934-21.467 45.734m-316.13 704.8c-114.93 0-108.4-138.13-157.87-200.67h267.07c27.467 0 47.067-3.07 58.8-9.33-27.067 80.266-47.6 210-168 210m777.47-758.93h0.93c-32.667-38.266-82.267-57.866-146.67-57.866h-36.4c-34.533-2.8-65.333-26.134-76.533-58.8l-36.4-103.6c-21.463-61.737-80.263-103.74-145.73-103.74h-475.07c-175.6 0-251.2 225.07-292.27 361.33-38.267 127.07-126 341.73-24.267 462.13 46.667 55.067 116.67 57.867 183.07 57.867 34.533 2.8 65.333 26.133 76.533 58.8l36.4 103.6c21.467 61.733 80.267 103.73 145.6 103.73h475.2c175.47 0 251.07-225.07 292.27-361.33 30.8-100.8 68.133-224.93 66.267-324.8 0-50.534-11.2-100-42.933-137.33"/></svg>
   ) },
   { name: "Google AI Overviews", kisa: "AI Overviews", icon: <GoogleIsareti /> },
   { name: "Google AI Mode", kisa: "AI Mode", icon: <GoogleIsareti /> },

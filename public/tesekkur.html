@@ -73,7 +73,7 @@
     </script>
 
     <!-- ══════════ CONSENT MODE VARSAYILANLARI (Google etiketinden ÖNCE) ══════════
-         ⚠️⚠️ BU SAYFA ARTIK İSTİSNA DEĞİL (2026-09-19 kullanıcı kararı).
+          BU SAYFA ARTIK İSTİSNA DEĞİL (2026-09-19 kullanıcı kararı).
             08-14 ile 09-19 arasında Google etiketi burada KOŞULSUZ yükleniyordu,
             çünkü Ads'in dönüşüm modeli bunu varsayıyor. Kaldırıldı: rıza
             alınmadan googletagmanager.com'a giden istek tek başına IP,
@@ -81,14 +81,14 @@
             rızadan önce yapmak oluyordu (KVKK Çerez Rehberi s.28-29 ve Kurul'un
             08/08/2024 tarihli 2024/1361 sayılı kararı; gerekçenin tamamı
             cerez.js dosyasının başında).
-         ⚠️⚠️ BEDELİ AÇIK: rıza vermeyen alıcının dönüşümü Ads'te HİÇ ölçülmüyor.
+          BEDELİ AÇIK: rıza vermeyen alıcının dönüşümü Ads'te HİÇ ölçülmüyor.
             Eskiden çerezsiz sinyal gidip Google tarafında modelleniyordu, artık
             o da yok. Bilinerek kabul edildi.
-         ⚠️ SAYFA cerez.js'i YİNE YÜKLEMİYOR: burada bant gösterilmiyor, tercih
+          SAYFA cerez.js'i YİNE YÜKLEMİYOR: burada bant gösterilmiyor, tercih
             landing'de ya da panelde veriliyor. Karar `okami_cerez` çerezinden
             okunuyor (aşağıdaki blok) ve etiket yalnız `reklam === true` ise
             yükleniyor.
-         ⚠️ KARAR YOKSA ya da çerez BOZUKSA: rıza yok sayılır, etiket yüklenmez.
+          KARAR YOKSA ya da çerez BOZUKSA: rıza yok sayılır, etiket yüklenmez.
             Sessizce "kabul" saymak Rehber'e aykırı olurdu.
          ⚠️ Değer BİREBİR granted/denied olmalı; Google'ın API'sinde başka her
             değer sessizce denied sayılıyor.
@@ -111,10 +111,11 @@
            Varsayılan yol kenar durum değil: ziyaretçi landing'de bandı yok
            sayar, `/odeme`de bant zaten çıkmaz (`data-bant="kapali"`), buraya
            kararsız gelir.
-           ⚠️ ETİKET YİNE KOŞULSUZ YÜKLENİYOR (08-14 kullanıcı kararı korundu):
-              değişen tek şey rıza VARSAYILANI. Ads, `denied` altında da
-              modellenmiş dönüşüm üretiyor; kaybedilen şey çerez tabanlı
-              eşleştirme, ölçümün kendisi değil.
+           UYARI 2026-09-19: BU NOT ESKİDİ. Burada "etiket yine koşulsuz
+              yükleniyor (08-14 kararı korundu)" yazıyordu; o karar geri alındı
+              ve etiket artık yalnız açık rıza varsa yükleniyor. Yani rıza
+              yokken modellenmiş dönüşüm de üretilmiyor. Aşağıdaki varsayılan
+              yine `denied`, o değişmedi.
            ⚠️ `ads_data_redaction` artık AÇIK RIZA YOKKEN de açılıyor: tıklama
               kimliği taşımamak, rıza verilmemiş her durumda doğru taraf. */
         var acikRiza = false;
@@ -140,26 +141,26 @@
         });
         /* Açık rıza yoksa tıklama kimliği de taşınmasın (reddedeni de kapsıyor). */
         if (!acikRiza) okamiGtag('set', 'ads_data_redaction', true);
-        /* ⚠️ Kararı aşağıdaki yükleyiciye taşıyor. Çerezi iki kez okumak yerine
+        /* Kararı aşağıdaki yükleyiciye taşıyor. Çerezi iki kez okumak yerine
            tek kaynak: iki okuma ayrışırsa etiket rıza yokken yüklenebilirdi. */
         window.okamiReklamRizasi = acikRiza;
       })();
     </script>
 
     <!-- ══════════ GOOGLE ETİKETİ (YALNIZ AÇIK RIZA VARSA) ══════════
-         ⚠️⚠️ BETİK ETİKETİ KALDIRILDI, YERİNE KOŞULLU YÜKLEYİCİ GELDİ (09-19).
+          BETİK ETİKETİ KALDIRILDI, YERİNE KOŞULLU YÜKLEYİCİ GELDİ (09-19).
             Eskiden burada `<script async src="googletagmanager.com/gtag/js">`
             duruyordu ve belge ayrıştırılırken KOŞULSUZ iniyordu. Artık istek
             yalnız `okami_cerez` çerezinde `reklam: true` varsa gidiyor.
-         ⚠️ `gtag` RIZA OLMASA DA TANIMLI ve bu bilerek: tesekkur.js dönüşümü
+          `gtag` RIZA OLMASA DA TANIMLI ve bu bilerek: tesekkur.js dönüşümü
             çağırdığında hata vermesin. Rıza yokken çağrı `dataLayer` dizisine
             giriyor ve orada kalıyor; uzak betik hiç inmediği için ağa bir şey
             gitmiyor.
-         ⚠️ SIRA HAYATİ: `consent default` bir üstteki blokta zaten kuyruğa
+          SIRA HAYATİ: `consent default` bir üstteki blokta zaten kuyruğa
             girdi. Bu bloğu oraya taşıma, Google kendi uyarısında consent
             bloklarının etiketten ÖNCE koşmasını şart koşuyor. -->
     <script>
-      /* ⚠️ `gtag` BİLDİRİM OLARAK DURUYOR (window'a atama DEĞİL): dönüşüm bloğu
+      /* `gtag` BİLDİRİM OLARAK DURUYOR (window'a atama DEĞİL): dönüşüm bloğu
          onu çıplak adıyla çağırıyor ve nöbetçi testler bu betikleri sahte bir
          DOM'da eval ediyor. Orada `window.gtag = ...` çıplak `gtag` bağını
          üretmez ve olay bloğu ReferenceError verir (ilk yazımın hatası). */
@@ -334,9 +335,9 @@
         </div>
       </section>
 
-      <!-- ⚠️ AÇIKLAMA HER DALDA GÖRÜNÜR (makbuz gelmese de): ziyaretçi ölçümün
+      <!--  AÇIKLAMA HER DALDA GÖRÜNÜR (makbuz gelmese de): ziyaretçi ölçümün
            neye bağlı olduğunu her durumda okuyabilmeli.
-           ⚠️ 09-19: cümle "rızadan bağımsız çalışır"dan bunun tersine döndü,
+            09-19: cümle "rızadan bağımsız çalışır"dan bunun tersine döndü,
            çünkü koşulsuz etiket kaldırıldı. Etiketi geri koyan bir değişiklik
            yaparsan bu cümleyi de geri al. -->
       <p class="tk-not">

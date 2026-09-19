@@ -27,7 +27,7 @@ import env from '../../config/env.js';
       bu işlev zaten vardı. Aynı işi iki yerden yapan bir yol açmamak için
       geri alındı. */
 import { sendRawEmail } from '../mailer.js';
-import { renderOdemeOnayEmail } from '../email/templates.js';
+import { renderOdemeOnayEmail, renderDenemeBasladiEmail } from '../email/templates.js';
 import { getAnyPackage } from '../../config/plans.js';
 
 /** Panelin faturalandırma ekranı (e-postadaki düğme). */
@@ -117,4 +117,72 @@ export async function odemeOnayiGonder(payment, { yenileme = false, db = prisma 
   }
 }
 
-export default { odemeOnayiGonder, tutarYazisi, tarihYazisi };
+/**
+ * DENEME BAŞLADI BİLDİRİMİ (2026-09-19).
+ *
+ * ⚠️⚠️ `odemeOnayiGonder` BURADA KULLANILAMAZ: o işlev `status !== 'PAID'`
+ *    olan satırda hiçbir şey göndermiyor (bilerek, "alınmamış parayı alınmış
+ *    gibi duyurmamak" için) ve gövdesi "Ödemeniz alındı" diyor. Deneme
+ *    satırının durumu `TRIAL`, yani o kapıdan geçmez ve geçse bile yanlış
+ *    cümleyi kurar.
+ *
+ * ⚠️ AYNI SÖZLEŞME: hata YUTULUYOR. Abonelik başladı, plan verildi; SMTP
+ *    tökezledi diye çalışan bir akışı geri almak olmaz.
+ *
+ * ⚠️ Alıcı workspace'in EN ESKİ kullanıcısı (hesap sahibi), kardeş işlevle
+ *    aynı kural: sonradan davet edilen ekip üyesini ilgilendirmiyor.
+ *
+ * @param payment `TRIAL` durumundaki ödeme satırı
+ * @param trialEndsAt ilk çekimin yapılacağı an (Date | null)
+ */
+export async function denemeBasladiBildir(payment, trialEndsAt, { db = prisma } = {}) {
+  if (!payment?.id || payment.status !== 'TRIAL') {
+    return { gonderildi: false, sebep: 'deneme-degil' };
+  }
+  try {
+    const kullanici = await db.user.findFirst({
+      where: { workspaceId: payment.workspaceId },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!kullanici?.email) {
+      logger.warn('[deneme-bildirim] alıcı bulunamadı', { paymentId: payment.id });
+      return { gonderildi: false, sebep: 'alici-yok' };
+    }
+
+    const paket = getAnyPackage(payment.packageId);
+    /* ⚠️ Gün sayısı TARİHTEN türetiliyor, sabitten değil: deneme süresi
+       iyzico'daki planda tanımlı ve orada değişebilir. Yukarı yuvarlanıyor,
+       müşteriye 6,4 günü "6 gün" diye söylemek eksik bilgilendirme olur. */
+    const gun = trialEndsAt
+      ? Math.max(1, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / 86400000))
+      : null;
+
+    const icerik = renderDenemeBasladiEmail({
+      paketAdi: paket?.name || payment.packageId,
+      tutarYazi: tutarYazisi(payment.amount, payment.currency),
+      ilkCekimYazi: trialEndsAt ? tarihYazisi(trialEndsAt) : null,
+      denemeGunu: gun,
+      panelLinki: panelLinki(),
+    });
+
+    await sendRawEmail({
+      to: kullanici.email,
+      subject: icerik.subject,
+      text: icerik.text,
+      html: icerik.html,
+      purpose: 'trial-started',
+    });
+
+    logger.info('[deneme-bildirim] gönderildi', {
+      paymentId: payment.id, to: kullanici.email, trialEndsAt,
+    });
+    return { gonderildi: true };
+  } catch (hata) {
+    logger.error('[deneme-bildirim] gönderilemedi (abonelik akışı etkilenmedi)', {
+      paymentId: payment.id, error: hata?.message,
+    });
+    return { gonderildi: false, sebep: 'hata' };
+  }
+}
+
+export default { odemeOnayiGonder, denemeBasladiBildir, tutarYazisi, tarihYazisi };

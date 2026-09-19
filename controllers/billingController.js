@@ -302,6 +302,12 @@ export async function getStatus(req, res) {
           status: true,
           startedAt: true,
           endAt: true,
+          /* ⚠️ DENEME BİTİŞİ = İLK ÇEKİM ANI (2026-09-19). Panel "deneme, X gün
+             kaldı, sonra şu tarihte çekilecek" cümlesini buradan kuruyor.
+             Gönderilmezse müşteri kartını verdiği hâlde ne zaman para
+             çıkacağını hiçbir yerde göremez; tek çekim bitiş tarihinin 08-20'de
+             eklenmesiyle aynı sınıf bir eksiklik. */
+          trialEndsAt: true,
           canceledAt: true,
         },
       },

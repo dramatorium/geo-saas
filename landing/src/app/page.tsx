@@ -1,9 +1,10 @@
 import { Nav } from "@/components/sections/Nav";
 import { Hero } from "@/components/sections/Hero";
 import { Anlat } from "@/components/sections/Anlat";
+import { GeoAnlatim } from "@/components/sections/GeoAnlatim";
 import { Buyume } from "@/components/sections/Buyume";
 import { AraCagri } from "@/components/sections/AraCagri";
-import { Capabilities } from "@/components/sections/Capabilities";
+import { BasariHikayeleri } from "@/components/sections/BasariHikayeleri";
 import { Guvence } from "@/components/sections/Guvence";
 import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
@@ -127,6 +128,15 @@ export default function Page() {
             yukarıdaki tekrar notunda geçen "Odak'ın metin altı şeridi" artık
             `anlat/Giris.tsx` içinde. */}
         <Anlat />
+        {/* ⚠️⚠️ GEO ANLATIMI (2026-09-19, kullanıcının SEO brief'i). Dört blok:
+            geleneksel SEO'nun ötesi · GEO nedir · GEO-SEO farkı + tablo ·
+            dört adımlı panel. Gerekçeler ve metinlerin kaynağı bileşende.
+            ⚠️ YERİ BİLEREK BURASI: ziyaretçi ürünü (Anlat) gördükten sonra
+               KATEGORİYİ öğreniyor, Kimler'e (`Buyume`) geçmeden önce. Brief'in
+               sırası da bu.
+            ⚠️ Bu blok, kaldırılan `Yontem` ve `Surec` bölümlerinin işini
+               görüyor; ikisini geri açarsan dört adım anlatımı TEKRAR eder. */}
+        <GeoAnlatim />
         {/* ⚠️ `Audiences` KALDIRILDI, YERİNE `Buyume` GELDİ. İkisi AYNI üç
             kitleyi anlatıyordu (Marka ve büyüme ekipleri · SEO ve içerik
             ajansları · Kurucular ve KOBİ'ler) ve `id="kimler"` çapası ikisinde
@@ -157,7 +167,16 @@ export default function Page() {
                kısaltmasında ZATEN ÇIKARILDI, yani bugün sayfada doğrulanmamış
                bir motor iddiası yok. Motor bazında bir ölçüm geri gerekirse en
                ucuz yol ScanChat'i geri açmak. */}
-        <Capabilities />
+        {/* ⚠️⚠️ 2026-09-19: `Capabilities` ("Kullanımı basit panel")
+            SAYFADAN ÇIKARILDI (kullanıcı: "hem kaydırırken çok vakit harcıyor
+            hem bir şey anlatmıyor"). Panelin ne yaptığını `Sonuc` içindeki
+            kamera turu ve `GeoAnlatim`in dört adımı zaten anlatıyor.
+            ⚠️ DOSYA SİLİNMEDİ (`Capabilities.tsx` duruyor); geri almak importu
+               ve bu satırı geri koymak.
+            ⚠️⚠️ ÇAPA KONTROL EDİLDİ: bölümün `id`si nav ya da footer'dan
+               çağrılmıyordu (`#nasil` çapası 08-24'te `PanelSonuc`a taşınmıştı),
+               yani hiçbir bağlantı kırılmadı. Yeni bir bölüm eklerken aynı
+               kontrolü yap. */}
         {/* ⚠️⚠️ GÜVENCE ŞERİDİ (2026-09-13, kullanıcının onayladığı plan:
             fiyattan hemen önce uydurmasız bir güven şeridi). Dört madde, her
             birinin kaynağı `Guvence.tsx`te maddenin hemen üstünde.
@@ -167,6 +186,11 @@ export default function Page() {
                gelmeden önceki soruları (ödemeden deneyebilir miyim, parayı
                kime veriyorum) cevaplamak.
             ⚠️ Geri almak: bu satırı ve importu sil. */}
+        {/* ⚠️ 2026-09-19 kullanıcı isteği: başarı hikayeleri ana sayfaya.
+            Yeri güven şeridi ile fiyat arasında: şerit "uydurmasız" diyor,
+            hikaye onu kaynağıyla gösteriyor, fiyat hemen arkasından geliyor.
+            Veri `app/basari-hikayeleri/vakalar.ts`ten okunuyor, kopya yok. */}
+        <BasariHikayeleri />
         <Guvence />
         <Pricing />
         <Faq />

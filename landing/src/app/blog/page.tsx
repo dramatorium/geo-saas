@@ -5,7 +5,9 @@ import { YaziPaneliGirisi } from "@/components/ui/YaziPaneliGirisi";
 import { blogListesi, tarihYaz } from "@/lib/blogVerisi";
 
 export const metadata: Metadata = {
-  title: "Blog · Okami",
+  /* ⚠️ 09-19: biçim "| Okami Hub" (kullanıcı SEO isteği). Tekil yazı
+     sayfasıyla (`/blog/[dilim]`) aynı kalmak zorunda. */
+  title: "Blog | Okami Hub",
   description:
     "AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor.",
   /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`

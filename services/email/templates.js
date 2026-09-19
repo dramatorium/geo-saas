@@ -362,4 +362,70 @@ export function renderYenilemeHatirlatmaEmail({ paketAdi, kalanGun, bitisYazi, l
   };
 }
 
-export default { renderAuthEmail, renderHosgeldinEmail, renderOdemeOnayEmail, renderYenilemeHatirlatmaEmail };
+/**
+ * DENEME SÜRESİ BAŞLADI (2026-09-19).
+ *
+ * ⚠️⚠️ BU BİR ÖDEME ONAYI DEĞİL VE ONUN GİBİ OKUNMAMALI. Müşteri kartını
+ *    verdi ama PARA ÇEKİLMEDİ. Metnin tek işi şunu net söylemek: ne zaman,
+ *    ne kadar çekilecek ve nasıl vazgeçilir.
+ *
+ * ⚠️ "Ücretsiz" kelimesi deneme SÜRESİ için kullanılıyor, abonelik için
+ *    değil. İkisi karışırsa müşteri hiç ödeme olmayacağını sanır.
+ *
+ * ⚠️ İPTAL YOLU YAZILMAK ZORUNDA: otomatik yenilemeye dönüşen bir denemede
+ *    "nasıl vazgeçerim" bilgisini vermemek, itiraz ve iade talebi üretir.
+ *    Mesafeli Sözleşmeler Yönetmeliği de ön bilgilendirme istiyor.
+ */
+export function renderDenemeBasladiEmail({
+  paketAdi, tutarYazi, ilkCekimYazi, denemeGunu = null, panelLinki = null,
+}) {
+  const baslikMetni = 'Deneme süreniz başladı';
+  const giris = denemeGunu
+    ? `${paketAdi} ${denemeGunu} gün boyunca ücretsiz kullanımınızda. Bu süre içinde kartınızdan para çekilmez.`
+    : `${paketAdi} deneme süresi boyunca ücretsiz kullanımınızda. Bu süre içinde kartınızdan para çekilmez.`;
+
+  const satirlar = [
+    ['Paket', paketAdi],
+    ['İlk çekim tarihi', ilkCekimYazi],
+    ['İlk çekim tutarı', tutarYazi ? `${tutarYazi} (KDV dahil)` : null],
+  ];
+
+  const iptalCumlesi = 'Deneme süresi dolmadan iptal ederseniz hiçbir ücret alınmaz. İptali Faturalandırma ekranından tek tıkla yapabilirsiniz.';
+
+  const metin = [
+    baslikMetni,
+    '',
+    giris,
+    '',
+    ...satirlar.filter(([, d]) => d).map(([e, d]) => `${e}: ${d}`),
+    '',
+    iptalCumlesi,
+    ...(panelLinki ? ['', `Faturalandırma: ${panelLinki}`] : []),
+    '',
+    'Bu e-posta bir fatura değildir; henüz bir ödeme alınmadı.',
+    metinKapanisi(),
+  ].join('\n');
+
+  const govde = [
+    baslik(baslikMetni),
+    paragraf(giris),
+    detayTablosu(satirlar),
+    paragraf(iptalCumlesi),
+    panelLinki ? dugme('Faturalandırma', panelLinki) : '',
+    dipNot('Bu e-posta bir fatura değildir; henüz bir ödeme alınmadı. Sorunuz varsa bu iletiyi yanıtlayabilirsiniz.'),
+  ].filter(Boolean).join('\n');
+
+  return {
+    subject: `${MARKA} · ${baslikMetni}`,
+    text: metin,
+    html: kabuk({ sayfaBasligi: baslikMetni, onBaslik: giris, govde }),
+  };
+}
+
+export default {
+  renderAuthEmail,
+  renderHosgeldinEmail,
+  renderOdemeOnayEmail,
+  renderYenilemeHatirlatmaEmail,
+  renderDenemeBasladiEmail,
+};

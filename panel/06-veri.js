@@ -1853,6 +1853,24 @@ function bindPortfolio(root, tenants){
       const dom = domainLabel(t.url)||t.name||'?';
       const ini = String(t.name||dom).slice(0,2).toUpperCase();
       const sc = (typeof t.score==='number') ? '%'+Math.round(t.score) : '—';
+      /* EKSIK KAPSAM ROZETI (2026-09-19). Sunucu artik en son taramayi
+         gosteriyor, tam olmasa da (kullanici karari: bir motor olcemezse bile
+         sonuc gorunsun). Rozet olmadan bu degisiklik YANLIS OLURDU: eksik
+         olcumu tam olcum gibi gostermek tam da kacindigimiz sey.
+          Rozet SKORUN YANINDA, ayri bir sutunda degil: okuyan kisi skora
+            bakarken gormek zorunda.
+          Baslik (title) hangi motorun olcemedigini yaziyor; sayi tek basina
+            "neden dustu" sorusunu cevaplamiyor (08-28 anomali dersi).
+          Delta sutunu bundan ETKILENMIYOR: karsilastirma hala yalniz tam
+            olcumlerden (sunucuda `comparableScoreSeries`). */
+      const kap = t.coverage;
+      const eksikMotor = (kap && kap.complete === false && Array.isArray(kap.failedEngines))
+        ? kap.failedEngines : [];
+      const eksikRozet = eksikMotor.length
+        ? '<span class="badge warn" style="margin-left:6px;padding:1px 6px;font-size:10.5px" title="'
+          + esc(eksikMotor.join(', ') + ' bu taramada cevap veremedi. Skor kalan motorlarla hesaplandi; karsilastirma icin tam kapsamli son tarama kullaniliyor.')
+          + '">eksik</span>'
+        : '';
       const dv = Math.abs(Math.round((Number(t.comparableDelta)||0)*10)/10);
       const d = (typeof t.comparableDelta==='number')
         ? (t.comparableDelta>=0
@@ -1871,7 +1889,7 @@ function bindPortfolio(root, tenants){
          ⚠️ `<span>` DEĞİL `<button>`: satır seviyesinde gerçek bir gezinme
             eylemi, klavyeyle de erişilebilmeli. */
       const acId = esc(t.slug || t.id);
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b>'+eksikRozet+'</div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
     }).join('');
     rowsEl.querySelectorAll('[data-tenant-del]').forEach(function(b){ b.onclick = async function(e){
       e.stopPropagation();

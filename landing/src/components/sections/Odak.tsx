@@ -346,9 +346,23 @@ function Metin({
              tek başına hangisi olduğunu söylemiyor. Gerekçesi EngineLogos.tsx'te. */}
       <ul className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-3 sm:gap-x-9">
         {ENGINES.map((e) => (
+          /* ⚠️⚠️ HOVER EFEKTİ (2026-09-19 kullanıcı isteği): şerit duruyorken
+             renksiz ve soluk (o karar 08-28'de verildi, bozulmadı); imleç bir
+             motorun ÜSTÜNE gelince O motor kendi markasının rengine dönüyor ve
+             tam opaklığa çıkıyor.
+             ⚠️ `grayscale-0` VE `opacity-100` BİRLİKTE gerekiyor: ikisi ayrı
+                filtre, yalnız birini geri almak yarı soluk renkli bir logo
+                bırakıyor.
+             ⚠️ ETKİ TEK ÖĞEDE, şeridin tamamında DEĞİL (`group-hover` değil
+                `hover:`): sekiz logonun birden renklenmesi 08-28'deki "renksiz
+                şerit" kararını fiilen iptal ederdi.
+             ⚠️ `transition-*` ile süre verildi; ani renk sıçraması dikkat
+                çekmek yerine hata gibi okunuyor.
+             ⚠️ DOKUNMATİKTE HOVER YOK ve bu sorun değil: efekt süs, bilgi
+                taşımıyor. Bilgi taşısaydı dokunmatik için ayrı yol gerekirdi. */
           <li
             key={e.name}
-            className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale"
+            className="inline-flex items-center gap-2 text-sm font-normal text-t3 opacity-45 grayscale transition-[opacity,filter,color] duration-300 ease-out hover:text-t1 hover:opacity-100 hover:grayscale-0"
           >
             <span className="grid size-[20px] shrink-0 place-items-center">{e.icon}</span>
             {/* ⚠️ Kısa etiket `aria-hidden`: tam ad hemen altındaki `sr-only`

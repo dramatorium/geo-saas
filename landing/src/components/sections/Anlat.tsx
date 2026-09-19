@@ -2,8 +2,6 @@ import { Giris } from "./anlat/Giris";
 import { MasaSahnesi } from "./anlat/MasaSahnesi";
 import { PanelSonuc } from "./Sonuc";
 import { Bento } from "./anlat/Bento";
-import { Yontem } from "./Yontem";
-import { Surec } from "./anlat/Surec";
 
 /**
  * ANLAT · Odak bölümünün yerine gelen anlatım bloğu.
@@ -141,10 +139,21 @@ export function Anlat() {
           2026-09-14: kabın içinde artık üç bölüm var, Bento ile Süreç
              arasında Yöntem ("Nasıl ölçüyoruz"). Kendi zemini yok; üst ve alt
              boşluğunu Bento'nun ve Süreç'in dolgusu veriyor (`Yontem.tsx`). */}
+      {/* ⚠️⚠️ 2026-09-19: `Yontem` ("Nasıl ölçüyoruz") ve `Surec` ("Kurulumdan
+          ilk ölçüme, dört adım") SAYFADAN ÇIKARILDI (kullanıcı: "zaten
+          dashboard ve 3'lü renkli kart kısmında hepsini basitçe anlatıcaz").
+          İkisinin işini artık `GeoAnlatim` içindeki dört adımlı panel bloğu
+          ve Bento'nun kartları görüyor.
+          ⚠️ DOSYALAR SİLİNMEDİ (`Yontem.tsx`, `anlat/Surec.tsx`,
+             `anlat/surecAdimlari.tsx`, `anlat/SurecSimgeleri.tsx` duruyor);
+             geri almak importları ve iki satırı geri koymak.
+          ⚠️⚠️ ZEMİN BOŞLUĞU: Yöntem'in kendi zemini yoktu, üst ve alt boşluğunu
+             Bento'nun ve Süreç'in dolgusu veriyordu. İkisi birden gidince bu
+             kabın altında yalnız Bento kaldı; kabın alt kenarı artık Bento'nun
+             kendi alt dolgusuyla bitiyor. Buraya yeni bir bölüm koyacaksan
+             önce o dolguyu ölç. */}
       <div className="anlat-gece max-lg:bg-none">
         <Bento />
-        <Yontem />
-        <Surec />
       </div>
     </div>
   );
