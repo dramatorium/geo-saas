@@ -633,6 +633,21 @@ export function Hero() {
                   )}
                 </span>
               ))}
+              {/* SATIRLAR ARASI AYIRICI (2026-09-19 canlı doğrulamada yakalandı).
+                  Başlık 09-19'da tek satırdan İKİ SATIRA çıkarıldı ve satır
+                  span'leri arasında hiçbir metin düğümü yoktu:
+                    textContent -> "Yapay zeka görünürlüğünüzüölçün, analiz..."
+                  Bu, aşağıdaki kelime-arası nbsp notunun ta kendisi, yalnız bir
+                  kademe yukarıda: o not KELİME arasını, bu SATIR arasını
+                  koruyor. Satır span'leri `block` olduğu için innerText araya
+                  satır sonu koyuyor, ama textContent koymuyor ve metin çıkaran
+                  araçların çoğu textContent okuyor. Yapay zekâ görünürlüğü
+                  satan bir sayfada en güçlü sinyal bu başlık.
+                  Ayırıcı `sr-only`: mutlak konumlu ve kırpılmış, yani satır
+                  kutusunun genişliğine HİÇ katkısı yok ve `text-balance`
+                  hesabını bozmuyor. Düz `{" "}` koyma: blok span'in sonundaki
+                  boşluk CSS'te sıkıştırılıyor ve sorun geri dönüyor. */}
+              {li < LINES.length - 1 && <span className="sr-only"> </span>}
             </span>
           ))}
         </h1>
