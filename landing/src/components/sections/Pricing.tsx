@@ -645,18 +645,19 @@ export function Pricing() {
                    iki dalı aynı değeri döndüren ölü bir ternary bırakmamak
                    için. Halka geri istenirse rozetle birlikte düşün: ikisi
                    birden aynı şeyi iki kez söylüyordu. */
-                /* ⚠️ 2026-09-19 HOVER (kullanıcı isteği). `useHoverLift` zaten
-                   3px kaldırıyordu ama görsel karşılığı yoktu; imleç kartın
-                   üstündeyken kenarlık belirginleşiyor ve yüzey bir kademe
-                   yükseliyor (`raise` -> `elev`, rampanın zaten tanımlı üst
-                   basamağı; yeni renk eklenmedi).
-                   ⚠️ Kaldırma hareketi Motion'da, renk geçişi CSS'te: ikisini
-                      tek yerde toplamaya çalışma, Motion renk geçişini her
-                      karede yeniden hesaplar.
-                   ⚠️ `reduce` açıkken `useHoverLift` boş dönüyor, yani hareket
-                      yok; renk geçişi kalıyor ve bu doğru, renk değişimi
-                      vestibüler bir sorun değil. */
-                className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 border border-line transition-[background-color,border-color] duration-200 ease-out hover:border-line-2 hover:bg-elev"
+                /* ⚠️⚠️ YÜZEY DEĞİŞTİREN HOVER YOK (2026-09-20 kullanıcı:
+                   "mouse gelince şu efekt olmamalı"). 09-19'da eklenmişti:
+                   imleç kartın üstündeyken kenarlık belirginleşip yüzey bir
+                   kademe yükseliyordu (`raise` -> `elev`). Kullanıcı ekran
+                   görüntüsüyle gösterip kaldırttı.
+                   ⚠️ `useHoverLift`in 3px kaldırması DURUYOR: o hareket bu
+                      turda konu edilmedi ve kartların tamamında ortak.
+                      Kaldırmak istersen `{...lift}` satırını sil, bu sınıf
+                      dizesini değil.
+                   ⚠️ Geri istenirse: sınıfın sonuna
+                      `transition-[background-color,border-color] duration-200
+                      ease-out` ve iki `hover:` sınıfı geri gelir. */
+                className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-raise p-5 border border-line"
               >
                 {/* ikon — lego merdiveni: kademe büyüdükçe tuğla sayısı artıyor
                     ⚠️ DOSYA ADLARI `plan-lego-*` (eskiden `plan-*`). ADI

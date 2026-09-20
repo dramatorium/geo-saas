@@ -184,9 +184,13 @@ test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', asy
   assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 4);
   const aylik = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
   const yillik = getOneTimePackage('yapay-zeka-danismanlik-tek-yillik');
-  /* ⚠️ Fiyat 2026-09-07'de düştü (kullanıcı kararı, 15.000 -> 9.990). Sayı
-     ELLE PINLI: fiyat sessizce değişemesin, bu bir ticari karar. */
-  assert.equal(aylik.priceTRY, 9990);
+  /* ⚠️ Fiyat İKİ KEZ değişti, ikisi de kullanıcı kararı:
+       2026-09-07  15.000 -> 9.990  (düşüş)
+       2026-09-20   9.990 -> 10.000 (yuvarlama; ekrandaki indirimli rakam
+                                     9.000 çıksın diye, liste onun %111'i)
+     Sayı ELLE PINLI ve öyle kalmalı: fiyat sessizce değişemesin, bu bir
+     ticari karar. Katalogda değiştirirsen buraya da yaz. */
+  assert.equal(aylik.priceTRY, 10000);
   /* ⚠️⚠️ ÇARPAN 12'DEN 9,6'YA İNDİ (2026-08-28, kullanıcı kararı: yıllık peşinde
      %20 indirim). Bu test o kararı YAKALADIĞI için doğru çalıştı: sabit `10000*12`
      yazılıydı ve fiyat sessizce değişemedi.
@@ -202,8 +206,11 @@ test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', asy
      aynı sayıya düşüyor ve kusur görünmüyordu. Fiyat 9.999'a inince çarpım
      95.990,4 çıktı, yani kuruşun altında bir tutar. Ürün artık yuvarlıyor
      (`config/plans.js` -> `tekCekimTuret`) ve bu iddia da tam sayı olduğunu
-     AYRICA kolluyor. */
-  assert.equal(yillik.priceTRY, Math.round(9990 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
+     AYRICA kolluyor.
+     ⚠️ 09-20'de liste 10.000 olunca çarpım yine tam sayı (96.000); yuvarlama
+        kusuru bu fiyatta GÖRÜNMEZ. Yuvarlama iddiasını bu yüzden silme, bir
+        sonraki küsuratlı fiyatta yine tek koruma o olacak. */
+  assert.equal(yillik.priceTRY, Math.round(10000 * YILLIK_AY_CARPANI), 'yillik fiyat carpandan turetilmiyor');
   assert.ok(Number.isInteger(yillik.priceTRY),
     `yillik fiyat tam sayi degil (${yillik.priceTRY}): kurusun altinda tutar odeme saglayicisina gonderilemez`);
   assert.ok(Number.isInteger(aylik.priceTRY), 'aylik fiyat tam sayi degil');

@@ -373,7 +373,8 @@ export const BILLING_PACKAGES = Object.freeze({
     /* 08-15: GEÇİCİ TEST FİYATI GERİ ALINDI. 08-12'de kullanıcı ödeme akışını
        gerçek bir tahsilatla denemek için bu paketi ₺1 yapmıştı; test bitti,
        liste fiyatına dönüldü. ⚠️ Sayılar 2026-09-07'de güncellendi
-       (priceTRY 9990, indirimliTRY 8991, landing `ayl` 9990).
+       (priceTRY 9990, indirimliTRY 8991); 2026-09-20'de yuvarlandı
+       (priceTRY 10000, indirimliTRY 9000, landing `ayl` 10000).
        ⚠️ GERİ ALMAYI TETİKLEYEN ŞEY: 08-14'te Google Ads dönüşümü bağlandı ve
           dönüşüm değeri katalogtan okunuyor (`makbuzHazirla` → `indirimliTRY`).
           Fiyat ₺1 kalsaydı o paketin her satışı Ads'e `value: 1` olarak
@@ -385,15 +386,19 @@ export const BILLING_PACKAGES = Object.freeze({
        ⚠️ Bir daha geçici fiyat konacaksa: iyzico plan referansları da
           (`IYZICO_AI_GIRIS_PLAN_REFERENCE`, `IYZICO_AI_LISTE_PLAN_REFERENCE`)
           o tutarla kurulmuş olmalı, yoksa abonelik yanlış tutarla çekilir. */
-    /* ⚠️⚠️ FİYAT 2026-09-07'DE DÜŞTÜ (kullanıcı kararı): 15.000 -> 9.990.
+    /* ⚠️⚠️ FİYAT İKİ KEZ DEĞİŞTİ: 09-07'de 15.000 -> 9.990 (düşüş),
+       09-20'de 9.990 -> 10.000 (yuvarlama, kullanıcı: "fiyatları 9 bin
+       13 500 yap"). İstenen şey EKRANDAKİ BÜYÜK RAKAMDI: o rakam liste
+       fiyatının %90'ı, yani 9.000 çıkması için liste 10.000 olmalı.
        ⚠️⚠️ ÇEKİLEN TUTARI BU SATIR BELİRLEMİYOR. Abonelikte gerçek tahsilat
           iyzico'daki PLANA bağlı (`iyzicoGirisPlanRefEnv` /
           `iyzicoListePlanRefEnv` ile çözülen referans); buradaki sayı
-          GÖSTERİM ve makbuz metni. İyzico planı güncellenmezse site 9.990
-          yazar, kart 15.000 çeker. Bu depoda fiyat sürüklenmesi iki kez oldu
-          ve ikisi de sessizdi. */
-    priceTRY: 9990,
-    indirimliTRY: 8991,
+          GÖSTERİM ve makbuz metni. İyzico planı güncellenmezse site 9.000
+          yazar, kart 8.991 çeker. Bu depoda fiyat sürüklenmesi iki kez oldu
+          ve ikisi de sessizdi; 09-20 değişikliğinde de iyzico planları
+          GÜNCELLENMELİ. */
+    priceTRY: 10000,
+    indirimliTRY: 9000,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_AI_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_AI_LISTE_PLAN_REFERENCE',
@@ -414,8 +419,11 @@ export const BILLING_PACKAGES = Object.freeze({
     plan: 'PRO',
     /* ⚠️ Fiyat 2026-09-07'de düştü (kullanıcı kararı): 20.000 -> 14.999.
        Gerçek tahsilatın iyzico planından geldiği uyarısı kardeş pakette. */
-    priceTRY: 14999,
-    indirimliTRY: 13499,
+    /* ⚠️ 2026-09-20: 14.999 -> 15.000 (kardeş pakette olduğu gibi yuvarlandı;
+       ekrandaki indirimli rakam 13.500 çıksın diye). İyzico planı da
+       güncellenmeli, gerekçesi kardeş paketin notunda. */
+    priceTRY: 15000,
+    indirimliTRY: 13500,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_KURUMSAL_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_KURUMSAL_LISTE_PLAN_REFERENCE',
