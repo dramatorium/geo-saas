@@ -7,7 +7,9 @@ import { blogListesi, tarihYaz } from "@/lib/blogVerisi";
 export const metadata: Metadata = {
   /* ⚠️ 09-19: biçim "| Okami Hub" (kullanıcı SEO isteği). Tekil yazı
      sayfasıyla (`/blog/[dilim]`) aynı kalmak zorunda. */
-  title: "Blog | Okami Hub",
+  /* ⚠️ 09-20: sıra TERSİNE döndü (PDF çalışması): marka ÖNDE.
+     Eskisi "Blog | Okami Hub". Tekil yazı sayfasıyla aynı kalmak zorunda. */
+  title: "Okami Hub | Blog",
   description:
     "AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor.",
   /* ⚠️⚠️ CANONICAL BURADA OLMAK ZORUNDA. Kök `layout.tsx` `canonical: "/"`

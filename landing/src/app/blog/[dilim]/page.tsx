@@ -42,7 +42,9 @@ export async function generateMetadata({
        Eskisi "· Okami" idi. Ayırıcı da marka adı da bilerek değişti; arama
        sonucunda markanın tam adı görünsün diye. Liste sayfası (`/blog`) ile
        AYNI biçimi taşımak zorunda, birini değiştiren diğerini de değiştirsin. */
-    title: `${y.baslik} | Okami Hub`,
+    /* ⚠️ 09-20: marka ÖNE alındı (PDF çalışması, "Okami Hub | (blog adı)").
+       Eskisi `${y.baslik} | Okami Hub` idi. Liste sayfasıyla AYNI biçim. */
+    title: `Okami Hub | ${y.baslik}`,
     description: y.ozet,
     alternates: { canonical: `/blog/${y.dilim}` },
     openGraph: { type: "article", publishedTime: y.yayinTarihi ?? undefined },

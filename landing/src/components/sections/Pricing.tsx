@@ -453,11 +453,19 @@ export function Pricing() {
                     ⚠️ Bölünmez boşluklar KORUNDU: "1" satır sonunda yalnız
                        kalıyordu (1440px'te ölçülmüştü) ve bağlantının son iki
                        kelimesi de bölünmemeli. */}
-                {"Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Otomatik taramalar ölçüm hakkınızdan düşmez; 1 ölçümün neyi kapsadığını "}
-                <a href="#sss" className="font-medium text-t1 underline underline-offset-2">
-                  {"sık sorulan sorularda"}
-                </a>
-                {" anlattık."}
+                {/* ⚠️⚠️ 09-20 (PDF çalışması): "İlk cümleden sonrası gereksiz, o
+                    cümleler yerine neden her pakette SEO'nun dahil olduğunu
+                    açıklayabilirsin."
+                    Giden kısım: otomatik taramaların haktan düşmediği + "1
+                    ölçüm" tanımına bağlantı. İkisi de kayıp DEĞİL: tanım ve
+                    otomatik tarama kuralı SSS'de duruyor (09-19'da oraya
+                    taşınmıştı) ve fiyat kartlarının altındaki matris de aynı
+                    bilgiyi veriyor.
+                    ⚠️ Yeni cümle bir VAAT değil, paket içeriğinin karşılığı:
+                       dört paketin dördünde de "Genel SEO çalışması" yazıyor
+                       (`lib/paketler.ts`). Bu satırı değiştirirken matrise bak,
+                       ayrışmasın. */}
+                {"Ücretsiz ölçün, sonra kapsamınıza göre paket seçin. Yapay zekâ görünürlüğü klasik SEO’nun üstüne kurulduğu için her pakette genel SEO çalışması da dahil; ikisini ayrı ayrı satın almanız gerekmiyor."}
               </>
             }
           />
@@ -501,8 +509,13 @@ export function Pricing() {
                   /* ⚠️ `min-h-11` (2026-09-13): masaüstünde tek satırlık seçenek
                      40px ölçüldü (1512px), dokunma hedefi 44px'in altındaydı.
                      Mobilde rozet alt satıra indiği için düğme zaten 56px. */
+                  /* ⚠️ 09-20 (PDF: "hover effect ekle"): SEÇİLİ OLMAYAN
+                     seçeneğe hafif bir zemin geliyor, böylece anahtarın
+                     tıklanabilir olduğu imleçle anlaşılıyor. Seçili olana
+                     hover verilmiyor; onun zaten beyaz hapı var ve iki katman
+                     üst üste binince hap kirli görünüyor. */
                   className={`relative min-h-11 cursor-pointer rounded-full px-3.5 py-2.5 text-sm font-semibold transition-colors duration-200 sm:px-5 ${
-                    secili ? "text-bg" : "text-t2 hover:text-t1"
+                    secili ? "text-bg" : "text-t2 hover:bg-white/5 hover:text-t1"
                   }`}
                 >
                   {secili && (

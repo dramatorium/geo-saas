@@ -130,11 +130,20 @@ export function MasaSahnesi() {
                 id="anlat-masa-baslik"
                 className="font-display text-bolum leading-[1.12] font-semibold tracking-[-0.025em] text-balance text-t1"
               >
-                Görünürlüğünüzü anlayın. Bir sonraki adımınızı bilin.
+                {/* ⚠️ 09-20 (PDF çalışması): başlık ve paragraf kullanıcının
+                    yazdığı cümlelerle değişti. Eskisi:
+                      "Görünürlüğünüzü anlayın. Bir sonraki adımınızı bilin."
+                      "Ölçüm tek başına bir rapor. Okami neyin eksik olduğunu
+                       gösterir, sıradaki adımı sıraya koyar ve uyguladıktan
+                       sonra tekrar ölçer."
+                    Yeni metin "yapay zekâ" kelimesini başlığa taşıyor ve
+                    paragrafı tek cümleye indiriyor. */}
+                Yapay zekâ görünürlüğünüzü bilin, bir sonraki adım için
+                hazırlıklı olun.
               </h2>
               <p className="mt-4 max-w-[34rem] text-lead leading-relaxed text-t2">
-                Ölçüm tek başına bir rapor. Okami neyin eksik olduğunu gösterir,
-                sıradaki adımı sıraya koyar ve uyguladıktan sonra tekrar ölçer.
+                Okami ölçmekle kalmaz, size ne yapmanız gerektiğini adım adım
+                gösterir.
               </p>
             </div>
           </div>

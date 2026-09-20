@@ -51,9 +51,13 @@ export function Giris() {
           {/* ÜST ETİKET — sitenin kendi editoryal idiyomu (Capabilities'te de
               aynı mono/tracking değerleri). Yeni bir stil getirmiyor, mevcut
               olanı bu bloğa taşıyor. */}
-          <p className="etiket">
-            Yapay zekâ görünürlüğü
-          </p>
+          {/* ⚠️ ÜST ETİKET KALDIRILDI (2026-09-20, PDF çalışması: "bu yazı
+              kaldırılabilir"). Metin "Yapay zekâ görünürlüğü" idi ve hemen
+              altındaki başlık zaten aynı şeyi söylüyordu.
+              ⚠️ `.etiket` sınıfı DURUYOR, aşağıdaki motor şeridi başlığı da
+                 onu kullanıyor; sınıfı silme. Geri istenirse bu blok
+                 `<p className="etiket">Yapay zekâ görünürlüğü</p>` olarak
+                 döner ve başlığın `mt-6`sı yeniden anlamlı olur. */}
           <h2
             id="anlat-giris-baslik"
             /* ⚠️ `text-bolum` (2026-09-13, kullanıcının onayladığı "tek bölüm
@@ -67,8 +71,10 @@ export function Giris() {
                Geri almak için `text-bolum-2`. */
             className="mt-6 font-display text-bolum leading-[1.12] font-semibold tracking-[-0.03em] text-balance text-t1"
           >
-            Google&rsquo;da görünmek başka, yapay zekânın cevabında yer almak
-            başka.
+            {/* ⚠️ 09-20 (PDF çalışması): "yapay zekânın cevabında yer almak
+                başka" -> "yapay zekâda görünmek başka". Kısaldı ve iki yarı
+                birbirine simetrik oldu. */}
+            Google&rsquo;da görünmek başka, yapay zekâda görünmek başka.
           </h2>
 
           {/* SON CÜMLE ONARILDI (2026-09-14, ziyaretçi değerlendirmesi, sentez 4.9).
@@ -81,11 +87,16 @@ export function Giris() {
               cevabında geçmiyorsanız kullanıcı sizi hiç görmüyor"). Burada
               bilerek daha temkinli: "görmeyebilir".
               Geri almak için eski cümleyi yaz; ama devamı olmadan ters okunur. */}
+          {/* ⚠️ 09-20 (PDF çalışması): paragraf kullanıcının yazdığı cümleyle
+              değişti. Yapı aynı kaldı (Google -> yapay zekâ karşıtlığı), ama
+              "seçenek" metaforu geldi ve kapanış sertleşti: "görmediğini bile
+              bilmiyor". 09-14'te bilerek temkinli yazılmış "görmeyebilir"in
+              yerine geçiyor; karar kullanıcının. */}
           <p className="mx-auto mt-6 max-w-[38rem] text-lead leading-relaxed text-t3">
-            Google bir liste verir; onuncu sıradaysanız bile kullanıcı aşağı iner
-            ve sizi bulabilir. Yapay zekâda durum farklı: tek bir cevap verir, o
-            cevapta yalnız birkaç marka öne çıkar. Markanız o cevapta yoksa,
-            kullanıcı sizi hiç görmeyebilir.
+            Google size sayfalar verir, 10. sırada olsanız bile müşteri sizi
+            bulabilir. Yapay zekâ ise müşteriye sadece birkaç tane seçenek sunar;
+            eğer o seçenekler arasında yoksanız müşteri sizi görmediğini bile
+            bilmiyor.
           </p>
 
           {/* ⚠️⚠️ İMZA ANI VE ARDINDAKİ PARAGRAF KALDIRILDI (2026-09-13 kullanıcı,
@@ -120,30 +131,68 @@ export function Giris() {
                görünmüyordu; %100'de 7,11:1 (WCAG formülüyle hesaplandı).
                `grayscale` KALDI: planda yalnız opaklık vardı.
                Geri almak için satır sınıfına `opacity-45` ekle. */}
-        <p className="etiket mt-20 block text-center">
-          Ölçtüğümüz yüzeyler
+        {/* ⚠️ 09-20 (PDF çalışması): "Ölçtüğümüz yüzeyler" -> "Ölçtüğümüz yapay
+            zekâ motorları". "Yüzey" iç jargondu; ziyaretçiye ne ölçtüğümüzü
+            söylemiyordu. */}
+        <p id="giris-motorlar" className="etiket mt-20 block text-center">
+          Ölçtüğümüz yapay zekâ motorları
         </p>
-        <ul className="mx-auto mt-7 flex max-w-[52rem] flex-wrap items-center justify-center gap-x-7 gap-y-3 sm:gap-x-9">
-          {ENGINES.map((e) => (
-            <li
-              key={e.name}
-              className="inline-flex items-center gap-2 text-sm font-normal text-t3 grayscale"
+
+        {/* ——— OTOMATİK DÖNEN ŞERİT (2026-09-20, PDF: "otomatik dönen bar yap,
+            böyle dikkat çekmiyor") ———
+            ⚠️⚠️ RAY İKİ KEZ BASILIYOR ve ikincisi `aria-hidden`. Kusursuz
+               döngü böyle kuruluyor: animasyon rayı tam yarısı kadar
+               kaydırıyor (`-50%`), ikinci kopya boşluğu dolduruyor ve başa
+               dönüş görünmüyor. İkinci kopya ekran okuyucuya okunursa sekiz
+               motor on altı kez duyulur.
+            ⚠️⚠️ ERİŞİLEBİLİRLİK AĞACI KORUNDU: adlar hâlâ `sr-only`; eski
+               şeritte `hidden` denenip motor adlarının ağaçtan düştüğü
+               ölçülmüştü, o tuzağa dönme.
+            ⚠️ `prefers-reduced-motion` AÇIKKEN ANİMASYON YOK ve şerit eski
+               sarmalı düzenine dönüyor (globals.css). Sonsuz yatay hareket
+               vestibüler rahatsızlık üretir; bu, kapatılması gereken bir
+               animasyon.
+            ⚠️ İMLEÇ ÜSTÜNDEYKEN DURUYOR: okunamayan bir şeritte ad aramak
+               sinir bozucu. Duraklatma CSS'te (`:hover`), JS yok.
+            ⚠️ Kaptaki `mask-image` iki uçta yumuşak kesim veriyor; kaldırırsan
+               logolar kenarda aniden kırpılır. */}
+        <div
+          className="okami-serit mt-7"
+          role="group"
+          aria-labelledby="giris-motorlar"
+        >
+          {[0, 1].map((kopya) => (
+            <ul
+              key={kopya}
+              className="okami-serit-ray"
+              aria-hidden={kopya === 1 ? true : undefined}
             >
-              <span className="grid size-[20px] shrink-0 place-items-center">
-                {e.icon}
-              </span>
-              {/* ⚠️ Kısa etiket `aria-hidden`: tam ad hemen yanındaki `sr-only`
-                  kalemde zaten okunuyor, ikisi birden okunsa "AI Mode Google AI
-                  Mode" diye çift anons olurdu. */}
-              {e.kisa ? (
-                <span aria-hidden className="sm:hidden">
-                  {e.kisa}
-                </span>
-              ) : null}
-              <span className="sr-only sm:not-sr-only">{e.name}</span>
-            </li>
+              {ENGINES.map((e) => (
+                <li
+                  key={e.name}
+                  /* Duruyorken renksiz ve soluk; imleç gelince kendi marka
+                     rengine dönüp tam opaklığa çıkıyor. 09-19'da bu efekt
+                     yanlışlıkla `Odak.tsx`e yazılmıştı ve o dosya sayfada
+                     render EDİLMİYOR, yani hiç yayına çıkmadı. */
+                  className="inline-flex shrink-0 items-center gap-2 text-sm font-normal text-t3 grayscale transition-[color,filter] duration-300 ease-out hover:text-t1 hover:grayscale-0"
+                >
+                  <span className="grid size-[20px] shrink-0 place-items-center">
+                    {e.icon}
+                  </span>
+                  {/* ⚠️ Kısa etiket `aria-hidden`: tam ad hemen yanındaki
+                      `sr-only` kalemde zaten okunuyor, ikisi birden okunsa
+                      "AI Mode Google AI Mode" diye çift anons olurdu. */}
+                  {e.kisa ? (
+                    <span aria-hidden className="sm:hidden">
+                      {e.kisa}
+                    </span>
+                  ) : null}
+                  <span className="sr-only sm:not-sr-only">{e.name}</span>
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
+        </div>
       </div>
     </section>
   );

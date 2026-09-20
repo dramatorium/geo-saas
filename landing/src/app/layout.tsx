@@ -120,13 +120,22 @@ export const metadata: Metadata = {
         BAŞLIYOR, marka sona gidiyor. Sıralamayı değiştirme.
      ⚠️ ÖLÇÜLDÜ (09-19): başlık 56, açıklama 147 karakter. Sınırlar 60 ve 160;
         uzatırsan yeniden ölç, göz kararı verme. */
-  title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
+  /* ⚠️⚠️ 2026-09-20: BAŞLIK VE AÇIKLAMA PDF ÇALIŞMASINDAN (kullanıcı
+     "OKAMIHUB SEO CÜMLE VE TASARIM ÇALIŞMASI" belgesini verdi ve çelişkide
+     PDF'in geçerli olduğunu söyledi). 09-19 brief'indeki metin geri alındı:
+       eski: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami"
+     ⚠️ MARKA ÖNDE: bu turda sıralama tersine döndü. Anahtar kelimeyi başa
+        almak SEO refleksidir ama karar kullanıcının; değiştirmeden önce sor.
+     ⚠️ "Görünürlük" DOĞRU YAZIM. PDF'te "Görünürlülük" geçiyor, o bir yazım
+        hatası; başlık arama sonucunda görünen yer, hatalı yazım oraya
+        konmaz. */
+  title: "Okami Hub | Yapay Zekâ Görünürlük Platformu",
   description:
-    "Okami ile ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün. GEO ve AI SEO analizleriyle rakiplerinizin önüne geçin!",
+    "Yapay zekâda görünür olun. Okami\u2019nin sunduğu AI SEO ve GEO hizmeti ile yapay zekâdan müşteri kazanın, indirimleri kaçırmayın.",
   openGraph: {
-    title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
+    title: "Okami Hub | Yapay Zekâ Görünürlük Platformu",
     description:
-      "ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın.",
+      "Yapay zekâda görünür olun. AI SEO ve GEO hizmetiyle yapay zekâdan müşteri kazanın.",
     siteName: "Okami",
     locale: "tr_TR",
     type: "website",
@@ -146,9 +155,9 @@ export const metadata: Metadata = {
   /* Kart tipi: görsel eklendiğinde büyük kart çıksın diye şimdiden ayarlı. */
   twitter: {
     card: "summary_large_image",
-    title: "Yapay Zeka Görünürlüğü Platformu | GEO ve AI SEO | Okami",
+    title: "Okami Hub | Yapay Zekâ Görünürlük Platformu",
     description:
-      "ChatGPT, Gemini ve Grok dahil 8 arama motorunda yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın.",
+      "Yapay zekâda görünür olun. AI SEO ve GEO hizmetiyle yapay zekâdan müşteri kazanın.",
   },
   alternates: { canonical: "/" },
 };

@@ -145,7 +145,15 @@ type Karakter = typeof KARAKTER_MOR;
    ⚠️ `flex flex-col`: dikey kartlarda metinden sonra `flex-1` boşluk var; grid
       iki kartı eşit boya gerdiğinde fazla yükseklik oraya gidiyor ve öğenin
       kesimi yine kartın ALT kenarında kalıyor. */
-const KART_KABUK = "relative isolate flex flex-col overflow-hidden rounded-big";
+/* ⚠️ 09-20 (PDF çalışması: "hover effect ekle"). Kart imleç altında hafifçe
+   yükseliyor; renk DEĞİŞMİYOR, çünkü üç kartın rengi bu bölümün kimliği ve
+   09-13'te kartlardan ışık/gölge bilerek kaldırılmıştı. Hareket o kararı
+   bozmadan geri bildirim veriyor.
+   ⚠️ `transform` + `transition`, gölge DEĞİL: gölge geri gelirse 09-13'te
+      kaldırılan "dış hale" tartışması yeniden açılır.
+   ⚠️ `motion-reduce:transform-none`: reduce açıkken hareket yok. */
+const KART_KABUK =
+  "relative isolate flex flex-col overflow-hidden rounded-big transition-transform duration-300 ease-out hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 /* YÜZEY: DÜZ RENK, IŞIK YOK.
    ⚠️⚠️ İKİ IŞIK KALDIRILDI (2026-09-13 kullanıcı: kartları gösterip "şu
@@ -199,6 +207,14 @@ function PanelGorsel({ src, en, boy, alt }: { src: string; en: number; boy: numb
       avatarı, aksiyon listesinin "Tümü" bağlantısı); mavi kartta da karakterin
       altında kaldı. Kartın köşesinde hiçbir şeyi örtmüyor ve üçünde aynı yerde.
    ⚠️ `koyu` = metni koyu olan kart (amber). Orada beyaz hap okunmuyor. */
+/* ⚠️⚠️ 2026-09-20: ÜÇ ÇAĞRISI DA KALDIRILDI (PDF çalışması: "Örnek Görünüm
+   yazılarını kaldırabilirsin"). Bileşen DURUYOR ama artık hiçbir yerden
+   çağrılmıyor; geri istenirse üç kartın başına `<OrnekEtiketi />` (amber
+   kartta `koyu`) koymak yeterli.
+   ⚠️ Kartların içindeki ekranlar yine TEMSİLİ. Etiket kalktığı için
+      ziyaretçiyi yanıltacak bir sayı EKLEME; bugünküler zaten gerçek bir
+      hesabın verisi değil ve öyle sunulmuyor. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function OrnekEtiketi({ koyu = false }: { koyu?: boolean }) {
   return (
     <span
@@ -246,10 +262,12 @@ export function Bento() {
               MUTLAK, kart boyu min-h'den.
               ⚠️ md'de yatay YAPMA: 704 px kartta metin 275 px'e sıkışıyordu. */}
           <article className={`${KART_KABUK} ${YUZEY_MOR} p-6 md:col-span-2 lg:min-h-[520px] xl:min-h-[620px]`}>
-            <OrnekEtiketi />
             <div className="lg:absolute lg:top-[45%] lg:left-14">
               <h3 className={`${BASLIK} text-kart text-white lg:text-bolum-2`}>
-                Yapay zekâ markanız hakkında ne söylüyor?
+                {/* ⚠️ 09-20 (PDF çalışması): "Yapay zekâ markanız hakkında ne
+                    söylüyor?" -> aşağıdaki. Soru artık ürünün ölçtüğü şeyi
+                    doğrudan soruyor: anılma değil ÖNERİLME. */}
+                Yapay zekâ markanızı potansiyel müşterilerinize öneriyor mu?
               </h3>
               {/* METİN DEĞİŞTİ (2026-09-14, ziyaretçi değerlendirmesi, sentez 4.2).
                   Eskisi: "Sorularınızı motorlara tek tek soruyoruz ve cevapta
@@ -328,7 +346,6 @@ export function Bento() {
                  (48%): 342 px kartın iç alanı 294 px ve lg ölçüleriyle
                  karakterin kuyruğu sağdan taşıyordu (ölçüldü). */}
           <article className={`${KART_KABUK} ${YUZEY_MAVI} p-6 lg:p-10`}>
-            <OrnekEtiketi />
             <h3 className={`${BASLIK} text-kart text-white`}>Rakiplerinizin öne çıktığı yerleri görün.</h3>
             {/* METİN DEĞİŞTİ (2026-09-14, sentez 4.2 ve ölçüm raporu). Eskisi:
                 "Aynı soruda kim anılıyor, siz nerede kalıyorsunuz. İkisini yan
@@ -362,7 +379,6 @@ export function Bento() {
               Yığın satırları sağdan daralıyor; karakterin parmağı en üstteki
               (en geniş) satırı gösteriyor. */}
           <article className={`${KART_KABUK} ${YUZEY_AMBER} p-6 lg:p-10`}>
-            <OrnekEtiketi koyu />
             <h3 className={`${BASLIK} text-kart text-amber-ink`}>Önce hangi adımı atacağınızı bilin.</h3>
             {/* METİN DEĞİŞTİ (2026-09-14, sentez 4.2 ve dil kuralı). Eskisi:
                 "Aksiyonlar ölçüme göre sıralanıyor. En çok farkı yaratacak olan

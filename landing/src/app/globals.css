@@ -453,7 +453,62 @@
   /* ⚠️ 2026-09-13'TEN BERİ KULLANILMIYOR: kullanıcı hero kenarını yine keskin
      istedi ("şu smoothluk olmasın keskin olsun"), sönüm katmanı Hero.tsx'ten
      çıkarıldı. Kural geri alma kolay olsun diye duruyor; ayrıntı Hero.tsx notunda. */
-  .hero-dip-sonum {
+  /* ——— OTOMATİK DÖNEN MOTOR ŞERİDİ (2026-09-20) ———
+   Kullanıcı (PDF çalışması): "otomatik dönen bar yap, böyle dikkat çekmiyor".
+
+   ⚠️⚠️ İKİ RAY, TEK ANİMASYON. Ray genişliği içeriğine göre (`w-max`) ve
+      animasyon tam `-50%` kaydırıyor; iki özdeş ray yan yana olduğu için
+      yarıya gelindiğinde görüntü başlangıçla BİREBİR aynı ve dönüş
+      görünmüyor. Tek rayla ya da `-100%` ile boşluk oluşur.
+   ⚠️ `will-change` YOK, bilerek: sürekli koşan bir animasyonda katmanı kalıcı
+      olarak yükseltmek belleği tutuyor ve kazancı ölçülmedi. `transform`
+      zaten birleştirme katmanında.
+   ⚠️ SÜRE UZUN (40sn): şerit bir dekor, okunacak bir liste değil. Hızlandırma;
+      hızlı yatay hareket göz yoruyor ve PDF'in şikâyeti "dikkat çekmiyor"du,
+      "yavaş" değil.
+   ⚠️ İMLEÇ ÜSTÜNDEYKEN DURUYOR: ziyaretçi bir motorun adını okumak isteyince
+      şeridi kovalamak zorunda kalmasın. */
+.okami-serit {
+  overflow: hidden;
+  display: flex;
+  gap: var(--spacing-s5, 2.25rem);
+  /* İki uçta yumuşak kesim; kenarda logo kırpılmasın. */
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.okami-serit-ray {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2.25rem;
+  padding-right: 2.25rem;
+  animation: okami-serit-kay 40s linear infinite;
+}
+.okami-serit:hover .okami-serit-ray { animation-play-state: paused; }
+@keyframes okami-serit-kay {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+/* ⚠️⚠️ REDUCE'TA ANİMASYON YOK VE ŞERİT ESKİ DÜZENİNE DÖNÜYOR. Sonsuz yatay
+   hareket vestibüler rahatsızlık üretiyor; bu, kapatılması GEREKEN sınıftan
+   bir animasyon (sayfadaki kaydırma-sürümlü hareketlerden farklı).
+   İkinci ray burada tamamen gizleniyor, yoksa duran şeritte sekiz motor iki
+   kez görünürdü. */
+@media (prefers-reduced-motion: reduce) {
+  .okami-serit {
+    overflow: visible;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 2.25rem;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .okami-serit-ray { animation: none; flex-wrap: wrap; justify-content: center; padding-right: 0; }
+  .okami-serit-ray[aria-hidden="true"] { display: none; }
+}
+
+.hero-dip-sonum {
     background-image: linear-gradient(
       to bottom,
       color-mix(in srgb, var(--color-gece) 0%, transparent) 0px,

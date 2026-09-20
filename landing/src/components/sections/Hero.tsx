@@ -104,8 +104,19 @@ const LINES: Parca[][] = [
         ve ana düğmenin y konumunu YENİDEN ÖLÇ (bu tur tarayıcıda ölçülemedi).
      ⚠️ Kelime aralığındaki kırılmaz boşluk tuzağı HÂLÂ GEÇERLİ; aşağıdaki
         `\u00A0` notuna bak. */
-  [{ t: "Yapay zeka görünürlüğünüzü" }],
-  [{ t: "ölçün, analiz edin ve artırın" }],
+  /* ⚠️⚠️ 2026-09-20: PDF ÇALIŞMASI (kullanıcı çelişkide PDF'i seçti).
+     Tarihçe, üç metin:
+       · "Yapay zekâda görünür olun." (08-28 -> 09-19)
+       · "Yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın" (09-19,
+         SEO brief'i)
+       · bugünkü: "AI SEO ile yapay zekâda görünür olun."
+     ⚠️ "AI SEO" BAŞTA, bilerek: PDF başlığın anahtar kelimeyle başlamasını
+        istiyor ve cümle de o kurulumla yazılmış.
+     ⚠️ İKİ SATIR: 37 karakter tek satıra sığmıyor. Satırlar arası `sr-only`
+        ayırıcı ŞART (aşağıdaki nota bak), yoksa textContent kelimeleri
+        birbirine yapıştırıyor. */
+  [{ t: "AI SEO ile yapay" }],
+  [{ t: "zekâda görünür olun." }],
 ];
 
 /* === GEMINI İKONU (başlığın içinde) ===
@@ -573,8 +584,10 @@ export function Hero() {
             brief'i). Eskisi "Geleneksel SEO'nun önüne geçin" idi; o cümle
             artık aşağıdaki "Geleneksel SEO'nun ötesine geçin" bölümünün
             ön başlığı olarak yaşıyor, yani kaybolmadı, yerini buldu. */}
+        {/* ⚠️ 09-20 (PDF çalışması): "yazılımı" -> "platformu". 09-19'da
+            "Yapay zeka görünürlüğü yazılımı" idi. */}
         <p className="lab mb-5 md:-mt-[16svh] md:mb-6 hero-gir" style={gir(10)}>
-          Yapay zeka görünürlüğü yazılımı
+          Yapay zekâ görünürlük platformu
         </p>
 
         {/* ⚠️⚠️ HERO BAŞLIĞI KÜRESEL `--text-h1`İ EZİYOR (2026-09-08 kullanıcı:
@@ -780,12 +793,15 @@ export function Hero() {
                  sayılmamalı. Bu tur tarayıcıda ölçüm yapılamadı.
               ⚠️ "8 yapay zekâ motoru" sayısı `config`teki etkin motor sayısıyla
                  ayrışmamalı; motor eklenir/çıkarılırsa bu cümleyi de güncelle. */}
-          <strong className="font-medium text-t1">Okami</strong> ile markanızın{" "}
-          <span className="whitespace-nowrap">ChatGPT, Gemini</span> ve Perplexity dahil{" "}
-          <span className="whitespace-nowrap">8 yapay zekâ motorundaki</span>{" "}
-          <strong className="font-medium text-t1">GEO</strong> ve{" "}
-          <strong className="font-medium text-t1">AI SEO</strong> performansını anlık takip
-          edin ve rakiplerinizin önüne geçin.
+          {/* ⚠️⚠️ 09-20 (PDF çalışması): 08-28 cümlesine DÖNÜLDÜ, parantez içi
+              "(yapay zekâ görünürlüğü)" yerine "(GEO)" yazıldı (PDF'in
+              doğrudan işaretlediği değişiklik). 09-19'un motor adı sayan uzun
+              cümlesi geri alındı; meta açıklaması da aynı sese döndü.
+              ⚠️ Kırılmaz span korundu: "hizmeti ile" dar kapta bölünüyordu. */}
+          <strong className="font-medium text-t1">Okami</strong>&rsquo;nin sunduğu{" "}
+          <strong className="font-medium text-t1">AI SEO</strong>{" "}
+          <span className="whitespace-nowrap md:text-t3">(GEO)</span>{" "}
+          <span className="whitespace-nowrap">hizmeti ile</span> yapay zekâdan müşteri kazanın.
         </p>
 
         {/* ⚠️⚠️ TARAMA FORMU KALDIRILDI, YERİNE TEK DÜĞME (2026-09-08

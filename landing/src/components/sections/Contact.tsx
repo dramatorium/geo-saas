@@ -335,7 +335,10 @@ export function Contact() {
                 {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 12): etiket "E-posta" →
                     "E-Posta adresiniz"; `required` KALKTI. */}
                 <label htmlFor="cf-email" className="text-sm font-medium text-t2">
-                  E-Posta adresiniz{" "}
+                  {/* ⚠️ 09-20 (PDF çalışması): etiket "E-Posta adresiniz" ->
+                      "E-posta". Uzun hâli yer tutucuya taşındı; etiket kısa,
+                      yer tutucu örnek veriyor. */}
+                  E-posta{" "}
                   <span className="font-normal text-t3">· telefon yazarsanız zorunlu değil</span>
                 </label>
                 <input
@@ -343,7 +346,7 @@ export function Contact() {
                   name="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="adiniz@eposta.com"
+                  placeholder="E-posta adresiniz"
                   className={alanCls("email")}
                   {...alanProps("email")}
                 />

@@ -8,7 +8,6 @@ import { BasariHikayeleri } from "@/components/sections/BasariHikayeleri";
 import { Guvence } from "@/components/sections/Guvence";
 import { Pricing } from "@/components/sections/Pricing";
 import { Faq } from "@/components/sections/Faq";
-import { Cagri } from "@/components/sections/anlat/Cagri";
 import { Contact } from "@/components/sections/Contact";
 import { Footer } from "@/components/sections/Footer";
 import { MobilKabuk } from "@/components/ui/MobilKabuk";
@@ -209,7 +208,17 @@ export default function Page() {
                İletişim `bg-bg`. SSS ile kart arasındaki kenar, önceden SSS ile
                İletişim arasındaki kenarın aynısı; kart ile İletişim aynı renk,
                aralarında kenar yok. */}
-        <Cagri />
+        {/* ⚠️ 09-20 (PDF çalışması): kapanış kartı KALDIRILDI. Kullanıcının
+            gerekçesi: "zaten üst kısımlarda 40 defa ücretsiz test etme konusu
+            geçiyor". Kart "Yapay zekâ sizi görüyor mu?" + "Ücretsiz başla"
+            diyordu; aynı çağrı hero'da, ara çağrı bandında ve fiyat
+            kartlarında zaten var.
+            ⚠️ DOSYA SİLİNMEDİ (`anlat/Cagri.tsx`); geri istenirse bu satır ve
+               importu yeterli.
+            ⚠️⚠️ `#kapanis` ÇAPASI ARTIK SAYFADA YOK. `MobilKabuk` onu
+               "ekranda başka bir ana eylem var mı" kontrolünde arıyor;
+               bulamayınca o dal sessizce devre dışı kalıyor, hata vermiyor.
+               Kartı geri açarsan çapa da geri gelir. */}
         <Contact />
         {/* ⚠️⚠️ BU BOŞ DİV GEREKLİ, SİLME. #iletisim'in `sticky`si buna
             dayanıyor: footer onun üzerine binerken iletişim ekrana çakılı

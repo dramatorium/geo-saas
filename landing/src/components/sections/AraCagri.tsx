@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/Button";
-import { ArrowRight } from "@/components/ui/Icons";
 import { Reveal, RevealItem } from "@/components/ui/Reveal";
 
 /**
@@ -110,9 +109,13 @@ export function AraCagri() {
             >
               Hangi ölçekte olursanız olun, ilk ölçüm ücretsiz.
             </h2>
+            {/* ⚠️ 09-20 (PDF çalışması): cümle kullanıcının yazdığı hâliyle
+                değişti. Eskisi "Sitenizin adresiyle başlayın; paket seçmeden
+                önce nerede durduğunuzu görün." idi; yenisi ne test edileceğini
+                açıkça söylüyor. */}
             <p className="mt-4 text-lead leading-relaxed text-t2">
-              Sitenizin adresiyle başlayın; paket seçmeden önce nerede
-              durduğunuzu görün.
+              Paket seçmeden önce yapay zekâ görünürlüğünüzü test edin, ona göre
+              başlayın.
             </p>
           </RevealItem>
 
@@ -120,13 +123,12 @@ export function AraCagri() {
             <Button href="/register" arrow size="lg" data-ana-eylem>
               Ücretsiz başla
             </Button>
-            <a
-              href="/#fiyat"
-              className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-t2 transition-colors duration-200 hover:text-t1"
-            >
-              Fiyatları incele
-              <ArrowRight className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </a>
+            {/* ⚠️ 09-20 (PDF çalışması): "Fiyatları incele" bağlantısı
+                KALDIRILDI. Gerekçe kullanıcının: fiyat bölümü zaten hemen
+                aşağıda, ikinci bir kısayol gürültü.
+                ⚠️ Hero'daki "Fiyatları incele" DURUYOR; orada fiyat bölümü
+                   sayfanın çok aşağısında ve kısayolun karşılığı var.
+                Geri istenirse `<a href="/#fiyat">` bloğu buraya döner. */}
           </RevealItem>
         </Reveal>
       </div>

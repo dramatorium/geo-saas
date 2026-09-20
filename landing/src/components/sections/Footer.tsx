@@ -1,5 +1,4 @@
 import { Mail, Phone, Pin } from "@/components/ui/Icons";
-import { KurtIsaret } from "@/components/sections/KurtIsaret";
 import { KUNYE } from "@/lib/kunye";
 import { CerezTercihiButonu } from "@/components/ui/CerezTercihiButonu";
 import { BasaDon } from "@/components/ui/BasaDon";
@@ -185,9 +184,17 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                  Referanstaki mark da zemininin bir tonu, saf beyaz değil.
               ⚠️ `aria-hidden`: marka adı künyede ("© Okami") zaten geçiyor,
                  ekran okuyucuya iki kez okutmanın anlamı yok. */}
+          {/* ⚠️ 09-20 (PDF çalışması: "yazı tipi belirlemiştik, onu kullan"):
+              `font-display` (Archivo) -> `font-marka` (Outfit). Marka kelimesi
+              nav'da zaten Outfit + bold; dev markanın ondan farklı bir ailede
+              olması iki ayrı marka yazımı üretiyordu.
+              ⚠️ ÖLÇÜ DEĞİŞTİ SAYILIR: `30.82cqw` Archivo'nun harf enine göre
+                 hesaplanmıştı (yukarıdaki nota bak). Outfit daha dar; sayı
+                 aynı bırakıldı, yani yazı kabı tam doldurmayabilir. Canlıda
+                 dar görünürse cqw değerini yeniden ÖLÇ, göz kararı büyütme. */}
           <span
             aria-hidden
-            className="block font-display text-[30.82cqw] leading-[0.75] font-bold tracking-[-0.03em] text-t3"
+            className="block font-marka text-[30.82cqw] leading-[0.75] font-bold tracking-[-0.03em] text-t3"
           >
             OKAMI
           </span>
@@ -380,9 +387,16 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
               ⚠️ `justify-center` de gitti: yalnız `sm:` üstünde render
                  edildiği için ortalamanın karşılığı yok, sağa yaslı doğru
                  (parmak dev OKAMI markasını gösteriyor). */}
-          <div className="mt-auto hidden justify-end pt-10 sm:flex">
-            <KurtIsaret />
-          </div>
+          {/* ⚠️ 09-20 (PDF çalışması: "burada maskota gerek yok"). Kurt
+              footer'dan kaldırıldı; `KurtIsaret` bileşeni DURUYOR ve başka
+              yerlerde kullanılıyor.
+              ⚠️⚠️ `mt-auto` BU BLOKTAYDI ve işlevi vardı: artan boşluğu kurdun
+                 ÜSTÜNDE toplayıp künye şeridini dibe oturtuyordu. Blok gidince
+                 o iş künye şeridine taşındı (aşağıdaki `mt-auto`), yoksa
+                 footer'ın alt boşluğu dağılıyor.
+              Geri istenirse: `<div className="mt-auto hidden justify-end pt-10
+              sm:flex"><KurtIsaret /></div>` buraya döner ve künyedeki
+              `mt-auto` kalkar. */}
 
           {/* ——— KÜNYE ŞERİDİ ———
               ⚠️ Küçük logo + "Okami" kilidi BURADAN KALKTI — tepedeki dev
@@ -398,7 +412,7 @@ export function Footer({ bindirme = true }: { bindirme?: boolean }) {
                  tamamı `lib/kunye.ts`te, oynatmadan önce oku.
               ⚠️ Şahıs şirketi: "Ltd. Şti."/"A.Ş." YOK, ® / ™ YOK (isim tescili
                  yapılmadı). Değerler `KUNYE`den, elle yazma. */}
-          <div className="mt-6 flex flex-col items-start justify-between gap-6 border-t border-line-2 pt-8 sm:flex-row sm:items-center">
+          <div className="mt-auto flex flex-col items-start justify-between gap-6 border-t border-line-2 pt-8 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm text-t2">
                 <span className="font-semibold text-t1">
