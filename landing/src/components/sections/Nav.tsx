@@ -185,20 +185,26 @@ export function Nav() {
 
   return (
     <header
-      className="sticky top-0 z-50 will-change-transform"
+      /* ⚠️ `pt-1.5` YÜZEN HAPIN PAYI (2026-09-20 geri alma). Tam genişlik
+         barda bar ekranın tepesine yapışıyordu ve pay kaldırılmıştı; hap
+         yeniden yüzdüğü için üstünde nefes gerekiyor. */
+      className="sticky top-0 z-50 pt-1.5 will-change-transform"
     >
-      {/* ⚠️⚠️ TAM GENİŞLİK BAR, YÜZEN HAP DEĞİL (2026-09-12 kullanıcı:
-          "incelt burayı apple gibi navbar olsun" -> "uzat" -> "çok uzat sağda
-          ve solda boşluk olmasın"). Aynı gün üç adımda buraya gelindi:
-            yüzen hap 820px -> sayfa kolonu 1140px -> ekranın tamamı.
-          ⚠️ TARİHÇE ÖNEMLİ: eskiden de tam genişlikti ve kullanıcı "böyle
-             uzun olmasın" deyip yüzen hapa geçirtmişti. Bugün tersini istedi.
-             İki yön arasında gidip gelindi; birini "yanlış" diye geri alma.
-          ⚠️ Köşe yarıçapı ve çevre kenarı KALKTI: ekran genişliğinde yuvarlak
-             köşe kırık görünüyor, çevre kenarı da yanlarda hiçbir yere
-             oturmuyor. Yerine yalnız ALT kıl çizgi.
-          ⚠️ `header`in üstündeki 6px pay da kalktı; bar ekranın tepesine
-             yapışıyor.
+      {/* ⚠️⚠️ YÜZEN HAP: SAĞDA VE SOLDA BOŞLUK VAR (2026-09-20 kullanıcı:
+          "navbarı eski haline getir, tasarımı sağdan ve soldan boşlukları olan
+          hali"). Bu ÜÇÜNCÜ dönüş; yön bu iki tasarım arasında gidip geliyor:
+            · (eski) yüzen hap
+            · 2026-09-12: "çok uzat sağda ve solda boşluk olmasın" -> tam
+              genişlik bar, köşe yarıçapı ve çevre kenarı kalktı, yerine alt
+              kıl çizgi, header payı silindi
+            · 2026-09-20: yüzen hap geri
+          ⚠️⚠️ BİRİNİ "YANLIŞ" DİYE GERİ ALMA. İkisi de kullanıcının kendi
+             kararı, yalnız tarihleri farklı. Bir sonraki tur tam genişliği
+             isterse: `rounded-[22px] border` yerine `border-b`, sarmalayıcı
+             kabı ve `pt-1.5`i kaldır.
+          ⚠️ GERİ ALINAN YALNIZ BİÇİM. Renk (`#f7f7f5` %76-84 + blur),
+             incelik (`py-[5px]`, 13px metin) ve TEK KATMAN kararı AYNEN
+             DURUYOR; üçü de ayrı isteklerdi ve bu turda konu edilmedi.
           ⚠️⚠️ KOYU DENENDİ, GERİ ALINDI (2026-09-13). Kullanıcı "navbarı koyu
              renk yap" dedi, koyu palet uygulandı (zemin `#1b1b1e` %74-86, ay
              rozeti, varsayılan beyaz düğmeler; bağlantı kontrastı ~9:1 ölçüldü),
@@ -230,6 +236,11 @@ export function Nav() {
           döndü. Geri istersen: hapı `relative` bir kaba al, kabın içine
           `absolute inset-x-[-2px] top-0 bottom-[-4px] rounded-[24px]` bir div
           koy ve hapa `w-full` ver. */}
+      {/* ⚠️ SARMALAYICI KAP: hapın genişliğini ve yanlardaki boşluğu bu veriyor.
+          Dar ekranda `--gutter` kadar iki yandan içeri giriyor, `md` ve üstünde
+          içeriği kadar (`w-fit`) daralıyor. Kaldırırsan hap yeniden ekranın
+          tamamını kaplar. */}
+      <div className="mx-auto w-[calc(100%-var(--gutter)*2)] md:w-fit">
       <motion.div
         /* ⚠️⚠️ RENGİ BELİRLEYEN YER BURASI, `className` DEĞİL. Framer Motion
            `animate.backgroundColor`u SATIR İÇİ stile yazıyor ve satır içi stil
@@ -299,7 +310,7 @@ export function Nav() {
                  geçersiz bir kural girmişti (2026-09-13, yerel sunucunun CSS
                  çıktısında görüldü). Zararsızdı ama çöptü; sınıfın tam adını
                  yalnız aşağıdaki `className` dizesi taşısın. */
-        className="w-full border-b border-black/10 bg-[#f7f7f5]/76 backdrop-blur-2xl [--odak-rengi:var(--color-bg)]"
+        className="w-full rounded-[22px] border border-black/10 bg-[#f7f7f5]/76 backdrop-blur-2xl [--odak-rengi:var(--color-bg)]"
       >
         {/* ⚠️ İNCE ÇUBUK (2026-09-12 kullanıcı: "incelt burayı apple gibi navbar
             olsun"). Hap 52px'ten 40px'e indi. Apple'ın çubuğu ~44px ve 12px
@@ -569,6 +580,7 @@ export function Nav() {
           </div>
         </div>
       </motion.div>
+      </div>
 
       {/* ——— MOBİL MENÜ: TAM EKRAN ———
           ⚠️⚠️ ESKİDEN NAVBAR ALTINDA AÇILAN KÜÇÜK HAPTI (08-09'da değişti,
