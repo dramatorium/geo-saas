@@ -102,7 +102,8 @@ export function AiOzetle() {
               type="button"
               role="menuitem"
               onClick={() => ac(m)}
-              className="flex min-h-10 w-full cursor-pointer items-center rounded-[8px] px-3 text-left text-sm text-t2 transition-colors duration-150 hover:bg-raise hover:text-t1"
+              /* ⚠️ `min-h-11` (44px) dokunma hedefi eşiği; ilk yazımda 40px idi. */
+              className="flex min-h-11 w-full cursor-pointer items-center rounded-[8px] px-3 text-left text-sm text-t2 transition-colors duration-150 hover:bg-raise hover:text-t1"
             >
               {m.ad}
             </button>

@@ -124,7 +124,10 @@ export function YaziIcindekiler({ basliklar }: { basliklar: IcindekilerBasligi[]
                 <a
                   href={`#${b.id}`}
                   aria-current={etkin === b.id ? "true" : undefined}
-                  className={`flex min-h-9 items-start gap-3 text-sm leading-snug transition-colors duration-200 ${
+                  /* ⚠️ `min-h-11` (44px): dokunma hedefi eşiği. İlk yazımda
+                     `min-h-9` (36px) idi ve içindekiler mobilde parmakla
+                     kullanılan bir liste. */
+                  className={`flex min-h-11 items-start gap-3 text-sm leading-snug transition-colors duration-200 ${
                     etkin === b.id ? "text-t1 font-medium" : "text-t2 hover:text-t1"
                   }`}
                 >

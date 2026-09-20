@@ -2369,6 +2369,76 @@ function wireOverview(){
    *    özniteliği görünmeyen bir kapta da çalışır ama sekme düğmesinin
    *    `active` sınıfı aynı düzende aranıyor, o yüzden sıra korunuyor.
    */
+  /* ═══ ALT SEKMELERE SEKME SEMANTIGI (2026-09-20, Jakob's Law turu) ═══
+     Ekran ici alt gezinme ("Teknik & Siralama", "Otorite & Erisim" gibi) duz
+     <button> idi: klavye kullanicisi icin bunlar bagimsiz dugmeler, ekran
+     okuyucu icin de oyle. Oysa AYNI URUNUN Studio ekrani ayni isi dogru
+     yapiyordu (role="tablist"/"tab"/"tabpanel" + aria-selected). Yani kalip
+     urunun kendi icinde tutarsizdi.
+
+     JAKOB'S LAW: kullanici zamanini baska arayuzlerde geciriyor ve sekme
+     denen seyin nasil davrandigini oradan biliyor. Beklenen davranis:
+       · yatay/dikey ok tuslariyla sekmeler arasinda gezinme
+       · Home/End ile ilk/son sekme
+       · yalniz ETKIN sekmenin Tab sirasinda olmasi (roving tabindex)
+     Uc davranis da asagida.
+
+     UYARI SEMANTIK KOD ICINDE VERILIYOR, MARKUP'TA DEGIL. Alti ayri subnav
+       blogu var; hepsini elle isaretlemek alti kopya kural demek ve yedincisi
+       eklendiginde sessizce eksik kalir. Burasi tek yer.
+     UYARI `aria-orientation` DIKEY: ray dikey bir kenar cubugu. Yatay yazarsan
+       ekran okuyucu sol/sag ok bekler, kullanici yukari/asagi basar.
+     UYARI bu yoruma ters tirnak koyma. */
+  function sekmeSemantigiKur(kok){
+    if (!kok || !kok.querySelectorAll) return;
+    kok.querySelectorAll('.vis-layout').forEach(function(duzen, di){
+      const ray = duzen.querySelector('.subnav');
+      if (!ray || ray.dataset.sekmeKuruldu === '1') return;
+      ray.dataset.sekmeKuruldu = '1';
+      ray.setAttribute('role', 'tablist');
+      ray.setAttribute('aria-orientation', 'vertical');
+      duzen.querySelectorAll('.subnav-item[data-sub]').forEach(function(b){
+        const sub = b.getAttribute('data-sub');
+        const tabId = 'vistab-' + di + '-' + sub;
+        const panelId = 'vissub-' + di + '-' + sub;
+        b.setAttribute('role', 'tab');
+        b.id = tabId;
+        b.setAttribute('aria-controls', panelId);
+        const aktif = b.classList.contains('active');
+        b.setAttribute('aria-selected', aktif ? 'true' : 'false');
+        b.tabIndex = aktif ? 0 : -1;
+        const panel = duzen.querySelector('.vis-sub[data-sub="' + sub + '"]');
+        if (panel){
+          panel.id = panelId;
+          panel.setAttribute('role', 'tabpanel');
+          panel.setAttribute('aria-labelledby', tabId);
+          /* Panelin kendisi odaklanabilir: sekmeden sonra Tab'a basan kullanici
+             panel icerigine giriyor, sayfanin basina donmuyor. */
+          if (!panel.hasAttribute('tabindex')) panel.tabIndex = 0;
+        }
+      });
+    });
+  }
+
+  /* Alt sekme gecisinin TEK YERI: hem tiklama hem `ovSwitch` hem klavye
+     buradan geciyor. Uc ayri yerde ayni dort satiri yazmak, birinde
+     aria guncellemesini unutmak demekti. */
+  function altSekmeyeGec(duzen, sub, odakla){
+    if (!duzen) return;
+    duzen.querySelectorAll('.subnav-item[data-sub]').forEach(function(b){
+      const secili = b.getAttribute('data-sub') === sub;
+      b.classList.toggle('active', secili);
+      if (b.hasAttribute('role')){
+        b.setAttribute('aria-selected', secili ? 'true' : 'false');
+        b.tabIndex = secili ? 0 : -1;
+        if (secili && odakla) b.focus();
+      }
+    });
+    duzen.querySelectorAll('.vis-sub').forEach(function(p){
+      p.hidden = (p.getAttribute('data-sub') !== sub);
+    });
+  }
+
   function ovSwitch(key, sub){
     /* ⚠️⚠️ DERİN BAĞLANTI KAPISI. Nav'dan bağlantı silmek TEK BAŞINA yetmiyor:
        ekran içi "→" kısayolları, `pendingPanelScreen` üzerinden gelen adres
@@ -2500,10 +2570,7 @@ function wireOverview(){
       const ekran = r.querySelector('.screen[data-screen="'+key+'"]');
       const dugme = ekran && ekran.querySelector('.subnav-item[data-sub="'+sub+'"]');
       const duzen = dugme && dugme.closest('.vis-layout');
-      if (duzen){
-        duzen.querySelectorAll('.subnav-item').forEach(function(b){ b.classList.toggle('active', b===dugme); });
-        duzen.querySelectorAll('.vis-sub').forEach(function(s){ s.hidden = (s.getAttribute('data-sub')!==sub); });
-      }
+      if (duzen) altSekmeyeGec(duzen, sub);
     }
     window.scrollTo(0,0);
   }
@@ -2511,8 +2578,34 @@ function wireOverview(){
   // (portföy "Aç →", "Tümü →", kart-içi "seeall" vb. bind'lerden sonra oluşuyor).
   // view() kalıcı → delegation'ı bir kez bağla (renderOverview tekrar çalışırsa çift bağlama olmasın).
   const _v = view();
+  /* Semantik her cizimde yeniden kuruluyor: ekranlar sonradan basiliyor ve
+     yeni bir subnav geldiginde isaretsiz kalmasin. Kurucu kendi bayragiyla
+     ayni rayi iki kez islemiyor. */
+  sekmeSemantigiKur(_v);
   if (!_v.dataset.ovDelegated){
     _v.dataset.ovDelegated = '1';
+    /* ——— SEKME KLAVYESI (2026-09-20) ———
+       Ok tuslari, Home ve End. Delegasyon: raylar sonradan basiliyor.
+       UYARI `preventDefault` SART: yukari/asagi ok tusu aksi halde sayfayi
+       kaydiriyor ve sekme degisirken ekran ziplyor. */
+    _v.addEventListener('keydown', function(e){
+      if (!e.target.closest) return;
+      const sekme = e.target.closest('.subnav-item[role="tab"]');
+      if (!sekme || !_v.contains(sekme)) return;
+      const duzen = sekme.closest('.vis-layout');
+      if (!duzen) return;
+      const sekmeler = [].slice.call(duzen.querySelectorAll('.subnav-item[role="tab"]'));
+      const i = sekmeler.indexOf(sekme);
+      if (i < 0) return;
+      let hedef = -1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') hedef = (i + 1) % sekmeler.length;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') hedef = (i - 1 + sekmeler.length) % sekmeler.length;
+      else if (e.key === 'Home') hedef = 0;
+      else if (e.key === 'End') hedef = sekmeler.length - 1;
+      if (hedef < 0) return;
+      e.preventDefault();
+      altSekmeyeGec(duzen, sekmeler[hedef].getAttribute('data-sub'), true);
+    });
     _v.addEventListener('click', function(e){
       if (!e.target.closest) return;
       // ekran-içi alt-sekme geçişi (data-sub: visibility/seo/content/settings subnav)
@@ -2520,10 +2613,7 @@ function wireOverview(){
       if (subItem && _v.contains(subItem)){
         const sub = subItem.getAttribute('data-sub');
         const layout = subItem.closest('.vis-layout');
-        if (layout){
-          layout.querySelectorAll('.subnav-item').forEach(function(b){ b.classList.toggle('active', b===subItem); });
-          layout.querySelectorAll('.vis-sub').forEach(function(s){ s.hidden = (s.getAttribute('data-sub')!==sub); });
-        }
+        if (layout) altSekmeyeGec(layout, sub);
         return;
       }
       // setup yayın-kanalı seçimi (.chan-card → .sel)

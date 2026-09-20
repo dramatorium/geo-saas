@@ -2998,9 +2998,11 @@
      tanim yazmak iki kuralin birden uygulanmasina yol aciyor; nobetci
      (test/tailwind-sinif-cakismasi.test.js) tam bunu yakaladi. */
   .okp .sd-form{ display:flex; gap:10px; flex-wrap:wrap; }
-  .okp .sd-form input{ flex:1; min-width:220px; min-height:42px; padding:0 13px; border:1px solid var(--rule); border-radius:10px; background:var(--field); color:var(--ink); font:inherit; font-size:13.5px; }
+  /* 44px: panelin kendi `.input` kurali da 44 (bu dosyada yazili) ve dokunma
+     hedefi esigi orada. Ilk yazimda 42 kondu, 2px eksikti. */
+  .okp .sd-form input{ flex:1; min-width:220px; min-height:44px; padding:0 13px; border:1px solid var(--rule); border-radius:10px; background:var(--field); color:var(--ink); font:inherit; font-size:13.5px; }
   .okp .sd-form input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
-  .okp .sd-form button{ min-height:42px; }
+  .okp .sd-form button{ min-height:44px; }
 
   /* Engel seridi: puanin USTUNDE duruyor ve kirmizi. Gerekcesi bindSayfaDenetimi
      icinde; sirasini degistirme. */
