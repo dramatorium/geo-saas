@@ -693,7 +693,7 @@
         max-width: 620px; margin: 19px 0 0; color: var(--sub); font-size: 16px; line-height: 1.65;
       }
       .dashboard-hero-actions { display: flex; align-items: center; gap: 9px; flex-shrink: 0; padding-bottom: 6px; }
-      .dashboard-primary-action { min-height: 42px; padding-left: 17px; padding-right: 19px; }
+      .dashboard-primary-action { min-height: 44px; padding-left: 17px; padding-right: 19px; }
       .dashboard-primary-action > span { font-size: 18px; line-height: 1; font-weight: 400; }
 
       .dashboard-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -778,7 +778,7 @@
       .wizard-progress-label { overflow: hidden; color: var(--sub); font-size: 11px; font-weight: 660; text-overflow: ellipsis; white-space: nowrap; }
       .wizard-progress-item.is-active .wizard-progress-label { color: var(--ink); }
       .dashboard-field {
-        min-height: 43px; padding: 10px 12px; outline: none; border: 1px solid var(--rule);
+        min-height: 44px; padding: 10px 12px; outline: none; border: 1px solid var(--rule);
         border-radius: 11px; color: var(--ink); background: var(--field);
       }
 
@@ -1008,7 +1008,7 @@
       }
       .tenant-hero-score small { align-self: end; max-width: 190px; padding-bottom: 2px; color: var(--sub); font-size: 10px; line-height: 1.35; }
       .tenant-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-      .tenant-actions .dbtn { min-height: 36px; }
+      .tenant-actions .dbtn { min-height: 44px; }
       .tenant-actions svg { width: 14px; height: 14px; }
       .tenant-quick-stats {
         position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1094,7 +1094,7 @@
       .tenant-profile-chevron { color: var(--accent); font-size: 19px; transition: transform .2s ease; }
       .tenant-profile-card[open] .tenant-profile-chevron { transform: rotate(180deg); }
       .tenant-profile-body { padding: 20px; border-top: 1px solid var(--hair); background: color-mix(in srgb, var(--card) 88%, var(--inset)); }
-      .tenant-profile-body input, .tenant-profile-body textarea { min-height: 42px; background: var(--field) !important; }
+      .tenant-profile-body input, .tenant-profile-body textarea { min-height: 44px; background: var(--field) !important; }
 
       .tenant-tabs {
         position: sticky; top: 76px; z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1105,7 +1105,7 @@
       }
       .tenant-tabs .tab {
         position: static; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-        min-height: 42px; border: 0; border-radius: 10px; color: var(--sub); background: transparent;
+        min-height: 44px; border: 0; border-radius: 10px; color: var(--sub); background: transparent;
         font-size: 12px; font-weight: 660;
       }
       .tenant-tabs .tab:hover { color: var(--ink); background: var(--inset); }
@@ -1363,7 +1363,7 @@
         .tenant-performance-metric:nth-child(3) { border-right: 1px solid var(--hair); }
         .tenant-performance-metric:last-child { grid-column: 1 / -1; border-right: 0; }
         .tenant-tabs { top: 68px; gap: 2px; margin-top: 3px; padding: 4px; border-radius: 13px; }
-        .tenant-tabs .tab { min-height: 39px; padding: 7px 4px; font-size: 9px; gap: 4px; white-space: nowrap; }
+        .tenant-tabs .tab { min-height: 44px; padding: 7px 4px; font-size: 9px; gap: 4px; white-space: nowrap; }
         .tenant-tab-icon { width: 18px; height: 18px; border-radius: 5px; font-size: 9px; }
         .tenant-page .card { padding: 17px; border-radius: 16px; }
         .tenant-profile-card > summary { padding: 15px 16px; }
@@ -3000,6 +3000,25 @@
   .okp .sd-form{ display:flex; gap:10px; flex-wrap:wrap; }
   /* 44px: panelin kendi `.input` kurali da 44 (bu dosyada yazili) ve dokunma
      hedefi esigi orada. Ilk yazimda 42 kondu, 2px eksikti. */
+  /* ═══ DOKUNMA HEDEFI ESIGI: 44px (2026-09-21, Fitts yasasi turu) ═══
+     Hedefe varma suresi hedefin BUYUKLUGU ve UZAKLIGIYLA belirleniyor; kucuk
+     hedef her denemede daha fazla nisan alma ve daha fazla iskalama demek.
+     44px dokunmatikte parmak temas alaninin pratik alt siniri (iOS kilavuzu
+     44pt; WCAG 2.5.8'in 24px'i MUTLAK alt sinir, hedef degil).
+
+     UYARI BU DOSYADA ALTI KURAL ESIGIN ALTINDAYDI, alticinin da etkilesimli:
+       .dashboard-primary-action 42 · .dashboard-field 43 ·
+       .tenant-actions .dbtn 36 · .tenant-profile-body input/textarea 42 ·
+       .tenant-tabs .tab 42, MOBILDE 39 -> hepsi 44.
+     EN KOTUSU MOBILDEKI SEKMELERDI: 39px yukseklik + 9px yazi, yani en cok
+     parmakla kullanilan yuzeyde en kucuk hedef. Yukseklik artisi yatay tasma
+     uretmiyor; sekmeler zaten nowrap.
+
+     UYARI ETKILESIMSIZ OLCU DUSURULMEDI: `.okp .kpi .foot` 22px bir METIN
+        satiri, tiklanmiyor. Her kucuk sayiyi 44'e cikarmak duzeni sisirir;
+        kural YALNIZ dokunulan seyler icin. Nobetci:
+        test/dokunma-hedefi-esigi.test.js
+     UYARI bu yoruma ters tirnak koyma. */
   .okp .sd-form input{ flex:1; min-width:220px; min-height:44px; padding:0 13px; border:1px solid var(--rule); border-radius:10px; background:var(--field); color:var(--ink); font:inherit; font-size:13.5px; }
   .okp .sd-form input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
   .okp .sd-form button{ min-height:44px; }
