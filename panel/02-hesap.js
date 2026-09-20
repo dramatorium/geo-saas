@@ -110,7 +110,7 @@ function renderAuth(mode = 'login') {
                 <button type="button" class="pwtog" data-pw-toggle aria-label="Şifreyi göster"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
               </div>
             </div>
-            <div class="frow"><label class="fl">Web siten</label><input class="input" name="website" type="url" required autocomplete="url" placeholder="https://siteniz.com"></div>
+            <div class="frow"><label class="fl">Web siten</label><input class="input" name="website" type="text" inputmode="url" required autocomplete="url" placeholder="siteniz.com"></div>
             <div class="frow"><label class="fl">Sektör</label><input class="input" name="sector" required placeholder="ör. e-ticaret, hukuk, sağlık, emlak"></div>
             <div class="frow"><label class="fl">Telefon</label><input class="input" name="phone" type="tel" required autocomplete="tel" placeholder="05xx xxx xx xx"></div>
             <div class="frow"><label class="fl">Bizi nereden duydun?</label><select class="input" name="heardFrom" required><option value="">Seçin…</option><option>Google / arama</option><option>Sosyal medya</option><option>Tavsiye</option><option>Ajans / iş ortağı</option><option>Yapay zekâ asistanı</option><option>Diğer</option></select></div>
@@ -197,6 +197,18 @@ function wireSectorAutofill() {
   const web = form.querySelector('[name="website"]');
   const sec = form.querySelector('[name="sector"]');
   if (!web || !sec) return;
+  /* POSTEL (2026-09-21): alan artik `type="url"` DEGIL. Tarayicinin kendi
+     dogrulamasi "siteniz.com" girdisini reddedip anlamsiz bir balon
+     gosteriyordu; kayit akisindaki en kritik alanda kisi neyin yanlis
+     oldugunu anlamadan takiliyordu.
+     Sema odak cikisinda tamamlaniyor ve kullanici DUZELTILMIS hali goruyor;
+     sessizce arkada duzeltmek, bir dahaki sefere yine eksik yazmasina yol
+     acar. `required` duruyor, yani bos gecilemiyor.
+     UYARI `adresiTamamla` panel/00-cekirdek.js icinde, TEK KAYNAK. */
+  web.addEventListener('blur', function(){
+    const t = adresiTamamla(web.value);
+    if (t && t !== web.value) web.value = t;
+  });
   let lastUrl = '';
   let busy = false;
   const infer = async () => {

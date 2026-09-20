@@ -326,7 +326,10 @@ function wizardStepContent() {
     ${competitorRows()}
     ${sayacMetni}
     ${rakipHak === 0 ? '' : `<form id="manualCompetitorForm" class="addrow"${alanAcik ? '' : ' style="display:none"'}>
-      <input name="url" type="url" placeholder="https://rakip-site.com" class="input">
+      <!-- POSTEL: type="url" DEGIL. Tarayici semasiz girdiyi reddediyor ve
+           "rakip-site.com" yazan kisi neden eklenmedigini anlamiyor.
+           Sema gonderimde normalizeWizardUrl ile tamamlaniyor. -->
+      <input name="url" type="text" inputmode="url" placeholder="rakip-site.com" class="input">
       <button class="btn btn-ghost">Ekle</button>
     </form>`}
     <div class="wnav"><button type="button" data-wizard-back class="btn btn-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Geri</button><button type="button" id="wizardCompetitorNext" class="btn btn-ink">Devam et <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`;

@@ -2752,12 +2752,9 @@ function sdCiz(root, d){
   }
 }
 
-/** Adresi tamamlar: kullanici "site.com/sayfa" yazarsa https ekliyoruz. */
-function sdAdresiTamamla(ham){
-  const v = String(ham || '').trim();
-  if (!v) return '';
-  return /^https?:\/\//i.test(v) ? v : 'https://' + v;
-}
+/* Adres tamamlama TEK KAYNAKTAN: `adresiTamamla` (panel/00-cekirdek.js).
+   Burada ikinci bir kopya vardi ve protokol-goreli adresi ("//site.com")
+   yanlis isliyordu; iki kopya tutmak bu depoda defalarca soruna donustu. */
 
 async function bindSayfaDenetimi(root, tid, tenantUrl){
   const form = root.querySelector('#sdForm');
@@ -2773,7 +2770,7 @@ async function bindSayfaDenetimi(root, tid, tenantUrl){
 
   form.onsubmit = async function(e){
     e.preventDefault();
-    const adres = sdAdresiTamamla(girdi && girdi.value);
+    const adres = adresiTamamla(girdi && girdi.value);
     if (!adres){
       if (not) not.textContent = 'Denetlenecek bir sayfa adresi girin.';
       return;

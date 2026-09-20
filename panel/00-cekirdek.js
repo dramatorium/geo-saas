@@ -332,6 +332,30 @@ function dogrulamaUyarisi() {
 // ───────────────────────── UI yardımcıları ─────────────────────────
 const $ = (sel) => document.querySelector(sel);
 const view = () => $('#view');
+/* ═══ ADRESI TAMAMLA (2026-09-21, Postel yasasi turu) ═══
+   "Gonderirken muhafazakar, alirken hosgorulu ol." Musteri adres alanina
+   dogal olarak "siteniz.com" yaziyor; sema yazmak bir kullanici isi degil,
+   bizim isimiz.
+
+   UYARI BU YARDIMCI VARDI VE TEK KOPYA OLMALI. `panel/06-veri.js` icinde
+      `sdAdresiTamamla` diye ayni is ikinci kez yazilmisti; bu depoda
+      "tek kural iki yerde" sinifi defalarca soruna donustu. Yeni bir
+      adres alani eklerken BUNU cagir.
+   UYARI `type="url"` KULLANMA. Tarayicinin kendi dogrulamasi semasiz girdiyi
+      reddediyor ve kullaniciya "Lutfen bir URL girin" diye anlamsiz bir
+      balon gosteriyor; kisi neyin yanlis oldugunu anlamiyor. Bunun yerine
+      `type="text" inputmode="url"` + bu yardimci.
+   UYARI Protokol-goreli adres ("//site.com") de kabul ediliyor; kopyala
+      yapistirda cikiyor.
+   UYARI bu yoruma ters tirnak koyma. */
+function adresiTamamla(ham) {
+  const v = String(ham || '').trim();
+  if (!v) return '';
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^\/\//.test(v)) return 'https:' + v;
+  return 'https://' + v.replace(/^\/+/, '');
+}
+
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function pct(v) { return typeof v === 'number' ? `%${Math.round(v)}` : '—'; }
 function num(v) { return Math.round(Number(v) || 0).toLocaleString('tr-TR'); }
@@ -893,10 +917,12 @@ function kayitliSihirbaziAc(kayit) {
   bindThemeControls(view());
 }
 
+/* UYARI SEMA TAMAMLAMA BURADA TEKRARLANMIYOR: `adresiTamamla` tek kaynak.
+   Bu islev ondan FARKLI bir is yapiyor (hash temizleme + sondaki egik cizgiyi
+   atma); ikisi ayri katman, ama sema mantigi tek yerde. */
 function normalizeWizardUrl(value) {
-  let url = String(value || '').trim();
+  const url = adresiTamamla(value);
   if (!url) return '';
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
   try {
     const parsed = new URL(url);
     parsed.hash = '';
