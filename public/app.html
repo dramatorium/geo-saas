@@ -2988,6 +2988,68 @@
   .okp .seo-item .sb{ flex:1; min-width:0; }
   .okp .seo-item .st{ font-size:13.5px; font-weight:600; } .okp .seo-item .sd{ font-size:12px; color:var(--sub); margin-top:3px; line-height:1.5; }
   .okp .seo-item .sfix{ font-size:12px; font-weight:600; color:var(--accent); margin-top:8px; display:inline-block; cursor:pointer; }
+  /* ═══ SAYFA DENETIMI (2026-09-20) ═══
+     Yeni renk ya da yeni yaricap TANIMLANMADI: hepsi mevcut belirteclerden
+     (--pos/--warn/--neg/--sub/--hair/--inset). Ekran panelin geri kalanindan
+     ayri gorunmemeli.
+     UYARI: bu yoruma ters tirnak koyma (app.html kurali). */
+  /* `.sr-only` BURADA TANIMLANMIYOR: Tailwind'in kendi yardimcisi zaten
+     derlenmis CSS'te (public/tailwind.css) ve panel onu yukluyor. Ikinci bir
+     tanim yazmak iki kuralin birden uygulanmasina yol aciyor; nobetci
+     (test/tailwind-sinif-cakismasi.test.js) tam bunu yakaladi. */
+  .okp .sd-form{ display:flex; gap:10px; flex-wrap:wrap; }
+  .okp .sd-form input{ flex:1; min-width:220px; min-height:42px; padding:0 13px; border:1px solid var(--rule); border-radius:10px; background:var(--field); color:var(--ink); font:inherit; font-size:13.5px; }
+  .okp .sd-form input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .okp .sd-form button{ min-height:42px; }
+
+  /* Engel seridi: puanin USTUNDE duruyor ve kirmizi. Gerekcesi bindSayfaDenetimi
+     icinde; sirasini degistirme. */
+  .okp .sd-engel{ border:1px solid var(--neg); background:var(--neg-soft); border-radius:12px; padding:13px 15px; margin-bottom:16px; }
+  .okp .sd-engel-b{ font-size:13px; font-weight:700; color:var(--neg); }
+  .okp .sd-engel ul{ margin:7px 0 0; padding-left:18px; }
+  .okp .sd-engel li{ font-size:12.5px; line-height:1.6; }
+  .okp .sd-engel-n{ font-size:11.5px; color:var(--sub); margin-top:7px; }
+
+  .okp .sd-ust{ display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; }
+  .okp .sd-puan{ width:112px; flex-shrink:0; border:1px solid var(--hair); border-radius:14px; padding:14px 10px; text-align:center; background:var(--inset); }
+  .okp .sd-puan b{ display:block; font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .okp .sd-puan span{ display:block; font-size:11px; color:var(--sub); margin-top:4px; }
+  .okp .sd-puan.sd-iyi b{ color:var(--pos); } .okp .sd-puan.sd-orta b{ color:var(--warn); } .okp .sd-puan.sd-zayif b{ color:var(--neg); }
+
+  .okp .sd-kategoriler{ flex:1; min-width:240px; display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+  .okp .sd-kat{ display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:center; text-align:left; background:none; border:1px solid var(--hair); border-radius:10px; padding:9px 11px; cursor:pointer; font:inherit; color:inherit; }
+  .okp .sd-kat:hover{ border-color:var(--rule); background:var(--inset); }
+  .okp .sd-kat-a{ font-size:12.5px; font-weight:600; }
+  .okp .sd-kat-s{ font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .okp .sd-bar{ grid-column:1 / -1; height:4px; border-radius:999px; background:var(--hair); overflow:hidden; }
+  .okp .sd-bar i{ display:block; height:100%; background:var(--accent); }
+  /* Sorunsuz kategori yesil, olculemeyen soluk: cubuk tek basina "0" ile
+     "sorun yok"u ayirt edemiyor, renk ayirt ediyor. */
+  .okp .sd-kat-temiz .sd-bar i{ background:var(--pos); }
+  .okp .sd-kat-temiz .sd-kat-s{ color:var(--pos); }
+  .okp .sd-kat-yok{ opacity:.6; }
+  .okp .sd-kat-yok .sd-bar i{ background:var(--sub); }
+
+  .okp .sd-liste{ margin-top:20px; }
+  .okp .sd-blok{ margin-top:20px; scroll-margin-top:80px; }
+  .okp .sd-blok h3{ font-size:13.5px; font-weight:700; margin:0 0 9px; }
+  .okp .sd-oge{ display:flex; gap:11px; align-items:flex-start; border-top:1px solid var(--hair); padding:11px 2px; }
+  .okp .sd-oge:last-child{ padding-bottom:0; }
+  .okp .sd-i{ width:24px; height:24px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .okp .sd-i svg{ width:14px; height:14px; }
+  .okp .sd-uygun .sd-i{ background:var(--pos-soft); color:var(--pos); }
+  .okp .sd-iyilestir .sd-i{ background:var(--warn-soft); color:var(--warn); }
+  .okp .sd-eksik .sd-i{ background:var(--neg-soft); color:var(--neg); }
+  .okp .sd-bilgi .sd-i{ background:var(--inset); color:var(--sub); }
+  .okp .sd-g{ flex:1; min-width:0; }
+  .okp .sd-b{ font-size:13px; font-weight:600; display:flex; gap:9px; align-items:baseline; flex-wrap:wrap; }
+  .okp .sd-et{ font-size:11px; font-weight:600; color:var(--sub); }
+  .okp .sd-uygun .sd-et{ color:var(--pos); } .okp .sd-iyilestir .sd-et{ color:var(--warn); } .okp .sd-eksik .sd-et{ color:var(--neg); }
+  .okp .sd-d{ font-size:12px; color:var(--sub); margin-top:3px; line-height:1.55; }
+  /* Duzeltme onerisi: aksan renginde ve sol cizgili, cunku bulgu ile yapilacak
+     is gorsel olarak ayrilmali. */
+  .okp .sd-f{ font-size:12px; margin-top:6px; line-height:1.55; padding-left:10px; border-left:2px solid var(--accent-soft); color:var(--ink); }
+
   .okp .echip{ font-size:11.5px; font-weight:500; border-radius:999px; padding:4px 11px; border:1px solid var(--hair); color:var(--sub); background:var(--card); }
   .okp .echip.on{ color:var(--accent); border-color:transparent; background:var(--accent-soft); font-weight:600; }
   .okp .earow{ font-size:12.5px; color:var(--sub); background:var(--inset); border:1px solid var(--hair); border-radius:9px; padding:9px 12px; margin-bottom:7px; display:flex; gap:8px; align-items:flex-start; line-height:1.5; }

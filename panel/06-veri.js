@@ -618,6 +618,11 @@ async function wireOverviewData(){
   _bind('portfolio',   function(){ bindPortfolio(root, tenants); });
   // ── SEO ekranı (ağır 5 uç → arka planda, overview'i bloklamaz)
   _bind('seo',         function(){ return bindSeo(root, tid); });
+  /* Sayfa denetimi AYRI baglaniyor ve UC CAGIRMIYOR: yalnizca formu kuruyor,
+     denetim kullanici "Denetle" deyince kosuyor. bindSeo'nun icine konsaydi
+     onun bes ucluk yukune gereksizce baglanirdi.
+     Adres on doldurmak icin aktif tenant'in adresi geciriliyor. */
+  _bind('sayfaDenetimi', function(){ return bindSayfaDenetimi(root, tid, primary && primary.url); });
   // ── Sorgu yönetimi (GET/PUT /queries + regenerate/restore)
   _bind('sorgular',    function(){ return bindSorgular(root, tid); });
   // ── İçerik ekranı (fırsatlar/taslaklar ins'ten; boost geçmişi ayrı uçtan)
@@ -2499,6 +2504,302 @@ function seoRenderNotu(tenantCrawl){
   var n = ' · site JS ile çiziliyor, ' + r.kullanilan + ' sayfa tarayıcıda açılarak okundu';
   if (tenantCrawl.duplicateCheckSkipped) n += ' (kopya içerik denetimi bu turda atlandı)';
   return n;
+}
+
+/* ═══════════════ SAYFA DENETIMI (2026-09-20) ═══════════════
+   Kullanici istegi: "paneldeki seo kismini seobaz.com/site-ici-seo-analizi
+   gibi yap". Referans: bir sayfa adresi girilir, kategorilere bolunmus
+   kontrol listesi ve puan cikar.
+
+   UYARI VERI ZATEN VARDI VE PANELDE HIC GOSTERILMIYORDU. `/api/audit` tek
+     cagrida alti ayri kontrol blogu donduruyor (on-page 21, teknik 10,
+     AI erisimi 10, erisilebilirlik 9, kusurlar 8, yapisal veri 5). Bu depoda
+     defalarca yazilan sinifin bir orneği daha: sunucu uretiyor, panel
+     gostermiyor.
+
+   UYARI YENI "GENEL PUAN" UYDURULMADI. Basliktaki sayi `seo.score`, yani
+     onPageAudit'in zaten hesapladigi ve agirliklari belgeli on-page skoru.
+     Alti blogu harmanlayip yeni bir sayi turetmek, olculmemis bir metrigi
+     olculmus gibi gostermek olurdu. Her kategori kendi "kactan kaci gecti"
+     sayisini gosteriyor, o kadar.
+
+   UYARI ENGELLER PUANIN USTUNDE. Denetimin kendi notu soyle diyor:
+     "robots.txt kapaliyken sayfa ici iyilestirmenin karsiligi yok".
+     `kusurlar.sayim.engel > 0` ya da `erisim.aiEngeli.sorunVar` ise kirmizi
+     serit skorun onune geciyor. Sirayi bozma.
+
+   UYARI UC `/api/audit`: kimliksiz, IP basina dakikada 20, 10 dakikalik
+     onbellekli, LLM'siz ve deterministik. Panelden cagirmak plan kotasi
+     TUKETMIYOR. Insan kullaniminda 20/dk sinirina carpilmaz; carpilirsa
+     kimlikli bir sarmalayici gerekir, gevsetme.
+   UYARI bu yorumlara ters tirnak koyma. */
+
+/* onPageAudit durumu ve digger bloklarin `seviye` alani tek dile ceviriliyor.
+   Referanstaki etiketler: Uygun / Iyilestir / Eksik / Bilgi. */
+const SD_DURUM = {
+  good: 'uygun', warning: 'iyilestir', critical: 'eksik', info: 'bilgi',
+  engel: 'eksik', uyari: 'iyilestir', bilgi: 'bilgi',
+};
+const SD_ETIKET = { uygun: 'Uygun', iyilestir: 'İyileştir', eksik: 'Eksik', bilgi: 'Bilgi' };
+
+/** onPageAudit kontrolu -> ortak oge. */
+function sdOnPage(c){
+  return {
+    durum: SD_DURUM[c && c.status] || 'bilgi',
+    baslik: (c && c.label) || '',
+    detay: (c && c.detail) || '',
+    duzeltme: (c && c.fix) || '',
+  };
+}
+/** {kod,seviye,baslik,detay,duzeltme} bloklari -> ortak oge. */
+function sdBulgu(b){
+  return {
+    durum: SD_DURUM[b && b.seviye] || 'bilgi',
+    baslik: (b && b.baslik) || '',
+    detay: (b && b.detay) || '',
+    duzeltme: (b && b.duzeltme) || '',
+  };
+}
+/* aiErisimi BASKA SEKILDE doner: yalniz {seviye, mesaj}. Basligi yok, o yuzden
+   mesajin kendisi baslik oluyor. Ortak sekle zorlamak yerine burada cevriliyor;
+   servisin sozlesmesini panel icin degistirmek yanlis yon. */
+function sdErisim(b){
+  return {
+    durum: SD_DURUM[b && b.seviye] || 'bilgi',
+    baslik: (b && b.mesaj) || '',
+    detay: '',
+    duzeltme: '',
+  };
+}
+
+/** on-page kontrollerinden yalniz istenen anahtarlari, verilen sirayla alir. */
+function sdSec(checks, anahtarlar){
+  const liste = Array.isArray(checks) ? checks : [];
+  const out = [];
+  anahtarlar.forEach(function(k){
+    liste.filter(function(c){ return c && c.key === k; }).forEach(function(c){ out.push(sdOnPage(c)); });
+  });
+  return out;
+}
+
+/* Kategoriler ve iceriklerini tek yerde tutuyoruz: sira ve adlar burada
+   degisir, gerisi kendiliginden uyar. */
+function sdKategorileriKur(d){
+  const seo = (d && d.seo) || {};
+  const checks = seo.checks || [];
+  const teknik = (d && d.teknik) || {};
+  const erisim = (d && d.erisim) || {};
+  const a11y = (d && d.erisilebilirlik) || {};
+  const yapisal = (d && d.yapisalDetay) || {};
+  /* UYARI IKI FARKLI BLOK TURU VAR VE KARISTIRILIRSA EKRAN YALAN SOYLER
+     (2026-09-20, gercek veriyle olculdu):
+       tur 'kontrol' -> onPageAudit: HER kontrolu durumuyla dondurur
+         (uygun olani da). "6 kontrolden 5'i uygun" demek anlamli.
+       tur 'bulgu'   -> teknik / erisilebilirlik / kusurlar / yapisal detay:
+         YALNIZ SORUN varsa oge uretir. Saglikli sayfada dizi BOS gelir.
+         Bunu "0/0" ve bos cubuk diye cizmek, sorunsuz kategoriyi
+         basarisiz gibi gosterirdi. Bos = SORUN YOK.
+     Yeni kategori eklerken `tur`u DOGRU SEC; yanlis secim sessizce
+     yaniltici bir ekran uretir. */
+  return [
+    { id:'meta', ad:'Meta ve yapı', tur:'kontrol',
+      ogeler: sdSec(checks, ['title','metaDescription','h1','canonical','lang','viewport']) },
+    { id:'icerik', ad:'İçerik ve bağlantı', tur:'kontrol',
+      ogeler: sdSec(checks, ['imageAlt','internalLinks','openGraph']) },
+    { id:'teknik', ad:'Teknik ve aktarım', tur:'bulgu',
+      ogeler: (teknik.bulgular || []).map(sdBulgu) },
+    { id:'tarama', ad:'Tarama ve AI erişimi', tur:'bulgu',
+      ogeler: (erisim.bulgular || []).map(sdErisim) },
+    { id:'yapisal', ad:'Yapısal veri', tur:'kontrol',
+      ogeler: sdSec(checks, ['structuredData']).concat((yapisal.bulgular || []).map(sdBulgu)) },
+    { id:'a11y', ad:'Erişilebilirlik', tur:'bulgu',
+      ogeler: (a11y.bulgular || []).map(sdBulgu),
+      /* Neyin OLCULEMEDIGINI acikca yaziyoruz: renk kontrasti ve odak
+         gorunurlugu tarayici istiyor. "Kontrast iyi" demek uydurma olurdu. */
+      not: Array.isArray(a11y.olculemeyen) && a11y.olculemeyen.length
+        ? 'Tarayıcı gerektirdiği için ölçülemeyenler: ' + a11y.olculemeyen.join(', ')
+        : '' },
+  ];
+}
+
+const SD_IKON = {
+  uygun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>',
+  iyilestir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  eksik: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  bilgi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+};
+
+/** Kategori ozeti. Bilgi ogeleri paydaya GIRMIYOR (referanstaki kural: bilgi
+    skorlamaya dahil degil).
+    `tur` 'bulgu' olan kategoride bos liste SORUN YOK demek; oran 100 ve etiket
+    "Sorun yok". 'kontrol' turunde bos liste ise olculemedi demek. */
+function sdSayim(kat){
+  const ogeler = (kat && kat.ogeler) || [];
+  const sayilan = ogeler.filter(function(o){ return o.durum !== 'bilgi'; });
+  const gecen = sayilan.filter(function(o){ return o.durum === 'uygun'; }).length;
+  const bulguTuru = kat && kat.tur === 'bulgu';
+  if (bulguTuru){
+    const sorun = sayilan.length;
+    return {
+      etiket: sorun ? sorun + ' sorun' : 'Sorun yok',
+      oran: sorun ? 0 : 100,
+      temiz: sorun === 0,
+      olculmedi: false,
+    };
+  }
+  if (!sayilan.length) return { etiket: 'Ölçülemedi', oran: 0, temiz: false, olculmedi: true };
+  return {
+    etiket: gecen + '/' + sayilan.length,
+    oran: Math.round((gecen / sayilan.length) * 100),
+    temiz: gecen === sayilan.length,
+    olculmedi: false,
+  };
+}
+
+function sdOgeHtml(o){
+  const d = o.durum;
+  return '<div class="sd-oge sd-' + d + '">'
+    + '<span class="sd-i">' + SD_IKON[d] + '</span>'
+    + '<div class="sd-g">'
+    + '<div class="sd-b">' + esc(o.baslik) + '<span class="sd-et">' + esc(SD_ETIKET[d]) + '</span></div>'
+    + (o.detay ? '<div class="sd-d">' + esc(o.detay) + '</div>' : '')
+    + (o.duzeltme ? '<div class="sd-f">' + esc(o.duzeltme) + '</div>' : '')
+    + '</div></div>';
+}
+
+function sdCiz(root, d){
+  const kart = root.querySelector('#sdSonucKart');
+  if (!kart) return;
+  kart.hidden = false;
+
+  /* ── ENGEL SERIDI (puanin USTUNDE) ── */
+  const engelEl = root.querySelector('#sdEngel');
+  const kusurlar = (d && d.kusurlar) || {};
+  const engeller = (kusurlar.kusurlar || []).filter(function(k){ return k && k.seviye === 'engel'; });
+  const aiEngeli = d && d.erisim && d.erisim.aiEngeli;
+  const aiSorun = Boolean(aiEngeli && aiEngeli.sorunVar);
+  if (engelEl){
+    if (engeller.length || aiSorun){
+      const satirlar = engeller.map(function(k){ return '<li>' + esc(k.baslik) + (k.detay ? ' · ' + esc(k.detay) : '') + '</li>'; });
+      if (aiSorun){
+        const liste = (aiEngeli.engellenen || []).join(', ');
+        satirlar.unshift('<li>Yapay zekâ botları robots.txt ile engelleniyor' + (liste ? ' (' + esc(liste) + ')' : '') + '</li>');
+      }
+      engelEl.innerHTML = '<div class="sd-engel"><div class="sd-engel-b">Önce bunları çözün</div>'
+        + '<ul>' + satirlar.join('') + '</ul>'
+        + '<div class="sd-engel-n">Bunlar dururken sayfa içi iyileştirmelerin karşılığı yok.</div></div>';
+    } else {
+      engelEl.innerHTML = '';
+    }
+  }
+
+  /* ── PUAN ── */
+  const seo = (d && d.seo) || {};
+  const puanEl = root.querySelector('#sdPuan');
+  if (puanEl){
+    const p = (typeof seo.score === 'number') ? Math.round(seo.score) : null;
+    const ton = p === null ? '' : (p >= 80 ? ' sd-iyi' : (p >= 50 ? ' sd-orta' : ' sd-zayif'));
+    puanEl.className = 'sd-puan' + ton;
+    puanEl.innerHTML = '<b>' + (p === null ? '—' : p) + '</b><span>on-page' + (seo.grade ? ' · ' + esc(seo.grade) : '') + '</span>';
+  }
+
+  /* ── KATEGORI OZETLERI + LISTELER ── */
+  const kategoriler = sdKategorileriKur(d);
+  const katEl = root.querySelector('#sdKategoriler');
+  if (katEl){
+    katEl.innerHTML = kategoriler.map(function(k){
+      const s = sdSayim(k);
+      const sinif = 'sd-kat' + (s.temiz ? ' sd-kat-temiz' : '') + (s.olculmedi ? ' sd-kat-yok' : '');
+      return '<button type="button" class="' + sinif + '" data-sd-kat="' + esc(k.id) + '">'
+        + '<span class="sd-kat-a">' + esc(k.ad) + '</span>'
+        + '<span class="sd-kat-s">' + esc(s.etiket) + '</span>'
+        + '<span class="sd-bar"><i style="width:' + s.oran + '%"></i></span>'
+        + '</button>';
+    }).join('');
+  }
+
+  const listeEl = root.querySelector('#sdListe');
+  if (listeEl){
+    listeEl.innerHTML = kategoriler.map(function(k){
+      if (!k.ogeler.length){
+        /* Bos listenin anlami TURE gore degisiyor; ikisini ayni cumleyle
+           gecistirmek kullaniciyi yaniltir. */
+        const cumle = k.tur === 'bulgu'
+          ? 'Bu kategoride sorun bulunmadı.'
+          : 'Bu kategori ölçülemedi.';
+        return '<section class="sd-blok" id="sd-blok-' + esc(k.id) + '"><h3>' + esc(k.ad) + '</h3>'
+          + '<div class="note2">' + cumle + '</div>'
+          + (k.not ? '<div class="note2" style="margin-top:6px">' + esc(k.not) + '</div>' : '')
+          + '</section>';
+      }
+      return '<section class="sd-blok" id="sd-blok-' + esc(k.id) + '"><h3>' + esc(k.ad) + '</h3>'
+        + k.ogeler.map(sdOgeHtml).join('')
+        + (k.not ? '<div class="note2" style="margin-top:8px">' + esc(k.not) + '</div>' : '')
+        + '</section>';
+    }).join('');
+  }
+
+  /* Kategori karti -> ilgili bloga kaydir. Ayri bir akordeon durumu tutmuyoruz:
+     hepsi acik, kartlar yalnizca gezinme. Akordeon yapilirsa klavye ve
+     "hepsini ac" ihtiyaci dogar; bu ekranda kazanci yok. */
+  if (katEl){
+    katEl.querySelectorAll('[data-sd-kat]').forEach(function(b){
+      b.onclick = function(){
+        const hedef = root.querySelector('#sd-blok-' + b.getAttribute('data-sd-kat'));
+        if (hedef && hedef.scrollIntoView) hedef.scrollIntoView({ behavior:'smooth', block:'start' });
+      };
+    });
+  }
+}
+
+/** Adresi tamamlar: kullanici "site.com/sayfa" yazarsa https ekliyoruz. */
+function sdAdresiTamamla(ham){
+  const v = String(ham || '').trim();
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v : 'https://' + v;
+}
+
+async function bindSayfaDenetimi(root, tid, tenantUrl){
+  const form = root.querySelector('#sdForm');
+  if (!form || form.dataset.sdBagli === '1') return;
+  form.dataset.sdBagli = '1';
+
+  const girdi = root.querySelector('#sdUrl');
+  const dugme = root.querySelector('#sdBtn');
+  const not = root.querySelector('#sdNot');
+  /* Adres on dolduruluyor: kullanicinin en sik denetleyecegi sayfa kendi ana
+     sayfasi. Bos birakip "adres girin" demek her seferinde kopyalama isi. */
+  if (girdi && tenantUrl && !girdi.value) girdi.value = tenantUrl;
+
+  form.onsubmit = async function(e){
+    e.preventDefault();
+    const adres = sdAdresiTamamla(girdi && girdi.value);
+    if (!adres){
+      if (not) not.textContent = 'Denetlenecek bir sayfa adresi girin.';
+      return;
+    }
+    if (dugme){ dugme.disabled = true; dugme.textContent = 'Denetleniyor…'; }
+    if (not) not.textContent = 'Sayfa indiriliyor ve denetleniyor…';
+    try {
+      /* `api` govdeyi KENDISI JSON'a ceviriyor (00-cekirdek.js): burada
+         JSON.stringify cagirmak govdeyi iki kez sarar ve sunucu
+         "websiteUrl gerekli" der. Ilk yazimin hatasi. */
+      const d = await api('/api/audit', { method:'POST', body: { websiteUrl: adres } });
+      sdCiz(root, d);
+      /* `fetched` false ise sayfa CANLI cekilemedi; denetim yine dondu ama
+         neye baktigini soylemek zorundayiz, yoksa kullanici eski/eksik bir
+         olcumu canli saniyor. */
+      if (not){
+        not.textContent = d && d.fetched === false
+          ? 'Sayfa canlı indirilemedi' + (d.note ? ' (' + d.note + ')' : '') + '; bulgular eksik olabilir.'
+          : 'Denetlenen adres: ' + adres;
+      }
+    } catch (err){
+      if (not) not.textContent = 'Denetim yapılamadı: ' + (err && err.message ? err.message : 'bilinmeyen hata');
+    } finally {
+      if (dugme){ dugme.disabled = false; dugme.textContent = 'Denetle'; }
+    }
+  };
 }
 
 async function bindSeo(root, tid){

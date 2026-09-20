@@ -1019,11 +1019,46 @@ function renderOverview(){
     <div class="screen-body">
      <div class="vis-layout">
       <aside class="subnav">
-        <button class="subnav-item active" data-sub="teknik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>Teknik &amp; Sıralama</button>
+        <!-- SAYFA DENETIMI (2026-09-20): varsayilan alt sekme. Tek bir sayfayi
+             adresiyle denetleyip kategorilere bolunmus kontrol listesi
+             cikariyor. Veri /api/audit ucundan; o uc bu paneli beklemeden
+             uretiyordu ve hicbir yerde gosterilmiyordu.
+             UYARI: bu yoruma ters tirnak koyma. -->
+        <button class="subnav-item active" data-sub="sayfa"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg></span>Sayfa Denetimi</button>
+        <button class="subnav-item" data-sub="teknik"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span>Teknik &amp; Sıralama</button>
         <button class="subnav-item" data-sub="otorite"><span class="sni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>Otorite &amp; Erişim</button>
       </aside>
       <div class="vis-content">
-       <div class="vis-sub" data-sub="teknik">
+       <!-- ═══ ALT SEKME: SAYFA DENETIMI ═══
+            Iskelet bos; govdeyi bindSayfaDenetimi yaziyor. Buraya ornek kontrol
+            ya da ornek puan YAZMA: bu depoda uydurma yuzey defalarca temizlendi
+            (bkz. asagidaki 08-14 notlari). Olculmemis sayi gosterme. -->
+       <div class="vis-sub" data-sub="sayfa">
+        <div class="card span2">
+          <div class="card-h">
+            <div><div class="t">Sayfa denetimi</div><div class="s">Bir sayfayi adresiyle denetle: meta, icerik, teknik, tarama, yapisal veri ve erisilebilirlik</div></div>
+          </div>
+          <!-- Adres alani: bos birakilirsa sitenin ana sayfasi denetleniyor.
+               type=url DEGIL type=text: tarayicinin kendi dogrulamasi
+               "site.com" gibi semasiz girdiyi reddediyor ve kullanici neden
+               reddedildigini anlamiyor; semayi biz tamamliyoruz. -->
+          <form id="sdForm" class="sd-form">
+            <label class="sr-only" for="sdUrl">Denetlenecek sayfa adresi</label>
+            <input id="sdUrl" type="text" inputmode="url" spellcheck="false" placeholder="https://siteniz.com/sayfa" autocomplete="off">
+            <button type="submit" class="btn btn-ink" id="sdBtn">Denetle</button>
+          </form>
+          <div id="sdNot" class="note2" style="margin-top:8px"></div>
+        </div>
+        <div class="card span2" id="sdSonucKart" hidden>
+          <div id="sdEngel"></div>
+          <div class="sd-ust">
+            <div class="sd-puan" id="sdPuan"><b>—</b><span>on-page</span></div>
+            <div class="sd-kategoriler" id="sdKategoriler"></div>
+          </div>
+          <div id="sdListe" class="sd-liste"></div>
+        </div>
+       </div>
+       <div class="vis-sub" data-sub="teknik" hidden>
       <!-- ⚠️⚠️ 08-14: BU KART STATIKTI VE BAGLIYKEN BILE "bagla" DIYORDU.
            bindSeo bes uc cekiyor ama GSC durumunu HIC cekmiyordu; oysa uclar
            hazir (GET /gsc/:id/status, POST /gsc/:id/sync, DELETE /gsc/:id).
