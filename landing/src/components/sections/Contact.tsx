@@ -124,6 +124,19 @@ export function Contact() {
         olduğunu oradan öğreniyor. */
   const [hata, setHata] = useState<Record<string, string>>({});
 
+  /* ——— İLETİŞİM KANALI SEÇİMİ (2026-09-20, PDF çalışması) ———
+     Kullanıcı: "hem e-posta hem telefon gözükmesin, dropdown menü şeklinde
+     müşteri ikisinden birini seçebilsin, default olarak telefon seçili olsun".
+
+     ⚠️⚠️ SUNUCU SÖZLEŞMESİ DEĞİŞMEDİ VE DEĞİŞMEMELİ. `contactController`
+        kuralı "ikisinden EN AZ BİRİ"; seçilmeyen alan DOM'a hiç basılmadığı
+        için `FormData`ya da girmiyor ve sunucu tarafı olduğu gibi çalışıyor.
+        Gizlemek için `hidden` input KULLANMA: boş bir `email` alanı
+        gönderilirse geçici-e-posta guard'ı onu doğrulamaya kalkar.
+     ⚠️ VARSAYILAN TELEFON: kullanıcının açık isteği. Dönüşüm açısından da
+        tutarlı, çünkü yanındaki not WhatsApp'ı işaret ediyor. */
+  const [kanal, setKanal] = useState<"telefon" | "eposta">("telefon");
+
   /* ⚠️ KULLANICI YAZMAYA BAŞLAYINCA O ALANIN HATASI SİLİNİYOR. Silinmezse
      kişi alanı düzeltirken kırmızı yazı ekranda kalıyor ve düzeltmenin işe
      yarayıp yaramadığı anlaşılmıyor. Yeniden doğrulama gönderide yapılıyor,
@@ -160,8 +173,16 @@ export function Contact() {
           burayı gevşetmek formu 400'e düşürürdü: controller `looksLikeEmail`
           ile zorunlu tutuyordu ve geçici-e-posta guard'ı boş adresi
           geçersiz sayıyordu. */
+    /* ⚠️⚠️ HATA GÖRÜNEN ALANA YAZILIYOR (09-20). Kanal seçimi geldikten sonra
+       hatayı koşulsuz `h.email`e yazmak sessiz bir kusur üretiyordu: telefon
+       seçiliyken e-posta alanı DOM'da yok, yani ne kırmızı mesaj basılıyor ne
+       de odak gidecek bir alan buluyor. Kullanıcı düğmeye basıyor ve hiçbir
+       şey olmuyordu. */
     if (!eposta && !telefon) {
-      h.email = "E-posta ya da telefon numaranızdan en az birini yazın.";
+      h[kanal === "telefon" ? "phone" : "email"] =
+        kanal === "telefon"
+          ? "Telefon numaranızı yazın."
+          : "E-posta adresinizi yazın.";
     }
     /* ⚠️ Kasten GEVŞEK desen: katı e-posta regex'leri geçerli adresleri
        (artı işareti, yeni uzantılar, unicode alan adları) eliyor. Asıl
@@ -331,27 +352,57 @@ export function Contact() {
                 />
                 <Hata ad="name" metin={hata.name} />
               </div>
+              {/* ——— KANAL SEÇİCİ ———
+                  ⚠️ Gerçek `<select>`: PDF "dropdown menü" diyor ve yerel
+                     seçim kontrolü mobilde işletim sisteminin kendi tekerini
+                     açıyor. Özel bir menü yazmak burada hiçbir şey kazandırmaz
+                     ve klavye/ekran okuyucu davranışını yeniden yazmak
+                     zorunda bırakır.
+                  ⚠️ Kanal değişince ilgili alanın hatası da siliniyor; yoksa
+                     e-postada kalan kırmızı mesaj telefon alanının altında
+                     asılı kalıyordu. */}
               <div className="flex flex-col gap-2">
-                {/* ⚠️ 2026-08-28 (kullanıcı, sayfa 12): etiket "E-posta" →
-                    "E-Posta adresiniz"; `required` KALKTI. */}
-                <label htmlFor="cf-email" className="text-sm font-medium text-t2">
-                  {/* ⚠️ 09-20 (PDF çalışması): etiket "E-Posta adresiniz" ->
-                      "E-posta". Uzun hâli yer tutucuya taşındı; etiket kısa,
-                      yer tutucu örnek veriyor. */}
-                  E-posta{" "}
-                  <span className="font-normal text-t3">· telefon yazarsanız zorunlu değil</span>
+                <label htmlFor="cf-kanal" className="text-sm font-medium text-t2">
+                  Size nasıl dönelim?
                 </label>
-                <input
-                  id="cf-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="E-posta adresiniz"
-                  className={alanCls("email")}
-                  {...alanProps("email")}
-                />
-                <Hata ad="email" metin={hata.email} />
+                <select
+                  id="cf-kanal"
+                  value={kanal}
+                  onChange={(e) => {
+                    setKanal(e.target.value as "telefon" | "eposta");
+                    setHata((o) => {
+                      const y = { ...o };
+                      delete y.email;
+                      delete y.phone;
+                      return y;
+                    });
+                  }}
+                  className={`${field} cursor-pointer`}
+                >
+                  <option value="telefon">Telefon</option>
+                  <option value="eposta">E-posta</option>
+                </select>
               </div>
+
+              {kanal === "eposta" ? (
+                <div className="flex flex-col gap-2">
+                  {/* ⚠️ 2026-08-28: `required` KALKTI; kural "ikisinden en az
+                      biri" ve seçim yukarıdaki kanalla yapılıyor. */}
+                  <label htmlFor="cf-email" className="text-sm font-medium text-t2">
+                    E-posta
+                  </label>
+                  <input
+                    id="cf-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="E-posta adresiniz"
+                    className={alanCls("email")}
+                    {...alanProps("email")}
+                  />
+                  <Hata ad="email" metin={hata.email} />
+                </div>
+              ) : null}
               {/* ⚠️ TELEFON İSTEĞE BAĞLI. Zorunlu yapmak dönüşümü düşürür;
                   zorunlu istenirse `required` eklemek yeterli ama backend
                   doğrulaması da güncellenmeli (şu an yalnız ad, e-posta,
@@ -361,21 +412,28 @@ export function Contact() {
                      "Telefon" satırı olarak basılıyor. Sadece forma eklemek
                      YETMEZ — controller tanımadığı alanı sessizce düşürür,
                      `topic` alanında tam olarak bu olmuştu. */}
-              <div className="flex flex-col gap-2">
-                <label htmlFor="cf-phone" className="text-sm font-medium text-t2">
-                  Telefon{" "}
-                  <span className="font-normal text-t3">· WhatsApp&rsquo;tan da yazabiliriz</span>
-                </label>
-                <input
-                  id="cf-phone"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="+90 5xx xxx xx xx"
-                  className={field}
-                />
-              </div>
+              {kanal === "telefon" ? (
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="cf-phone" className="text-sm font-medium text-t2">
+                    Telefon{" "}
+                    <span className="font-normal text-t3">· WhatsApp&rsquo;tan da yazabiliriz</span>
+                  </label>
+                  <input
+                    id="cf-phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="+90 5xx xxx xx xx"
+                    className={alanCls("phone")}
+                    {...alanProps("phone")}
+                  />
+                  {/* ⚠️ 09-20: telefonun da hata satırı VAR. Eskiden yoktu
+                      çünkü "en az biri" hatası her zaman e-postaya yazılıyordu;
+                      kanal seçimi gelince telefon da hata alabilir hâle geldi. */}
+                  <Hata ad="phone" metin={hata.phone} />
+                </div>
+              ) : null}
             </div>
 
             <div className="mt-7 flex flex-col gap-2">

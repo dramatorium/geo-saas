@@ -119,13 +119,35 @@ export function GeoAnlatim() {
             <RevealItem>
               <p className="lab">GEO ve AI SEO ile tanışın</p>
             </RevealItem>
+            {/* ⚠️⚠️ BAŞLIK 09-20'DE DEĞİŞTİ (PDF çalışması). Kullanıcı bu bölüme
+                "AI SEO (GEO) nedir?" başlıklı bir yazı istedi ve metnini verdi.
+                Eski başlık "GEO ile yapay zekâ aramalarında görünürlüğünüzü
+                artırın" idi; bir fayda cümlesiydi, soru değil.
+                ⚠️ SORU BİÇİMİ BİLEREK: bu başlık `Faq`taki gibi soru-cevap
+                   eşleşmesi üretiyor ve AI motorları tam bu kalıbı alıntılıyor
+                   (aynı gerekçe blog sayfasındaki `FAQPage` şemasının notunda).
+                ⚠️ İKİ PARAGRAF, BİRİ SİLİNMEDİ: ilki kullanıcının yazdığı,
+                   günlük dilde ve karşılaştırmalı ("SEO Google'da, AI SEO
+                   ChatGPT'de"). İkincisi tanımın resmî hâli ve GEO'nun
+                   açılımını taşıyor. Birini atarsan ya sokak dili ya da sözlük
+                   tanımı kalır; ikisi birlikte hem anlaşılır hem eksiksiz. */}
             <RevealItem>
               <h2 id="geo-nedir-baslik" className={`${H2} mt-4`}>
-                GEO ile yapay zekâ aramalarında görünürlüğünüzü artırın
+                AI SEO (GEO) nedir?
               </h2>
             </RevealItem>
             <RevealItem>
               <p className={GOVDE}>
+                AI SEO, geleneksel SEO&rsquo;ya benzer bir işleyişi olan ama farklı amaca
+                hizmet eden bir sistemdir. SEO sizin Google gibi arama motorlarında üst
+                sıralarda görünmenize olanak sağlarken, AI SEO ChatGPT gibi yapay zeka
+                motorlarında görünmenizi sağlar. AI SEO hizmetinden yararlanmıyorsanız
+                ChatGPT gibi yapay zeka motorlarına ait sıralamalarda aşağıda olmuyorsunuz,
+                görünmüyorsunuz bile.
+              </p>
+            </RevealItem>
+            <RevealItem>
+              <p className={`${GOVDE} mt-5`}>
                 GEO (Generative Engine Optimization), markaların ChatGPT, Gemini, Google AI
                 Overviews ve diğer yapay zeka sistemleri tarafından oluşturulan yanıtlarda
                 daha doğru anlaşılmasını, kaynak olarak kullanılmasını ve ilgili sorgularda
