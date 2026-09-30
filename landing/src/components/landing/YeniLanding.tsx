@@ -330,7 +330,13 @@ export function YeniLanding() {
     {/* BENTO: eski "SATIR A" ve "SATIR B" yerine gecti */}
     <section className="bento">
       <article className="bento-kart bento-genis bento-gorselli">
-        <img src="/img/maket/panel-genel-bakis-acik.png" alt="Okami panelinin Genel Bakış ekranı" />
+        {/* ⚠️⚠️ `width`/`height` GORSELI BUYUTMUYOR: cizim olcusunu CSS
+          veriyor ve o kazaniyor. Bu iki oznitelik tarayiciya EN-BOY
+          ORANINI soyluyor, yani gorsel inmeden once yerini ayirtiyor.
+          Olmadiginda sayfa gorseller geldikce oynuyordu (olculdu: CLS
+          0,0369). Deger gorselin GERCEK piksel olcusu olmak zorunda.
+          ⚠️ `loading="lazy"`: dordu de ilk ekranin altinda. */}
+        <img src="/img/maket/panel-genel-bakis-acik.webp" alt="Okami panelinin Genel Bakış ekranı" width="1100" height="850" loading="lazy" decoding="async" />
         <div className="bento-ortu" aria-hidden="true"></div>
         <p className="bento-goz">Panel</p>
         <h3>Kullanımı kolay panelimiz ile skorunuzu gözlemleyin ve arttırın</h3>
@@ -342,7 +348,7 @@ export function YeniLanding() {
         {/* ⚠️ Kartin ust yarisindaki koyu gorsel: ic ice halkalar, yani
              her hafta tekrarlanan olcum. Maskot DEGIL (kullanici: "farkli
              koyu bir gorsel, maskot kullanma"). Sus oldugu icin `alt=""`. */}
-        <img className="bento-gorsel-ust" src="/img/maket/olcum-halkalar.png" alt="" aria-hidden="true" />
+        <img className="bento-gorsel-ust" src="/img/maket/olcum-halkalar.webp" alt="" aria-hidden="true" width="1000" height="1000" loading="lazy" decoding="async" />
         <p className="bento-goz">Entegre</p>
         <h3>Kolay kurulum</h3>
         <p>Okami yazılımını websitenize entegre edip değişimi görün ve Okami sizin için ilk adımı atsın.</p>
@@ -353,7 +359,7 @@ export function YeniLanding() {
              olmadan"). Yerine terrakota kartla ayni ailedeki acik tonlu
              halka gorseli; ikisi yan yana ayni motifin koyu ve acik hali.
              Sus oldugu icin `alt=""`. */}
-        <img className="bento-gorsel-ust" src="/img/maket/ucretsiz-halkalar.png" alt="" aria-hidden="true" />
+        <img className="bento-gorsel-ust" src="/img/maket/ucretsiz-halkalar.webp" alt="" aria-hidden="true" width="1000" height="1000" loading="lazy" decoding="async" />
         <p className="bento-goz">Ücretsiz</p>
         <h3>İlk skorunuzu ücretsiz gözlemleyin</h3>
         {/* ⚠️ `data-ana-eylem`: `MobilKabuk` bu isareti tasiyan dugmeler
@@ -365,7 +371,7 @@ export function YeniLanding() {
       </article>
 
       <article className="bento-kart bento-genis bento-gorselli">
-        <img src="/img/maket/panel-aksiyon.png" alt="Panelde öncelikli aksiyon listesi" />
+        <img src="/img/maket/panel-aksiyon.webp" alt="Panelde öncelikli aksiyon listesi" width="760" height="850" loading="lazy" decoding="async" />
         <div className="bento-ortu" aria-hidden="true"></div>
         <p className="bento-goz">Sıradaki adım</p>
         <h3>Nereden başlayacağınızı birlikte bulalım</h3>
@@ -492,7 +498,7 @@ export function YeniLanding() {
                    icinde cember" goruluyordu; kap kaldirilinca asil logo
                    geri geldi. `-saydam.svg` dosyasi duruyor, baska bir
                    yerde lazim olursa diye. */}
-              <span className="yildiz-merkez"><img src="/img/maket/logo-okami-mark.svg" alt="" /></span>
+              <span className="yildiz-merkez"><img src="/img/maket/logo-okami-mark.svg" alt="" width="150" height="150" loading="lazy" decoding="async" /></span>
             </div>
           </div>
           <div className="is-akisi-kopya">

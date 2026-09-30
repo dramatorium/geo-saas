@@ -102,7 +102,21 @@
    ⚠️ Kap BEYAZ, dugmeler saydam: secili olan beyaz hapi aliyor. Ters
       kurulsaydi (koyu kap) renkli kartin uzerinde ikinci bir koyu blok
       olurdu. */
+/* ⚠️ `min-height` DUZEN KAYMASI ICIN, sus degil. Sekmeleri `sahne.js`
+   sonradan basiyor; sunucu HTML'inde kap BOS geliyor ve yuksekligi 0'dan
+   sicriyor.
+   ⚠️⚠️ TEK BASINA YETMIYOR, OLCULDU: bu kural CLS'i 0,0514'ten 0,0497'ye
+      indirdi, yani kaymanin kucuk parcasi buradan geliyordu. Asil kaynak
+      panel maketinin ICI: `panel.js` KPI kartlarini ve skor halkasini
+      sonradan ekliyor, o kaplar da bos basliyor (`.cp-kpiler`, `.cp-halka`).
+      Onu da cozmek icin maketin ic olculerini ayirtmak gerekiyor; CLS zaten
+      Google'in "iyi" esiginin (0,1) altinda oldugu icin birakildi.
+   Buradaki degerler olculdu, tahmin degil:
+     1440px -> 5 dolgu + 40 dugme + 5 dolgu = 50px (tek satir)
+      390px -> dort satir sarma = 192px
+   ⚠️ Sekme sayisi ya da punto degisirse BU DEGERLERI YENIDEN OLC. */
 .sahne-sekmeler {
+  min-height: 50px;
   position: relative; z-index: 3;
   display: inline-flex; flex-wrap: wrap;
   width: fit-content; margin: 0 auto;
@@ -139,6 +153,8 @@
 /* ═══ DAR EKRAN ═══ */
 @media (max-width: 900px) {
   .sahne-giris { margin-top: 40px; }
+  /* Dar ekranda sekmeler dort satira sariyor (olculdu: 390px'te 192px). */
+  .sahne-sekmeler { min-height: 192px; }
   /* ⚠️ Sekmeler `width: fit-content` ve tek satirda dort etiket; dar
      ekranda kapsulun kendisi kabi asiyordu. `max-width` + sarma. */
   .sahne-sekmeler { max-width: 100%; flex-wrap: wrap; justify-content: center; }
