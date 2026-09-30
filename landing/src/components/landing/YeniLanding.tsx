@@ -67,7 +67,7 @@ export function YeniLanding() {
     {/* ⚠️ VERSAL CSS'TEN, KAYNAKTA CUMLE DUZENI: ekran okuyucu BUYUK
          HARFLI yazilmis metni bazen harf harf heceliyor. Bu kural sayfada
          oteki ust etiketlerde de var (akis rozeti, kart gozleri). */}
-    <p className="hero-goz">Geleneksel SEO&rsquo;nun ötesine geçin</p>
+    <p className="hero-goz">Yapay zeka görünürlüğü yazılımı</p>
     <div className="hero-baslik-katmani" id="hero-baslik-katmani">
       <pre id="hero-ascii-kurt" aria-hidden="true"></pre>
       {/* ⚠️ Kivilcim `<span>`, `<button>` DEGIL: artik bir eylem degil sus.
@@ -78,7 +78,7 @@ export function YeniLanding() {
            bosluga donusup kivilcimi metinden ayiriyor. Bu aciklamayi
            oraya YAZMA: icinde yorum kapatan dizi gectigi an yorum erken
            kapaniyor ve kalan metin sayfaya dokuluyor (bir kez oldu). */}
-      <h1>Yapay zeka geleceğine ilk adımı Okami ile atın{/*
+      <h1>Yapay zeka görünürlüğünüzü ölçün, analiz edin ve artırın{/*
         */}<span className="h1-kivilcim" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2c.4 5 4.6 9.6 9.6 10-5 .4-9.2 5-9.6 10-.4-5-4.6-9.6-9.6-10 5-.4 9.2-5 9.6-10z" />
@@ -89,7 +89,7 @@ export function YeniLanding() {
          rozetiyle ayni sayi (katalogdaki en genis paket). Birini
          degistirirsen ucunu birden degistir.
          ⚠️ Sapkasiz "zeka": sayfa genelinde duz a kullaniliyor. */}
-    <p className="hero-alt">Okami ile markanızın 8 yapay zeka motorundaki AI SEO performansını anlık takip edin ve rakiplerinizin önüne geçin.</p>
+    <p className="hero-alt">Okami ile markanızın ChatGPT, Gemini ve Perplexity dahil 8 yapay zeka motorundaki GEO ve AI SEO performansını anlık takip edin ve rakiplerinizin önüne geçin.</p>
     <div className="hero-dugmeler">
       {/* ⚠️⚠️ DUGME DEGIL FORM, ve bu BILEREK. Tiklayinca adres cubuguna
           aciliyor; girilen adres `/register?url=...` olarak on dolduruluyor.
@@ -255,18 +255,24 @@ export function YeniLanding() {
           </video>
         </div>
       <div className="soz-ic">
+        {/* ⚠️ Versal CSS'ten, kaynak metin cumle duzeninde: ekran okuyucu
+            BUYUK HARFLI metni harf harf heceleyebiliyor. */}
+        <p className="soz-goz">Geleneksel SEO&rsquo;nun ötesine geçin</p>
         <h2 className="soz-baslik">
           <span className="soz-satir"><span>Google’da görünür olmak</span></span>
           <span className="soz-satir"><span>artık tek başına yeterli değil</span></span>
         </h2>
         <div className="soz-ayrac" aria-hidden="true"></div>
         <div className="soz-p">
-          {/* ⚠️⚠️ "100 milyondan fazla" RAKAMI KAYNAKSIZ ve kullanicinin kendi
-               cumlesi. Sayfanin geri kalani "kaynagi olmayan sayi yayimlamayiz"
-               diyor; bu BILINCLI bir pazarlama cumlesi, olcum iddiasi degil.
-               Kaynak eklenirse buraya da yaz. */}
-          <p>Her gün <span className="soz-sayac">0</span> milyondan fazla insan yapay zeka ile arama yapıyor. Tavsiye edilmeyen markalar geride kalıyor.</p>
-          <p>Okami, sizin markanızın onlardan biri olmamasını sağlıyor.</p>
+        {/* ⚠️⚠️ KAYNAKSIZ "100 MILYON" RAKAMI BURADAN CIKTI (2026-09-30).
+             Eski metin "Her gun <sayac> milyondan fazla insan yapay zeka ile
+             arama yapiyor" diyordu; sayfanin geri kalani "kaynagi olmayan sayi
+             yayimlamayiz" derken bu cumle bir olcum iddiasi gibi duruyordu.
+             Yeni metin ayni seyi rakamsiz soyluyor.
+             ⚠️ `.soz-sayac` ile birlikte `soz.js`teki sayac issiz kaldi;
+                betikte `if (sayac)` korumasi var, kirilmiyor. */}
+        <p>Kullanıcılar artık bir ürün veya hizmet ararken yalnızca Google sonuçlarına değil; ChatGPT, Gemini, Grok ve diğer yapay zeka motorlarının verdiği yanıtlara da bakıyor.</p>
+        <p>Okami, yapay zeka görünürlüğünüzü ölçerek hangi sorularda öne çıktığınızı, nerelerde geride kaldığınızı ve görünürlüğünüzü artırmak için hangi adımlara öncelik vermeniz gerektiğini gösterir.</p>
         </div>
       </div>
     </div>
@@ -399,6 +405,26 @@ export function YeniLanding() {
             bir sav degil bir katalog olurdu.
          ⚠️ SEO KOTULENMIYOR: SSS'te "SEO hala onemli mi?" sorusuna "Evet"
             deniyor. Sutun soluk, cunku konu disi; kotu oldugu icin degil. */}
+    {/* ⚠️⚠️ GEO TANITIM BOLUMU (2026-09-30, kullanicinin metin planindan).
+        Yeri KIYASIN ONU ve bu bilincli: ziyaretci once GEO'nun NE oldugunu
+        okuyor, sonra SEO ile FARKINI goruyor. Ters sirada tablo, tanimini
+        bilmedigi bir seyi karsilastiriyor.
+        ⚠️ Kendi bolum kabi yok, `.akis-ust` ile ayni ortali kalip: bir
+           eyebrow + h2 + paragraf. Yeni bir kart/izgara eklemek sayfadaki
+           kart sayisini artirip ritmi bozuyordu. */}
+    <section className="geo-tanit" id="geo">
+     <div className="ic geo-tanit-ic">
+      <p className="hero-goz">GEO ve AI SEO ile tanışın</p>
+      <h2>GEO ile yapay zeka aramalarında görünürlüğünüzü artırın</h2>
+      <p className="geo-tanit-metin">
+        GEO (Generative Engine Optimization), markaların ChatGPT, Gemini, Google AI
+        Overviews ve diğer yapay zeka sistemleri tarafından oluşturulan yanıtlarda daha
+        doğru anlaşılmasını, kaynak olarak kullanılmasını ve ilgili sorgularda görünür
+        olmasını hedefleyen optimizasyon çalışmalarının bütünüdür.
+      </p>
+     </div>
+    </section>
+
     <section className="kiyas" id="kiyas">
       <header className="kiyas-ust">
         <h2><em>GEO</em> ve SEO farkı nedir?</h2>
@@ -448,6 +474,16 @@ export function YeniLanding() {
       </div>
 
       <a className="kiyas-bag" href="#fiyatlar">Paketleri görün <span aria-hidden="true">→</span></a>
+
+      {/* ⚠️ Tablodan SONRA gelen kapanis cumlesi: tablo iki yaklasimi
+          AYIRIYOR, bu cumle ikisini Okami'de BIRLESTIRIYOR. Tablonun
+          ustune alinirsa okuyucu daha farki gormeden "ikisini birlikte
+          yapiyoruz" cumlesini okuyor ve cumle bosa dusuyor. */}
+      <p className="kiyas-kapanis">
+        Okami, SEO ve GEO performansınızı tek bir platformda analiz ederek markanızın hem
+        arama sonuçlarındaki hem de yapay zeka yanıtlarındaki görünürlüğünü birlikte
+        değerlendirmenizi sağlar.
+      </p>
     </section>
   </div>
 

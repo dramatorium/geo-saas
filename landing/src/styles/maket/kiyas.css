@@ -171,3 +171,26 @@
             mask-image: linear-gradient(to right, #000 88%, transparent);
   }
 }
+
+/* ——— GEO TANITIM BOLUMU ———
+   ⚠️ Kendi dosyasi yok, kiyasla birlikte duruyor: ikisi ayni anlatinin
+      iki adimi (once tanim, sonra fark) ve olculeri birbirine bagli. */
+.geo-tanit { margin-top: var(--bolum-pay); }
+.geo-tanit-ic { max-width: var(--ic); margin: 0 auto; text-align: center; }
+.geo-tanit-ic h2 { margin-top: 18px; color: var(--metin); text-wrap: balance; }
+.geo-tanit-metin {
+  margin: 18px auto 0; max-width: 62ch;
+  font-size: var(--g1); line-height: 1.62; color: var(--metin-2);
+}
+
+/* ——— KIYAS KAPANIS ———
+   ⚠️ `max-width` SART: tablo tam genislikte ve altindaki tek paragraf
+      ayni genislikte olursa satir basina ~110 karakter cikiyor. */
+.kiyas-kapanis {
+  margin: 30px 0 0; max-width: 72ch;
+  font-size: var(--g2); line-height: 1.62; color: var(--metin-2);
+}
+
+@media (max-width: 600px) {
+  .geo-tanit-metin { font-size: var(--g2); }
+}

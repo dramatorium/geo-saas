@@ -89,6 +89,13 @@
 /* ⚠️ Her satir kendi kabinda: kap `overflow: hidden`, satir icerden yukari
    kayarak geliyor. Tek kapta olsaydi satirlar ayri ayri tetiklenemezdi. */
 .soz-baslik { margin: 0; }
+/* ⚠️ Ust etiket: sayfanin oteki bolumlerindeki `.hero-goz` / `.akis-rozet`
+   ile ayni daktilo dili. Versal CSS'ten, kaynak metin cumle duzeninde. */
+.soz-goz {
+  font-family: var(--f-mono); font-size: 11.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .72); margin-bottom: 22px;
+}
 .soz-satir { display: block; overflow: hidden; }
 .soz-satir span {
   display: block;
