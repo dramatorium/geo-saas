@@ -81,6 +81,7 @@ export default function DanismanlikKategori() {
 
   return (
     <YaziSayfasi
+      goz="ÖNCE KARAR, SONRA İNŞA"
       baslik="Yapay zekâ danışmanlığı"
       ozet="Danışmanlık kararı netleştirir, geliştirme onu inşa eder."
       giris="Bu sayfa danışmanlık başlığının kapsamını kısaca çerçeveler, Okami'nin bu addaki paketinin neyi kapsadığını söyler ve ayrıntıyı işleyen rehberlere yönlendirir."

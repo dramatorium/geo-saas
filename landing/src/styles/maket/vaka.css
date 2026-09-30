@@ -24,12 +24,36 @@
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
 }
 
+/* ⚠️ `/basari-hikayeleri` listesinde kartlar ALT ALTA: tek sutun, ikili
+   izgara degil. Liste sayfasi bir katalog ve iki sutun uzun ozetleri
+   dar kutulara sikistiriyordu. */
+.vaka-sutun { max-width: none; display: flex; flex-direction: column; gap: 20px; }
+
+/* ⚠️ Kart `display: flex`: govde ile musteri logosu yan yana. Logo yoksa
+   govde tek basina tum genisligi aliyor, ek bir kural gerekmiyor. */
 .vaka-kart {
-  display: block; text-decoration: none; color: inherit;
+  display: flex; align-items: center; gap: 40px;
+  text-decoration: none; color: inherit;
   padding: 32px; border-radius: 22px; background: var(--kat);
   transition: background-color .2s ease;
 }
 .vaka-kart:hover { background: #292a2e; }
+.vaka-govde { min-width: 0; flex: 1; }
+
+/* ⚠️ LOGO MUSTERININ MARKASI, bu sayfanin kahramani degil: kisik opaklikta
+   ve beyaz siluet halinde duruyor. Tam opak yapma.
+   ⚠️ 1024 altinda GIZLI: dar ekranda metnin altina dusup kartin ucuna
+      asili kaliyor ve hiyerarsiyi bozuyor. */
+.vaka-logo {
+  flex: none; width: auto; height: 110px;
+  opacity: .55; filter: brightness(0) invert(1);
+  transition: opacity .2s ease;
+}
+.vaka-kart:hover .vaka-logo { opacity: .8; }
+@media (max-width: 1024px) {
+  .vaka-logo { display: none; }
+  .vaka-kart { gap: 0; }
+}
 
 .vaka-etiketler {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
@@ -87,7 +111,7 @@
 .vaka-hepsi a { color: var(--metin); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .vaka-kart, .vaka-bag i { transition: none; }
+  .vaka-kart, .vaka-bag i, .vaka-logo { transition: none; }
 }
 
 /* ═══ DAR EKRAN ═══ */

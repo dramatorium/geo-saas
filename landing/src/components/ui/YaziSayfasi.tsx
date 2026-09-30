@@ -24,6 +24,7 @@ import { AltSayfa } from "@/components/ui/AltSayfa";
          ama ilk girdiyi geciktirme. */
 
 export function YaziSayfasi({
+  goz,
   baslik,
   ozet,
   giris,
@@ -31,6 +32,15 @@ export function YaziSayfasi({
   sagUst,
   children,
 }: {
+  /* ——— UST ETIKET (2026-10-01) ———
+     ⚠️ Ana sayfanin her bolumunde bir eyebrow var (`.hero-goz`): daktilo
+        yuzu, versal, genis harf araligi. Alt sayfalarda YOKTU ve baslik
+        blogu bu yuzden ayni siteden gelmiyormus gibi duruyordu.
+     ⚠️ BASLIGI TEKRAR ETMEZ. Etiketle basligin ayni seyi soyledigi bir
+        tur yazildi ve bir satir bosa gidiyordu; etiket asagidakini
+        ADLANDIRMALI, basligi yeniden soylememeli.
+     ⚠️ Istege bagli: yazmazsan hicbir sey basilmiyor. */
+  goz?: string;
   baslik: string;
   /* ⚠️ İSTEĞE BAĞLI OLDU (08-15). Önce zorunluydu ve her sayfada bir `<p>`
      basılıyordu. `/degisiklikler` kullanıcı isteğiyle başlığın altındaki iki
@@ -65,39 +75,33 @@ export function YaziSayfasi({
           `#main`e bakıyor. Ana sayfada bu id vardı, alt sayfalarda YOKTU:
           bağlantı hiçbir yere gitmiyordu. Nav gelince atlama bağlantısının
           işlevi asıl şimdi başlıyor, o yüzden burada. */}
-      <main id="main" className="band bg-bg izgara-hafif min-h-svh">
-        <div className="wrap">
-          <div className="measure-wide">
-            {/* `items-baseline`: küçük bağlantı başlığın taban çizgisine
-                otursun, ortalanınca dev başlığın yanında yüzüyor gibi duruyor. */}
-            <div className="flex items-baseline justify-between gap-4">
-              <h1 className="baslik-duz text-h2 text-t1">
-                {baslik}
-              </h1>
-              {sagUst}
-            </div>
-            {ozet && (
-              <p className="text-lead mt-4 leading-relaxed text-t2">{ozet}</p>
-            )}
-            {giris && (
-              <p className="text-t2 measure mt-5 text-sm leading-relaxed">{giris}</p>
-            )}
+      <main id="main" className="bg-bg izgara-hafif min-h-svh">
+        <div className="ic">
+          {/* ⚠️⚠️ BASLIK BLOGU ORTALI (2026-10-01), eskiden sola yaslanmisti.
+              Ana sayfanin her bolum basligi ve `/blog` ortali; alt sayfalar
+              sola yasli olunca ayni site gibi okunmuyorlardi. Ortalanan
+              yalniz BASLIK BLOGU; altindaki listeler, kartlar ve govde
+              metni sola yasli kaliyor, cunku onlar okunacak icerik. */}
+          <div className="sayfa-ust">
+            {goz && <p className="hero-goz">{goz}</p>}
+            <h1>{baslik}</h1>
+            {ozet && <p className="sayfa-ozet">{ozet}</p>}
+            {giris && <p className="sayfa-giris">{giris}</p>}
+            {/* ⚠️ Kucuk bag ARTIK BASLIGIN YANINDA DEGIL, altinda: ortali
+                blokta yan yana hiza baslik ile etiketi birbirine itiyordu.
+                Ayni cozum `/blog`da da var (`.blog-sag`). */}
+            {sagUst && <div className="sayfa-sag-ust">{sagUst}</div>}
           </div>
 
-          <div className="mt-12">
+          <div className="sayfa-govde">
             {bos ? (
-              <p className="measure-wide text-t3 border-line-2 border-t pt-8 text-sm leading-relaxed">
-                {bosluk}
-              </p>
+              <p className="sayfa-bos">{bosluk}</p>
             ) : (
               children
             )}
           </div>
 
-          <Link
-            href="/"
-            className="text-t1 mt-14 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
-          >
+          <Link href="/" className="sayfa-don">
             Ana sayfaya dön
             <ArrowRight className="size-4" />
           </Link>

@@ -129,6 +129,7 @@ export default function Rehber() {
          ⚠️ `<title>` "Kullanım rehberi · Okami" olarak DURUYOR; H1 ile
             arasında marka tekrarı var ama title zaten şablonun parçası,
             ikisini eşitlemek gerekmiyor. */
+      goz="KURULUMDAN İLK ÖLÇÜME"
       baslik="Okami kullanım rehberi"
       ozet="Okami'yi en verimli kullanmanız için kısa kılavuz: kavramlar, kurulum ve haftalık döngü."
       bosluk=""

@@ -63,11 +63,14 @@ test('vaka bölümü sayıları KOPYALAMIYOR', () => {
   }
 });
 
-test('metriğin KAYNAĞI kartta gösteriliyor', () => {
-  /* Kaynaksız sayı tam olarak eleştirdiğimiz şey; kart dar diye bu satır
-     atılırsa ürün kendi iddiasını çürütür. */
+test('kart ORTAK bileşenden geliyor', () => {
+  /* ⚠️ Kartın kendisi `VakaKart`ta: ana sayfa ile `/basari-hikayeleri`
+     listesi iki ayrı kart yazdığı sürece ayrışmışlardı (liste İKİ metrik
+     gösteriyordu ve `kaynak` satırı yoktu). Kartın içeriğine dair kurallar
+     `alt-sayfa-dili.test.js`te. */
   const v = kodu(oku('landing/src/components/landing/MaketVaka.tsx'));
-  assert.match(v, /\{m\.kaynak\}/, 'metrik kaynağı karttan kaldırılmış.');
+  assert.match(v, /<VakaKart /, 'ana sayfa ortak kartı kullanmıyor.');
+  assert.ok(!/m\.deger|m\.kaynak/.test(v), 'kart burada yeniden yazılmış.');
 });
 
 test('vaka verisi İSTEMCİ paketine girmiyor', () => {

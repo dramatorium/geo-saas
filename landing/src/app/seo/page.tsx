@@ -82,6 +82,7 @@ export default function SeoKategori() {
 
   return (
     <YaziSayfasi
+      goz="LİSTEDEN CEVABA"
       baslik="SEO ve içerik stratejisi"
       ozet="SEO sizi sonuç listesine sokar, GEO cevabın içine. İkisi rakip değil."
       giris="Bu sayfa SEO'nun yapay zekâ görünürlüğüyle nerede kesiştiğini kısaca anlatır ve konunun ayrıntısını işleyen rehberlere yönlendirir."

@@ -153,18 +153,33 @@ body {
 /* ⚠️ HARF ARALIGI -0,02 -> -0,01em: -0,02 Archivo icin secilmisti (dar
    bir sans). Source Serif 4 serif ve zaten sıkı ciziliyor; ayni degerde
    harfler birbirine giriyordu. */
-h1, h2, h3 { font-family: var(--f-baslik); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
-h1 { font-size: var(--h1); line-height: 1.18; }
-/* ⚠️ GORUNUR BOLUM BASLIGI ARTIK TABANDA TANIMLI: bolumler kendi
-   puntolarini yaziyordu ve ayni kademe 32px ile 56px arasinda geziniyordu.
-   Bir bolum bundan SAPMAK istiyorsa gerekcesini yanina yazsin.
-   `--h2` jetonu duruyor ama artik gorunur bir basligi beslemiyor; sadece
-   ic kullanimlar (ornek: yuvarlak icindeki adim rakami) icin. */
-/* ⚠️ `text-wrap: balance` TABANDA: bes bolum bunu ayri ayri yaziyordu, iki
-   bolum (is akisi, akis) yazmiyordu ve oralarda son kelime tek basina
-   satira dusuyordu ("...dort adim, tek / yer."). */
-h2 { font-size: var(--h-bolum); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
-h3 { font-size: var(--h3); line-height: 1.35; }
+/* ⚠️⚠️ `@layer base` SART (2026-10-01'de olculdu). Bu blok KATMANSIZ
+   yaziliydi ve katmansiz CSS, Tailwind'in `@layer utilities` icindeki
+   yardimcilarini HER ZAMAN yener, ozgulluk ne olursa olsun. Maket katmani
+   09-30'da butun siteye acilinca bu kural alt sayfalari da vurdu:
+   `/geo`da bolum basliklari `class="text-h4"` (20px) tasidigi halde
+   44px'e ciktilar, yani sayfanin h1'i ile ayni punto. Ayni tuzak
+   `globals.css`te dort kez yasandi ve orada dort ayri notu var.
+   ⚠️ Ana sayfa etkilenmiyor: `YeniLanding` basliklarinda Tailwind sinifi
+      yok, dolayisiyla bu kurallar orada hala kazaniyor.
+   ⚠️ `p` kurali BILEREK DISARIDA: alt sayfalarin govde metni de maketin
+      punto ve renginde olsun isteniyor ("diger sayfalari landing uyumlu
+      yap"). Onu da katmana alirsan her alt sayfada `text-sm` geri
+      kazanir ve govde metni sayfadan sayfaya degisir. */
+@layer base {
+  h1, h2, h3 { font-family: var(--f-baslik); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  h1 { font-size: var(--h1); line-height: 1.18; }
+  /* ⚠️ GORUNUR BOLUM BASLIGI ARTIK TABANDA TANIMLI: bolumler kendi
+     puntolarini yaziyordu ve ayni kademe 32px ile 56px arasinda geziniyordu.
+     Bir bolum bundan SAPMAK istiyorsa gerekcesini yanina yazsin.
+     `--h2` jetonu duruyor ama artik gorunur bir basligi beslemiyor; sadece
+     ic kullanimlar (ornek: yuvarlak icindeki adim rakami) icin. */
+  /* ⚠️ `text-wrap: balance` TABANDA: bes bolum bunu ayri ayri yaziyordu, iki
+     bolum (is akisi, akis) yazmiyordu ve oralarda son kelime tek basina
+     satira dusuyordu ("...dort adim, tek / yer."). */
+  h2 { font-size: var(--h-bolum); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+  h3 { font-size: var(--h3); line-height: 1.35; }
+}
 p  { margin: 0; font-size: var(--g2); line-height: 1.62; color: var(--metin-2); }
 
 /* ⚠️ `min()` SART: sabit 1140px, ekran daraldiginda sayfayi yatay

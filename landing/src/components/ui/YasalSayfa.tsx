@@ -39,14 +39,25 @@ export function YasalSayfa({
 }) {
   return (
     <AltSayfa>
-      <main id="main" className="band bg-bg izgara-hafif min-h-svh">
-        <div className="wrap">
-          <div className="measure-wide">
-            <h1 className="baslik-duz text-h2 text-t1">{baslik}</h1>
-            <p className="lab mt-4">Son güncelleme: {guncelleme}</p>
+      {/* ⚠️ BASLIK BLOGU ARTIK ORTALI ve ana sayfanin olceginde
+          (`.sayfa-ust`, `styles/maket/sayfa.css`): once Tailwind `text-h2`
+          ile ayri bir olcekten geliyordu ve alt sayfalar ayni siteden
+          gelmiyormus gibi duruyordu.
+          ⚠️ Ust etiket BURADA YOK ve bu bilincli: yasal sayfada basligin
+             ustune bir pazarlama etiketi koymak metnin tonunu bozuyor.
+             Basligin altinda yalniz GERCEK tarih var. */}
+      <main id="main" className="bg-bg izgara-hafif min-h-svh">
+        <div className="ic">
+          <div className="sayfa-ust">
+            <h1>{baslik}</h1>
+            {/* ⚠️ `.sayfa-ozet` DEGIL: o bir lede punto (17px) ve versal
+                daktilo yuzuyle birlesince tarih satiri basliktan daha
+                gurultulu okunuyordu. Bu bir kunye satiri. */}
+            <p className="lab sayfa-kunye">Son güncelleme: {guncelleme}</p>
           </div>
 
-          <div className="measure-wide mt-12 flex flex-col gap-10">{children}</div>
+          {/* ⚠️ GOVDE SOLA YASLI kaliyor: ortali yasal metin okunmuyor. */}
+          <div className="measure-wide sayfa-govde flex flex-col gap-10">{children}</div>
 
           <YasalAlt />
         </div>

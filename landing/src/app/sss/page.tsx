@@ -103,14 +103,14 @@ const yapisalVeri = [breadcrumbLd, sssLd];
 export default function Sss() {
   return (
     <AltSayfa>
-      <main id="main" className="band bg-bg izgara-hafif min-h-svh">
-        <div className="wrap">
+      <main id="main" className="bg-bg izgara-hafif min-h-svh">
+        <div className="ic">
           {/* ——— İZ (breadcrumb) ———
               ⚠️ `aria-label` şart: sayfada birden fazla `nav` var (kategori
                  navigasyonu da bir nav), ekran okuyucu ikisini ayırt etmeli.
               ⚠️ Son öğe bağlantı DEĞİL, `aria-current="page"` taşıyan span:
                  bulunduğun sayfaya bağlantı vermek gürültü. */}
-          <nav aria-label="Sayfa yolu" className="text-t3 text-sm">
+          <nav aria-label="Sayfa yolu" className="sayfa-iz text-t3 text-sm">
             <ol className="flex flex-wrap items-center gap-2">
               {IZ.map((x, i) => (
                 <li key={x.href} className="flex items-center gap-2">
@@ -133,11 +133,15 @@ export default function Sss() {
             </ol>
           </nav>
 
-          <div className="measure-wide mt-8">
-            <h1 className="baslik-duz text-h2 text-t1">
-              Yapay Zekâ, GEO ve SEO Hakkında Merak Edilenler
-            </h1>
-            <p className="text-lead text-t2 mt-4 leading-relaxed">
+          {/* ⚠️ BASLIK BLOGU ORTALI (2026-10-01), oteki alt sayfalarla ayni
+              kalip (`.sayfa-ust`, `styles/maket/sayfa.css`). Once sola
+              yasliydi ve Tailwind `text-h2` ile ayri bir olcekten geliyordu.
+              ⚠️ IZ (breadcrumb) SOLA YASLI KALIYOR: o bir konum gostergesi,
+                 sayfanin baslik blogunun parcasi degil. */}
+          <div className="sayfa-ust">
+            <p className="hero-goz">SIK SORULANLAR</p>
+            <h1>Yapay Zekâ, GEO ve SEO Hakkında Merak Edilenler</h1>
+            <p className="sayfa-ozet">
               Aradığınız kısa cevabı burada bulun. Daha fazlasını öğrenmek istediğiniz konularda
               hazırladığımız detaylı rehberlere geçin.
             </p>
@@ -155,10 +159,7 @@ export default function Sss() {
           {/* ⚠️ Sayfa dibindeki çıkış: uzun bir listenin sonunda okuyucu
               footer'a inmeden ana sayfaya dönebilmeli. Diğer içerik
               sayfalarıyla aynı desen. */}
-          <Link
-            href="/"
-            className="text-t1 mt-12 inline-flex min-h-11 items-center gap-2 text-sm font-semibold transition-colors duration-200"
-          >
+          <Link href="/" className="sayfa-don">
             Ana sayfaya dön
             <ArrowRight className="size-4" />
           </Link>

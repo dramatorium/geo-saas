@@ -77,6 +77,7 @@ export default function GeoKategori() {
 
   return (
     <YaziSayfasi
+      goz="CEVABIN İÇİNDE OLMAK"
       baslik="GEO ve yapay zekâ görünürlüğü"
       ozet="Google'da görünmek başka, yapay zekânın cevabında yer almak başka."
       giris="Yapay zekâ cevaplarında görünmek, arama sonuçlarında sıralanmaktan farklı çalışır. Bu sayfa farkı kısaca anlatır ve konunun ayrıntısını işleyen rehberlere yönlendirir."

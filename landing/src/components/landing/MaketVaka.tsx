@@ -17,12 +17,12 @@
       tek elemanli bir izgara "digerleri nerede" sorusunu doguruyor.
       Ikinci vaka gelince `VAKALAR.length` zaten burada okunuyor.
 
-   ⚠️ `kaynak` alani KARTTA DA GOSTERILIYOR. Sayiyi kaynaksiz gostermek tam
-      olarak elestirdigimiz sey; kart dar diye kaynagi atlama.
-   ⚠️ Sayilar `tabular-nums` (bkz. `vaka.css`), yoksa sutunlar tutmuyor.
+   ⚠️ KARTIN KENDISI `VakaKart`ta ve `/basari-hikayeleri` listesiyle ORTAK:
+      iki yerde ayri yazildigi surece ayrismislardi (gerekce o dosyada).
    ═══════════════════════════════════════════════════════════════════════ */
 import Link from "next/link";
 
+import { VakaKart } from "./VakaKart";
 import { VAKALAR } from "@/app/basari-hikayeleri/vakalar";
 
 export function MaketVaka() {
@@ -44,31 +44,7 @@ export function MaketVaka() {
 
         <div className={`vaka-liste${vakalar.length > 1 ? " vaka-ikili" : ""}`}>
           {vakalar.map((v) => (
-            <Link key={v.dilim} className="vaka-kart" href={`/basari-hikayeleri/${v.dilim}`}>
-              <div className="vaka-etiketler">
-                <span className="vaka-sektor">{v.sektor}</span>
-                <span className="vaka-donem">{v.donem}</span>
-              </div>
-
-              <h3>{v.baslik}</h3>
-              <p className="vaka-musteri">{v.musteri}</p>
-              <p className="vaka-ozet">{v.ozet}</p>
-
-              <dl className="vaka-metrikler">
-                {v.metrikler.slice(0, 3).map((m) => (
-                  <div key={m.etiket}>
-                    <dt className="sr-only">{m.etiket}</dt>
-                    <dd>{m.deger}</dd>
-                    <p className="vaka-metrik-ad">{m.etiket}</p>
-                    <p className="vaka-metrik-kaynak">{m.kaynak}</p>
-                  </div>
-                ))}
-              </dl>
-
-              <span className="vaka-bag">
-                Vakanın tamamını okuyun<i aria-hidden="true">→</i>
-              </span>
-            </Link>
+            <VakaKart key={v.dilim} v={v} />
           ))}
         </div>
 

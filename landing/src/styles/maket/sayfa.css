@@ -1,0 +1,71 @@
+/* ——— ALT SAYFA BASLIK BLOGU ———
+   `components/ui/YaziSayfasi.tsx` kabugu. Bu dosya alt sayfalarin ust
+   blogunu ana sayfanin diline getiriyor.
+
+   ⚠️⚠️ ORTALI OLAN YALNIZ BASLIK BLOGU. Altindaki listeler, kartlar ve
+      govde metni SOLA YASLI kaliyor: onlar okunacak icerik ve ortalanmis
+      paragraf uzun metinde satir baslarini kaybettiriyor.
+   ⚠️ Punto TABANDAN (`--h-bolum`): alt sayfa h1'i ana sayfanin bolum
+      basliklariyla ayni olcude. Eskiden Tailwind `text-h2` ile ayri bir
+      olcekten geliyordu ve iki sayfa yan yana konunca fark goruinuyordu.
+      Hero'nun h1'i ayri ve daha buyuk, o bilerek. */
+
+.sayfa-ust {
+  padding-top: 84px;   /* `.blog-ust` ile ayni */
+  text-align: center;
+}
+.sayfa-ust h1 {
+  margin-top: 18px;
+  font-size: var(--h-bolum);
+  line-height: 1.08; letter-spacing: -0.025em;
+  color: var(--metin);
+}
+/* ⚠️ Ilk paragraf sayfanin VAAT cumlesi, ikincisi ne oldugunu anlatan
+   govde metni: ikisi ayni puntoda olsa hiyerarsi kayboluyordu. */
+.sayfa-ozet {
+  margin: 16px auto 0; max-width: 640px;
+  font-size: var(--g1); line-height: 1.55; color: var(--metin-2);
+}
+.sayfa-giris {
+  margin: 14px auto 0; max-width: 680px;
+  font-size: var(--g2); line-height: 1.65; color: #918d86;
+}
+.sayfa-sag-ust { margin-top: 18px; }
+/* Yasal sayfalarin basligi altindaki tarih satiri. */
+.sayfa-kunye { margin-top: 14px; font-size: 11.5px; }
+
+.sayfa-govde { margin-top: 52px; }
+
+.sayfa-bos {
+  max-width: 680px; margin: 0 auto;
+  padding-top: 32px; border-top: 1px solid var(--cizgi);
+  font-size: var(--g2); line-height: 1.65; color: var(--metin-2);
+  text-align: center;
+}
+
+/* ⚠️ `min-height` 44px DOKUNMA HEDEFI ICIN, sus degil (WCAG 2.5.8). */
+.sayfa-don {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin-top: 56px; margin-bottom: 96px; min-height: 44px;
+  font-size: var(--g2); font-weight: 600; color: var(--metin);
+  text-decoration: none;
+}
+.sayfa-don:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 600px) {
+  .sayfa-ust { padding-top: 56px; }
+  .sayfa-govde { margin-top: 40px; }
+  .sayfa-don { margin-bottom: 64px; }
+}
+
+/* ——— IZ (breadcrumb) ———
+   ⚠️ UST PAYI IZ TASIYOR: `<main>`den `.band` kalkinca sayfanin tepe payi
+      `.sayfa-ust`a gecti, ama izin oldugu sayfalarda iz ondan ONCE geliyor
+      ve paysiz kalinca yapiskan menuye degiyordu.
+   ⚠️ IZ SOLA YASLI: konum gostergesi, baslik blogunun parcasi degil. */
+.sayfa-iz { padding-top: 40px; }
+.sayfa-iz + .sayfa-ust { padding-top: 40px; }
+@media (max-width: 600px) {
+  .sayfa-iz { padding-top: 28px; }
+  .sayfa-iz + .sayfa-ust { padding-top: 28px; }
+}

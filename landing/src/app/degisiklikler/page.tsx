@@ -57,6 +57,7 @@ export default async function Degisiklikler() {
        ⚠️ Meta açıklaması DURUYOR: o arama sonucunda görünüyor, sayfada değil.
           Sayfayı açıklamasız bırakmak SEO tarafında kayıp olurdu. */
     <YaziSayfasi
+      goz="SÜRÜM NOTLARI"
       baslik="Güncellemeler"
       /* Panele giriş: blog sayfasındakinin aynısı, başlığın en sağında.
          Navbarda YOK, bilerek (kullanıcı kararı).
