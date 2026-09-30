@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { YaziSayfasi } from "@/components/ui/YaziSayfasi";
 import { YaziPaneliGirisi } from "@/components/ui/YaziPaneliGirisi";
-import { blogListesi, tarihYaz } from "@/lib/blogVerisi";
+import { blogListesi } from "@/lib/blogVerisi";
+import { BlogListe } from "@/components/landing/BlogListe";
+import { MaketNav } from "@/components/landing/MaketNav";
+import { MaketKunye } from "@/components/landing/MaketKunye";
 
 export const metadata: Metadata = {
   /* ⚠️ 09-19: biçim "| Okami Hub" (kullanıcı SEO isteği). Tekil yazı
@@ -48,44 +49,42 @@ export const metadata: Metadata = {
       Express `/api/yenile` ile önbelleği anında düşürüyor. */
 export const revalidate = 300;
 
+/* ⚠️⚠️ SAYFA `AltSayfa` KABUGUNU KULLANMIYOR (2026-09-30). Kullanici blog
+   sayfasini referans bir duzene gore yeniden istedi; o duzen tam genislikte
+   bir ust blok ve kendi izgaralarini tasiyor, `AltSayfa`nin dar yazi kabina
+   sigmiyor. Ust menu ve kunye yine ORTAK bilesenler, yani site geneliyle
+   tutarli; degisen yalnizca aradaki govde.
+   ⚠️ `YaziPaneliGirisi` DURUYOR ama yeri degisti: yeni ust blok ortali
+      oldugu icin sag ust koseden "Tum yazilar" basligina tasindi. Bir ara
+      tamamen cikarilmisti ve `test/blog-paneli.test.js` yakaladi; o nobetci
+      her yazi yuzeyinde kendi paneline GORUNUR bir yol olmasini sart
+      kosuyor.
+   ⚠️ `<main id="main">` SART: layouttaki "icerige atla" baglantisi o capaya
+      gidiyor. */
+
 export default async function Blog() {
   const { yazilar, hata } = await blogListesi();
-  /* ⚠️⚠️ OKUNAMAYAN LİSTE "YAZI YOK" DEMEK DEĞİL (08-20, canlıda ölçüldü).
-     Yayın sonrası yeniden üretimde tek çekim boş döndü ve Next BOŞ RENDER'I
-     ÖNBELLEĞE ALDI: yedi yazı dururken sayfa "İlk yazı hazırlanıyor" diyordu,
-     yani ürün kendini terk edilmiş gösteriyordu. `hata` dalında farklı cümle
-     basılıyor ve önbelleğe alınmıyor (aşağıdaki `noStore`). */
+  /* ⚠️⚠️ OKUNAMAYAN LISTE "YAZI YOK" DEMEK DEGIL (08-20, canlida olculdu).
+     Yayin sonrasi yeniden uretimde tek cekim bos dondu ve Next BOS RENDER'I
+     ONBELLEGE ALDI: yedi yazi dururken sayfa "Ilk yazi hazirlaniyor" diyordu.
+     `hata` dalinda farkli cumle basiliyor. */
   return (
-    <YaziSayfasi
-      baslik="Blog"
-      /* Panele giriş: navbarda YOK, bilerek (kullanıcı kararı). Yalnız blog
-         yüzeyinde ve sağ üstte duruyor.
-         ⚠️ Hedef BLOG paneli. Güncellemelerin kendi paneli var; ikisini
-            karıştırma (gerekçe `YaziPaneliGirisi` tanımında). */
-      sagUst={<YaziPaneliGirisi hedef="/yazipaneli" etiket="Blog paneline giriş" />}
-      ozet="AI motorlarında görünürlük üzerine notlar: neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor."
-      giris="Yapay zekâ görünürlüğü hızlı değişen bir alan ve etrafında çok kesin konuşan var. Burada yalnız ölçtüğümüz, tekrarlayabildiğimiz ve kaynağını gösterebildiğimiz şeyleri yazıyoruz. Bir iddia ölçülmediyse ölçülmediğini söylüyoruz."
-      bosluk={hata
-        ? "Yazı listesi şu anda alınamadı. Birkaç saniye sonra sayfayı yenileyin."
-        : "İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."}
-    >
-      {yazilar.length > 0 ? (
-        <ul className="border-line/60 flex flex-col border-t">
-          {yazilar.map((y) => (
-            <li key={y.dilim} className="border-line/60 border-b">
-              <Link href={`/blog/${y.dilim}`} className="group block py-7">
-                <time dateTime={y.yayinTarihi ?? undefined} className="lab" suppressHydrationWarning>
-                  {tarihYaz(y.yayinTarihi)}
-                </time>
-                <h2 className="text-t1 mt-2 text-h4 transition-colors duration-200">
-                  {y.baslik}
-                </h2>
-                <p className="text-t2 mt-2 max-w-prose text-sm leading-relaxed">{y.ozet}</p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </YaziSayfasi>
+    <>
+      <MaketNav />
+      <main id="main">
+        <BlogListe
+          yazilar={yazilar}
+          bosluk={
+            hata
+              ? "Yazı listesi şu anda alınamadı. Birkaç saniye sonra sayfayı yenileyin."
+              : "İlk yazı hazırlanıyor. Burada ölçüme dayanan, tekrarlanabilir şeyler yayımlanacak; genel geçer SEO tavsiyesi değil."
+          }
+          /* ⚠️ Hedef BLOG paneli. Guncellemelerin kendi paneli var; ikisini
+             karistirma (gerekce `YaziPaneliGirisi` taniminda). */
+          panelGirisi={<YaziPaneliGirisi hedef="/yazipaneli" etiket="Blog paneline giriş" />}
+        />
+      </main>
+      <MaketKunye />
+    </>
   );
 }

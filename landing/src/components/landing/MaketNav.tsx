@@ -41,6 +41,9 @@ export function MaketNav() {
             <a href={capa("nasil")}>Nasıl çalışır</a>
             <a href={capa("fiyatlar")}>Fiyatlar</a>
             <a href="/basari-hikayeleri">Başarı hikayeleri</a>
+            {/* ⚠️ 2026-09-30 kullanici istegi: blog ust menuye alindi. Onceden
+                yalniz footerdan erisiliyordu. */}
+            <a href="/blog">Blog</a>
             <a href={capa("sss")}>SSS</a>
           </div>
           {/* ⚠️ IKI EYLEM TEK KUTUDA: ust menu `1fr auto 1fr` izgara, saga

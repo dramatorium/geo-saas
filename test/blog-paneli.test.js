@@ -137,7 +137,12 @@ test('panel girişi navbarda DEĞİL, yalnız yazı sayfalarında', () => {
   assert.ok(!footer.includes('yazipaneli'), 'panel bağlantısı footer\'a girmiş.');
   for (const [ad, yol] of [['blog', 'landing/src/app/blog/page.tsx'], ['güncellemeler', 'landing/src/app/degisiklikler/page.tsx']]) {
     const sayfa = oku(yol);
-    assert.match(sayfa, /sagUst=\{<YaziPaneliGirisi /, `${ad} sayfasında panel girişi yok.`);
+      /* ⚠️ ÖNCE `sagUst={<YaziPaneliGirisi ` aranıyordu; o, ESKİ `YaziSayfasi`
+         kabuğunun prop adıydı. Blog sayfası 2026-09-30'da o kabuktan çıktı ve
+         test, koruduğu ŞEY (görünür panel girişi) dururken sırf prop adı
+         değişti diye kırıldı. Kural artık bileşenin KULLANILDIĞINI arıyor;
+         nerede durduğu tasarım kararı. */
+      assert.match(sayfa, /<YaziPaneliGirisi\s/, `${ad} sayfasında panel girişi yok.`);
     assert.match(sayfa, /import \{ YaziPaneliGirisi \}/, `${ad} sayfası bileşeni içe aktarmıyor.`);
   }
 });
