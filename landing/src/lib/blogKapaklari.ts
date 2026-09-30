@@ -1,0 +1,68 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   BLOG KAPAK GORSELLERI
+
+   Her yazinin kendi kapagi var; eskiden liste her karta o yazinin OG
+   kartini (`/blog/<dilim>/opengraph-image`) basiyordu ve on uc kart
+   birbirinin ayni goruyordu.
+
+   ⚠️⚠️ YAZILAR VERITABANINDAN GELIYOR (bkz. `blogVerisi.ts`), yani panelden
+      yeni bir yazi yayinlandiginda burada karsiligi OLMAYABILIR. Bu yuzden
+      eslesme bir `Record` degil, ESLESMEYENI DE KARSILAYAN bir fonksiyon:
+      bilinmeyen dilim, dilimin kendisinden uretilen sabit bir sayiyla
+      listeden birini seciyor. Kapaksiz kart YOK, ve ayni dilim her zaman
+      ayni kapagi aliyor (sunucu ile istemci ayni sonucu uretmeli, yoksa
+      hidrasyon uyusmazligi olur; `Math.random` bu yuzden kullanilamaz).
+
+   ⚠️ IKI GENISLIK var (760 / 1200). Izgara kartlari 1440'ta ~362px,
+      one cikan buyuk kart ~573px genisliginde: 1200'luk dosyayi her karta
+      indirtmek 13 x 40KB bosa trafik demekti. `srcSet` ikisini de veriyor,
+      `sizes` hangi varyantta oldugunu soyluyor (bkz. `BlogListe.tsx`).
+
+   ⚠️ GORSELLER 1344x768 (oran 1.75) uretildi, kartlarin oranlari ise
+      16/10, 16/11, 16/9 ve 1200/630. Fark `object-fit: cover` ile
+      kirpiliyor, o yuzden gorsellerin konusu ORTADA duruyor; kenara
+      yaslanmis bir kompozisyon buyuk kartta kirpilirdi.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/** Kapagi olan dilimler, `public/img/blog/<dilim>-{760,1200}.webp`. */
+const KAPAKLI = [
+  "ai-tarayicilarini-engelliyor-olabilirsiniz",
+  "chatgpt-optimizasyonu",
+  "chatgptte-markam-nasil-gorunur",
+  "geo-ai-seo-icin-icerik-nasil-yazilir",
+  "geo-nedir",
+  "geo-ve-seo-farki",
+  "llms-txt-nedir-ne-ise-yarar",
+  "markam-chatgpt-de-neden-cikmiyor",
+  "robots-txt-ile-noindex-birbirini-iptal-eder",
+  "turkiye-de-yapay-zeka-motorlari-kullanim-arastirmasi",
+  "yapay-zeka-markalari-nasil-degerlendiriyor",
+  "yapay-zekalar-hangi-kaynaklari-oncelikli-kullaniyor",
+  "yapay-zekalarda-marka-guveni-nasil-olusur",
+] as const;
+
+const KUME = new Set<string>(KAPAKLI);
+
+/** Dilimden sabit bir sayi. djb2; kriptografik degil, yalniz dagitim icin. */
+function sabitSayi(dilim: string): number {
+  let h = 5381;
+  for (let i = 0; i < dilim.length; i++) h = ((h * 33) ^ dilim.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/** Bu dilimin kapaginin taban adi (genislik eki olmadan). */
+export function kapakTabani(dilim: string): string {
+  if (KUME.has(dilim)) return dilim;
+  return KAPAKLI[sabitSayi(dilim) % KAPAKLI.length];
+}
+
+/** `<img src>` icin 1200'luk dosya. */
+export function kapakKaynagi(dilim: string): string {
+  return `/img/blog/${kapakTabani(dilim)}-1200.webp`;
+}
+
+/** `<img srcSet>`: iki genislik. */
+export function kapakSeti(dilim: string): string {
+  const t = kapakTabani(dilim);
+  return `/img/blog/${t}-760.webp 760w, /img/blog/${t}-1200.webp 1200w`;
+}

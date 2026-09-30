@@ -4,8 +4,9 @@
    ⚠️⚠️ ARAMA GERCEK: baslik ve ozet uzerinde istemci tarafi suzme. Sus bir
       kutu degil; yazmaya basladiginiz an liste daraliyor ve "one cikan"
       blogu gizleniyor (suzulmus sonucta "en yeni uc" ayrimi anlamsiz).
-   ⚠️ Kapak gorseli her yazinin ZATEN URETILEN OG karti
-      (`/blog/<dilim>/opengraph-image`). Yeni varlik uretilmedi.
+   ⚠️ Kapak gorseli yazinin KENDI kapagi (`blogKapaklari.ts`). Eskiden her
+      kart o yazinin OG kartini basiyordu ve on uc kart birbirinin ayniydi.
+      Eslesmesi olmayan dilim de kapaksiz kalmiyor, gerekce o dosyada.
    ⚠️ `loading="lazy"` + `width/height`: kartlar ilk ekranin altinda ve
       oran bilinmezse liste gorseller geldikce oynuyor.
    ═══════════════════════════════════════════════════════════════════════ */
@@ -13,6 +14,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+
+import { kapakKaynagi, kapakSeti } from "@/lib/blogKapaklari";
 
 type Ozet = {
   dilim: string;
@@ -30,16 +33,36 @@ function tarih(s: string | null) {
   }
 }
 
-function Kart({ y, sinif }: { y: Ozet; sinif?: string }) {
+/* ⚠️ `sizes` KART TURUNE GORE: buyuk kart 1440'ta ~573px, izgara karti
+   ~362px, yan kart masaustunde SABIT 184px. Tek bir `sizes` dizgisi
+   ucune de dogru cevap veremiyordu; yan kartlara 1200'luk dosya
+   indirtmek gorunen genisligin alti katiydi. */
+const OLCULER = {
+  buyuk: "(max-width: 900px) 92vw, 50vw",
+  yan: "(max-width: 600px) 92vw, 184px",
+  izgara: "(max-width: 600px) 92vw, (max-width: 900px) 46vw, 33vw",
+} as const;
+
+function Kart({
+  y,
+  sinif,
+  olcu = "izgara",
+}: {
+  y: Ozet;
+  sinif?: string;
+  olcu?: keyof typeof OLCULER;
+}) {
   return (
     <Link href={`/blog/${y.dilim}`} className={`blog-kart${sinif ? " " + sinif : ""}`}>
       <img
         className="blog-kapak"
-        src={`/blog/${y.dilim}/opengraph-image`}
+        src={kapakKaynagi(y.dilim)}
+        srcSet={kapakSeti(y.dilim)}
+        sizes={OLCULER[olcu]}
         alt=""
         aria-hidden="true"
         width={1200}
-        height={630}
+        height={686}
         loading="lazy"
         decoding="async"
       />
@@ -125,10 +148,10 @@ export function BlogListe({
                 <h2>Son yazılar</h2>
               </div>
               <div className="blog-one-cikan">
-                <Kart y={oneCikan[0]} sinif="blog-buyuk" />
+                <Kart y={oneCikan[0]} sinif="blog-buyuk" olcu="buyuk" />
                 <div className="blog-yan">
                   {oneCikan.slice(1).map((y) => (
-                    <Kart key={y.dilim} y={y} />
+                    <Kart key={y.dilim} y={y} olcu="yan" />
                   ))}
                 </div>
               </div>

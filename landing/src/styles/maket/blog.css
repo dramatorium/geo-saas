@@ -10,11 +10,10 @@
         2. OKUMA SURESI YOK -> liste ucu yazinin govdesini dondurmuyor,
            yani sureyi hesaplayacak metin elimizde degil. Backend'e alan
            eklenirse buraya da gelir.
-        3. KAPAK FOTOGRAFI YOK -> referansta stok fotograflar var. Kapak
-           olarak her yazinin ZATEN URETILEN OG karti kullaniliyor
-           (`/blog/<dilim>/opengraph-image`): gercek, yaziya ozel, koyu ve
-           markali. Bedeli: baslik kartin icinde ve altinda iki kez
-           goruinuyor.
+      (3. madde COZULDU: her yaziya kendi kapagi uretildi, bkz.
+       `blogKapaklari.ts`. Onceki cozum olan OG kartinda baslik kartin
+       icinde ve altinda iki kez goruniyordu, ustelik on uc kart
+       birbirinin ayniydi.)
    ⚠️ Arama GERCEK calisiyor (`blog.js`), sus degil: baslik ve ozet
       uzerinde istemci tarafi suzme.
    ═══════════════════════════════════════════════════════════════════════ */
