@@ -1,8 +1,14 @@
 /**
- * Landing: "Kimlerle çalışıyoruz" ve "Başarı hikayeleri" bölümleri.
+ * Landing: "Kimlerle çalışıyoruz" bölümü + vaka kartının tek kaynağı.
  *
- * Kullanıcı isteği (09-30 içerik planı): iki bölüm de ana sayfada h2 olarak
- * bulunacak. Maket tasarımına geçerken ikisi de sayfadan düşmüştü.
+ * Kullanıcı isteği (09-30 içerik planı): "Kimlerle çalışıyoruz" ana sayfada
+ * h2 olarak bulunacak. Maket tasarımına geçerken düşmüştü.
+ *
+ * ⚠️⚠️ BAŞARI HİKAYELERİ BÖLÜMÜ ANA SAYFADAN KALDIRILDI (10-01, kullanıcı:
+ *    "bunu landingden kaldır"). Bir süre orada duruyordu. `MaketVaka` ve
+ *    stilleri diskte DURUYOR; `/basari-hikayeleri` sayfası aynı kartı
+ *    (`VakaKart`) kullanmaya devam ediyor, ölü kod sanıp silme.
+ *    Aşağıdaki test bölümün ana sayfaya SESSİZCE geri dönmediğini kolluyor.
  *
  * ⚠️ Bu dosya DÖRT sessiz kırılmayı kolluyor:
  *    1. Vaka sayıları bileşene elle yazılırsa vaka sayfasıyla ayrışır ve
@@ -28,26 +34,32 @@ const kodu = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
 /* ——— İKİSİ DE SAYFADA ——— */
 
-test('iki bölüm de ana sayfada duruyor', () => {
+test('"Kimlerle çalışıyoruz" ana sayfada duruyor', () => {
   const y = kodu(oku('landing/src/components/landing/YeniLanding.tsx'));
   assert.match(y, /<MaketKitle \/>/, '"Kimlerle çalışıyoruz" bölümü sayfadan düşmüş.');
-  assert.match(y, /\{vakaBolumu\}/, 'başarı hikayeleri yuvası sayfadan düşmüş.');
-
-  const p = kodu(oku('landing/src/app/page.tsx'));
-  assert.match(p, /vakaBolumu=\{<MaketVaka \/>\}/,
-    'başarı hikayeleri bölümü sayfaya verilmiyor: yuva boş kalır ve hata vermez.');
 });
 
-test('bölüm çapaları duruyor', () => {
-  /* Menüdeki "Başarı hikayeleri" bağlantısı `#basari-hikayeleri`ye gidiyor;
-     çapa kaybolursa bağlantı sessizce sayfanın başında kalıyor. */
-  const k = oku('landing/src/components/landing/MaketKitle.tsx');
-  const v = oku('landing/src/components/landing/MaketVaka.tsx');
-  assert.match(k, /id="kimler"/);
-  assert.match(v, /id="basari-hikayeleri"/);
+test('⚠️ başarı hikayeleri bölümü ana sayfaya GERİ DÖNMEMİŞ', () => {
+  /* Kullanıcı kararı (10-01). Bölüm bir kez oradaydı; geri konursa bu test
+     kırmızıya döner ve kararın yeniden alınması gerekir. */
+  const y = kodu(oku('landing/src/components/landing/YeniLanding.tsx'));
+  const p = kodu(oku('landing/src/app/page.tsx'));
+  for (const [ad, s] of [['YeniLanding', y], ['page', p]]) {
+    assert.ok(!/MaketVaka|vakaBolumu/.test(s),
+      `${ad} başarı hikayeleri bölümünü yeniden çağırıyor.`);
+  }
+});
 
+test('bölüm çapası ve menü yolu duruyor', () => {
+  const k = oku('landing/src/components/landing/MaketKitle.tsx');
+  assert.match(k, /id="kimler"/);
+
+  /* ⚠️ Menüdeki bağlantı ÇAPAYA DEĞİL SAYFAYA gidiyor (`/basari-hikayeleri`).
+     Bölüm ana sayfadan kalkınca kırılan yol bu yüzden olmadı; çapaya
+     çevirirsen ana sayfada hiçbir yere gitmez. */
   const nav = oku('landing/src/components/landing/MaketNav.tsx');
-  assert.match(nav, /basari-hikayeleri/, 'menüdeki başarı hikayeleri bağlantısı gitmiş.');
+  assert.match(nav, /href="\/basari-hikayeleri"/,
+    'menüdeki başarı hikayeleri bağlantısı sayfaya gitmiyor.');
 });
 
 /* ——— VAKA: SAYI TEK KAYNAKTAN ——— */

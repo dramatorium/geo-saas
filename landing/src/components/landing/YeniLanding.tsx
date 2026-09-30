@@ -16,12 +16,7 @@ import { MaketNav } from "./MaketNav";
 import { MaketKunye } from "./MaketKunye";
 import { MaketKitle } from "./MaketKitle";
 
-/* ⚠️ `vakaBolumu` SUNUCUDAN geliyor, burada uretilmiyor: bu bilesen
-   istemci tarafinda ve `MaketVaka` vaka verisini okuyor. Veri buradan
-   cagrilsaydi vakanin tum govdesi istemci paketine girerdi (gerekce
-   `MaketVaka.tsx` basinda). `MaketKitle` boyle bir veri tasimadigi icin
-   dogrudan cagriliyor. */
-export function YeniLanding({ vakaBolumu }: { vakaBolumu?: React.ReactNode }) {
+export function YeniLanding() {
   return (
     <>
 
@@ -623,12 +618,16 @@ export function YeniLanding({ vakaBolumu }: { vakaBolumu?: React.ReactNode }) {
     </section>
 
 
-    {/* ⚠️⚠️ SIRA BRIEF'TEN: once kime hitap ettigimiz, sonra ne yaptigimiz,
-        EN SON fiyat. Bu iki bolum is akisi ile fiyat arasinda duruyor ve
-        yerleri keyfi degil; fiyati onlerine almak ziyaretciye kime ne
-        yaptigimizi anlatmadan rakam gosteriyor. */}
+    {/* ⚠️ "Kimlerle calisiyoruz" is akisi ile fiyat arasinda ve yeri keyfi
+        degil: fiyati onune almak ziyaretciye kime ne yaptigimizi
+        anlatmadan rakam gosteriyor.
+        ⚠️⚠️ BASARI HIKAYELERI BOLUMU BURADAN KALDIRILDI (2026-10-01,
+           kullanici: "bunu landingden kaldir"). Bir sure burada `MaketVaka`
+           duruyordu. Bilesen ve stilleri DISKTE DURUYOR ve `/basari-hikayeleri`
+           sayfasi ayni karti (`VakaKart`) kullanmaya devam ediyor; olu kod
+           sanip silme. Menu ile kunyedeki "Basari hikayeleri" baglantilari
+           zaten o SAYFAYA gidiyor, capaya degil, yani kirilan yol yok. */}
     <MaketKitle />
-    {vakaBolumu}
 
   </div>
 

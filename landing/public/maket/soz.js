@@ -4,6 +4,7 @@
 
    Vurus tablosu KAYNAKTAN birebir (0-1 araligi):
      girisYikama [0, 0.24]   zemin karanliktan terrakotaya yikanir
+     ustEtiket   [0.10, 0.20]  ⚠️ KAYNAKTA YOK, 10-01'de eklendi
      satir i     [0.1 + i*0.14, 0.26 + i*0.14]
      ayrac       [0.44, 0.54]
      paragraf    [0.52, 0.68]
@@ -19,6 +20,7 @@
   var doku = kok.querySelector('.soz-doku');
   var video = kok.querySelector('.soz-duman-video');
   var ic = kok.querySelector('.soz-ic');
+  var goz = kok.querySelector('.soz-goz');
   var satirlar = [].slice.call(kok.querySelectorAll('.soz-satir span'));
   var ayrac = kok.querySelector('.soz-ayrac');
   var para = kok.querySelector('.soz-p');
@@ -27,6 +29,21 @@
   var KISIK = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   var GIRIS = [0, 0.24];
+  /* ⚠️⚠️ UST ETIKETIN VURUSU YOKTU ve p=0'da opaklik 1 ile duruyordu
+     (olculdu 10-01: zemin hala rgb(27,27,30), yani SAYFA KOYUSU, etiket
+     tam gorunur). Bolumun her ogesi kaydirmaya bagli sahnelenirken tek
+     bu satir bastan aciktı; kullanici "bu turuncuda cikmasi lazimdi ama
+     erken cikiyor" dedi.
+     ⚠️ Aralik ZEMIN YIKAMASININ ICINDE: 0,10'da yikama %42, 0,20'de %83
+        (rgb(164,70,35)), yani etiket ancak alan terrakota okunurken
+        beliriyor ve yikama biterken tam aciliyor.
+     ⚠️⚠️ ILK BASLIK SATIRIYLA AYNI YERDE BASLIYOR (0,10) ama DAHA HIZLI
+        kapaniyor (0,20'ye karsi 0,26): etiket bir KICKER, basligin
+        ardindan belirmemeli. Bir tur [0,12 - 0,22] denendi ve OLCULDU:
+        p=0,12'de etiket 0 iken ilk satir 0,33 opaklikta cizilliyordu,
+        yani baslik once geliyordu. Baslamayi geciktirme, biteni oynat.
+     ⚠️ Satir vuruslarini oynatirsan bu araligi da oynat. */
+  var GOZ = [0.10, 0.20];
   var AYRAC = [0.44, 0.54];
   var PARA = [0.52, 0.68];
   /* ⚠️ Cikis 0.72'ye cekildi: pistin son ~%24'u bir sonraki bolum
@@ -96,6 +113,15 @@
     doku.style.opacity = String(giris * cikis * 0.78);
     doku.style.transform = kisik ? 'none'
       : 'scale(' + (1.10 - d * 0.08) + ') rotate(' + (-2 + d * 2) + 'deg)';
+
+    /* ——— UST ETIKET ———
+       ⚠️ Opaklik kaydirmaya bagli, yani reduce'ta da YASIYOR (deponun
+       07-12 kurali); kapanan tek sey y kaymasi. */
+    if (goz) {
+      var gt = yumusak(oran(p, GOZ[0], GOZ[1]));
+      goz.style.opacity = String(gt);
+      goz.style.transform = kisik ? 'none' : 'translateY(' + ((1 - gt) * 12) + 'px)';
+    }
 
     /* ——— BASLIK SATIRLARI ——— */
     satirlar.forEach(function (sp, i) {
