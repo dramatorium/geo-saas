@@ -1,0 +1,182 @@
+/* ——— ILETISIM ———
+   Kaynak: landing/src/components/sections/Contact.tsx
+
+   ⚠️⚠️ CANLIDAN BIREBIR (kullanici: "orada bir sey degistirme sadece
+      aynisini al koy"). Metinler, alan sirasi, dogrulama kurallari ve
+      olculer kaynaktan; hicbiri yeniden yazilmadi.
+
+   ⚠️ BOLUM YAPISKAN (`lg:sticky lg:top-0`): footer karti bunun UZERINE
+      kayiyor. Eskiden burada duran son cagri bolumu ayni isi goruyordu;
+      binme olcusu yine `--bindirme` jetonundan.
+
+   ⚠️ ALANLAR CERCEVESIZ, ALT CIZGILI: kaynaktaki `field` sinifi
+      (`rounded-none border-0 border-b`). Kutuya cevirme, canliyla ayrisir.
+
+   ⚠️ HATA KUTU DEGIL, CIPLAK KIRMIZI SATIR (kaynakta 08-08 kullanici
+      istegi): tarayicinin kendi balonu `novalidate` ile kapali. */
+
+/* ⚠️ `[hidden]` TEK BASINA YETMIYOR: asagidaki `display: grid` tarayicinin
+   `[hidden]{display:none}` kuralini yeniyor. Ayni tuzak form alanlarinda da
+   yasandi. */
+.iletisim[hidden] { display: none; }
+
+.iletisim {
+  --i-t1: #f7f7f5;
+  --i-t2: #d4d0ca;
+  --i-t3: #9d988f;
+  --i-cizgi: #3f3f47;      /* --color-line-3 */
+  --i-alan: #70707a;
+  --i-mavi: #2f6ceb;
+  --i-mavi-parlak: #2a62d8;
+  --i-olumlu: #4ade80;
+  --i-olumsuz: #ff6b6b;
+
+  /* ⚠️⚠️ AYRI KATMAN: bolum sayfa zemininden bir kademe acik bir yuzeyde
+     duruyor ve ustunde ince bir ayrac var. Kullanici "farkli bir
+     katmanmis gibi" dedi; tek basina cizgi ya da tek basina renk bunu
+     vermiyor, ikisi birlikte "yeni bir yuzey basliyor" diye okunuyor.
+     ⚠️ Yuzey SAG VE SOL KENARA kadar gidiyor, bu yuzden bolum `.ic`in
+        disinda; metin ise ic sarmalda 1140px'te hizali (footer ile ayni
+        kalip). Bolumu geri `.ic`e sokarsan yuzey 1366'lik bir serit olur
+        ve katman hissi kaybolur. */
+  /* ⚠️ CIZGI YOK (kullanici karari): katmani yalniz renk farki soyluyor.
+     Once opak bir ayrac, sonra sac cizgisi denendi; ikisi de iki yuzey
+     arasinda gorunur bir dikis birakiyordu. Ayrac geri istenirse once
+     kenar degil, GOLGE dene: `box-shadow: 0 -18px 30px -30px #000`. */
+  background: var(--koyu-2);
+
+  margin-top: var(--bolum-pay);
+  /* ⚠️ UST DOLGU, MARJ DEGIL: bolum yapiskan ve `top: 0`da cakiliyor;
+     marj o anda ise yaramiyor ve baslik yapiskan ust menunun altinda
+     kaliyordu. Dolgu menu kabinin boyu kadar (12 + 56 + 12 = 80) arti
+     nefes payi. */
+  padding: 108px 0 96px;
+  color: var(--i-t2);
+}
+
+/* Metin kabi: sayfanin oteki bolumleriyle ayni hizada. */
+.iletisim-ic {
+  max-width: var(--ic); margin: 0 auto;
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
+  align-items: start;
+}
+
+.iletisim-sol { grid-column: span 5; }
+.iletisim-sag { grid-column: span 7; }
+
+/* ⚠️ Bolum acilinca odak baslige tasiniyor (`iletisim.js`). Fare ile
+   tiklayanda tarayici yine de halka cizdi; halka YALNIZ klavyeyle
+   gelindiginde gorunsun. `outline: none` tek basina birakilirsa klavye
+   kullanicisi nerede oldugunu goremiyor, o yuzden ikinci kural sart. */
+.iletisim h2:focus { outline: none; }
+.iletisim h2:focus-visible { outline: 2px solid var(--i-mavi); outline-offset: 4px; }
+
+.iletisim h2 {
+  /* ⚠️ Punto TABANDAN (`--h-bolum`), kaynaktaki 56px degil (bkz. fiyat.css). */
+  color: var(--i-t1);
+}
+
+.iletisim-kanallar { margin: 32px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.iletisim-kanallar li { display: flex; align-items: center; gap: 12px; }
+.iletisim-kanallar svg { width: 18px; height: 18px; flex: none; color: var(--i-t3); }
+/* ⚠️ `min-height: 44px` dokunma hedefi (Fitts), kaynaktaki `min-h-11`. */
+.iletisim-kanallar a, .iletisim-kanallar span {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 0;
+  color: var(--i-t2); font-weight: 500; font-size: 15px;
+}
+.iletisim-kanallar a {
+  text-decoration: underline; text-decoration-color: var(--i-cizgi); text-underline-offset: 4px;
+}
+.iletisim-kanallar a:hover { text-decoration-color: var(--i-t2); }
+
+/* ——— form ——— */
+.iletisim-form .satirlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 28px; }
+.iletisim-alan { display: flex; flex-direction: column; gap: 8px; }
+/* ⚠️ `[hidden]` TEK BASINA YETMIYOR: tarayicinin `[hidden]{display:none}`
+   kurali TUR seciciligindedir, ustteki sinif kurali onu yeniyor ve gizli
+   alan yine gorunuyordu (e-posta alani telefon secilirken ekrandaydi).
+   Sinifli secici sirayi duzeltiyor; `!important` gerekmiyor. */
+.iletisim-alan[hidden] { display: none; }
+.iletisim-alan.genis { grid-column: span 2; }
+.iletisim-alan label { font-size: 14px; font-weight: 500; color: var(--i-t2); }
+.iletisim-alan label em { font-style: normal; font-weight: 400; color: var(--i-t3); }
+
+.iletisim-form input,
+.iletisim-form select,
+.iletisim-form textarea {
+  width: 100%; min-height: 44px;
+  border: 0; border-bottom: 1px solid var(--i-alan); border-radius: 0;
+  background: transparent; padding: 10px 0;
+  font-family: var(--f-govde); font-size: 15px; color: var(--i-t1);
+  transition: border-color .2s ease;
+}
+.iletisim-form textarea { resize: vertical; min-height: 112px; }
+.iletisim-form select { cursor: pointer; }
+.iletisim-form ::placeholder { color: var(--i-t3); }
+.iletisim-form input:hover,
+.iletisim-form select:hover,
+.iletisim-form textarea:hover { border-color: var(--i-t2); }
+.iletisim-form input:focus,
+.iletisim-form select:focus,
+.iletisim-form textarea:focus { border-color: var(--i-mavi); border-bottom-width: 2px; outline: none; }
+.iletisim-form input:focus-visible,
+.iletisim-form select:focus-visible,
+.iletisim-form textarea:focus-visible { outline: 2px solid var(--i-mavi); outline-offset: 4px; }
+.iletisim-form [aria-invalid="true"] { border-color: var(--i-olumsuz); }
+
+.iletisim-hata { font-size: 14px; font-weight: 500; color: var(--i-olumsuz); }
+.iletisim-hata:empty { display: none; }
+
+.iletisim-mesaj { margin-top: 28px; display: flex; flex-direction: column; gap: 8px; }
+
+/* ⚠️ Tuzak alani: ekran DISINDA, `display: none` DEGIL. Gizlenen alani bot
+   da atlar; disariya itilen alani doldurur. */
+.iletisim-tuzak { position: absolute; left: -9999px; width: 0; height: 0; }
+
+.iletisim-onay { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+.iletisim-onay .satir { display: flex; align-items: flex-start; gap: 12px; }
+.iletisim-onay input {
+  width: 24px; height: 24px; min-height: 0; flex: none;
+  margin-top: 2px; cursor: pointer; accent-color: var(--i-mavi);
+  border: 0; padding: 0;
+}
+.iletisim-onay label { font-size: 14px; line-height: 1.625; color: var(--i-t2); cursor: pointer; }
+.iletisim-onay a { color: var(--i-t1); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
+.iletisim-gonder {
+  margin-top: 28px; width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px;
+  /* ⚠️ BEYAZ, mavi DEGIL (2026-09-30): sayfanin dolu dugme dili beyaz
+     (bkz. index.html `.dugme-dolu`). `--i-mavi` jetonu DURUYOR, cunku
+     odak halkasi, onay kutusunun `accent-color`i ve bag renkleri onu
+     kullaniyor; yalniz bu dugme daldan ciktı. */
+  background: #fff; color: #17171a; cursor: pointer;
+  font-family: var(--f-govde); font-size: 15px; font-weight: 600;
+  transition: background-color .2s ease;
+}
+.iletisim-gonder:hover { background: #e6e5e1; }
+.iletisim-gonder:focus-visible { outline: 2px solid var(--i-mavi); outline-offset: 2px; }
+.iletisim-gonder[disabled] { cursor: wait; opacity: .7; }
+.iletisim-gonder svg { width: 18px; height: 18px; }
+
+.iletisim-durum { margin-top: 16px; text-align: center; font-size: 14px; font-weight: 500; }
+.iletisim-durum.olumlu { color: var(--i-olumlu); }
+.iletisim-durum.olumsuz { color: var(--i-olumsuz); }
+.iletisim-durum:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .iletisim-form input, .iletisim-form select, .iletisim-form textarea,
+  .iletisim-gonder { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 900px) {
+  .iletisim-ic { grid-template-columns: 1fr; gap: 32px; }
+  .iletisim-sol, .iletisim-sag { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  /* Iki alanli satirlar tek sutuna: 375px'te yan yana iki girdi 150px
+     kaliyor ve etiketleri kirpiliyor. */
+  .iletisim-form .satirlar { grid-template-columns: 1fr; row-gap: 20px; }
+}

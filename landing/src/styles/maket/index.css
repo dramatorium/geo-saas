@@ -1,0 +1,22 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   MAKET STIL KATMANI — tek giris noktasi.
+   ⚠️ SIRA ONEMLI: `taban.css` jetonlari ve `.ic` / `h1-h3` / `.dugme` gibi
+      paylasilan kurallari tasiyor; bolum dosyalari onun uzerine yaziyor.
+      Maketteki `<link>` sirasiyla AYNI tutuldu, yoksa ozgulluk esit olan
+      kurallarda kazanan degisir.
+   ⚠️ globals.css'ten SONRA yukleniyor (layout.tsx): Tailwind taban katmani
+      onceden gelmeli ki bu dosyalar onu ezebilsin.
+   ═══════════════════════════════════════════════════════════════════════ */
+@import "./taban.css";
+@import "./panel.css";
+@import "./sahne.css";
+@import "./footer.css";
+@import "./soz.css";
+@import "./bento.css";
+@import "./akis.css";
+@import "./fiyat.css";
+@import "./sss.css";
+@import "./iletisim.css";
+@import "./kiyas.css";
+@import "./is-akisi.css";
+@import "./hero-cta.css";

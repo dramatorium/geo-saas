@@ -1,0 +1,173 @@
+/* ——— SEO / GEO KIYASI ———
+   ⚠️⚠️ ONCEKI HALI "AI SLOP" GIBI OKUNUYORDU ve sebebi bicim degil YAPIydi:
+      iki panel dolusu dagilmis anahtar kelime ("Google", "Tiklama", "Marka
+      anilma"...) yan yana duruyordu ama hicbiri otekiyle ESLESMIYORDU.
+      Yani goz bir karsilastirma ariyordu, iki bagimsiz liste buluyordu.
+      Simetrik, dolgu ve savsiz. Cozum daha guzel kutu degil, DOGRU YAPI:
+      satirlari eslesen gercek bir karsilastirma.
+
+   ⚠️ GERCEK `<table>`: bu icerik satir satir eslesiyor. Div'lerle taklit
+      edilirse ekran okuyucu "SEO'nun temel amaci su, GEO'nunki bu"
+      iliskisini kuramiyor.
+
+   ⚠️ SADECE BIR SUTUN VURGULU (GEO). Ikisi birden vurgulu olsaydi tablo
+      bir sav degil bir katalog olurdu.
+
+   ⚠️ SEO KOTULENMIYOR: sayfanin SSS'inde "SEO hala onemli mi?" sorusuna
+      "Evet, ve bunu size GEO satan biri soyluyor" deniyor. Sutun soluk
+      cunku KONU DISI, kotu oldugu icin degil. Olumsuz dil ekleme. */
+
+.kiyas { margin-top: var(--bolum-pay); }
+
+/* ⚠️ Baslik ve giris IKI SUTUN: giris paragrafi 60 kelime, ortalanmis tek
+   sutunda sekiz satira cikip "duvar" gibi duruyordu. Yan yana koyunca
+   baslik capa oluyor, metin okunur uzunlukta kaliyor. */
+.kiyas-ust {
+  display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 48px; align-items: start;
+}
+.kiyas-ust h2 {
+  /* ⚠️ Punto TABANDAN (`--h-bolum`); bu bolum olceğin cikis noktasiydi. */
+  color: var(--metin);
+}
+/* ⚠️ Vurgu `<em>`de, renkli bir `<span>`de degil: kelime gercekten
+   vurgulu. Italik kapatildi. */
+/* ⚠️ MOR KALDIRILDI (kullanici karari): vurgu artik renkle degil
+   AGIRLIKLA. `<em>` duruyor, cunku kelime gercekten vurgulu; yalniz
+   gorsel karsiligi degisti. */
+.kiyas-ust h2 em { font-style: normal; color: var(--metin); }
+/* ⚠️ `max-width: 60ch` KALDIRILDI (kullanici: "yaysan"): paragraf sag
+   sutunun yarisini kullanip bes satira cikiyordu, sagda genis bir bosluk
+   kaliyordu. Sutunun tamamini kullaninca dort satira iniyor.
+   ⚠️ Bunun yerine sutunun kendisi sinirli (`.kiyas-ust` izgarasi):
+      1366'lik kapta sag sutun ~880px, yani satir basina ~95 karakter.
+      Ust sinirin biraz ustunde ama metin dort satir; daha dar yapmak
+      bos alani geri getiriyor. */
+.kiyas-ust p {
+  margin: 0;
+  /* ⚠️ Satir araligi TABANDAKI degerde (1,62). Burada 1,7 yaziliydi ve ayni
+     puntodaki `.is-akisi-giris p` 1,62 idi; ikisi yan yana gelmedigi icin
+     fark gozle yakalanmiyordu ama olcumde iki ayri govde ritmi vardi. */
+  font-size: var(--g2); line-height: 1.62; color: var(--metin-2);
+}
+
+/* ⚠️ Dar ekranda tablo SAYFAYI degil kendini kaydirsin. */
+.kiyas-kaydir { margin-top: 36px; overflow-x: auto; }
+
+.kiyas-tablo {
+  width: 100%; min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+/* ——— baslik satiri ——— */
+.kiyas-tablo thead th {
+  padding: 0 18px 8px;
+  font-family: var(--f-mono);
+  font-size: 11.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--metin-2);
+  vertical-align: bottom;
+}
+/* ⚠️ Vurgulu sutunun basligi TAM PARLAK, oteki soluk: renk yok, yalniz
+   aydinlik farki. (Mor denendi ve kaldirildi; ayrica #6d62ff bu puntoda
+   3,96:1 ile WCAG esiginin altindaydi.) */
+.kiyas-tablo thead th.kiyas-geo { color: var(--metin); }
+
+/* ——— satirlar ———
+   ⚠️ ALTERNATIF SATIR TONU COK KISIK (%2): koyu temada daha yükseği
+      "cizgili kagit" gibi duruyor. Satiri ayiran asil sey ton degil,
+      ustteki sac cizgisi. */
+.kiyas-tablo tbody tr { border-top: 1px solid var(--cizgi); }
+.kiyas-tablo tbody tr:nth-child(even) { background: rgba(255, 255, 255, .02); }
+
+/* ⚠️⚠️ DOLGULAR IKI TURDA KISILDI: dikey 22 -> 14 -> 10, yatay 24 ->
+   18. Satir yuksekligi 74 -> 63 -> 55px.
+   ⚠️ DAHA ASAGI INME. 55px, satir etiketinin iki satirini (numara +
+      ad, toplam 38px) arti 10+10 dolguyu zaten tam karsiliyor; 8px'e
+      inince numara ile ustteki sac cizgisi birbirine yapisiyor. Daha
+      kompakt isteniyorsa sira numarasini kaldirmak gerekir, dolguyu
+      degil. */
+.kiyas-tablo th[scope="row"] {
+/* ⚠️ 170 -> 190px: dar birakinca "Kullanici deneyimi" iki satira dusup
+   o satiri 55'ten 74px'e cikariyordu (olculdu), yani bes satirdan biri
+   otekilerden uzun kaliyordu. */
+  width: 190px; padding: 10px 18px;
+  font-size: var(--g2); font-weight: 600; color: var(--metin);
+  vertical-align: top;
+}
+/* ⚠️ Sira numarasi SUS DEGIL, capa: goz uzun satirlarda yerini
+   kaybediyordu. `tabular-nums` iki basamakli sayilari hizali tutuyor. */
+.kiyas-no {
+  display: block; margin-bottom: 2px;
+  font-family: var(--f-mono); font-size: 11px; font-weight: 700;
+  letter-spacing: .12em; color: var(--metin-2); opacity: .6;
+  font-variant-numeric: tabular-nums;
+}
+
+.kiyas-tablo td {
+  padding: 10px 18px;
+  font-size: var(--g2); line-height: 1.55; color: var(--metin-2);
+  vertical-align: top;
+}
+
+/* ——— vurgulu sutun ———
+   ⚠️⚠️ MOR ZEMIN KALDIRILDI (kullanici karari): sutunun tamamini kaplayan
+      renk bir "secili alan" gibi okunuyordu ve tablonun sakin dilini
+      bozuyordu.
+   ⚠️ Vurgu artik IKI ISARETTEN: sol kenardaki dikey cizgi ve daha parlak
+      metin (SEO hucreleri `--metin-2`, GEO hucreleri `--metin`; olculdu:
+      6,8:1 ve 15,2:1). Ucuncu bir isaret olarak renk EKLEME, yoksa ayni
+      seyi uc kez soylemis oluyoruz. */
+.kiyas-tablo .kiyas-geo {
+  position: relative;
+  color: var(--metin);
+}
+.kiyas-tablo .kiyas-geo::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  /* ⚠️ Cizgi MOR DEGIL, acik notr: bolumdeki tek vurgu isareti bu ve
+     sayfanin aksan rengini burada harcamak gerekmiyor. */
+  background: rgba(255, 255, 255, .34);
+}
+/* Ust ve alt uclarda cizgi yuvarlansin: kesik bir kenar birakmasin. */
+.kiyas-tablo thead .kiyas-geo::before { top: 8px; border-radius: 2px 2px 0 0; }
+.kiyas-tablo tbody tr:last-child .kiyas-geo::before { bottom: 8px; border-radius: 0 0 2px 2px; }
+
+.kiyas-bag {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; margin-top: 22px;
+  color: var(--metin); text-decoration: none;
+  font-size: var(--g2); font-weight: 600;
+  border-bottom: 1px solid var(--cizgi);
+  transition: border-color .2s ease;
+}
+.kiyas-bag:hover { border-color: var(--metin-2); }
+/* ⚠️ ODAK HALKASI MOR KALIYOR: bu bir sus degil, klavye kullanicisinin
+   nerede oldugunu soyleyen isaret ve sayfanin her yerinde ayni renk.
+   "Tum morlugu kaldir" gorsel vurgu icindi; odak halkasini notr yapmak
+   erisilebilirligi bozar. */
+.kiyas-bag:focus-visible { outline: 2px solid var(--mor); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) { .kiyas-bag { transition: none; } }
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ TABLO TABLO KALIYOR, kutu yiginina CEVRILMIYOR: `display: block`
+      vermek tarayicinin ortuk tablo rollerini dusuruyor ve ekran okuyucu
+      "satir 3, Okami ile GEO sutunu" baglantisini kaybediyor. Bunun
+      yerine kendi kabinda yatay kayiyor (WCAG 1.4.10, iki boyutlu
+      icerik istisnasi) ve min-width telefonda 760'tan 560'a iniyor. */
+@media (max-width: 900px) {
+  .kiyas-ust { grid-template-columns: 1fr; gap: 20px; }
+  .kiyas-tablo { min-width: 640px; }
+}
+@media (max-width: 600px) {
+  .kiyas-tablo { min-width: 560px; }
+  .kiyas-tablo th[scope="row"] { width: 128px; padding: 10px 12px; }
+  .kiyas-tablo td { padding: 10px 12px; }
+  /* Kayabildigini gosteren isaret: sag kenarda eriyen bir kenar. */
+  .kiyas-kaydir {
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
+            mask-image: linear-gradient(to right, #000 88%, transparent);
+  }
+}

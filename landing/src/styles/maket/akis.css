@@ -1,0 +1,91 @@
+/* ——— NE YAPIYORUZ: rozet + ortalanmis baslik + uc kart ———
+   Duz uc sutunun yerine geldi. Eski hali basliksizdi: uc madde ortada
+   duruyordu ama neyin uc maddesi oldugunu soyleyen bir cumle yoktu.
+
+   ⚠️ PARILTI KARTLARIN ARKASINDA, SAYFANIN DEGIL: `.akis` kendi yigin
+      baglamini kuruyor (`isolation`) ve parilti `-1` katmanda. Sayfaya
+      verilseydi altindaki bolumlere de tasardi. */
+
+.akis {
+  position: relative;
+  margin-top: 0;
+  /* ⚠️ Ust pay `padding`, `margin` DEGIL: bolum bir ustteki turuncu
+     sahnenin uzerine kayiyor (`.ustkat` -100vh) ve margin orada colluyor. */
+  padding: var(--bolum-pay) 0 20px;
+  isolation: isolate;
+}
+
+/* Kartlarin arkasinda yumusak bir isik: koyu zeminde uc kutu havada
+   asili kalmasin, bir yuzeye otursun diye. */
+.akis::before {
+  content: "";
+  position: absolute; z-index: -1;
+  left: 50%; top: 42%;
+  /* ⚠️⚠️ `min()` SART. Duz 1100px'ken 1024'luk ekranda ortalanip iki
+     yandan 38'er px tasiyor ve sayfayi yatay kaydirilir yapiyordu.
+     PSEUDO-ELEMENT oldugu icin DOM'u tarayan hicbir denetim bunu
+     goremiyor; `.akis` kendisi tam 1024 olculuyordu. Bu bolumu gizleyip
+     scrollWidth'i yeniden olcerek bulundu. */
+  width: min(1100px, 100%); height: 560px;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(52% 58% at 34% 46%, rgba(191, 77, 36, .16), transparent 70%),
+    radial-gradient(48% 56% at 70% 56%, rgba(109, 98, 255, .14), transparent 72%);
+  filter: blur(26px);
+  pointer-events: none;
+}
+
+.akis-ust { text-align: center; }
+
+.akis-ust h2 { margin-top: 20px; }
+.akis-ust > p {
+  margin: 14px auto 0; max-width: 520px;
+  font-size: var(--g1);
+}
+
+.akis-kartlar {
+  margin-top: 54px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+}
+
+/* ⚠️ Kart zemini YARI SAYDAM, duz renk degil: altindaki parilti kartin
+   icinden gecsin istiyoruz. Duz `--kat` verilseydi kartlar isigi keser ve
+   uc koyu dikdortgen olarak okunurdu. */
+.akis-kart {
+  /* ⚠️ 2026-09-30: 18px yaricap + 1px kenarlik + yari saydam zemin KALDIRILDI.
+     Yari saydamlik arkadaki parilti kartin icinden gecsin diye konmustu,
+     ama parilti o kadar kisik ki kazanci olculemedi; geriye sayfadaki tek
+     kenarlikli ve tek 18px'lik kart ailesi kalmisti. Artik `.bento-kart`,
+     `.is-akisi-kart` ve `.fkart` ile ayni dil: 22px, kenarliksiz, opak. */
+  border: 0;
+  border-radius: 22px;
+  background: var(--kat);
+  padding: 34px 28px 30px;
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+.akis-simge {
+  width: 56px; height: 56px; border-radius: 15px;
+  display: grid; place-items: center;
+  background: #101012;
+  border: 1px solid #2a2a30;
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .9);
+  color: #f2f1ee;
+}
+.akis-simge svg { width: 24px; height: 24px; }
+
+.akis-kart h3 { margin-top: 22px; font-size: var(--h3); }
+.akis-kart p { margin-top: 10px; max-width: 24rem; }
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 900px) {
+  .akis-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Tek sayida kart: sonuncusu tek basina kalmasin, iki sutunu kaplasin. */
+  .akis-kart:last-child { grid-column: span 2; }
+  .akis::before { height: 420px; filter: blur(34px); }
+}
+@media (max-width: 600px) {
+  .akis-kartlar { grid-template-columns: 1fr; gap: 14px; }
+  .akis-kart, .akis-kart:last-child { grid-column: auto; padding: 28px 22px 26px; }
+}

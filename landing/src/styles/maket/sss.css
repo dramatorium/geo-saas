@@ -1,0 +1,118 @@
+/* ——— SIK SORULAN SORULAR ———
+   Kaynak: landing/src/components/sections/Faq.tsx
+
+   ⚠️⚠️ BU BOLUM CANLI LANDINGIN BIREBIR KOPYASI (kullanici: "mevcut
+      landingdeki gibi olsun bir sey degistirme"). Asagidaki olculer
+      kaynaktaki Tailwind siniflarinin px karsiligi:
+        wrap 1140 · grid12 gap 24 · sol sutun 4/12 · liste 8/12
+        soru: py-3.5 (14px) · 0,95rem · 500 · t2
+        cevap: text-sm (14px) · leading-relaxed (1,625) · max-w-prose · pb-4
+        isaret: ChevronDown 16px, t3, acikken 180 derece
+      Bir olcuyu degistirmek istersen once canlidaki sinifi degistir.
+
+   ⚠️ GENISLIK 1140px, maketin 1366px'i DEGIL: 1366'ya yayilinca soru metni
+      ile isaret arasinda 200px fazladan bosluk kaliyor.
+
+   ⚠️ ON DORT SORU var ve cevaplar kaynaktan BIREBIR. Kisaltmak tehlikeli:
+      birkac cevap olcum yonteminin tanimini veriyor (gorunurluk skoru,
+      1 olcum, kac kez soruluyor).
+
+   ⚠️ AYNI ANDA TEK SORU ACIK, kaynaktaki `open === i` kalibi.
+
+   ⚠️ ISARET GRI, MAVI DEGIL (2026-09-13 kullanici karari): mavi yalniz ana
+      eylem rengi; ok bir eylem degil, acilir satirin isareti. */
+
+.sss {
+  --c-t1: #f7f7f5;
+  --c-t2: #d4d0ca;
+  --c-t3: #9d988f;
+  --c-line: rgba(255, 255, 255, .03);   /* border-line/60 */
+  --c-mavi: #2f6ceb;
+
+  max-width: var(--ic);
+  margin: var(--bolum-pay) auto 0;
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px;
+  align-items: start;
+  color: var(--c-t2);
+}
+
+/* ⚠️ Sol sutun kaynakta `lg:sticky lg:top-24`: liste uzun, baslik kaydirirken
+   ekranda kaliyor. Ust menu yapisik oldugu icin 96px yerine 118px. */
+.sss-ust { grid-column: span 4; position: sticky; top: 118px; align-self: start; }
+.sss-ust h2 {
+  /* ⚠️ Punto TABANDAN (`--h-bolum`), kaynaktaki 56px degil (bkz. fiyat.css). */
+  color: var(--c-t1);
+}
+/* ⚠️ `min-h` 44px DOKUNMA HEDEFI ICIN, sus degil: 375px denetiminde bu
+   baglanti 127x20px olculmustu, WCAG 2.5.8'in esiginin altinda. */
+.sss-ust a {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; margin-top: 24px;
+  color: var(--c-t1); text-decoration: none;
+  font-size: 14px; font-weight: 600;
+}
+.sss-ust a:hover { text-decoration: underline; }
+
+/* ⚠️ Ikinci bag ilkinden ZAYIF: "Tum sorulari gor" bu bolumun birincil
+   yolu, iletisim ikincil. Ayni agirlikta olsalardi ikisi de kendi
+   isaretini kaybediyordu. */
+.sss-ust a.sss-iletisim {
+  display: flex; margin-top: 2px;
+  color: var(--c-t3); font-weight: 500;
+}
+.sss-ust a.sss-iletisim:hover { color: var(--c-t2); }
+.sss-ust a svg { width: 16px; height: 16px; }
+
+.sss-liste { grid-column: span 8; display: flex; flex-direction: column; }
+.sss-oge { border-bottom: 1px solid var(--c-line); }
+.sss-oge:first-child { border-top: 1px solid var(--c-line); }
+
+.sss-soru {
+  width: 100%; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 0;
+  font-family: var(--f-govde); font-size: 0.95rem; font-weight: 500;
+  line-height: 1.4; color: var(--c-t2); text-align: left;
+}
+.sss-soru:focus-visible { outline: 2px solid var(--c-mavi); outline-offset: 2px; }
+
+.sss-isaret {
+  display: grid; flex: none; width: 16px; height: 16px; color: var(--c-t3);
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1);
+}
+.sss-isaret svg { width: 16px; height: 16px; }
+.sss-soru[aria-expanded="true"] .sss-isaret { transform: rotate(180deg); }
+
+/* ⚠️ Yukseklik gecisi `max-height` ile DEGIL, `grid-template-rows: 0fr -> 1fr`
+   ile: `max-height` bir tahmin gerektiriyor ve uzun cevaplarda kirpiyor.
+   Kaynakta Motion `height: auto` animasyonluyor, karsiligi bu. */
+.sss-cevap {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows .3s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+}
+.sss-oge.acik .sss-cevap { grid-template-rows: 1fr; opacity: 1; }
+.sss-cevap > div { overflow: hidden; }
+.sss-cevap p {
+  margin: 0; padding-bottom: 16px; max-width: 65ch;
+  font-size: 14px; line-height: 1.625; color: var(--c-t2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sss-cevap, .sss-isaret { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ SOL SUTUN YAPISKANLIGI KALKIYOR: tek sutuna inince baslik listenin
+      USTUNDE duruyor; yapiskan kalirsa cevaplarin uzerine biniyor. */
+@media (max-width: 900px) {
+  .sss { grid-template-columns: 1fr; gap: 28px; }
+  .sss-ust { grid-column: auto; position: static; }
+  .sss-liste { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  /* ⚠️ Soru dugmesi 44px dokunma hedefine cikiyor: kaynakta py-3.5 (14px)
+     ve tek satir metinle 48px'e ulasiyor, ama iki satirlik uzun sorularda
+     degil; `min-height` garanti. */
+  .sss-soru { min-height: 44px; padding: 12px 0; }
+  .sss-cevap p { max-width: 100%; }
+}

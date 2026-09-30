@@ -1,0 +1,851 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   MAKET TABANI — okami-maket/index.html icindeki <style> blogundan tasindi
+   (2026-09-30, maket tasariminin canliya alinmasi).
+
+   ⚠️⚠️ BU DOSYA ELLE YAZILMADI, TASINDI. Maket hala
+      ~/Desktop/okami-maket/ altinda duruyor ve olcum harness'i orada.
+      Bir olcuyu degistirirsen MAKETTE DE degistir, yoksa iki kaynak
+      birbirinden ayrilir.
+   ⚠️ Tailwind jetonlariyla CAKISMAMASI icin: burada tanimli
+      `--f-baslik` / `--f-govde` / `--f-marka` degerleri globals.css'teki
+      `--font-head` / `--font-sans` / `--font-marka` jetonlarina baglandi,
+      kendi Google Fonts adlarina DEGIL. Fontlar kendi sunucumuzdan geliyor.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ——— OLCULER FIGMA'DAN ———
+   Cerceve 1440x8738. Tipografi olcegi dugumlerden okundu:
+   h1 43.2 · h2 32.4 · h3 18.9 · govde 17.1 ve 15.3 · kucuk 13.5 ve 11.7
+   Renkler yalniz dort tanesi OLCULDU, gerisi yorum: bkz. --tahmin-* */
+:root {
+  --w: 1440px;
+
+  /* ⚠️⚠️ KARANLIK TEMA (2026-09-26 karari): sayfanin tamami koyu,
+     NAVBAR HARIC. Navbar kendi acik jetonlarini tasiyor (asagida
+     `--nav-*`), cunku kapsul bilerek acik kaliyor.
+     ⚠️ `--zemin` #1b1b1e: markanin OLCULEN koyusu, goz karariyla secilmedi.
+        Kunye #242427'de birakildi; ikisi ayni olsaydi kunye sayfadan
+        ayrisamaz, yuvarlak ust kosesi de kaybolurdu. Canli sitedeki
+        iliski de bu. */
+  --zemin:   #1b1b1e;   /* sayfa zemini */
+  --metin:   #f2f1ee;   /* baslik ve govde */
+  --mor:     #6d62ff;   /* birincil dugme; koyuda #473bf0 sonuyordu */
+
+  --metin-2: #a5a29c;
+  --cizgi:   #33333a;
+  --kat:     #232326;   /* yukseltilmis yuzey (kartlar, ara cagri) */
+  --serit:   #202023;   /* bolum seridi */
+  --koyu:    #141416;   /* fiyat bolumu: sayfadan DAHA koyu */
+  --koyu-2:  #1e1e21;   /* fiyat kartlari */
+
+  /* Navbar kendi paleti: sayfa koyulasinca kapsul acik kalsin diye
+     jetonlari AYRI. `--metin`e baglanirsa yazi kapsulde kaybolur. */
+  /* Footer kartinin ustteki bolume binme payi (canli: --footer-bindirme 92svh). */
+  --bindirme: 92svh;
+  --nav-zemin: #f1f2f5;
+  --nav-metin: #161c2d;
+  --nav-metin-2: #5a6273;
+
+  /* ⚠️⚠️ TIPOGRAFI IKI AILEYE INDI (kullanici karari):
+       BASLIKLAR  -> Space Grotesk
+       GERI KALANI -> Geist
+     Once dort aile vardi (Archivo, Plus Jakarta Sans, EB Garamond,
+     Outfit); ayni sayfada iki sans ve bir serif birbirine cok yakin
+     duruyordu.
+     ⚠️ `--f-baslik` ve `--f-serif` ARTIK AYNI DEGER. Ikisi de duruyor,
+        cunku dosyalarda 19 yerde ayri ayri cagriliyor; tek jetona
+        indirmek o cagrilarin hepsine dokunmak demek. Birini degistirirsen
+        OTEKINI DE degistir, yoksa sayfada iki ayri baslik fontu olur.
+     ⚠️⚠️ `--f-marka` AYRIK: marka yazisi (ust menudeki "Okami" ve
+        footerdeki dev OKAMI) Outfit'te kaliyor. Marka isareti bir metin
+        degil KIMLIK; baslik fontu degisse bile onunla degismemeli.
+        Kisa bir sure Source Serif 4'e baglanmisti, kullanici geri aldirdi.
+     ⚠️ `--f-mono` DEGISMEDI: "01 / MARKA", "8 MOTORA KADAR" gibi ust
+        etiketler bilerek daktilo yuzunde; Geist'e cevrilirse o etiket
+        dili tamamen kayboluyor. Istenirse ayri bir karar olarak degistir. */
+  --f-baslik: var(--font-head);
+  --f-govde:  var(--font-sans);
+  --f-mono:   ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* ⚠️ ADI "serif" ama ARTIK SERIF DEGIL: `--f-baslik` ile ayni Space
+     Grotesk. Ad 19 cagrida geciyor, hepsini yeniden adlandirmak yerine
+     deger esitlendi. Yaniltmasin: sayfada serif yuz KALMADI. */
+  --f-serif:  var(--font-head);
+  --f-marka:  var(--font-marka);
+
+  --h1: 43.2px;
+  --h2: 32.4px;
+  --h3: 18.9px;
+  --g1: 17.1px;
+  --g2: 15.3px;
+  --k1: 13.5px;
+  --k2: 11.7px;
+
+  /* ⚠️⚠️ ASAGIDAKI UC JETON 2026-09-30 UYUM DENETIMINDEN CIKTI. Once her
+     bolum kendi olcusunu yaziyordu ve sayfa iki ayri tasarim sisteminin
+     karisimi gibi duruyordu (olculdu: alti farkli h2 puntosu, iki ayri
+     sarmal genisligi, yedi ayri bolum payi). Yeni bir bolum yazarken
+     KENDI DEGERINI YAZMA, bu ucunu cagir.
+
+     --h-bolum   : her GORUNUR bolum basligi. Tek gorunur h1 (hero) ayrik
+                   kaliyor, cunku display kademesi: 66px ve agirligi 500.
+                   Buyuk puntoda 600 gozleri tikiyor, kucukte acik kaliyor;
+                   ayni agirligi iki kademede birden zorlamak yanlis.
+     --ic        : tek sarmal genisligi. 1366 DEGIL 1140: fiyat/SSS/iletisim
+                   canli landingden birebir geldi ve oradaki `--wrap: 1140px`
+                   degerine bagli (1366'ya yayilinca SSS sorusuyla isareti
+                   arasinda 200px bosluk kaliyor, kaynakta olculmus).
+     --bolum-pay : bolumler arasi dikey pay. Eski degerler 118/120/122/140
+                   idi; aralarindaki 2px'i kimse gormuyor, dort ayri sayiyi
+                   surdurmek ise her yeni bolumde yeniden karar demek. */
+  --h-bolum: clamp(30px, 3.1vw, 44px);
+  --ic: 1140px;
+  --bolum-pay: 120px;
+  /* ⚠️ KENAR PAYI: icerik hicbir genislikte ekranin kenarina yapismaz.
+     Dar ekranda 16'ya iniyor (asagida), cunku 24 telefonda satir
+     uzunlugundan cok fazla yiyor. */
+  --kenar: 24px;
+}
+
+* { box-sizing: border-box; }
+html { background: #131315; }
+body {
+  margin: 0;
+  font-family: var(--f-govde);
+  color: var(--metin);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ——— ORTU KATI ———
+   ⚠️⚠️ Turuncu sahnenin ustune kayan HER SEY bu kapta. Negatif ust pay
+      pistin son bir ekranini ortuyor; o sirada sahne hala tepeye yapisik
+      oldugu icin kat onun uzerine kayarak geliyor.
+   ⚠️ Zemin OPAK olmak zorunda. Seffaf kalirsa alttaki turuncu sahne
+      butun sonraki bolumlerin arkasindan gorunuyor; ilk denememde tam
+      bunu yapmistim, sayfa bozuldu.
+   ⚠️ `.soz` pisti 420vh: ortusen 100vh kadar uzatildi. Ikisi BIRLIKTE
+      degisir, yoksa turuncu bolumun kendi suresi kisaliyor. */
+.ustkat {
+  position: relative; z-index: 2;
+  margin-top: -100vh;
+  background: var(--zemin);
+  border-radius: 28px 28px 0 0;
+}
+
+/* Cerceve: Figma'daki 1440'lik artboard
+   ⚠️⚠️ `overflow: hidden` KALDIRILDI ve GERI EKLENMEMELI. Bir atada
+      `overflow: hidden` varsa altindaki `position: sticky` calismiyor:
+      tarayici o atayi kaydirma kabi sayiyor, cubuk o kabin icinde
+      "yapisiyor" ama kap kaydirilmadigi icin ekranda hic durmuyor.
+      Tasma kirpmasi gereken yerler kendi kirpmasini yapiyor
+      (`.sahne-kare`, `.cp`). */
+/* ⚠️⚠️ `min()` SART: burasi maketin dis cercevesi ve duz `var(--w)`
+   (1440px) yazildiginda TUM dar ekran kurallarini gecersiz kiliyordu.
+   Medya sorgulari gorunum genisligini olcuyor ve dogru caliyordu, ama
+   icerik 1440px'lik bir kabin icinde durdugu icin sayfa yine de 1440px
+   genisliginde ciziliyor ve telefonda 1065px yatay kayma olculuyordu.
+   Cerceve daralmadan asagidaki hicbir kural ise yaramaz. */
+.cerceve {
+  width: min(var(--w), 100%);
+  margin: 0 auto;
+  background: var(--zemin);
+  position: relative;
+}
+
+/* ⚠️ HARF ARALIGI -0,02 -> -0,01em: -0,02 Archivo icin secilmisti (dar
+   bir sans). Source Serif 4 serif ve zaten sıkı ciziliyor; ayni degerde
+   harfler birbirine giriyordu. */
+h1, h2, h3 { font-family: var(--f-baslik); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: var(--h1); line-height: 1.18; }
+/* ⚠️ GORUNUR BOLUM BASLIGI ARTIK TABANDA TANIMLI: bolumler kendi
+   puntolarini yaziyordu ve ayni kademe 32px ile 56px arasinda geziniyordu.
+   Bir bolum bundan SAPMAK istiyorsa gerekcesini yanina yazsin.
+   `--h2` jetonu duruyor ama artik gorunur bir basligi beslemiyor; sadece
+   ic kullanimlar (ornek: yuvarlak icindeki adim rakami) icin. */
+/* ⚠️ `text-wrap: balance` TABANDA: bes bolum bunu ayri ayri yaziyordu, iki
+   bolum (is akisi, akis) yazmiyordu ve oralarda son kelime tek basina
+   satira dusuyordu ("...dort adim, tek / yer."). */
+h2 { font-size: var(--h-bolum); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+h3 { font-size: var(--h3); line-height: 1.35; }
+p  { margin: 0; font-size: var(--g2); line-height: 1.62; color: var(--metin-2); }
+
+/* ⚠️ `min()` SART: sabit 1140px, ekran daraldiginda sayfayi yatay
+   kaydirilir hale getiriyordu. Ikinci terim kenar payini iki yandan
+   birden dusuyor. Bu kap icindeki bolumler `max-width` kullaniyor,
+   `width: var(--ic)` DEGIL: yoksa pay iki kez uygulanip 96px oluyor. */
+.ic { width: min(var(--ic), calc(100% - 2 * var(--kenar))); margin: 0 auto; }
+
+/* ——— UST MENU (Figma: 1:715, x 39, y 22, 1366x41) ———
+   ⚠️ Yapiskanlik SARMALDA, `.ustmenu`nun kendisinde degil: zemin ve alt
+      cizgi cerceve genisligini kaplasin istiyoruz, baglar ise `.ic` icinde
+      1366px hizasinda kalsin. Tek ogede birlestirirsen ya zemin daraliyor
+      ya hizalama kayiyor. */
+.ustmenu-sarmal {
+  position: sticky; top: 0; z-index: 50;
+  padding: 12px 0;
+  transition: padding .25s ease;
+  /* ⚠️ Sarmal SEFFAF: kapsul tek basina yuzuyor, arkasinda serit yok.
+     Kapsulun kendi zemini opak oldugu icin altindan gecen icerik
+     kapsulun icinde gorunmuyor; yanindaki ve ustundeki bosluktan
+     gecmesi zaten istenen. */
+  pointer-events: none;
+}
+/* Kapsul kaydirinca iki yandan esit daralir; metinler olceklenmez. */
+.ustmenu-sarmal > .ic {
+  pointer-events: auto;
+  width: min(var(--ic), calc(100% - 48px));
+  transition: width .5s cubic-bezier(.22, 1, .36, 1);
+}
+.ustmenu-sarmal.yapisik > .ic { width: min(820px, calc(100% - 48px)); }
+/* ⚠️ YAPISKAN CUBUK CAPAYI YER: `#sss`e atlayinca bolumun basligi cubugun
+   ALTINDA kaliyor, cunku tarayici hedefi gorunumun tepesine hizaliyor ve
+   cubuk orayi kapatiyor. `scroll-margin-top` hedefin ustune pay birakiyor.
+   Deger cubugun boyu (41 + 2x16 dolgu = 73) + nefes payi. */
+:target { scroll-margin-top: 88px; }   /* kucuk kapsul 48 + 2x8 dolgu + nefes */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Sayfa tepedeyken golge YOK: durgun halde kapsul sayfadan kopuk duruyor.
+   Kaydirinca golge beliriyor ve kapsul icerigin USTUNDE oldugunu soyluyor. */
+.ustmenu-sarmal.yapisik .ustmenu {
+  background: var(--nav-zemin);
+  color: var(--nav-metin);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .7);
+}
+.ustmenu-sarmal.yapisik .baglar a { color: var(--nav-metin-2); }
+.ustmenu-sarmal.yapisik .baglar a:hover { color: var(--nav-metin); }
+.ustmenu-sarmal.yapisik .marka-ad { color: var(--nav-metin); }
+
+/* ⚠️ ISARET DE DEGISIYOR: marka isareti koyu daire icinde krem kurt.
+   Seffaf koyu zeminde daire sayfaya karisiyordu; o durumda daha koyu
+   zeminli surum (`-koyu-zemin`) kullaniliyor, kapsul acilinca asil
+   surume donuyor. */
+.ustmenu-sarmal.yapisik .marka-isaret {
+  background-image: url(/img/maket/logo-okami-mark.svg);
+}
+
+/* ——— KAYDIRINCA KUCULME ———
+   ⚠️ Olculer TEK YERDE toplandi: kapsul boyu, dolgusu, logo, marka yazisi
+      ve dugme birlikte kuculuyor. Yalniz boyu kucultmek yetmiyordu, ic
+      ogeler ayni kalinca kapsul tiklim tiklim oluyordu.
+   ⚠️ `scroll-margin-top` bu boya BAGLI (capa hedefleri cubugun altina
+      girmesin diye). Kucuk halde 48 + 2x8 = 64px; degeri 88px'te tuttum,
+      ikisi arasinda nefes payi kaliyor. */
+.ustmenu-sarmal.yapisik { padding: 8px 0; }
+.ustmenu-sarmal.yapisik .ustmenu { width: 860px; }
+.ustmenu-sarmal.yapisik .ustmenu { height: 48px; padding: 0 8px 0 18px; }
+.ustmenu-sarmal.yapisik .marka-isaret { width: 22px; height: 22px; }
+.ustmenu-sarmal.yapisik .marka-ad { font-size: 16px; }
+.ustmenu-sarmal.yapisik .dugme-dolu { height: 34px; padding: 0 17px; }
+.ustmenu-sarmal.yapisik .baglar { gap: 22px; }
+@media (prefers-reduced-motion: reduce) {
+  .ustmenu, .baglar a, .marka-ad { transition: none; }
+}
+/* ⚠️ UC SUTUNLU IZGARA, flex DEGIL. Baglar cubugun TAM ORTASINDA dursun
+   istiyoruz; flex + `margin-left:auto` ile baglar markanin ve dugmenin
+   genisligine gore kayiyordu (marka "Okami" yerine uzun bir ad olsa
+   ortalama bozulurdu). `1fr auto 1fr` ile yan sutunlar esit pay aliyor,
+   orta sutun ne kadar genis olursa olsun merkezde kaliyor. */
+/* ⚠️ Kapsul `.ic`den (1366px) DAHA DAR: sayfanin tam genisligine yayilan
+   bir cubuk yerine ortada duran bir ada. Kaydirinca bir tik daha
+   daraliyor (asagida `.yapisik`). */
+.ustmenu-sarmal > .ic { display: flex; justify-content: center; }
+/* ⚠️ `min()`: 980 sabitken 1024px'lik ekranda kapsul kabi 4px asiyordu. */
+.ustmenu { width: min(980px, 100%); transition: width .25s ease; }
+/* ⚠️⚠️ HAMBURGER VARSAYILAN GIZLI. Bu satir olmadan dugme her genislikte
+   ciziliyor ve `1fr auto 1fr` izgarada dorduncu oge olarak gerilip
+   290x6px'lik bir seride donusuyordu (1024px'te olculdu). */
+.menu-dugme { display: none; }
+
+/* ⚠️ KAPSUL: yaricap yuksekligin YARISINDAN buyuk olsun diye 999px
+   veriliyor. Sabit bir deger (orn. 36px) yazilsaydi yukseklik degistiginde
+   uclar "yarim yuvarlak" olur, centik hissi kaybolurdu. */
+.ustmenu {
+  height: 56px;
+  padding: 0 10px 0 22px;
+  border-radius: 999px;
+  /* ⚠️ IKI DURUM: tepede SEFFAF (sayfa koyu, yazi acik), kaydirinca ACIK
+     kapsul (yazi koyu). Renkler jetondan geliyor ki iki durum tek yerden
+     yonetilsin; sinif degisince hepsi birlikte donuyor. */
+  background: transparent;
+  color: var(--metin);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  transition:
+    background-color .25s ease, color .25s ease, box-shadow .25s ease,
+    height .25s ease, padding .25s ease;
+}
+.marka { display: flex; align-items: center; gap: 8px; }
+/* ⚠️ GERCEK OKAMI MARKASI: koyu daire + krem kurt basi.
+   Kaynak landing/public/img/logo-okami-mark-koyu.svg, birebir kopya.
+   Kelime isareti Outfit Bold, canli sitedeki ile ayni aile (08-15 karari
+   ve 2026-09-29 font turunda da korundu).
+   Hero'daki pixel kurt AYRI bir sey: o maskot, bu logo. */
+.marka-isaret {
+  width: 26px; height: 26px; flex: none;
+  transition: width .25s ease, height .25s ease;
+  background: url(/img/maket/logo-okami-mark-koyu-zemin.svg) center / contain no-repeat;
+}
+.marka-ad {
+  font-family: var(--f-marka); font-weight: 700; font-size: 18px;
+  letter-spacing: -0.025em; color: var(--metin);
+  transition: color .25s ease;
+}
+.baglar { display: flex; gap: 26px; font-size: var(--k1); justify-self: center; transition: gap .25s ease; }
+.baglar a { color: var(--metin-2); text-decoration: none; transition: color .25s ease; }
+/* ⚠️⚠️ TEPEDE HOVER ACIK, KAPSULDE KOYU. Bu ikisi TERSTI ve iki durumda da
+   bag hover'da kayboluyordu: tepede (seffaf, koyu sayfa) `--nav-metin`
+   lacivertine, kapsulde (acik zemin) `--metin` kremine gidiyordu.
+   Kural: renk HANGI ZEMININ ustundeyse ona gore. */
+.baglar a:hover { color: var(--metin); }
+
+.dugme {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: var(--f-govde); font-size: var(--g2); font-weight: 600;
+  border: 0; border-radius: 6px; cursor: pointer; text-decoration: none;
+}
+/* ⚠️ Saga yaslama artik SARMALDA: `.dugme-mor` tek basina degil, yaninda
+   "Giris yap" var. `justify-self` dugmede kalsaydi ikisi ayri hizalanirdi. */
+.ustmenu-eylem { display: flex; align-items: center; gap: 14px; justify-self: end; }
+/* ⚠️ Giris ikincil eylem: dugme DEGIL duz bag. Iki dolu dugme yan yana
+   durunca hangisinin birincil oldugu okunmuyordu.
+   ⚠️ 44px dokunma hedefi (Fitts) korunuyor; punto baglarla ayni. */
+.nav-giris {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--metin-2); text-decoration: none; font-size: var(--k1);
+  transition: color .25s ease;
+}
+.nav-giris:hover { color: var(--metin); }
+/* Yapisik (acik kapsul) durumda oteki baglarla ayni rengi alsin. */
+.ustmenu-sarmal.yapisik .nav-giris { color: var(--nav-metin-2); }
+.ustmenu-sarmal.yapisik .nav-giris:hover { color: var(--nav-metin); }
+
+/* ⚠️⚠️ DOLU DUGME BULUNDUGU YUZEYE GORE TERSLENIR (2026-09-30 kullanici
+   karari). Once ikisi de mor (`--mor`) idi.
+     koyu yuzey  -> BEYAZ zemin, koyu yazi   (varsayilan, asagisi)
+     acik yuzey  -> SIYAH zemin, beyaz yazi  (iki yer: kaydirilmis ust
+                    menu kapsulu ve bento'nun krem "Ucretsiz" karti)
+   ⚠️⚠️ ACIK YUZEY DALI SILINEMEZ: beyaz dugme krem kartta (#f4f1ea) ve
+      acik kapsulde (#f1f2f5) zeminden 1,06:1 ile ayrilıyor, yani gorunmez
+      oluyor. Yeni bir acik yuzeye dugme koyarsan o dala ekle.
+   ⚠️ SINIF ADI `mor` DEGIL `dolu`: eski ad artik yalan soyluyordu. */
+.dugme-dolu   { background: #fff; color: #17171a; height: 38px; padding: 0 20px; border-radius: 999px; transition: height .25s ease, padding .25s ease, background-color .2s ease, color .2s ease; }
+.dugme-dolu-b { background: #fff; color: #17171a; height: 46px; padding: 0 24px; border-radius: 999px; font-size: var(--g2); transition: background-color .2s ease; }
+.dugme-dolu:hover, .dugme-dolu-b:hover { background: #e6e5e1; }
+
+/* Acik yuzey dali: kapsul kaydirilinca acik zemine donuyor. */
+.ustmenu-sarmal.yapisik .dugme-dolu { background: #17171a; color: #fff; }
+.ustmenu-sarmal.yapisik .dugme-dolu:hover { background: #303036; }
+.dugme-duz { background: transparent; color: var(--metin-2); height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+
+
+/* ——— HERO (Figma: 1:704, y 290) ——— */
+/* ——— HERO ———
+   ⚠️ PARILTI HERO'NUN KENDI YIGIN BAGLAMINDA (`isolation`). Sayfaya
+      verilseydi altindaki turuncu bolume de tasardi; `-1` katman orada
+      zeminin ustune cikardi. */
+/* ⚠️⚠️ HERO BIR KART. Referansta fazladan kat panelin arkasinda degil,
+   HERO'NUN TAMAMINI sariyor: yuvarlak koseli bir yuzey, parilti onun
+   icinde, panel de onun icinde duruyor.
+   ⚠️ `margin-top: -80px` yapiskan ust menu kabinin BOYU kadar: kart
+      cercevenin tepesinden basliyor ve menu onun uzerinde yuzuyor
+      (menu `z-index: 50`, kart 0). Menu kabi 12 + 56 + 12 = 80px; kap
+      boyu degisirse bu sayi da degisir.
+   ⚠️ `overflow: hidden` SART: parilti kartin disina tasmasin, kenarlar
+      yuvarlak kalsin. */
+/* ⚠️⚠️ HERO ARKA PLAN GLOW'U KALDIRILDI (2026-09-30 kullanici karari:
+   "arka planda glow efektinin olmasindan vazgectim"). Once `.hero::before`
+   ve `::after` iki bulanik radyal katmandi, renk dongusu ve suzulme
+   animasyonuyla; kivilcim dugmesi de onlari acip kapatiyordu.
+   GERI EKLEME: kaldirilan sey yalniz bu iki katman, hero'nun kendi
+   kart yuzeyi ve ASCII kurt duruyor. */
+@media (prefers-reduced-motion: reduce) {
+  .ustmenu-sarmal, .ustmenu-sarmal > .ic { transition: none; }
+}
+
+/* ⚠️ Metin bloku DUZ ZEMINDE. Onceki turda hero'nun tamami karta
+   donusturulmustu; yeni kalipta kart YALNIZ panelin cevresinde ve renkli,
+   metin sayfanin kendi zemininde duruyor. */
+.hero {
+  position: relative;
+  isolation: isolate;
+  margin-top: var(--bolum-pay);
+  text-align: center;
+}
+/* ——— HERO CIZGI IZGARASI ———
+   ⚠️ KATMAN ICERIGIN ALTINDA (`z-index: -1`) ve `.hero` kendi yigin
+      baglamini kuruyor (`isolation: isolate`); yoksa eksi katman sayfanin
+      zemininin arkasina duserdi (bu tuzak hero parıltısında bir kez
+      yasandi).
+   ⚠️ CIZGILER COK KISIK (%5-7 beyaz): referansta da ancak fark ediliyor.
+      Belirgin yapilirsa izgara arka plan olmaktan cikip cerceve oluyor.
+   ⚠️ Yatay cizgi hero'nun TEPESINDEN sabit uzaklikta (302px): dugmelerin
+      merkezi orada. Yuzde kullanma, hero boyu kart ve sahneyi de
+      iceriyor. */
+.hero-cizgiler {
+  /* ⚠️ TEK DEGER: yatay cizgi ve iki kivilcim ayni jetondan besleniyor.
+     Ayri ayri yazilirsa er ya da gec birbirinden kopuyorlar. */
+  --yatay: 380px;
+  position: absolute; inset: 0; z-index: -1;
+  pointer-events: none; overflow: hidden;
+}
+/* ⚠️ `--ic` DUZ 1140px'lik bir jeton; kenar payini `.ic` kurali uyguluyor.
+   Burada `.ic` yok, o yuzden ayni `min()` elle yaziliyor. Duz
+   `var(--ic)` yazilmisti ve 1024px'lik ekranda cizgi izgarasi
+   sayfayi 38px yatay kaydirilir yapiyordu (olculdu). */
+.hero-cizgi-kap {
+  position: relative; height: 100%; margin: 0 auto;
+  width: min(var(--ic), calc(100% - 2 * var(--kenar)));
+}
+
+.hero-dikey {
+  position: absolute; top: 0; bottom: 0; width: 1px;
+  background: linear-gradient(to bottom,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, .10) 12%,
+    rgba(255, 255, 255, .10) 62%,
+    rgba(255, 255, 255, 0) 88%);
+}
+.hero-dikey.sol { left: 0; }
+.hero-dikey.sag { right: 0; }
+
+/* ⚠️ Yatay cizgi KABIN DISINA tasiyor (`left/right: -50vw`): referansta
+   ekranin bir ucundan otekine gidiyor, 1366'lik kutuda bitmiyor.
+   ⚠️ YERI OLCULDU: hero ustunden 380px. Once 302px'ti (dugmelerin
+      merkezi) ve cizgi butonun TAM ORTASINDAN geciyordu. 380, dugme
+      blogunun altiyla (347) panel kartinin ustu (411) arasinda kaliyor,
+      yani hicbir ogeyi kesmiyor. Hero icerigi degisirse bu iki sayiyi
+      yeniden olc. */
+.hero-yatay {
+  position: absolute; top: var(--yatay); left: -50vw; right: -50vw; height: 1px;
+  background: linear-gradient(to right,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, .08) 22%,
+    rgba(255, 255, 255, .08) 78%,
+    rgba(255, 255, 255, 0) 100%);
+}
+
+/* Kesisimdeki kivilcim: dikey ile yatayin bulustugu nokta. */
+.hero-kivilcim {
+  position: absolute; top: var(--yatay);
+  width: 13px; height: 13px;
+  transform: translate(-50%, -50%);
+  color: rgba(255, 255, 255, .3);
+}
+.hero-kivilcim.sol { left: 0; }
+.hero-kivilcim.sag { left: auto; right: 0; transform: translate(50%, -50%); }
+.hero-kivilcim svg { width: 100%; height: 100%; display: block; }
+
+/* ⚠️ Rozet degil DUZ METIN: ust satir bir hap degil, sade bir baslik
+   ustu. Hap, panelin ustunde yuzen nisana birakildi; ayni ekranda iki hap
+   birbirini zayiflatiyordu. */
+/* ⚠️ Ust etiket artik GERCEK BIR EYEBROW: daktilo yuzu, versal ve genis
+   harf araligi. Sayfadaki oteki ust etiketlerle (`.akis-rozet`,
+   `.bento-goz`, `.is-akisi-no`) ayni dil; once sade bir gri cumleydi ve
+   tek basina kaliyordu. */
+.hero-goz {
+  font-family: var(--f-mono);
+  font-size: 11.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--metin-2);
+}
+
+/* ⚠️⚠️ BASLIK Space Grotesk, govde Geist; ikisi de sans ama Space
+   Grotesk'in genis ve kosegen kesimli harfleri ayrimi tasiyor.
+   ⚠️ DEPODA EB GARAMOND'UN YALNIZ ITALIK YUZU KAYITLI ve `preload: false`
+      ile parkta duruyor (layout.tsx, "imza kelimesi" notu). Buradaki
+      duz yuz YENI bir karar; urune tasinirsa o kaydin da genisletilmesi
+      gerekir.
+   ⚠️ Geri almak: `font-family` satirini sil, `font-size`i 43.2px'e dondur;
+      baslik Geist'e doner. */
+.hero h1 {
+  margin-top: 10px;
+  font-family: var(--f-serif);
+  font-size: clamp(46px, 4.6vw, 66px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.01em;   /* taban baslik kuraliyla ayni */
+  /* ⚠️ `max-width: 17ch` KALDIRILDI: `width`ten daha dar oldugu icin
+     kutuyu o kisitliyordu ve genisletme hicbir sey degistirmiyordu
+     (olculdu: 660px verildi, satir sayisi yine 3). Genislik tek yerden,
+     asagidaki `width` satirindan. */
+  margin-left: auto; margin-right: auto;
+}
+/* ⚠️⚠️ GENISLIK HER FONT DEGISIMINDE YENIDEN OLCULUYOR: baslik IKI SATIR
+   kalmali. EB Garamond'da 557 yetiyordu, Source Serif 4'te 660 gerekti,
+   Space Grotesk daha da genis (kosegen kesimli, genis gozlu bir grotesk)
+   ve 660'ta yine uce cikti; 760'ta iki satir. Fontu degistirirsen OLC,
+   goz karariyla birakma. */
+.hero h1 { width: min(760px, 100%); margin: 0 auto; }
+
+/* ——— BASLIK SONUNDAKI KIVILCIM ———
+   ⚠️ GERCEK `<button>`, sus bir `<span>` DEGIL: kullanici "basinca yansin"
+      dedi, yani tiklanabilir bir sey. Dugme olunca klavyeyle de
+      erisiliyor ve ekran okuyucu bir eylem oldugunu soyluyor.
+      Basligin icinde durabiliyor (h1 satir ici icerik kabul ediyor).
+   ⚠️ Isaret `currentColor` DEGIL, kendi gradyani: parlama `hue-rotate`
+      ile o gradyani DONDURUYOR. Tek renk olsaydi hue-rotate hicbir sey
+      yapmazdi.
+   ⚠️ `<!-- -->` ile bitisik yazildi: aradaki satir sonu bosluga
+      donusup kivilcimi metinden ayiriyordu. */
+.h1-kivilcim {
+  display: inline-grid; place-items: center;
+  vertical-align: baseline;
+  /* ⚠️ BUYUK (kullanici karari): 0,62em'de baslik metninin bir parcasi
+     gibi duruyordu. 1,05em'de kendi basina bir oge. */
+  width: 1.05em; height: 1.05em;
+  margin-left: .18em;
+  /* ⚠️ Taban cizgisinden ASAGI (kullanici iki kez asagi cekti: .06 -> .1
+     -> .22em). Isaret dort uclu ve gorsel agirligi ortasinda; taban
+     cizgisine oturunca metnin ustunde duruyor gibi gorunuyor. */
+  position: relative; top: .22em;
+  /* ⚠️⚠️ `font-size: inherit` KALIYOR: bu oge bir zamanlar `<button>`du
+     ve tarayicinin kendi puntosunu (13,3px) miras aliyordu; 1,05em 69px
+     yerine 14px cikmisti (olculdu). `<span>`de sorun yok ama satir
+     baglamini acik birakmak icin duruyor. */
+  font-size: inherit; line-height: 1;
+  color: #8f7ce8;
+  pointer-events: none;
+}
+.h1-kivilcim svg { width: 100%; height: 100%; display: block; }
+
+/* ⚠️ Durgun halde de hafif renkli: tamamen duz olsaydi tiklanabilir
+   oldugu anlasilmiyordu. */
+.h1-kivilcim svg path { fill: url(#kivilcim-gradyan); }
+
+/* ⚠️⚠️ ARTIK ANAHTAR DEGIL (2026-09-30 kullanici karari: "bu spark
+   yansin ama acma kapama ozelligi olmasin"). Once gercek bir `<button>`du
+   ve hero'nun arka plan glow'unu acip kapatiyordu; o glow da kaldirildi.
+   Simdi `<span aria-hidden>`: tiklanmiyor, Tab sirasina girmiyor, ekran
+   okuyucu basligi "...atin yildiz" diye okumuyor.
+   ⚠️ KENDI ISIGI VAR, arka planinki degil: `drop-shadow` isaretin KENDI
+      biciminden yayiliyor, arkasina konan bir daireden degil. Dort ucun
+      arasi bos kaliyor, yani yumusak bir leke degil gercekten parlayan
+      bir kivilcim gibi duruyor.
+   ⚠️ NABIZ YAVAS (4,2s) ve DAR araliklı: hizli ya da genis bir nabiz
+      basligin yaninda goz kirpiyor ve metni okutmuyor. */
+@keyframes h1-kivilcim-yan {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(143, 124, 232, .45))
+                     drop-shadow(0 0 14px rgba(143, 124, 232, .22)); }
+  50%      { filter: drop-shadow(0 0 10px rgba(163, 146, 255, .75))
+                     drop-shadow(0 0 26px rgba(143, 124, 232, .40)); }
+}
+.h1-kivilcim { animation: h1-kivilcim-yan 4.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* ⚠️ DONGU DURUR, ISIK KALIR: bu otonom bir animasyon (kullanicinin
+     baslattigi bir sey degil), o yuzden kisik harekette durmasi dogru.
+     Ama `filter`i tamamen silmek kivilcimi sonduruyor; en parlak degil
+     DURGUN degeri birakiliyor. */
+  .h1-kivilcim {
+    animation: none;
+    filter: drop-shadow(0 0 6px rgba(143, 124, 232, .45))
+            drop-shadow(0 0 14px rgba(143, 124, 232, .22));
+  }
+}
+.hero-alt { max-width: 34rem; width: auto; margin: 20px auto 0; font-size: var(--g2); line-height: 1.6; color: var(--metin-2); }
+/* ⚠️ Ikincil bag birincil dugmenin ALTINDA ve ortada. Yan yanayken ikisi
+   ayni agirlikta okunuyordu; alt alta olunca sira netlesiyor: once
+   ucretsiz baslamak, sonra fiyata bakmak. */
+.hero-dugmeler {
+  margin-top: 26px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+
+/* ——— RENKLI PANEL KARTI ———
+   ⚠️⚠️ RENKLI YUZEY AYRI BIR KAT (`.hero-zemin`), kartin kendi zemini
+      DEGIL. Sebebi: kart panelden KISA olmali ama panel KIRPILMAMALI.
+      Zemin kartin uzerinde dursaydi `overflow: hidden` paneli de keserdi;
+      ayri kat olunca kirpma yalniz dokuyu etkiliyor, panel serbestçe
+      asagi tasiyor.
+   ⚠️ Yuzeyin BOYU elle veriliyor (`height`). Icerige baglanamaz, cunku
+      amac tam da icerikten kisa olmasi. */
+.hero-kart {
+  position: relative;
+  /* ⚠️ `min()`: 1100 sabitken kart dar ekranda cerceveyi asip sayfayi
+     yatay kaydirilir yapiyordu. */
+  width: min(1100px, 100%);
+  margin: 64px auto 0;
+  padding: 44px 24px 0;
+}
+.hero-zemin {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: 396px;
+  border-radius: 30px;
+  overflow: hidden;
+  background: linear-gradient(128deg, #302320 0%, #2c201e 30%, #28202c 66%, #232239 100%);
+  /* Dort kenar ve doku birlikte sayfa zeminine yumusakca karisir. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 16px, rgba(0,0,0,.5) 38px, rgba(0,0,0,.84) 60px, #000 80px, #000 calc(100% - 80px), rgba(0,0,0,.84) calc(100% - 60px), rgba(0,0,0,.5) calc(100% - 38px), rgba(0,0,0,.16) calc(100% - 16px), transparent 100%), linear-gradient(to right, transparent 0, rgba(0,0,0,.16) 12px, rgba(0,0,0,.5) 30px, rgba(0,0,0,.84) 48px, #000 64px, #000 calc(100% - 64px), rgba(0,0,0,.84) calc(100% - 48px), rgba(0,0,0,.5) calc(100% - 30px), rgba(0,0,0,.16) calc(100% - 12px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.16) 16px, rgba(0,0,0,.5) 38px, rgba(0,0,0,.84) 60px, #000 80px, #000 calc(100% - 80px), rgba(0,0,0,.84) calc(100% - 60px), rgba(0,0,0,.5) calc(100% - 38px), rgba(0,0,0,.16) calc(100% - 16px), transparent 100%), linear-gradient(to right, transparent 0, rgba(0,0,0,.16) 12px, rgba(0,0,0,.5) 30px, rgba(0,0,0,.84) 48px, #000 64px, #000 calc(100% - 64px), rgba(0,0,0,.84) calc(100% - 48px), rgba(0,0,0,.5) calc(100% - 30px), rgba(0,0,0,.16) calc(100% - 12px), transparent 100%);
+  mask-composite: intersect;
+  z-index: 0;
+  pointer-events: none;
+}
+/* ⚠️ Doku `mix-blend-overlay` ve KISIK: gradyanin uzerine suluboya hissi
+   katiyor ama rengi bozmuyor. `multiply` kararir, `screen` solar. */
+.hero-zemin::before {
+  content: "";
+  position: absolute; inset: -12%;
+  background: url(/img/maket/soz-ember.webp) center / cover no-repeat;
+  mix-blend-mode: overlay;
+  opacity: .3;
+  animation: panel-zemin-akis 20s ease-in-out infinite alternate;
+}
+/* Renkli dokunun hareketi kendi yuvarlak kabinda kirpilir. */
+@keyframes panel-zemin-akis {
+  0% { transform: translate(-3%, -2%) scale(1.04) rotate(-2deg); }
+  50% { transform: translate(1%, 3%) scale(1.10) rotate(1deg); }
+  100% { transform: translate(4%, -1%) scale(1.06) rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-zemin::before { animation: none; }
+}
+
+
+/* ⚠️ Canli panel hero'ya tasindi: 762px'lik eski gorsel yuvasina sigmiyor,
+   uc sutunlu duzeni var.
+   ⚠️ KUCULTME `zoom` ILE, `transform: scale()` ILE DEGIL: scale eleman
+      yerinde durdugu kadar yer kaplamaya devam eder ve altinda bos bir
+      seritle olurdu. `zoom` duzeni gercekten yeniden akitir, yani altindaki
+      bolum yukari gelir. Ic olculer (punto, bosluk, grafik orani) kendi
+      arasinda bozulmaz. */
+/* ⚠️ Panel kartin RENKLI YUZEYINDEN asagi tasiyor ve kirpilmiyor.
+   Ustteki yarisi renkli zeminin icinde, alt yarisi sayfa zemininde. */
+.hero-panel {
+  position: relative; z-index: 1;
+  width: 1366px; zoom: .70;
+  margin: 38px auto 0; text-align: left;
+}
+
+.sahne-alt-kap { margin-top: 34px; }
+
+
+/* ——— PANEL BOLUMLERI ——— */
+/* ⚠️ SERIT RENGI TEK YERDE: hem zemin hem uzerindeki kutular buradan
+   besleniyor. Kutular `--kat` kalsaydi seride karisip kaybolurlardi,
+   o yuzden seritte BEYAZ'a donuyorlar. */
+/* ⚠️ BANT KENDI PAYINI KURUYOR, ICINDEKI BOLUM DEGIL: once serit 8px ust
+   dolgu veriyordu ve icindeki `.bento` kendi `margin-top: 120px`ini de
+   ekliyordu; ust ile alt dolgu 8'e 120 olarak esitsizdi ve toplam bosluk
+   249px olculuyordu. Simdi dolgu simetrik ve icteki ilk ogenin payi sifir. */
+.serit {
+  background: var(--serit);
+  padding: var(--bolum-pay) 0;
+  margin-top: var(--bolum-pay);
+}
+.serit > .ic > :first-child { margin-top: 0; }
+
+
+/* Sablondaki "Start a free trial →" baglantisi: dugme degil, metin bagi. */
+.satir-bag {
+  margin-top: 22px; display: inline-flex; align-items: center; gap: 10px;
+  font-size: var(--g2); font-weight: 600; color: var(--mor); text-decoration: none;
+  /* ⚠️ 44px dokunma hedefi: metin bagi da parmakla basiliyor. */
+  min-height: 44px;
+}
+.satir-bag span { transition: transform .18s ease; }
+.satir-bag:hover span { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) { .satir-bag span { transition: none; } }
+
+
+/* ⚠️ Eski `.telefon` kurali (width: 260px) KALDIRILDI: sayfa ici <style>
+   CSS dosyalarindan sonra geldigi icin is-akisi.css'teki cihaz genisligini
+   sessizce eziyordu. Telefonun tek kaynagi artik is-akisi.css. */
+
+
+/* ——— SON CAGRI + KUNYE ——— */
+/* ——— ILETISIM: FOOTER'IN ALTINDA KALAN YAPISKAN KAT ———
+   ⚠️ Canli landingdeki kalip (`Contact.tsx` -> `lg:sticky lg:top-0` +
+      `Footer.tsx` -> `-mt-[var(--footer-bindirme)]`): bu bolum ekrana
+      cakili kaliyor, footer karti onun UZERINE kayiyor.
+   ⚠️ UC OLCU TEK KAYNAKTAN (`--bindirme`), AYIRMA:
+        bolum en az boyu -> yapisik dururken ekrani doldurur
+        .son-bosluk boyu -> yapismaya yol acar
+        footer margin(-)  -> o yolu geri kapatir, sayfa boyu degismez
+      Birini elle degistirirsen footer ya erken biniyor ya da altta bos
+      bir serit kaliyor.
+   ⚠️ `z-index` YOK: yigin sirasini DOM sirasi belirliyor, footer sonra
+      geldigi icin zaten ustte. */
+/* ⚠️ YAPISKANLIK KALDIRILDI: footer artik bu bolumun uzerine binmiyor
+   (yeni footer bir kapanis sahnesi, bindirme anlatiyi bozuyordu). */
+/* ⚠️ ESKI FOOTER STILLERI KALDIRILDI (.kunye / .kunye-marka / .kunye-sutun):
+   sayfa ici <style> CSS dosyalarindan SONRA geldigi icin bu blok
+   footer.css'in `display: flex; flex-direction: column`unu ve dolgusunu
+   sessizce eziyordu. Footer'in tek kaynagi artik footer.css. */
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.not {
+  position: fixed; left: 16px; bottom: 16px; z-index: 50;
+  background: #161c2d; color: #fff; font-size: 12px; line-height: 1.5;
+  padding: 10px 14px; border-radius: 8px; max-width: 320px; opacity: .92;
+}
+.not b { color: #ffb38a; }
+/* Basligin ustunde koyu, notr bulut videosu. */
+.hero-bulut {
+  position: absolute; z-index: -1; pointer-events: none;
+  top: -150px; left: 50%; transform: translateX(-50%);
+  width: 100%; height: 520px;
+  overflow: hidden; opacity: .12;
+  /* Dumanin koyu zemini kaybolur, acik dokusu RGB isikla kaynasir. */
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(ellipse 52% 50% at 50% 45%, #000 10%, rgba(0,0,0,.6) 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 50% at 50% 45%, #000 10%, rgba(0,0,0,.6) 45%, transparent 100%);
+}
+.hero-bulut video {
+  width: 100%; height: 100%; object-fit: cover;
+  filter: grayscale(1) invert(1) brightness(.62) contrast(1.05) blur(2px);
+}
+.hero-baslik-katmani { position: relative; isolation: isolate; }
+#hero-ascii-kurt {
+  position: absolute; z-index: -1; left: 50%; top: 40%;
+  transform: translate(-50%, -50%);
+  margin: 0; padding: 0; width: max-content;
+  font: 9px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre; text-align: left; letter-spacing: 0;
+  /* ⚠️ Opaklik .2 -> .1 (kullanici: "daha az gorunur olsun"): kurt basligin
+     ARKASINDA duruyor ve .2'de harflerin arasindan okunup metni bozuyordu. */
+  color: #dedbd5; opacity: .1; pointer-events: none; user-select: none;
+  transition: opacity .4s ease;
+}
+
+/* ⚠️ Kurt parilti animasyonu KALDIRILDI: onu tetikleyen `hero-kivilcim.js`
+   glow ile birlikte silindi, geriye hic calismayan bir kural kalmisti. */
+@media (max-width: 600px) { #hero-ascii-kurt { font-size: 6px; } }
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   DAR EKRAN — PAYLASILAN KATMAN
+   ⚠️ Bolume ozel kurallar kendi dosyasinda duruyor; burada yalnizca
+      jetonlar, kap, ust menu ve hero var.
+   ⚠️ UC KIRILMA NOKTASI, cihaz adiyla degil ICERIGIN BOZULDUGU YERLE
+      secildi (olculdu):
+        1180 -> 1140'lik kap kenara yapisiyor
+         900 -> uclu izgaralar 300px'in altina dusuyor, kartlardaki
+                semalar sigmiyor; ust menudeki dort bag kapsule sigmiyor
+         600 -> ikili izgaralar da dar; tek sutuna iniyor
+   ═══════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 900px) {
+  :root {
+    /* Bolum payi da kuculuyor: 120px telefonda bir ekranin ucte biri. */
+    --bolum-pay: 80px;
+    --h-bolum: clamp(27px, 5.2vw, 36px);
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --kenar: 16px;
+    --bolum-pay: 64px;
+    /* ⚠️ GOVDE 16px'E CIKIYOR, kucul-MUYOR: 15,3 masaustunde rahat ama
+       telefonda okunabilirlik esiginin altinda kaliyor (WCAG/mobil
+       yonergesi 16px taban). */
+    --g2: 16px;
+    --g1: 17px;
+  }
+}
+
+/* ——— HERO ——— */
+@media (max-width: 900px) {
+  /* ⚠️ Panel maketi 1366px'lik bir masaustu ekrani; `zoom` ile kuculuyor.
+     Dar ekranda okunacak bir arayuz degil, "bu bir panel" diyen bir urun
+     fotografi. Oran ekrana gore adim adim dusuyor, cunku `zoom` yuzde
+     alip duzeni de olcekliyor; `transform: scale` yalniz cizimi kucultup
+     altinda 956px'lik bos yer birakiyordu. */
+  /* ⚠️⚠️ OLCEK KADEMELI, akiskan DEGIL: `zoom: calc((100vw - 80px)/1366)`
+     denendi ve Chrome onu YOK SAYDI (olculdu: hesaplanan deger medya
+     sorgusundaki .26'da kaldi). `zoom` sayi ya da yuzde aliyor, calc
+     almiyor; `transform: scale()` ise uzunluk bolmeyi kabul etmiyor.
+     Her kademe "1366 x olcek + 80px pay" ekrana sigacak sekilde secildi. */
+  .hero-panel { zoom: .42; }        /* 654px ve uzeri */
+  .hero h1 { font-size: clamp(34px, 7.4vw, 52px); }
+  /* ⚠️ DOKUNMA HEDEFLERI 900'DEN ITIBAREN, 600'den degil: tablet de
+     parmakla kullaniliyor. 768px'te olculmustu: ikincil dugme 114x34. */
+  .hero-dugmeler .dugme { min-height: 44px; }
+  .hero-cizgi-kap { display: none; }   /* iki sac cizgi dar ekranda gurultu */
+}
+@media (max-width: 660px) { .hero-panel { zoom: .34; } }
+@media (max-width: 545px) { .hero-panel { zoom: .26; } }
+@media (max-width: 435px) { .hero-panel { zoom: .21; } }
+@media (max-width: 370px) { .hero-panel { zoom: .18; } }
+
+@media (max-width: 600px) {
+  .hero-panel { margin-top: 24px; }
+  .hero-alt { max-width: 100%; }
+  .h1-kivilcim { width: .74em; height: .74em; }
+}
+
+/* ——— UST MENU: kapsul, acilan menunun KENDISI ———
+   ⚠️ Ikinci bir menu listesi YOK. Dar ekranda kapsul iki satirlik bir
+      izgaraya donuyor ve baglar ile eylemler kapaliyken `display: none`.
+      Acikken kapsul asagi dogru buyuyor.
+   ⚠️ Kapali haldeyken zemin saydam kaliyor (sayfanin tepesindeki hal);
+      acikken opak olmak ZORUNDA, yoksa menunun arkasindan hero okunuyor. */
+@media (max-width: 900px) {
+  .menu-dugme {
+    display: grid; place-content: center; gap: 5px;
+    width: 44px; height: 44px;          /* WCAG 2.5.8 dokunma hedefi */
+    border: 0; background: none; cursor: pointer; color: inherit;
+  }
+  .menu-cizgi {
+    display: block; width: 18px; height: 2px; border-radius: 2px;
+    background: currentColor;
+    transition: transform .22s ease, opacity .22s ease;
+  }
+  .menu-dugme[aria-expanded="true"] .menu-cizgi:first-child { transform: translateY(3.5px) rotate(45deg); }
+  .menu-dugme[aria-expanded="true"] .menu-cizgi:last-child  { transform: translateY(-3.5px) rotate(-45deg); }
+
+  .ustmenu {
+    width: 100%;
+    height: auto; min-height: 56px;
+    padding: 0 8px 0 18px;
+    border-radius: 28px;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "marka dugme";
+    row-gap: 0;
+  }
+  .marka { grid-area: marka; }
+  .menu-dugme { grid-area: dugme; }
+  .baglar, .ustmenu-eylem { display: none; }
+
+  .menu-acik .ustmenu {
+    grid-template-areas: "marka dugme" "baglar baglar" "eylem eylem";
+    padding-bottom: 16px; row-gap: 4px;
+    background: var(--kat);
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .8);
+  }
+  /* ⚠️ `justify-self` TABANDA `center` (baglar masaustunde kapsulun
+     ortasinda duruyor) ve `.ustmenu-eylem`de `end`. Izgara alanina
+     tasidiktan sonra ikisi de kendi icerik genisliginde kaliyordu:
+     baglar 104px olculdu, yani menu satirlari kapsulun ortasinda dar bir
+     sutun halinde asili duruyordu. `stretch` ikisini de logoyla ayni
+     sol hizaya getiriyor. */
+  .menu-acik .baglar {
+    grid-area: baglar; justify-self: stretch;
+    display: flex; flex-direction: column; gap: 0;
+    margin-top: 6px; padding-top: 10px;
+    border-top: 1px solid var(--cizgi);
+  }
+  /* ⚠️ 44px yukseklik sus degil: baglar tek satir metin, dokunma hedefi
+     olmadan 20px yuksekliginde kaliyor. */
+  .menu-acik .baglar a { display: flex; align-items: center; min-height: 44px; }
+  .menu-acik .ustmenu-eylem {
+    grid-area: eylem; justify-self: stretch;
+    display: flex; gap: 10px; align-items: center;
+    margin-top: 8px;
+  }
+  .menu-acik .nav-giris { display: flex; align-items: center; min-height: 44px; }
+  .menu-acik .ustmenu-eylem .dugme { flex: 1; justify-content: center; }
+
+  /* Yapisik haldeki daraltma dar ekranda anlamsiz: kapsul zaten tam en. */
+  .ustmenu-sarmal.yapisik > .ic { width: min(var(--ic), calc(100% - 2 * var(--kenar))); }
+  .ustmenu-sarmal.yapisik .ustmenu { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-cizgi { transition: none; }
+}

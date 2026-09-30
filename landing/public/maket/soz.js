@@ -1,0 +1,149 @@
+/* ——— TAM EKRAN SOZ ———
+   landing/src/components/sections/Statement.tsx mekanigi, Framer Motion
+   yerine tek bir scroll dinleyicisi.
+
+   Vurus tablosu KAYNAKTAN birebir (0-1 araligi):
+     girisYikama [0, 0.24]   zemin karanliktan terrakotaya yikanir
+     satir i     [0.1 + i*0.14, 0.26 + i*0.14]
+     ayrac       [0.44, 0.54]
+     paragraf    [0.52, 0.68]
+     cikis       0.85'ten sonra terrakota yeniden karanliga doner */
+
+(function () {
+  'use strict';
+
+  var kok = document.getElementById('soz');
+  if (!kok) return;
+
+  var sahne = kok.querySelector('.soz-sahne');
+  var doku = kok.querySelector('.soz-doku');
+  var video = kok.querySelector('.soz-duman-video');
+  var ic = kok.querySelector('.soz-ic');
+  var satirlar = [].slice.call(kok.querySelectorAll('.soz-satir span'));
+  var ayrac = kok.querySelector('.soz-ayrac');
+  var para = kok.querySelector('.soz-p');
+  var sayac = kok.querySelector('.soz-sayac');
+
+  var KISIK = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var GIRIS = [0, 0.24];
+  var AYRAC = [0.44, 0.54];
+  var PARA = [0.52, 0.68];
+  /* ⚠️ Cikis 0.72'ye cekildi: pistin son ~%24'u bir sonraki bolum
+     tarafindan ORTULUYOR, yani orada olan biteni kimse gormuyor.
+     Icerik ortulmeden once sonmus olmali. */
+  var CIKIS = 0.72;
+
+  function kelepce(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function oran(v, a, b) { return b === a ? 1 : kelepce((v - a) / (b - a), 0, 1); }
+  /* Kaynaktaki `YUMUSAK` egrisinin yaklasigi: hizli cik, yavas otur. */
+  function yumusak(t) { return 1 - Math.pow(1 - t, 3); }
+
+  function hex(c) {
+    return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  }
+  /* ⚠️ Karisim SRGB'de dogrusal: kaynak da oyle yapiyor. Renk uzayi
+     degistirirsen terrakotanin ortasi koyulasip kontrast olcumu bozulur. */
+  function karistir(a, b, t) {
+    var x = hex(a), y = hex(b);
+    t = kelepce(t, 0, 1);
+    return 'rgb(' + x.map(function (v, i) {
+      return Math.round(v + (y[i] - v) * t);
+    }).join(',') + ')';
+  }
+
+  /* Gelistirici kancasi: ?soz=0.5 ilerlemeyi ELLE verir. Bassiz tarayici
+     bu sayfayi kaydirilmis halde boyamadigi icin vuruslari boyle
+     denetliyoruz. Parametre yoksa hicbir sey degismiyor. */
+  var ZORLA = null;
+  var mm = /[?&]soz=([0-9.]+)/.exec(location.search);
+  if (mm) ZORLA = kelepce(parseFloat(mm[1]), 0, 1);
+
+  function ilerleme() {
+    if (ZORLA !== null) return ZORLA;
+    var kutu = kok.getBoundingClientRect();
+    var yol = kok.offsetHeight - window.innerHeight;
+    if (yol <= 0) return 0;
+    return kelepce(-kutu.top / yol, 0, 1);
+  }
+
+  function uygula() {
+    var p = ilerleme();
+    var kisik = KISIK.matches;
+
+    /* ——— ZEMIN ———
+       0 -> 0.24 karanliktan terrakotaya, 0.85 -> 1 terrakotadan karanliga. */
+    /* ⚠️ Zemin artik karanliga DONMUYOR: ustune kayan bolum zaten
+       kapatiyor, geri donduruldugunde kayma sirasinda turuncu kayboluyor
+       ve efekt goruntu kaybediyor. Terrakota sonuna kadar kaliyor. */
+    var zemin;
+    if (p > CIKIS) zemin = '#bf4d24';
+    else if (p < GIRIS[1]) zemin = karistir('#1b1b1e', '#bf4d24', p / GIRIS[1]);
+    else zemin = '#bf4d24';
+    sahne.style.backgroundColor = zemin;
+
+    /* ——— DOKU ———
+       Opaklik girise bagli, hafif buyume ve donus sahneye derinlik veriyor.
+       ⚠️ Bu kaydirmaya bagli, yani reduce'ta da YASIYOR; kapanan tek sey
+       donus (yon degistiren hareket). */
+    /* ⚠️⚠️ DOKU SIFIRDAN BASLAR VE SIFIRA BITER. Once `0.30 + ...` idi,
+       yani p=0'da bile gorunuyordu: tur baslamadan sahne ekranda oldugu
+       icin sayfanin ustunde dikdortgen bir leke kaliyordu. Iki rampa var,
+       biri girerken biri cikarken; ikisi carpiliyor. */
+    var giris = yumusak(oran(p, 0, 0.16));
+    var cikis = 1 - oran(p, 0.86, 1);
+    var d = yumusak(oran(p, 0, 0.35));
+    doku.style.opacity = String(giris * cikis * 0.78);
+    doku.style.transform = kisik ? 'none'
+      : 'scale(' + (1.10 - d * 0.08) + ') rotate(' + (-2 + d * 2) + 'deg)';
+
+    /* ——— BASLIK SATIRLARI ——— */
+    satirlar.forEach(function (sp, i) {
+      var a = 0.1 + i * 0.14, b = 0.26 + i * 0.14;
+      var t = yumusak(oran(p, a, b));
+      sp.style.opacity = String(t);
+      sp.style.transform = kisik ? 'none' : 'translateY(' + ((1 - t) * 100) + '%)';
+    });
+
+    /* ——— AYRAC ——— */
+    var ay = yumusak(oran(p, AYRAC[0], AYRAC[1]));
+    ayrac.style.opacity = String(ay);
+    ayrac.style.transform = 'scaleX(' + ay + ')';
+
+    /* ——— PARAGRAF + SAYAC ——— */
+    var pt = yumusak(oran(p, PARA[0], PARA[1]));
+    para.style.opacity = String(pt);
+    para.style.transform = kisik ? 'none' : 'translateY(' + ((1 - pt) * 14) + 'px)';
+    if (sayac) sayac.textContent = String(Math.round(pt * 100));
+
+    /* ——— CIKIS ———
+       ⚠️ Bulaniklik reduce'ta KAPALI, opaklik ACIK: sahne cikarken
+       kaybolmazsa bir sonraki bolumun ustune biniyor. */
+    var c = oran(p, CIKIS, 1);
+    ic.style.opacity = String(1 - c);
+    ic.style.filter = kisik ? 'none' : 'blur(' + (c * 8) + 'px)';
+    ic.style.transform = kisik ? 'none' : 'scale(' + (1 - c * 0.04) + ')';
+  }
+
+  var bekleyen = false;
+  function tetikle() {
+    if (bekleyen) return;
+    bekleyen = true;
+    requestAnimationFrame(function () { bekleyen = false; uygula(); });
+  }
+
+  /* ⚠️ VIDEO OTONOM: reduce'ta duraklatiliyor ve poster karesi kaliyor.
+     CSS bir videoyu duraklatamaz, bunu JS yapmak zorunda. */
+  function videoyuAyarla() {
+    if (!video) return;
+    if (KISIK.matches) { video.pause(); video.currentTime = 0; }
+    else video.play().catch(function () {});
+  }
+  videoyuAyarla();
+  KISIK.addEventListener('change', videoyuAyarla);
+
+  window.addEventListener('scroll', tetikle, { passive: true });
+  window.addEventListener('resize', tetikle);
+  KISIK.addEventListener('change', uygula);
+  uygula();
+})();

@@ -1,0 +1,72 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   HERO ANA EYLEMI — tiklayinca adres cubuguna acilan dugme
+   (2026-09-30 kullanici karari: "birisi ona tiklasin ve adres yazma
+   cubuguna donussun").
+
+   ⚠️⚠️ KAPALI HALI ESKI DUGMEYLE BIREBIR AYNI OLMAK ZORUNDA: 172x46,
+      beyaz hap, 24px yan dolgu, 15,3px/600 yazi (olculdu). Aciliyor diye
+      kapali hali degisirse sayfa yuklenirken oynar.
+   ⚠️ GENISLIK GECISI `width` UZERINDE, `max-width` degil: `max-width`
+      kapali halde icerige gore hesaplanmiyor ve gecis aninda zipliyor.
+      Acik genislik SABIT (430px), cunku girdi metni buyudukce hap
+      buyurse metin imleci kayiyor.
+   ⚠️ Girdi kapaliyken `disabled` (markupta): hem Tab sirasina girmiyor
+      hem de formu bos `?url=` ile gondermiyor. Betik acarken kaldiriyor.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.hero-cta {
+  display: inline-flex; align-items: center;
+  width: 172px; height: 46px;
+  padding: 0; border-radius: 999px;
+  background: #fff; color: #17171a;
+  overflow: hidden;
+  transition: width .42s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ——— kapali: yalniz dugme gorunuyor ——— */
+.hero-cta-dugme {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 100%; padding: 0 24px;
+  border: 0; background: none; color: inherit; cursor: pointer;
+  font-family: var(--f-govde); font-size: var(--g2); font-weight: 600;
+  white-space: nowrap;
+}
+.hero-cta-etiket {
+  display: inline-block; overflow: hidden;
+  max-width: 120px;
+  transition: max-width .32s ease, opacity .2s ease, margin-right .32s ease;
+}
+.hero-cta-ok { display: inline-block; transition: transform .3s ease; }
+
+/* ⚠️ Girdi KAPALIYKEN `width: 0` ve gecis onun uzerinde: `display: none`
+   ile animasyon olmuyor, oge bir karede beliriyor. */
+.hero-cta-girdi {
+  flex: 1 1 auto; min-width: 0; width: 0;
+  height: 100%; padding: 0; border: 0; background: none;
+  color: #17171a; opacity: 0;
+  font-family: var(--f-govde); font-size: var(--g2); font-weight: 500;
+  transition: padding .38s cubic-bezier(.22, 1, .36, 1), opacity .24s ease .1s;
+}
+.hero-cta-girdi::placeholder { color: #8b8880; }
+.hero-cta-girdi:focus { outline: none; }
+
+/* ——— acik: hap buyur, etiket kapanir, girdi acilir ——— */
+.hero-cta.acik { width: 430px; }
+.hero-cta.acik .hero-cta-etiket { max-width: 0; opacity: 0; margin-right: -10px; }
+.hero-cta.acik .hero-cta-girdi { padding: 0 6px 0 22px; opacity: 1; }
+.hero-cta.acik .hero-cta-dugme { padding: 0 20px 0 12px; }
+.hero-cta.acik .hero-cta-ok { transform: translateX(2px); }
+
+/* ⚠️ Odak halkasi HAPIN ustunde, girdinin degil: girdi saydam ve
+   kenarliksiz, kendi halkasi hapin icinde kayboluyordu. */
+.hero-cta:has(.hero-cta-girdi:focus-visible),
+.hero-cta-dugme:focus-visible { outline: 2px solid var(--mor); outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  /* ⚠️ Dar ekranda acik genislik kabin tamami: 430px 375'lik ekrani asiyor. */
+  .hero-cta.acik { width: min(430px, 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta, .hero-cta-etiket, .hero-cta-girdi, .hero-cta-ok { transition: none; }
+}

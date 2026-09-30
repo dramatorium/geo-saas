@@ -126,7 +126,15 @@
   --color-moon: #e8e4dc;     /* sahne vurgusu */
 
   /* — tipografi — */
-  --font-display: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  /* ⚠️⚠️ 2026-09-30: BASLIK AILESI Archivo -> Space Grotesk, GOVDE Plus
+     Jakarta Sans -> Geist (maket tasariminin canliya alinmasi).
+     ⚠️ DEGISIKLIK BU UC SATIRDA, bilesenlerde DEGIL: sitede hicbir yer
+        dogrudan `var(--font-archivo)` ya da `var(--font-pjs)` cagirmiyor
+        (olculdu, 0 yer); hepsi bu jetonlardan geciyor. O yuzden alt
+        sayfalar da birlikte dondu.
+     ⚠️ Eski kayitlar layout.tsx'te DURUYOR, yalniz `preload` kapatildi.
+        Geri almak icin bu uc satirdaki degeri eskiye cevirmek yetiyor. */
+  --font-display: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
   /* ⚠️⚠️ TEK BAŞLIK AİLESİ (2026-09-13, kullanıcının onayladığı iskelet planı:
      "tek başlık fontu"). `--font-head` Urbanist'ti ve sayfada iki başlık
      ailesi yan yana duruyordu: Fiyat, SSS ve İletişim başlıkları
@@ -156,12 +164,12 @@
         kelimesinin yedeğini düşün.
      ⚠️ Geri almak için değer:
         var(--font-urbanist), var(--font-pjs), system-ui, sans-serif */
-  --font-head: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  --font-head: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
   /* Marka kelimesi ("Okami") — 08-15 kullanıcı kararı. YALNIZ marka için;
      başlıklara ya da gövdeye uygulama, beşinci aile tek kelime için taşınıyor
      (gerekçe layout.tsx içindeki Outfit kaydında). */
   --font-marka: var(--font-outfit), var(--font-urbanist), system-ui, sans-serif;
-  --font-sans: var(--font-pjs), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-geist), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* ağırlık — karanlıkta kalın harf ŞİŞER. Linear: medium 510 / semibold 590 / bold 680.

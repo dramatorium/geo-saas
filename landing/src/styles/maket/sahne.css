@@ -1,0 +1,152 @@
+/* ——— SINEMATIK KAMERA TURU ———
+   Kaynak: landing/src/components/sections/Sonuc.tsx (PanelSonuc).
+   Orada Framer Motion ile; burada duz CSS gecisi + JS.
+
+   ⚠️ UC KATMAN, KARISTIRMA:
+      .sahne-kap    perspective TASIR. Perspective animate edilen ogenin
+                    KENDISINE verilirse donus duzlesiyor, derinlik kayboluyor.
+      .sahne-kare   rotateX/rotateY + overflow:hidden. Kadraj bu; panelin
+                    disi kadraja girmesin diye kirpiyor.
+      .sahne-kamera scale + translate, transform-origin 0 0. Kamera bu.
+   Ikisini tek ogede birlestirirsen donus ile yakinlasma birbirine giriyor
+   ve panel egilirken kayiyor. */
+
+/* ——— DIS KABUK ———
+   ⚠️ Panelin cevresinde bir kat daha: hafif saydam, ince kenarlikli,
+      distan pay birakan bir cerceve. Panel boylece "ekrana yapistirilmis
+      bir gorsel" degil "bir yuzeyin icinde duran arayuz" gibi okunuyor.
+   ⚠️ Kabuk PERSPEKTIF KABINDA, donen ogede DEGIL: donme `.sahne-kare`de
+      ve orada `overflow: hidden` var, kabugu oraya koysaydik kirpilirdi.
+      Ayrica kabuk sabit kalip panel icinde egildiginde "pencere" hissi
+      guclenyor. */
+.sahne-kap {
+  perspective: 1600px;
+  padding: 14px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: 0 50px 110px -55px rgba(0, 0, 0, .95);
+}
+
+.sahne-kare {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  transform-style: preserve-3d;
+  will-change: transform;
+  background: #fff;
+  /* Golge artik dis kabukta; burada yalniz panelin kendi ince ayrimi. */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+}
+
+.sahne-kamera {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Kamera icindeyken panelin kendi golgesi ve kosesi kapaliyor: kadraj
+   zaten kosesini ve golgesini veriyor, ustuste binince kirli duruyor. */
+.sahne-kamera .cp { border-radius: 0; box-shadow: none; border: 0; }
+
+/* ——— ALTYAZI ——— */
+/* ⚠️ ALTYAZI ZIPLIYORDU, DUZELTILDI. Bes duragin metni farkli uzunlukta
+   (en kisasi iki satir, en uzunu uc); blok her durakta boy degistirince
+   kontroller de asagi yukari oynuyordu. Cozum yeri EN UZUN metne gore
+   PESINEN ayirmak: `min-height` uc satir. Artik metin kisa olunca alt bosluk
+   kaliyor ama hicbir sey kimildamiyor.
+   ⚠️ Uc satirlik pay `--g1` ve satir yuksekligiyle HESAPLANIYOR, elle
+      yazilmiyor: punto degisirse pay kendiliginden uyar. */
+/* ——— BOLUM GIRISI ———
+   ⚠️ Baslik SERIF, sayfanin oteki bolum girisleriyle ayni aile. */
+.sahne-giris { max-width: 720px; margin: 64px auto 0; text-align: center; }
+.sahne-giris h2 {
+  /* ⚠️ Punto/agirlik/aralik TABANDAN (`--h-bolum`). Burada 42px ve 500
+     yaziliydi; sayfadaki oteki bolum basliklariyla ayni kademede olmasina
+     ragmen hepsinden farkli cikiyordu. */
+  color: var(--metin);
+}
+.sahne-giris p {
+  margin-top: 16px;
+  font-size: var(--g2); line-height: 1.6; color: var(--metin-2);
+}
+
+.sahne-altyazi {
+  margin-top: 40px;
+  display: flex; align-items: flex-start; justify-content: center;
+  text-align: center;
+}
+.sahne-metin { width: 100%; max-width: 640px; margin-inline: auto; }
+.sahne-p { min-height: calc(var(--g1) * 1.6 * 3); }
+
+/* ⚠️ Versal CSS ile veriliyor, kaynakta cumle duzeninde duruyor (Sonuc notu).
+   Kaynaga BUYUK HARFLE yazarsan ekran okuyucu harf harf heceliyor. */
+/* ⚠️ H3 ama GORSEL OLARAK ETIKET: durak adlari kisa ve tekrar tekrar
+   degisiyor, baslik puntosunda basilsa panelin altinda ikinci bir manset
+   olurdu. Anlam h3, bicim etiket. */
+.sahne-lab {
+  text-transform: uppercase;
+  letter-spacing: .18em;
+  font-size: 11.5px; font-weight: 600;
+  color: var(--metin-2);
+}
+.sahne-p {
+  margin-top: 14px;
+  font-size: var(--g1); line-height: 1.6; color: var(--metin);
+}
+
+/* ——— PANEL TURUNUN BES DURAGI: TEK KAPSUL ———
+   ⚠️ BES AYRI HAP DEGIL, TEK KAP: dugmeler ayri ayri dururken bes bagimsiz
+      eylem gibi okunuyordu; oysa bunlar TEK bir turun duraklari, yani
+      sekme. Tek kapsul "bunlardan biri secili" bilgisini bicimle veriyor.
+      Ayni kalip fiyat bolumundeki donem secicisinde de var.
+   ⚠️ Kap BEYAZ, dugmeler saydam: secili olan beyaz hapi aliyor. Ters
+      kurulsaydi (koyu kap) renkli kartin uzerinde ikinci bir koyu blok
+      olurdu. */
+.sahne-sekmeler {
+  position: relative; z-index: 3;
+  display: inline-flex; flex-wrap: wrap;
+  width: fit-content; margin: 0 auto;
+  padding: 5px; gap: 2px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 8px 26px -14px rgba(0, 0, 0, .55);
+}
+/* ⚠️ Kapsayici `inline-flex` oldugu icin ortalama `margin: auto` ile;
+   `justify-content` artik ic dugmeleri hizaliyor, kabin kendisini degil. */
+.sahne-sekmeler button {
+  min-height: 40px; padding: 9px 18px;
+  border: 0; border-radius: 999px;
+  background: transparent; color: #5a5a62;
+  font-family: var(--f-govde); font-size: 13px; font-weight: 500;
+  cursor: pointer; white-space: nowrap;
+  transition: background-color .2s ease, color .2s ease;
+}
+.sahne-sekmeler button:hover { color: #25252a; }
+/* ⚠️ Secili durak KOYU hap: beyaz kabin icinde tek koyu leke, gozun
+   nerede oldugunu tek bakista soyluyor. */
+.sahne-sekmeler button[aria-selected="true"] {
+  background: #25252a; color: #fff;
+}
+.sahne-sekmeler button:focus-visible { outline: 3px solid #25252a; outline-offset: 3px; }
+
+/* ⚠️ REDUCE MOTION: donus SIFIRLANIR ve gecis suresi 0 olur (sahne.js).
+   Tur KAPANMAZ: duraklar arasinda gezinmek kullanicinin eylemi, onu
+   kapatmak erisilebilirlik degil islev kaybi olurdu (Sonuc/LivePanel notu). */
+@media (prefers-reduced-motion: reduce) {
+  .sahne-sekmeler button { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 900px) {
+  .sahne-giris { margin-top: 40px; }
+  /* ⚠️ Sekmeler `width: fit-content` ve tek satirda dort etiket; dar
+     ekranda kapsulun kendisi kabi asiyordu. `max-width` + sarma. */
+  .sahne-sekmeler { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 900px) {
+  /* ⚠️ Dokunma hedefi: tur sekmeleri 40px yuksekliginde olculdu (768px). */
+  .sahne-sekmeler button { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .sahne-sekmeler { border-radius: 22px; }
+}

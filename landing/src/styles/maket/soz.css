@@ -1,0 +1,153 @@
+/* ——— TAM EKRAN SOZ (hero'nun hemen altindaki bolum gecisi) ———
+   Kaynak: landing/src/components/sections/Statement.tsx
+   Canli sayfada 2026-08-24'te kaldirilmisti, dosya diskte duruyordu.
+
+   Isi: urunun dongusunu tek nefeste soylemek. Hero vaadi kurar, bu bolum
+   vaadin ADINI koyar, sonrasinda urun onu gosterir.
+
+   ⚠️ YAPI: distaki kap 320vh, icindeki sahne `sticky top-0` ve tam ekran.
+      Kap yuksekligi = sahnenin SURESI. Kisaltirsan vuruslar ust uste biner;
+      asagidaki vurus tablosu 0-1 araligina gore yazili, ikisini BIRLIKTE
+      oynat.
+
+   ⚠️ ZEMIN GECISI: bolum karanlikta (#09090b) baslar, terrakotaya (#bf4d24)
+      yikanir, cikarken karanliga doner. Sayfanin tek renkli bolumu burasi,
+      marka rengi ilk kez BUYUK gorunuyor.
+
+   ⚠️⚠️ KONTRAST GARANTISI — doku `mix-blend-multiply`. Multiply YALNIZCA
+      karartir, yani alan hicbir noktada #bf4d24'ten acik olamaz. Beyaz metin
+      #bf4d24 ustunde 4,88:1 (kaynakta olculmus). `screen`/`overlay`'e
+      cevirirsen bu garanti KAYBOLUR ve metin parlak noktalarda okunmaz olur. */
+
+/* ⚠️ 420vh: bunun son 100vh'i bir sonraki bolum tarafindan ORTULUYOR
+   (bkz. akis.css `margin-top: -100vh`). Pist uzatilmazsa turuncu bolumun
+   kendi suresi kisaliyor. Ikisi BIRLIKTE degisir. */
+.soz { position: relative; height: 420vh; }
+
+.soz-sahne {
+  position: sticky; top: 0;
+  height: 100vh; overflow: hidden;
+  /* ⚠️ Baslik ORTADAN BIRAZ YUKARIDA (kullanici karari): tam ortadayken
+     altindaki paragraf ve ayrac blogu asagi tarafi agirlastirip yaziyi
+     merkezden dusuk gosteriyordu. `center` + negatif dolgu, `flex-start`
+     yerine: ikincisi metni tepeye yapistiriyor. */
+  display: flex; align-items: center; justify-content: center;
+  padding-bottom: 9vh;
+  /* ⚠️ SAYFA ZEMINIYLE AYNI (#1b1b1e), #09090b DEGIL. Sahne 100vh ve
+     yapiskan; tur baslamadan once de ekranda duruyor. Farkli bir koyu
+     verilirse sahnenin ust kenarinda gorunur bir cizgi olusuyor, cunku
+     ustteki sayfa #1b1b1e. JS de turu zaten #1b1b1e'den baslatiyor. */
+  background: #1b1b1e;
+  color: #fff;
+}
+
+.soz-doku {
+  position: absolute; inset: -12%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  will-change: transform, opacity;
+}
+/* ——— ARKA PLAN VIDEOSU ———
+   ⚠️⚠️ CSS ile kaydirilan durgun gorsel yeterli degildi: buyuyup kuculen
+      bir resim gibi okunuyordu. Yerine gercek hareket kondu.
+   ⚠️ VIDEO GRI VE TERS. Ham hali turuncu duman / siyah zemin; `multiply`
+      ile carpinca terrakota alan tamamen kararyordu. Gri + ters surumde
+      acik alanlar alani OLDUGU GIBI birakiyor, koyu duman karartiyor.
+      Yani kontrast garantisi duruyor: alan hicbir noktada #bf4d24'ten
+      acik olamaz.
+   ⚠️⚠️ DONGU TEK YONDE, ILERI-GERI DEGIL. Ilk surum ileri+ters
+      birlestirmeydi; dikis kayboluyordu ama duman gidip geri geliyordu ve
+      "video geri sariliyor" diye okunuyordu.
+      Simdiki yontem: klibin SONU basina CAPRAZ GECISLE karistirildi
+      (ffmpeg `blend`, 2,2 sn). Boylece dongunun ilk ve son karesi AYNI
+      kare oluyor (olculdu: fark 0) ve goruntu tek yonde, kesintisiz akiyor.
+      Klip ayrica 0,55x hiza yavaslatildi; ham hiz ortam degil olay gibi
+      duruyordu.
+   ⚠️⚠️ ARA KARELER URETILDI (ffmpeg `minterpolate`, 30fps). Kaynak 24fps ve
+      0,55x'e yavaslatilinca saniyede ancak 13 YENI kare dusuyordu; hareket
+      basamakli goruluyordu. Once yavaslatip SONRA ara kare uretmek sart:
+      ters sirada yapilirsa yavaslatma yeni bosluklar aciyor. */
+/* ⚠️ UST VE ALT KENAR MASKELI. Sahne `overflow: hidden` oldugu icin video
+   kenarda duz kesiliyordu ve bir sonraki bolumle arasinda keskin bir cizgi
+   kaliyordu. Maske dokuyu kenarlarda eritiyor; altindaki zemin rengi
+   kesintisiz devam ediyor. */
+.soz-duman-video {
+  position: absolute; inset: -6%;
+  width: 112%; height: 112%;
+  object-fit: cover;
+  display: block;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+.soz-ic {
+  position: relative; z-index: 2;
+  width: 1100px; max-width: 86vw; margin: 0 auto; text-align: center;
+  will-change: transform, opacity;
+}
+
+/* ⚠️ Her satir kendi kabinda: kap `overflow: hidden`, satir icerden yukari
+   kayarak geliyor. Tek kapta olsaydi satirlar ayri ayri tetiklenemezdi. */
+.soz-baslik { margin: 0; }
+.soz-satir { display: block; overflow: hidden; }
+.soz-satir span {
+  display: block;
+  font-family: var(--f-baslik);
+  font-size: clamp(36px, 5.3vw, 76px);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  will-change: transform, opacity;
+}
+
+.soz-ayrac {
+  width: 64px; height: 2px; margin: 40px auto 0;
+  background: rgba(255,255,255,.55);
+  transform-origin: 50% 50%;
+}
+
+.soz-p {
+  max-width: 42rem; margin: 32px auto 0;
+  display: flex; flex-direction: column; gap: 12px;
+  font-size: var(--g1); line-height: 1.6; color: #fff;
+}
+.soz-p p { margin: 0; color: inherit; }
+
+/* ⚠️⚠️ SABIT GENISLIK SART: "0" bir karakter, "100" uc karakter. Kutu
+   sabitlenmezse sayarken arkasindaki "milyondan fazla insan..." her basamak
+   degisiminde yeniden diziliyor ve cumle sagi sola oynuyor.
+   ⚠️ Genisligi `ch` ILE VERME: `1ch` "0" glifinin ilerleme genisligi, bu
+      ailede "100" gercekte daha genis ciziyor ve rakam kutuyu tasiriyor.
+      Piksel ver, `tabular-nums` ile birlikte. */
+.soz-sayac {
+  display: inline-block;
+  width: 34px; text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ⚠️ REDUCE-MOTION: SCRUB YASAR (deponun 07-12 kurali). Zemin gecisi, doku
+   ve ayrac calismaya devam eder; kapanan tek sey bulaniklik ve y kaymalari.
+   Bolumu tamamen dondurmak burada islev kaybi olurdu, cunku renk gecisi
+   bolumun kendisi. */
+@media (prefers-reduced-motion: reduce) {
+  .soz-ic { filter: none !important; }
+  /* ⚠️ Video OTONOM (zamana bagli), yani reduce'ta DURUR: `soz.js` onu
+     duraklatiyor ve poster karesi gorunur kaliyor. Kaydirmaya bagli zemin
+     gecisi ve doku olcegi calismaya devam eder; o kullanicinin kendi
+     eylemi. Ikisini ayni torbaya koyma. */
+}
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ PIST KISALIYOR: 420vh telefonda dort ekran boyu kaydirma demek ve
+      tek bir cumle icin cok uzun. Vurus tablosu 0-1 araligina gore
+      yazili, yani oran korunuyor; yalnizca sure kisaliyor.
+   ⚠️ `akis.css` -100vh ortusu vh'ye bagli, o yuzden DEGISMIYOR. */
+@media (max-width: 900px) {
+  .soz { height: 320vh; }
+}
+@media (max-width: 600px) {
+  .soz { height: 260vh; }
+  .soz-sahne { padding-bottom: 4vh; }
+  .soz-p { margin-top: 24px; }
+}

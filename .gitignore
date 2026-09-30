@@ -187,3 +187,13 @@ experiments/
 # `anlat-test` yerel tasarim onizlemesi (Surec/SurecSimgeleri karsilastirmasi).
 # 2026-09-20'de `git add -A` ile yanlislikla commit edildi, geri alindi.
 landing/src/app/anlat-test/
+
+# ⚠️⚠️ GERI CEKILEN PANEL GORSELLERI (2026-09-14). Dort dosya da GERCEK bir
+# isletmenin alan adini tasiyordu; o yuzden kullanimdan kaldirildi.
+# Izlenmiyorlardi ama gitignore'da da degillerdi, yani bir `git add -A`
+# onlari www.okamihub.com/img/anlat/ altinda YAYINA cikarirdi.
+# BU ADLARA GERI DONME; yeni panel gorseli gerekirse yeni ad ver.
+landing/public/img/anlat/panel-skor.webp
+landing/public/img/anlat/panel-olcumler.webp
+landing/public/img/anlat/panel-aksiyon.webp
+landing/public/img/anlat/panel-telefon.webp

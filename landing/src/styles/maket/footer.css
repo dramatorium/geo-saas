@@ -1,0 +1,176 @@
+/* ——— KUNYE / FOOTER ———
+   ⚠️⚠️ REFERANS DUZENI (kullanici karari): ust tarafta cagri bandi + hap
+      dugmeler, altinda isik yayi, sonra dev 3B marka yazisi, en altta tek
+      satir gezinme ve kunye. Once bes sutunluk bag izgarasi ve duz bir
+      dev "OKAMI" yazisi vardi.
+
+   ⚠️⚠️ YASAL SATIRLAR DEGISMEDI, yalniz yerlesimleri degisti:
+      · Yasal kimlik "Kadirhan Aydin" + VKN duruyor (KVKK md.10; marka
+        adi tek basina kimlik bildirimini karsilamiyor).
+      · Okami Agency bagi BILEREK `nofollow` degil.
+      · Adres yalniz sehir duzeyinde: kayitli adres EV adresi.
+      · Marka tescilsiz: ® / ™ yok.
+
+   ⚠️ FOOTER ARTIK BINDIRMIYOR: eski surumde ustteki bolumun uzerine
+      kayiyordu (`--bindirme`). Yeni duzen bir "kapanis sahnesi", ustune
+      binmesi anlatiyi bozuyordu; `.son-bosluk` da bu yuzden kaldirildi. */
+
+.kunye {
+  --k-t1: #faf9f7;
+  --k-t2: #ddd9d2;
+  --k-t3: #a8a29a;
+  --k-cizgi: rgba(255, 255, 255, .10);
+
+  position: relative;
+  /* ⚠️ Zemin artik SAYFAYLA AYNI: saf siyah, uzerindeki isik yayi icin
+     secilmisti; yay kalkinca footer sayfadan kopuk duruyordu. */
+  background: var(--zemin);
+  color: var(--k-t2);
+  overflow: hidden;
+  padding-top: var(--bolum-pay);
+}
+
+/* ——— cagri bandi ——— */
+.kunye-cagri { text-align: center; position: relative; z-index: 2; }
+.kunye-cagri h2 {
+  /* ⚠️ Punto TABANDAN (`--h-bolum`): burada 48px yaziliydi. Bandin vurgusu
+     puntodan degil beyaz haptan ve zemin farkindan geliyor. */
+  color: var(--k-t1);
+}
+.kunye-haplar {
+  margin-top: 28px;
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+}
+/* ⚠️ Tek hap kaldi: once dort kanal vardi ve hepsi esit agirliktaydi.
+   Ucu kaldirilinca kalan tek dugme zaten birincil eylem. */
+.kunye-hap {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 20px; border-radius: 999px;
+  background: #fff; color: #14141a; text-decoration: none;
+  font-family: var(--f-govde); font-size: 14px; font-weight: 600;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.kunye-hap:hover { transform: translateY(-2px); background: #ece9ff; }
+.kunye-hap:focus-visible { outline: 2px solid var(--mor); outline-offset: 3px; }
+.kunye-hap svg { width: 16px; height: 16px; }
+
+/* ⚠️ ISIK YAYI KALDIRILDI (kullanici karari): uretilmis mor yay
+   footerin en buyuk ogesiydi ve sayfanin geri kalaninda karsiligi olmayan
+   bir renk getiriyordu. Gorsel `img/footer-yay.png` duruyor,
+   kullanilmiyor. */
+
+/* ——— dev marka yazisi ———
+   ⚠️⚠️ DUZ YAZI, 3B GORSEL DEGIL (kullanici karari). Once higgsfield ile
+      uretilmis 3B bir gorsel vardi; footerin en gurultulu ogesiydi ve
+      marka adini bir sahne ogesi gibi gosteriyordu. Gorsel dosyasi
+      `img/footer-okami-3d.png` duruyor, sayfada kullanilmiyor.
+
+   ⚠️ FONT OUTFIT (`--f-marka`): ust menudeki "Okami" ile ayni aile.
+      Baslik fontuna (Space Grotesk) baglanirsa marka yazisi baslik gibi
+      okunuyor; marka isareti bir kimlik, baslik degil.
+
+   ⚠️ `cqw` KAP GENISLIGININ YUZDESI: kabin `container-type` tasimasi
+      SART, yoksa yazi hesaplanamiyor. Deger kap 1366'yken yaziyi kenara
+      kenara oturtuyor; kap degisirse yeniden olc.
+
+   ⚠️ OPAK RENK, SAYDAM DEGIL: saydamda harflerin bindigi yer iki kat
+      koyulasip K ile A arasinda gorunur bir dikis birakiyordu (bir kez
+      yasandi). Bu deger siyah zemin uzerinde ayni gorunumun opak hali.
+
+   ⚠️ HARF ARALIGI -0,005em: -0,03 denendi ve bu boyutta harfler UST USTE
+      BINDI (Outfit'in yan boslugu zaten dar). */
+.kunye-dev-kap {
+  position: relative; z-index: 1;
+  margin-top: 14px;
+  container-type: inline-size;
+  width: min(var(--ic), 92%); margin-inline: auto;
+}
+.kunye-dev {
+  display: block;
+  font-family: var(--f-marka);
+  font-size: 30.82cqw;
+  line-height: .78;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  text-align: center;
+  color: #2f2f35;
+}
+
+/* ——— alt kat ——— */
+.kunye-alt-kat { position: relative; z-index: 2; padding-bottom: 40px; }
+
+/* ⚠️ Marka blogu kalkinca gezinme tek basina kaldi: `space-between`
+   onu saga itiyordu, artik sola yaslı. */
+.kunye-satirbag {
+  display: flex; align-items: flex-start;
+  gap: 48px; flex-wrap: wrap;
+  padding-bottom: 28px;
+}
+/* ⚠️ MARKA BLOGU (isaret + tanitim cumlesi) KALDIRILDI (kullanici
+   karari): hemen ustunde dev OKAMI yazisi duruyor, cumle de sayfanin
+   bastan beri anlattigi seyi bir kez daha soyluyordu. */
+
+/* ⚠️ BES SUTUN TEK SATIRA INDI: referansta footer gezinmesi tek satir.
+   Kategori basliklari (URUN / HESAP / KAYNAKLAR) kalkti; on bes bag icin
+   kategori gerekmiyordu, uc kategori ikiser bag tasiyordu. */
+.kunye-gezinme { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+/* ⚠️ `min-height: 44px` dokunma hedefi (Fitts), sus degil. */
+.kunye-gezinme a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--k-t2); text-decoration: none; font-size: 14px;
+  transition: color .2s ease;
+}
+.kunye-gezinme a:hover { color: var(--k-t1); }
+
+.kunye-son {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 32px; flex-wrap: wrap;
+  padding-top: 24px; border-top: 1px solid var(--k-cizgi);
+}
+.kunye-kunye p { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--k-t3); }
+.kunye-kunye p + p { margin-top: 2px; }
+.kunye-ayrac { margin: 0 8px; opacity: .5; }
+.kunye-kunye a {
+  color: var(--k-t2); text-decoration: underline; text-underline-offset: 2px;
+  transition: color .2s ease;
+}
+.kunye-kunye a:hover { color: var(--k-t1); }
+.kunye-cerez {
+  margin-top: 6px; background: none; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; min-height: 44px;
+  font-family: var(--f-govde); font-size: 12.5px; color: var(--k-t3);
+  text-decoration: underline; text-underline-offset: 2px;
+  transition: color .2s ease;
+}
+.kunye-cerez:hover { color: var(--k-t1); }
+
+.kunye-sag { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
+.kunye-sosyal { margin: 0; padding: 0; list-style: none; display: flex; align-items: center; gap: 4px; }
+.kunye-sosyal a {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: grid; place-items: center; color: var(--k-t2);
+  transition: color .2s ease, background-color .2s ease;
+}
+.kunye-sosyal a:hover { color: var(--k-t1); background: rgba(255, 255, 255, .07); }
+.kunye-sosyal svg { width: 17px; height: 17px; }
+.kunye-iyzico { height: 28px; width: auto; max-width: 100%; opacity: .9; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kunye-hap, .kunye-gezinme a, .kunye-sosyal a, .kunye-kunye a, .kunye-cerez { transition: none; }
+  .kunye-hap:hover { transform: none; }
+}
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 900px) {
+  /* ⚠️ Alt kat iki uca yaslanmis; dar ekranda ust uste biniyor. */
+  .kunye-son { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .kunye-sag { align-items: flex-start; }
+}
+@media (max-width: 600px) {
+  .kunye-gezinme { flex-direction: column; gap: 0; }
+  .kunye-gezinme a { display: flex; align-items: center; min-height: 44px; }
+  /* ⚠️ Dev OKAMI yazisi `cqw` ile kaba baglı, yani kendiliginden
+     olcekleniyor; kuculunce alt bosluk orantisiz buyuyor, o yuzden
+     kirpiliyor. */
+  .kunye-dev-kap { margin-bottom: -4px; }
+}

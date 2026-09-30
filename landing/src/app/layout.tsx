@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import { YumusakKaydirma } from "@/components/ui/YumusakKaydirma";
 import "./globals.css";
+/* ⚠️ globals.css'ten SONRA: maket katmani Tailwind tabanini eziyor. */
+import "@/styles/maket/index.css";
 
 /* Fontlar kendi sunucumuzdan (CSP script-src/font-src 'self' ile uyumlu).
    ⚠️ preload sırası denetimde TERSTİ: tek bir h2 için kullanılan Bricolage preload
@@ -16,7 +18,11 @@ const pjs = localFont({
   weight: "200 800",
   variable: "--font-pjs",
   display: "swap",
-  preload: true,
+  /* ⚠️ `true` -> `false` (2026-09-30): govde Geist'e gecti, bu ailenin
+     sayfada kullanani kalmadi. Kayit duruyor (`--font-sans` yedegi olarak
+     cagrilabilir) ama on yukleme hicbir sey kullanmadan dosya indiriyordu;
+     ayni gerekce Garamond'da da yazili. */
+  preload: false,
 });
 
 /* ⚠️⚠️ AĞIRLIK EKSENİ 400-700, ÇÜNKÜ DOSYA ARTIK O KADARINI TAŞIYOR (08-20).
@@ -41,7 +47,8 @@ const archivo = localFont({
   weight: "400 700",
   variable: "--font-archivo",
   display: "swap",
-  preload: true,
+  /* ⚠️ `true` -> `false` (2026-09-30): basliklar Space Grotesk'e gecti. */
+  preload: false,
 });
 
 /* Hero'daki tek italik kelime ("görünür"). Dördüncü aile ama markanın imza
@@ -89,6 +96,44 @@ const urbanist = localFont({
       bir kırılma; 15 KB ona karşı ucuz.
    ⚠️ Lisans: SIL Open Font License, ticari kullanıma uygun (deponun varlık
       kuralı: yalnız CC0 veya açık-ticari lisanslı dış varlık). */
+/* ——— GEIST: GOVDE ———
+   2026-09-30: maket tasarimi canliya alinirken gövde fontu Plus Jakarta
+   Sans'tan Geist'e gecti.
+   ⚠️ KENDI SUNUCUMUZDAN, Google Fonts linkiyle DEGIL: CSP `font-src` zaten
+      `fonts.gstatic.com`a izin veriyor ama `fonts.googleapis.com`dan gelen
+      stil dosyasi render'i bloklayan ikinci bir istek demek. Sitedeki oteki
+      bes aile de kendi sunucumuzdan geliyor, deseni bozma.
+   ⚠️ `preload: true`: gövdeyi bu aile tasiyor, ilk boyamada gerekiyor.
+   ⚠️ Lisans: SIL Open Font License (deponun varlik kurali: yalniz CC0 ya da
+      acik-ticari lisansli dis varlik). */
+const geist = localFont({
+  src: [
+    { path: "../../public/fonts/geist-var-latin.woff2", style: "normal" },
+    { path: "../../public/fonts/geist-var-latinext.woff2", style: "normal" },
+  ],
+  weight: "400 700",
+  variable: "--font-geist",
+  display: "swap",
+  preload: true,
+});
+
+/* ——— SPACE GROTESK: BASLIKLAR ———
+   ⚠️ `preload: true`: H1 bu ailede ve H1 sayfanin LCP ogesi.
+   ⚠️ LATIN-EXT SART: basliklarda "Görünürlüğünüz", "Sıkça" gibi kelimeler
+      var; latin-ext olmadan ı/ş/ğ yedek fonta duser ve baslik IKI FARKLI
+      FONTLA cizilir.
+   ⚠️ Lisans: SIL Open Font License. */
+const grotesk = localFont({
+  src: [
+    { path: "../../public/fonts/spacegrotesk-var-latin.woff2", style: "normal" },
+    { path: "../../public/fonts/spacegrotesk-var-latinext.woff2", style: "normal" },
+  ],
+  weight: "400 700",
+  variable: "--font-grotesk",
+  display: "swap",
+  preload: true,
+});
+
 const outfit = localFont({
   src: [
     { path: "../../public/fonts/outfit-var-latin.woff2", style: "normal" },
@@ -319,7 +364,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="tr"
-      className={`${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable} ${outfit.variable}`}
+      className={`${geist.variable} ${grotesk.variable} ${pjs.variable} ${archivo.variable} ${urbanist.variable} ${garamond.variable} ${outfit.variable}`}
     >
       <body>
         <a className="skip" href="#main">

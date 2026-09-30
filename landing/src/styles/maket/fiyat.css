@@ -1,0 +1,275 @@
+/* ——— FIYATLAR ———
+   Kaynak: landing/src/components/sections/Pricing.tsx + lib/paketler.ts
+
+   ⚠️⚠️ BU BOLUM CANLI LANDINGIN BIREBIR KOPYASI (kullanici: "mevcut
+      landingdeki gibi olsun bir sey degistirme"). Asagidaki her olcu
+      kaynaktaki Tailwind sinifinin px karsiligi; goz karariyla konmus tek
+      sayi yok. Bir olcuyu degistirmek istersen once canlidaki sinifi
+      degistir, sonra buraya tasi, tersini yapma.
+
+   ⚠️ GENISLIK 1140px, maketin 1366px'i DEGIL: canli `.wrap` (`--wrap:
+      1140px`) bu bolumun satir uzunluklarini belirliyor. 1366'ya yayilinca
+      soru/kart satirlari canlidakinden genis kaliyor ve duzen bozuluyor.
+
+   ⚠️⚠️ CARPANLAR KAYNAKTAN: AY_CARPAN 0,9 (ilk 3 ay %10) · YIL_CARPAN 9,6
+      (/12 = x0,8, yani %20). Karttaki buyuk rakam indirimli tutar.
+      100 TL ALTINDA INDIRIM YOK (`Pricing.tsx` -> `hedef`).
+
+   ⚠️⚠️ BILGILENDIRME SATIRLARI 2026-09-28'DE KULLANICI ISTEGIYLE MAKETTEN
+      KALDIRILDI (KDV, taahhut, banka karti). Karttaki buyuk rakam hala
+      INDIRIMLI tutar; yayina alinmadan once o uc satir geri konmali,
+      yoksa banka kartiyla odeyen kisi liste fiyatini oder. */
+
+.fiyat {
+  /* canli jetonlar (app/globals.css) */
+  --c-panel: #232327;
+  --c-raise: #2b2b30;
+  --c-line: #ffffff0d;
+  --c-line-2: #ffffff14;
+  --c-t1: #f7f7f5;
+  --c-t2: #d4d0ca;
+  --c-t3: #9d988f;
+  /* ⚠️⚠️ AKSAN MAVI DEGIL MOR: canlidaki `--color-mavi` (#2f6ceb) buraya
+     birebir tasinmisti ama maketin geri kalani MOR dugme kullaniyor
+     (`--mor`; ust menu, hero ve bento dahil). Tek mavi nokta bu bolumdu
+     ve sayfa icinde yabanci duruyordu. Canlida mavi kalabilir; burada
+     palet maketin kendi paleti.
+     ⚠️ Odak halkasi da ayni jetonu kullaniyor, ayirma. */
+  --c-aksan: var(--mor);
+  --c-aksan-koyu: #5a50e6;
+  --c-bg: #1b1b1e;
+
+  max-width: var(--ic);
+  margin: var(--bolum-pay) auto 0;
+  color: var(--c-t2);
+}
+
+/* ——— baslik ———
+   SectionHead: font-display, --text-bolum, 600, 1.1, -0.03em, t1.
+   lede: mt-4, 0.9375rem, leading-relaxed, t2, --prose-wide (45rem). */
+.fiyat-ust { text-align: center; }
+.fiyat-ust h2 {
+  /* ⚠️ Punto TABANDAN (`--h-bolum`). Kaynakta `--text-bolum` 56px'ti; maket
+     ic tutarliligi icin 44'e indi, canli sayfayla bu noktada AYRILIYOR.
+     Canliyi da guncellersen `SectionHead`in punto jetonunu degistir. */
+  color: var(--c-t1);
+}
+
+/* ——— donem secici ———
+   ⚠️ Secili dugme BEYAZ zeminli, metin sayfa zemini rengi (`text-bg`).
+      Alt satir seciliyken #b63d32, degilken t2 (kaynaktaki iki dal). */
+/* ⚠️ `display: inline-flex` + `margin: auto` ORTALAMIYOR: satir ici kutu
+   kendi satirinda hizalanir, otomatik marj blok kutulara isler. Kap
+   `.fiyat-ust` degil `.fiyat` oldugu icin metin hizasi da devralinmiyor.
+   `width: fit-content` kutuyu bloklastirip otomatik marji calistiriyor. */
+.fiyat-donem {
+  margin: 36px auto 0;
+  width: fit-content;
+  display: flex; padding: 4px;
+  border: 1px solid var(--c-line); border-radius: 999px;
+  background: var(--c-panel);
+}
+.fiyat-donem button {
+  position: relative; border: 0; cursor: pointer;
+  min-height: 44px; padding: 10px 20px; border-radius: 999px;
+  background: transparent; color: var(--c-t2);
+  font-family: var(--f-govde); font-size: 14px; font-weight: 600;
+  transition: background-color .2s ease, color .2s ease;
+}
+.fiyat-donem button:hover { background: rgba(255, 255, 255, .05); color: var(--c-t1); }
+.fiyat-donem button[aria-pressed="true"] {
+  background: #fff; color: var(--c-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.fiyat-donem button:focus-visible { outline: 2px solid var(--c-aksan); outline-offset: 2px; }
+.fiyat-donem em { font-style: normal; margin-left: 6px; font-size: 14px; color: var(--c-t2); }
+/* ⚠️ Kaynaktaki #b63d32 kirmizisi yerine terrakota: maketin aksan
+   ikilisi terrakota + mor, ucuncu bir kirmizi tonu yok. */
+.fiyat-donem button[aria-pressed="true"] em { color: #bf4d24; }
+
+
+/* ——— kartlar ———
+   ⚠️ `min-h` OLCULERI KAYNAKTAN VE OLCULMUS: baslik blogu 6,25rem, iki not
+      satiri 1,3rem, teklif satiri 2,4rem. Bunlar sus degil; kaldirilirsa
+      kartlarin fiyat satiri ve dugmesi hizadan cikiyor (kaynakta olculmus:
+      buton ustleri 740/740/788/766/740). */
+.fiyat-kartlar {
+  margin-top: 40px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+  align-items: stretch;
+}
+
+/* Her paketin ust sahnesinde ayri bir soyut olcum motifi var. Bilgi alani
+   ayni sakin koyu yuzeyde kaliyor; lego gorselleri kullanilmiyor. */
+.fkart {
+  position: relative;
+  display: flex; flex-direction: column; height: 100%;
+  padding: 30px 22px; border-radius: 22px;
+  overflow: hidden;
+  border: 0; background: var(--kat);
+}
+/* ⚠️⚠️ KARTLARDA GORSEL SERIT YOK (2026-09-30 kullanici karari:
+   "fiyatlarda gorselleri kaldir"). Once her kartin tepesinde 120px'lik,
+   `object-fit: cover` ile kirpilmis uretilmis bir gorsel vardi
+   (`img/paket-serit-1..4.png`, higgsfield/recraft_v4_1).
+   Ikinci bir tur da uretildi (kademeyi anlatan blok ve isik semalari) ve
+   o da REDDEDILDI. Uretilmis gorsel bu bolumde denenmis ve
+   birakilmistir; yeniden onermeden once bunu hatirla.
+   ⚠️ Dosyalar diskte DURUYOR, silinmedi. */
+/* ⚠️ Rozet MUTLAK KONUMDA, baslik satirinda DEGIL: baslikla ayni satirdayken
+   uzun adlar alt satira dusuyor ve o kartin fiyati 28px asagi kayiyordu
+   (kaynakta olculmus). */
+.fkart-nisan {
+  position: absolute; z-index: 1; top: 18px; right: 18px;
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(20, 20, 22, .35); color: #fff;
+  backdrop-filter: blur(8px);
+  /* ⚠️ 0,62rem (9,92px) ve .08em KALDIRILDI: sayfanin oteki mono etiketleri
+     11,5px/.14em. Bu ikisi hem en kucugu hem tek farkli araligiydi. */
+  font-family: var(--f-mono); font-size: 11.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+}
+
+.fkart-basliklar { margin-top: 28px; min-height: 6.25rem; display: flex; flex-direction: column; gap: 4px; }
+/* ⚠️ 1,25rem -> 1,35rem: dort dar kartta paket adi, altindaki govde
+   gövdeyle ayni agirlikta okunuyordu. */
+.fkart-ad { font-size: 1.35rem; line-height: 1.22; font-weight: 600; letter-spacing: -0.01em; color: var(--c-t1); }
+.fkart-kitle { font-size: 14px; color: var(--c-t3); }
+
+/* ⚠️ Ustu cizili LISTE fiyati, buyuk rakamin USTUNDE. Donem degisince
+   degismiyor: liste iki durumda da ayni, degisen odenen tutar. */
+.fkart-liste { margin-top: 12px; min-height: 1.3rem; font-size: 13px; line-height: 1.6; color: var(--c-t3); }
+.fkart-liste s { font-variant-numeric: tabular-nums; }
+
+.fkart-fiyat { margin-top: 2px; display: flex; align-items: baseline; gap: 4px; }
+.fkart-tutar {
+  font-family: var(--f-baslik);
+  font-size: clamp(1.6rem, 2.1vw, 2rem);
+  line-height: 1; font-weight: 700; letter-spacing: -0.02em;
+  color: var(--c-t1); font-variant-numeric: tabular-nums;
+}
+.fkart-birim { font-size: 12px; color: var(--c-t2); }
+.fkart-donem-not { margin-top: 6px; min-height: 1.3rem; font-size: 13px; line-height: 1.6; color: var(--c-t3); }
+
+.fkart-teklif {
+  margin-top: 16px; min-height: 2.4rem;
+  font-size: 14px; line-height: 1.375; font-weight: 500; color: var(--c-t1);
+}
+
+/* ⚠️ Populer kartin dugmesi BIRINCIL (dolu mor), otekiler IKINCIL (ic
+   halka). Kaynakta `variant={p.populer ? "primary" : "secondary"}`. */
+.fkart-cta {
+  margin-top: 20px; width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 12px 20px; border-radius: 999px;
+  font-family: var(--f-govde); font-size: 0.95rem; font-weight: 600; line-height: 1.25;
+  text-decoration: none; cursor: pointer;
+  transition: background-color .2s ease, box-shadow .2s ease, color .2s ease;
+}
+/* ⚠️ BEYAZ, mor DEGIL (2026-09-30 kullanici karari): sayfadaki dolu
+   dugme dili beyaz. `--c-aksan` jetonu DURUYOR ve degismedi, cunku
+   odak halkalari ile karsilastirma tablosundaki isaretler onu
+   kullaniyor; yalniz bu dugme daldan ciktı. */
+.fkart-cta-birincil { background: #fff; color: #17171a; }
+.fkart-cta-birincil:hover { background: #e6e5e1; }
+.fkart-cta-ikincil {
+  background: transparent; color: var(--c-t1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+}
+.fkart-cta-ikincil:hover { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+
+.fkart-icerir {
+  margin-top: 24px; padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, .10);
+  font-size: 0.9rem; font-weight: 600; color: var(--c-t1);
+}
+.fkart ul { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex: 1; flex-direction: column; gap: 8px; }
+.fkart li {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 0.9rem; line-height: 1.625; color: var(--c-t2);
+}
+/* ⚠️ Nokta, TIK DEGIL (kullanici karari): tik her satiri esit agirlikta
+   gosterip kademeler arasindaki farki okunmaz kiliyordu. */
+.fkart li::before {
+  content: ""; flex: none;
+  width: 4px; height: 4px; margin-top: 0.55em;
+  border-radius: 999px; background: var(--c-t3);
+}
+/* ⚠️ "Yok" satirlari GORUNUR kaliyor: ucretsiz pakette neyin OLMADIGI da
+   bilgi. Farki nokta solgunlugu ve metin rengi soyluyor. */
+.fkart li.yok { color: var(--c-t3); }
+.fkart li.yok::before { background: rgba(157, 152, 143, .5); }
+
+
+/* ——— karsilastirma tablosu ———
+   Varsayilan KAPALI, kaynaktaki gibi. */
+.fiyat-karsilastir {
+  margin-top: 48px; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--c-line); background: var(--c-panel);
+  color: inherit; text-align: left; cursor: pointer;
+  font-family: var(--f-govde);
+  transition: border-color .2s ease;
+}
+.fiyat-karsilastir:hover { border-color: var(--c-line-2); }
+.fiyat-karsilastir:focus-visible { outline: 2px solid var(--c-aksan); outline-offset: 2px; }
+.fiyat-karsilastir span { display: flex; flex-direction: column; }
+.fiyat-karsilastir b { font-size: 15px; font-weight: 600; color: var(--c-t1); }
+.fiyat-karsilastir small { font-size: 13px; color: var(--c-t3); }
+.fiyat-karsilastir i { font-style: normal; font-size: 1.25rem; line-height: 1; color: var(--c-t3); }
+
+.fiyat-tablo[hidden] { display: none; }
+.fiyat-tablo { margin-top: 16px; overflow-x: auto; }
+.fiyat-tablo table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+.fiyat-tablo thead tr { border-bottom: 1px solid var(--c-line); }
+.fiyat-tablo th { padding: 12px 0; font-weight: 600; color: var(--c-t2); }
+.fiyat-tablo thead th + th { padding: 12px; text-align: center; color: var(--c-t1); white-space: nowrap; }
+.fiyat-tablo tbody tr { border-bottom: 1px solid rgba(255, 255, 255, .03); }
+.fiyat-tablo tbody th { padding: 12px 16px 12px 0; font-weight: 400; color: var(--c-t2); }
+.fiyat-tablo td { padding: 12px; text-align: center; color: var(--c-t2); }
+/* ⚠️ Motor adlari satiri: hucreler uzun metin tasiyor, ortalanmis tek
+   satir olarak sikisiyordu. Sol hizali, kucuk punto ve dar olcu. */
+.fiyat-tablo td.motorlar {
+  text-align: left; font-size: 12.5px; line-height: 1.5;
+  color: var(--c-t3); max-width: 15rem;
+}
+.fiyat-tablo td.var { color: var(--c-aksan); }
+.fiyat-tablo td.yok { color: var(--c-t3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fiyat-donem button, .fkart-cta, .fiyat-karsilastir { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 900px) {
+  .fiyat-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .fiyat-kartlar { grid-template-columns: 1fr; gap: 14px; }
+  /* ⚠️⚠️ HIZALAMA PAYLARI TEK SUTUNDA KALKAR. `min-height`ler dort kartin
+     fiyat satirini AYNI YUKSEKLIGE getirmek icindi; tek sutunda hizalanacak
+     kardes yok, geriye yalniz bosluk kaliyor. 375px'te olculdu: baslik ile
+     fiyat arasinda 100px bos alan. */
+  .fkart-basliklar { min-height: 0; }
+  .fkart-liste,
+  .fkart-donem-not { min-height: 0; }
+  .fkart-teklif { min-height: 0; }
+  /* ⚠️ Donem secici tasiyordu: iki dugme + iki indirim etiketi 375px'e
+     sigmiyor. Sarilmasi icin `flex-wrap`, ve her dugme tam en. */
+  .fiyat-donem { flex-wrap: wrap; border-radius: 22px; }
+  .fiyat-donem button { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+}
+
+/* ——— ODEME ACIKLAMA SATIRLARI ———
+   ⚠️ `--c-t3` seviyesinde ama OKUNAKLI kalmali: bu bir kucuk yazi degil,
+      fiyat kararini etkileyen bilgi. Canlida olculmustu: bolum zemininde
+      5,46:1 (AA). Rengi daha soluga cekme.
+   ⚠️ Genislik sinirli: iki satir tek bilgi blogu olarak okunsun. */
+.fiyat-not {
+  max-width: 62ch; margin: 14px auto 0; text-align: center;
+  font-size: 13px; line-height: 1.6; color: var(--c-t3);
+}
+.fiyat-not + .fiyat-not { margin-top: 6px; }
+.fiyat-karsilastir { margin-top: 28px; }

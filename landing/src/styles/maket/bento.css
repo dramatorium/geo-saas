@@ -1,0 +1,144 @@
+/* ——— BENTO KARTLARI ———
+   Donusumlu iki satirin (gorsel sol / metin sag) yerine geldi.
+
+   ⚠️ KART ICINDEKI GORSEL ZEMIN, SUS DEGIL: metin gorselin USTUNDE duruyor.
+      O yuzden her gorsel kartinda bir gecis ortu var; ortusuz birakirsan
+      panel ekraninin acik bolgelerinde beyaz yazi kayboluyor.
+   ⚠️ Ortu asagidan yukariya: metin ALT tarafta, yani karartmanin en koyu
+      yeri metnin arkasi. Ustten karartmak gorseli yer, metni kurtarmaz. */
+
+.bento {
+  margin-top: var(--bolum-pay);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.bento-kart {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  min-height: 400px;
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  isolation: isolate;
+}
+.bento-genis { grid-column: span 2; }
+
+/* ——— gorselli kart ———
+   ⚠️ GORSEL KISIK OPAKLIKTA. Yalniz gecis ortusu yetmiyordu: panel ekraninin
+      KENDI yazilari ustteki yarida hala okunuyor ve kartin basligiyla
+      yarisiyordu. Opaklik dusunce gorsel "bu bir panel" bilgisini veriyor
+      ama okunacak ikinci bir metin katmani olmaktan cikiyor. */
+.bento-kart > img {
+  position: absolute; inset: 0; z-index: -2;
+  width: 100%; height: 100%; object-fit: cover; object-position: left top;
+  opacity: .42;
+}
+/* ⚠️ ORTU GUCLU OLMAK ZORUNDA. Ilk surum zayifti ve panel ekraninin KENDI
+   yazilari beyaz baslikla ust uste okunuyordu: ekranda iki ayri metin
+   katmani vardi. Alt yari neredeyse tamamen kapali, ust yari aciliyor;
+   boylece gorsel hala "bu bir panel" diye okunuyor ama metnin arkasi
+   duz bir yuzey. */
+.bento-ortu {
+  position: absolute; inset: 0; z-index: -1;
+  background:
+    linear-gradient(to top,
+      rgba(10,10,12,.97) 0%,
+      rgba(10,10,12,.93) 26%,
+      rgba(10,10,12,.72) 48%,
+      rgba(10,10,12,.34) 72%,
+      rgba(10,10,12,.10) 100%);
+}
+
+/* ——— duz renkli kartlar ——— */
+.bento-terrakota { background: #bf4d24; color: #fff; }
+.bento-acik { background: #f4f1ea; color: #1b1b1e; }
+
+/* ——— icerik ——— */
+/* ⚠️⚠️ SECICI `.bento-kart p.bento-goz`, duz `.bento-goz` DEGIL: etiket bir
+   `<p>` ve asagidaki `.bento-kart p` kurali (sinif+tur) duz siniftan daha
+   ozgul. Duz haliyle punto 11,5 yerine 15,3 olculuyordu, yani etiket oteki
+   iki kardesinden (`.hero-goz`, `.is-akisi-no`) %33 buyuktu. */
+.bento-kart p.bento-goz {
+  font-family: var(--f-mono);
+  font-size: 11.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase;
+  opacity: .72;
+}
+.bento-kart h3 {
+  margin-top: 12px;
+  /* ⚠️ 28 -> 30px ve aralik -0,02 -> -0,01em: gövde yuzunun
+     x-yuksekligi serif basliktan %11 buyuk (olculdu: 0,750 / 0,675), bu
+     yuzden ayni puntoda paragraf baslikla ayni iriliktte okunuyordu. */
+  font-size: 30px; line-height: 1.16; letter-spacing: -0.01em;
+}
+.bento-kart p {
+  margin-top: 12px; max-width: 34rem;
+  font-size: var(--g2); line-height: 1.6; color: inherit; opacity: .82;
+}
+.bento-kart .satir-bag { color: inherit; opacity: .92; }
+.bento-kart .satir-bag:hover { opacity: 1; }
+
+/* Gorselli kartlarda yazi hep beyaz: ortu zaten koyu. */
+.bento-gorselli { color: #fff; }
+
+.bento-acik .bento-goz { opacity: .6; }
+.bento-acik .dugme { margin-top: 18px; align-self: flex-start; }
+/* ⚠️⚠️ KREM KARTTA DUGME SIYAH, beyaz DEGIL: sayfanin dolu dugmesi
+   varsayilan olarak beyaz (koyu yuzeyler icin). Bu kartin zemini
+   #f4f1ea; beyaz dugme oradan 1,06:1 ile ayrilıyor, yani zemine
+   karisiyor. Kural ust menunun acik halindekiyle ayni. */
+.bento-acik .dugme-dolu-b { background: #17171a; color: #fff; }
+.bento-acik .dugme-dolu-b:hover { background: #303036; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-kart .satir-bag span { transition: none; }
+}
+
+/* ——— OLCUM KARTININ KOYU GORSELI ———
+   Ic ice halkalar: her hafta tekrarlanan olcum. Maskot degil, kullanici
+   bu kartta maskot istemedi.
+
+   ⚠️ SECICI `.bento-kart > img.bento-gorsel-ust`: yalin tek sinif,
+      yukaridaki `.bento-kart > img` (sinif + tur) kuralini YENEMIYOR ve
+      gorsel karti bastan asagi kaplayip `opacity: .42`ye dusuyor. Ayni
+      tuzak `.bento-maskot`ta da yasandi; `!important` yerine secici
+      agirligi tercih edildi.
+   ⚠️ GORSEL KARTIN UST YARISINDA VE ALTA DOGRU ERIYOR: maske olmazsa koyu
+      dikdortgenin alt kenari turuncunun icinde sert bir diki birakiyor.
+      Metnin arkasi duz turuncu kaliyor, yani okunurluk gorsele bagli
+      degil (oteki gorselli kartlarda o isi `.bento-ortu` yapiyor). */
+.bento-terrakota, .bento-acik { position: relative; isolation: isolate; overflow: hidden; }
+
+.bento-kart > img.bento-gorsel-ust {
+  position: absolute; z-index: -1;
+  inset: 0 0 auto 0;
+  width: 100%; height: 64%;
+  object-fit: cover; object-position: center;
+  opacity: .92;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 100%);
+}
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ `span 2` KALKMALI: iki sutunda genis kart satirin tamamini kaplayip
+      yanindakini bir alt satira itiyor ve izgarada bosluk aciliyor. */
+@media (max-width: 900px) {
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .bento-genis { grid-column: span 2; }
+  .bento-kart { min-height: 340px; padding: 26px; }
+  .bento-kart h3 { font-size: 26px; }
+}
+@media (max-width: 600px) {
+  .bento { grid-template-columns: 1fr; }
+  .bento-genis { grid-column: auto; }
+  .bento-kart { min-height: 300px; padding: 24px 20px; }
+  .bento-kart h3 { font-size: 23px; }
+  /* ⚠️ Gorsel dar kartta DAHA DA kisik: `cover` dar kapta panel ekranini
+     buyuterek kirpiyor ve kendi yazilari basligin arkasindan okunur hale
+     geliyordu (genis ekranda .42 yetiyor). */
+  .bento-kart > img { opacity: .28; }
+}

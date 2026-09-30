@@ -1,0 +1,193 @@
+/* ——— CANLI PANEL (acik tema) ———
+   Kaynak: landing/src/components/sections/LivePanel.tsx
+   Orada koyu tema icin yazilmis; burada AYNI VERI, acik yuzeyle.
+
+   ⚠️ SAYILAR UYDURMA DEGIL, LivePanel'in sabitlerinden birebir:
+      KPI 24 / 7 / -12, skor %38, gecen donem %28.
+      Rakip ortalamasi ve delta TURETILIYOR (panel.js), elle yazilmiyor:
+      ortalama = skor - rakip farki = 38 - (-12) = 50
+      delta    = skor - gecen donem = 38 - 28 = 10
+      Kart kendi kendini yalanlayamasin diye tek kaynaktan geliyorlar.
+
+   ⚠️ SAYI YAZIMI TURKCE: yuzde isareti sayidan ONCE (%38), ondalik ayraci
+      VIRGUL (4,2). Nokta bu projede binlik ayraci. */
+
+
+/* ——— kabuk ——— */
+.cp {
+  background: #fff;
+  border: 1px solid #e6e9ef;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -28px rgba(22, 28, 45, .28), 0 2px 6px rgba(22, 28, 45, .04);
+  overflow: hidden;
+  font-size: 13px;
+  color: #1d2432;
+}
+
+.cp-ust {
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #eef0f5;
+  background: #fbfcfd;
+}
+/* macOS pencere dugmeleri. Renkler Apple'in kendi degerleri; goz karariyla
+   yaklasik bir kirmizi/sari/yesil koymak "bir yerde gormustum" hissi verir
+   ama tutmaz, cunku herkes bu ucunu ezbere biliyor. */
+/* ⚠️ PENCERE SERIDI BEYAZ, gri DEGIL. Ustteki beyaz alan zaten `.cp`nin
+   eski 40px ust boslugundan kaliyordu ve sahnenin zemini oradan goruluyordu;
+   yani ortada iki ayri "ust" vardi. Bosluk kaldirildi, serit o beyazin
+   yerini aldi. macOS'taki birlesik baslik cubugu da boyle: serit ile
+   uygulamanin ust cubugu ayni renkte, yalniz ince bir cizgiyle ayriliyor. */
+.cp-cubuk {
+  display: flex; align-items: center;
+  height: 34px; padding: 0 15px;
+  background: #fff;
+  border-bottom: 1px solid #eef0f5;
+}
+.cp-trafik { display: flex; gap: 7px; flex: none; }
+.cp-trafik i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.cp-trafik i:nth-child(1) { background: #ff5f57; }
+.cp-trafik i:nth-child(2) { background: #febc2e; }
+.cp-trafik i:nth-child(3) { background: #28c840; }
+
+.cp-marka { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.cp-logo {
+  width: 20px; height: 20px;
+  background: url(/img/maket/logo-okami-mark.svg) center / contain no-repeat;
+}
+.cp-sekmeler { display: flex; gap: 6px; }
+.cp-sekmeler span {
+  padding: 5px 11px; border-radius: 7px; color: #67718a; font-size: 12.5px; white-space: nowrap;
+}
+.cp-sekmeler span.etkin { background: #eef1f6; color: #1d2432; font-weight: 600; }
+.cp-hesap {
+  margin-left: auto;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: #2ea86a; color: #fff;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700;
+}
+
+.cp-govde {
+  display: grid; grid-template-columns: 1fr 340px; gap: 14px;
+  padding: 16px; background: #f6f8fa;
+}
+
+.cp-kart {
+  background: #fff; border: 1px solid #e9ecf2; border-radius: 12px; padding: 14px 16px;
+}
+
+/* ——— KPI ——— */
+.cp-kpiler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.cp-kpi-etiket {
+  font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #77819a;
+}
+.cp-kpi-deger {
+  margin-top: 8px;
+  font-family: var(--f-baslik); font-size: 30px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cp-kpi-alt { margin-top: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.cp-kpi-alt svg { display: block; overflow: visible; }
+.cp-rozet {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.cp-rozet.art { background: #e7f6ee; color: #1d8a55; }
+.cp-rozet.eks { background: #fdeaea; color: #c0392b; }
+
+/* ——— aktivite grafigi ——— */
+.cp-aktivite { margin-top: 14px; }
+.cp-akt-ust { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cp-akt-ust h4 { margin: 0; font-family: var(--f-baslik); font-size: 15px; font-weight: 600; }
+.cp-akt-ust p { margin: 3px 0 0; font-size: 11.5px; color: #77819a; }
+
+/* ⚠️ GERCEK SEKME KALIBI: role=tablist + roving tabindex + ok tuslari.
+   Duz dugme dizisi olsaydi klavye kullanicisi her ekranda uc fazla durak
+   yerdi ve ekran okuyucu bunlari bagimsiz dugme diye okurdu. */
+.cp-donemler { display: flex; gap: 4px; flex: none; }
+.cp-donemler button {
+  border: 0; cursor: pointer;
+  padding: 5px 11px; border-radius: 7px;
+  background: #f1f3f7; color: #67718a;
+  font-family: var(--f-govde); font-size: 11.5px; font-weight: 600;
+}
+.cp-donemler button[aria-selected="true"] { background: #1d2432; color: #fff; }
+.cp-donemler button:focus-visible { outline: 2px solid var(--mor); outline-offset: 2px; }
+
+.cp-akt-deger { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+.cp-akt-yuzde {
+  font-family: var(--f-baslik); font-size: 26px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-grafik { margin-top: 10px; position: relative; }
+.cp-grafik svg { display: block; width: 100%; height: 190px; }
+.cp-eksen {
+  margin-top: 6px; display: flex; justify-content: space-between;
+  font-size: 10.5px; color: #8b93a7;
+}
+
+/* Gezinme balonu: kullanicinin EYLEMI, reduce-motion'da da calisir,
+   yalniz gecis suresi sifira iner (panel.js). */
+.cp-balon {
+  position: absolute; z-index: 3; transform: translate(-50%, -140%);
+  background: #1d2432; color: #fff;
+  padding: 5px 9px; border-radius: 7px;
+  font-size: 11px; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity .12s ease;
+  font-variant-numeric: tabular-nums;
+}
+.cp-balon.acik { opacity: 1; }
+.cp-balon b { color: #7fe0a8; font-weight: 600; }
+
+/* ——— skor halkasi ——— */
+.cp-skor-ust { display: flex; align-items: center; justify-content: space-between; }
+.cp-skor-ust h4 { margin: 0; font-family: var(--f-baslik); font-size: 15px; font-weight: 600; }
+.cp-skor-govde { margin-top: 14px; display: flex; align-items: center; gap: 18px; }
+.cp-halka { position: relative; width: 96px; height: 96px; flex: none; }
+.cp-halka svg { transform: rotate(-90deg); display: block; }
+.cp-halka-ic {
+  position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
+}
+.cp-halka-ic .buyuk {
+  font-family: var(--f-baslik); font-size: 22px; font-weight: 600; line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cp-halka-ic .kucuk { margin-top: 2px; font-size: 9.5px; color: #77819a; }
+.cp-skor-liste { flex: 1; display: flex; flex-direction: column; gap: 9px; }
+.cp-skor-satir { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.cp-nokta { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.cp-skor-satir .deger { margin-left: auto; font-variant-numeric: tabular-nums; color: #4a5468; }
+
+/* ——— sirada ne var ——— */
+.cp-sirada { margin-top: 14px; }
+.cp-sirada-ust { display: flex; align-items: baseline; justify-content: space-between; }
+.cp-sirada-ust h4 { margin: 0; font-family: var(--f-baslik); font-size: 15px; font-weight: 600; }
+.cp-sirada-ust span { font-size: 11.5px; color: #2ea86a; font-weight: 600; }
+.cp-sirada > p { margin: 3px 0 0; font-size: 11.5px; color: #77819a; }
+.cp-is { margin-top: 12px; display: flex; gap: 10px; align-items: flex-start; }
+.cp-kutu {
+  width: 15px; height: 15px; margin-top: 1px; flex: none;
+  border: 1.5px solid #c8cedb; border-radius: 4px;
+}
+.cp-is-metin { font-size: 12.5px; line-height: 1.4; }
+.cp-cipler { margin-top: 6px; display: flex; gap: 6px; }
+.cp-cip {
+  padding: 2px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 600;
+}
+.cp-cip.kazanc-yuksek { background: #e7f6ee; color: #1d8a55; }
+.cp-cip.kazanc-orta   { background: #fdf3e2; color: #a2700f; }
+.cp-cip.zahmet        { background: #f1f3f7; color: #67718a; }
+
+
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-balon { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ Panel maketi `zoom` ile kuculuyor (index.html `.hero-panel`), yani
+      IC DUZENI DEGISMEMELI: burada sutunu tek sutuna indirmek, kucuk
+      olcekte "masaustu paneli" izlenimini bozup telefon uygulamasi gibi
+      gosteriyordu. Bilerek dokunulmadi. */
