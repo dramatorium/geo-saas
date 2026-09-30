@@ -35,10 +35,13 @@
   color: var(--metin);
 }
 /* ⚠️ Baslik `--h-bolum` DEGIL: bu bir sayfa basligi (h1), bolum basligi
-   degil. Hero'nun h1 kademesiyle ayni aileden ama biraz kucuk. */
+   degil. Hero'nun h1 kademesiyle ayni aileden.
+   ⚠️ `max-width` KALDIRILDI: baslik artik tek kelime ("Blog", kullanici
+      karari) ve 16ch siniri tek kelimede hicbir sey yapmiyordu; kalirsa
+      baslik ileride uzarsa sessizce dar kalir. */
 .blog-ust h1 {
-  margin: 26px auto 0; max-width: 16ch;
-  font-size: clamp(34px, 4.4vw, 58px); font-weight: 600;
+  margin: 26px auto 0;
+  font-size: clamp(40px, 5vw, 66px); font-weight: 600;
   line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance;
 }
 .blog-ust > p {

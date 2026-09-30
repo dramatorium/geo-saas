@@ -91,7 +91,7 @@ export function BlogListe({
         <span className="blog-rozet">
           Ölçtüğümüzü yazıyoruz<i aria-hidden="true">→</i>
         </span>
-        <h1>Yapay zeka görünürlüğü üzerine notlar</h1>
+        <h1>Blog</h1>
         <p>
           Neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor. Bir iddia ölçülmediyse
           ölçülmediğini söylüyoruz.
