@@ -380,6 +380,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             dugmesini bu betik aciyor. `page.tsx`te kalsaydi /blog, /sss gibi
             sayfalarda menu acilmazdi. */}
         <Script src="/maket/menu.js" strategy="afterInteractive" />
+        {/* ⚠️⚠️ UST MENUNUN KAYDIRMA DAVRANISI BURADA (`.yapisik`): kapsul
+            kaydirinca daralip acik renge donuyor. Navbar artik alt sayfalarda
+            da kullanildigi icin bu betik de HER SAYFADA lazim.
+            Ayni dosyada footer "basa don" dugmesi ve hero bulut videosunun
+            gorunurluk kapisi da var; ucu de maketin satir ici bloklarindan
+            geldi ve ilk tasimada atlanmislardi. */}
+        <Script src="/maket/sayfa.js" strategy="afterInteractive" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
