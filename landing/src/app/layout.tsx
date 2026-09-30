@@ -375,6 +375,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             sticky bölümler ve `useScroll` sürücüleri etkilenmiyor. */}
         <YumusakKaydirma />
         {children}
+        {/* ⚠️⚠️ DAR EKRAN MENUSU HER SAYFADA LAZIM, yalniz ana sayfada
+            degil: `MaketNav` artik alt sayfalarda da kullaniliyor ve hamburger
+            dugmesini bu betik aciyor. `page.tsx`te kalsaydi /blog, /sss gibi
+            sayfalarda menu acilmazdi. */}
+        <Script src="/maket/menu.js" strategy="afterInteractive" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

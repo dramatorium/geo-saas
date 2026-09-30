@@ -12,6 +12,8 @@
    ═══════════════════════════════════════════════════════════════════════ */
 "use client";
 
+import { MaketNav } from "./MaketNav";
+
 export function YeniLanding() {
   return (
     <>
@@ -32,36 +34,7 @@ export function YeniLanding() {
 <div className="cerceve">
 
   {/* UST MENU */}
-  <div className="ustmenu-sarmal" id="ustmenu-sarmal">
-   <div className="ic">
-    <nav className="ustmenu">
-      <div className="marka">
-        <div className="marka-isaret"></div>
-        <div className="marka-ad">Okami</div>
-      </div>
-      <div className="baglar" id="ustmenu-baglar">
-        <a href="#nasil">Nasıl çalışır</a>
-        <a href="#fiyatlar">Fiyatlar</a>
-        <a href="/basari-hikayeleri">Başarı hikayeleri</a>
-        <a href="#sss">SSS</a>
-      </div>
-      {/* ⚠️ IKI EYLEM TEK KUTUDA: ust menu `1fr auto 1fr` izgara, saga
-           iki oge birden konmasi icin sarmal sart; dogrudan konsaydi
-           izgara dorduncu sutun acip baglari ortadan kaydirirdi. */}
-      <div className="ustmenu-eylem">
-        <a className="nav-giris" href="/login">Giriş yap</a>
-        <a className="dugme dugme-dolu" href="/register">Ücretsiz başla</a>
-      </div>
-      {/* ⚠️ YALNIZ DAR EKRANDA GORUNUR (CSS). Bagalantilar KOPYALANMADI:
-           acilan menu, kapsulun kendisinin buyumus hali. Ikinci bir liste
-           yazilsaydi ekran okuyucu her bagi iki kez okurdu. */}
-      <button className="menu-dugme" type="button" aria-expanded="false" aria-controls="ustmenu-baglar" aria-label="Menüyü aç">
-        <span className="menu-cizgi" aria-hidden="true"></span>
-        <span className="menu-cizgi" aria-hidden="true"></span>
-      </button>
-    </nav>
-   </div>
-  </div>
+  <MaketNav />
 
   {/* HERO */}
   <section className="hero">

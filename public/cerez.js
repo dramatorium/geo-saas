@@ -699,27 +699,41 @@
           jeton yoksa eski duz degerlere duser.
        ⚠️ METIN KISALTILMADI. Kompaktlik yalniz punto, dolgu ve genislikten
           geliyor; KVKK'nin zorunlu unsurlarina dokunulmadi. */
+    /* ⚠️⚠️ BANT ACIK ZEMINLI (2026-09-30 kullanici karari, referans gorsel).
+       Koyu bir sayfada acik bir bant bilerek: riza istegi sayfanin bir parcasi
+       gibi gorunmemeli, ayri bir sistem bildirimi gibi durmali.
+       ⚠️ Jetonlara BAGLANMADI, duz deger yazildi: bu bant koyu sayfada da acik
+          kalacak, yani `--color-panel` izlememeli. */
     '.okc{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;' +
-    'max-width:640px;margin-inline:auto;background:var(--color-panel,#232327);color:#f2efe9;' +
-    'border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:15px 18px;' +
-    'box-shadow:0 18px 44px rgba(0,0,0,.45);' +
+    'max-width:620px;margin-inline:auto;background:#ffffff;color:#17171a;' +
+    'border:1px solid rgba(0,0,0,.1);border-radius:16px;padding:16px 18px;' +
+    'box-shadow:0 20px 50px rgba(0,0,0,.35);' +
     'font:14px/1.5 var(--font-sans,system-ui),-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.okc p{color:#a5a29c;font-size:13px;line-height:1.5}' +
-    '.okc h2{font-family:var(--font-head,inherit);font-size:14.5px;font-weight:600;' +
-    'letter-spacing:-0.01em;margin-bottom:6px;display:flex;align-items:center;gap:8px}' +
-    '.okc-simge{flex:none;color:#e8794a}' +
-    '.okc a{color:#e8794a;text-decoration:underline;text-underline-offset:2px}' +
+    '.okc p{color:#4a4842;font-size:12.5px;line-height:1.5}' +
+    '.okc h2{font-family:var(--font-head,inherit);font-size:15px;font-weight:600;' +
+    'letter-spacing:-0.01em;margin-bottom:6px;display:flex;align-items:center;gap:8px;color:#17171a}' +
+    '.okc-simge{flex:none;color:#bf4d24}' +
+    '.okc a{color:#17171a;font-weight:600;text-decoration:underline;text-underline-offset:2px}' +
     /* ⚠️ ÜÇ BUTON EŞİT: aynı zemin, aynı çerçeve, aynı punto, aynı dolgu.
        Rehber EK-5 "reddet"i soluk/ikincil yapmayı koyu desen sayıyor ve
        Kurul 2023/1645 bunu ihlal olarak cezalandırdı. Bu kuralı bozma. */
-    /* ⚠️ Yaricap 10 -> 999px: sayfanin butun dugmeleri hap. UCU DE AYNI
-       kaldi (yukaridaki Kurul notu), degisen yalniz bicim. */
-    '.okc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}' +
+    /* ⚠️⚠️ "KABUL" ILE "RET" BIREBIR AYNI KALIYOR: ayni zemin, ayni cerceve,
+       ayni punto, ayni dolgu, ayni genislik. Rehber EK-5 "reddet"i soluk ya da
+       ikincil yapmayi koyu desen sayiyor ve Kurul 2023/1645 bunu ihlal olarak
+       cezalandirdi. BAGLAYICI OLAN BU CIFT; bunu bozma.
+       ⚠️⚠️ REFERANS GORSELDE "Customise" CERCEVELIYDI, BIZDE DEGIL. Denendi
+          ve `test/cerez-bandi-mobil.test.js` reddetti; o nobetci UC butonun
+          da ayni sinifi tasimasini sart kosuyor ve gerekcesini kendisi
+          yaziyor: "bandi kuculturken tek bir butonu farklilastirmak en kolay
+          kisayol; kapali". Referans muhtemelen Turkiye disi bir kilavuza
+          gore tasarlandi. Gorsel tercih icin uyum nobetcisi gevsetilmedi.
+       ⚠️ SIRA DEGISMEDI: kabul, ret, ayarlar. */
+    '.okc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}' +
     '.okc-btn{flex:1 1 150px;appearance:none;cursor:pointer;font:inherit;font-weight:600;' +
-    'font-size:13.5px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);' +
-    'background:#2b2b30;color:#f2efe9;transition:background .18s}' +
-    '.okc-btn:hover{background:#35353b}' +
-    '.okc-btn:focus-visible{outline:2px solid #e8794a;outline-offset:2px}' +
+    'font-size:13.5px;padding:10px 14px;border-radius:10px;border:1px solid #17171a;' +
+    'background:#17171a;color:#ffffff;transition:background .18s,color .18s}' +
+    '.okc-btn:hover{background:#303036}' +
+    '.okc-btn:focus-visible{outline:2px solid #bf4d24;outline-offset:2px}' +
         /* ⚠️ `inset:0` + `margin:auto` AÇIKÇA YAZILDI. `<dialog>`ın tarayıcı
        varsayılanı zaten ortalıyor ama `max-width` geçersiz kılınınca ortalama
        bozuluyor ve panel sol üste yapışıyor (ölçüldü). İkisini birlikte tut. */

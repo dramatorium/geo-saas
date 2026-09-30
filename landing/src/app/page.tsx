@@ -62,7 +62,6 @@ export default function Page() {
       <Script src="/maket/sss.js" strategy="afterInteractive" />
       <Script src="/maket/iletisim.js" strategy="afterInteractive" />
       <Script src="/maket/is-akisi.js" strategy="afterInteractive" />
-      <Script src="/maket/menu.js" strategy="afterInteractive" />
       <Script src="/maket/hero-ascii-kurt.js" strategy="afterInteractive" />
       <Script src="/maket/hero-cta.js" strategy="afterInteractive" />
     </>

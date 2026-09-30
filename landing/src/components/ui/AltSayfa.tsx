@@ -1,4 +1,11 @@
-import { Nav } from "@/components/sections/Nav";
+/* ⚠️⚠️ 2026-09-30: eski `sections/Nav` YERINE ortak `MaketNav`.
+   Once alt sayfalar acik gri kapsullu, mavi dugmeli eski navbari kullaniyordu
+   ve ana sayfa yeni koyu navbari; ayni sitede iki ayri ust menu vardi.
+   `Nav.tsx` SILINMEDI, yalnizca buradan cagrilmiyor.
+   ⚠️ Capalar `MaketNav` icinde `usePathname` ile yola gore uretiliyor:
+      alt sayfada `/#fiyatlar`, ana sayfada `#fiyatlar`. Ciplak capa alt
+      sayfada hicbir sey yapmaz. */
+import { MaketNav } from "@/components/landing/MaketNav";
 import { Footer } from "@/components/sections/Footer";
 
 /* ——— ALT SAYFA KABUĞU ———
@@ -22,7 +29,7 @@ import { Footer } from "@/components/sections/Footer";
 export function AltSayfa({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Nav />
+      <MaketNav />
       {children}
       <Footer bindirme={false} />
     </>
