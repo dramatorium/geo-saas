@@ -690,22 +690,35 @@
 
   var BICIM =
     '.okc,.okc *{box-sizing:border-box;margin:0}' +
+    /* ⚠️⚠️ 2026-09-30: BANT SITENIN DILINE ALINDI ve KOMPAKTLASTIRILDI.
+       Once kendi basina duran bir kutuydu: system-ui yazi tipi, 16px yaricap,
+       #1c1c1f zemin, 760px genislik. Sayfa Geist/Space Grotesk'e ve 22px
+       yaricapli `--color-panel` yuzeyine gecince bant tek yabanci oge kaldi.
+       ⚠️ JETONLAR YEDEKLI (`var(--x, duz-deger)`): bu betik landing'den
+          BAGIMSIZ calisabilmeli (panel ve odeme sayfasinda da yukleniyor);
+          jeton yoksa eski duz degerlere duser.
+       ⚠️ METIN KISALTILMADI. Kompaktlik yalniz punto, dolgu ve genislikten
+          geliyor; KVKK'nin zorunlu unsurlarina dokunulmadi. */
     '.okc{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;' +
-    'max-width:760px;margin-inline:auto;background:#1c1c1f;color:#f2efe9;' +
-    'border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px;' +
-    'box-shadow:0 18px 44px rgba(0,0,0,.45);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.okc p{color:#d4d0ca;font-size:14px}' +
-    '.okc h2{font-size:15px;font-weight:650;margin-bottom:8px;display:flex;align-items:center;gap:8px}' +
+    'max-width:640px;margin-inline:auto;background:var(--color-panel,#232327);color:#f2efe9;' +
+    'border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:15px 18px;' +
+    'box-shadow:0 18px 44px rgba(0,0,0,.45);' +
+    'font:14px/1.5 var(--font-sans,system-ui),-apple-system,"Segoe UI",Roboto,sans-serif}' +
+    '.okc p{color:#a5a29c;font-size:13px;line-height:1.5}' +
+    '.okc h2{font-family:var(--font-head,inherit);font-size:14.5px;font-weight:600;' +
+    'letter-spacing:-0.01em;margin-bottom:6px;display:flex;align-items:center;gap:8px}' +
     '.okc-simge{flex:none;color:#e8794a}' +
     '.okc a{color:#e8794a;text-decoration:underline;text-underline-offset:2px}' +
     /* ⚠️ ÜÇ BUTON EŞİT: aynı zemin, aynı çerçeve, aynı punto, aynı dolgu.
        Rehber EK-5 "reddet"i soluk/ikincil yapmayı koyu desen sayıyor ve
        Kurul 2023/1645 bunu ihlal olarak cezalandırdı. Bu kuralı bozma. */
-    '.okc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}' +
-    '.okc-btn{flex:1 1 180px;appearance:none;cursor:pointer;font:inherit;font-weight:600;' +
-    'font-size:14px;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.22);' +
-    'background:#26262a;color:#f2efe9;transition:background .18s}' +
-    '.okc-btn:hover{background:#313136}' +
+    /* ⚠️ Yaricap 10 -> 999px: sayfanin butun dugmeleri hap. UCU DE AYNI
+       kaldi (yukaridaki Kurul notu), degisen yalniz bicim. */
+    '.okc-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}' +
+    '.okc-btn{flex:1 1 150px;appearance:none;cursor:pointer;font:inherit;font-weight:600;' +
+    'font-size:13.5px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);' +
+    'background:#2b2b30;color:#f2efe9;transition:background .18s}' +
+    '.okc-btn:hover{background:#35353b}' +
     '.okc-btn:focus-visible{outline:2px solid #e8794a;outline-offset:2px}' +
         /* ⚠️ `inset:0` + `margin:auto` AÇIKÇA YAZILDI. `<dialog>`ın tarayıcı
        varsayılanı zaten ortalıyor ama `max-width` geçersiz kılınınca ortalama
@@ -713,8 +726,9 @@
     '.okc-dlg{border:none;padding:0;background:transparent;inset:0;margin:auto;' +
     'max-width:620px;width:calc(100% - 32px)}' +
     '.okc-dlg::backdrop{background:rgba(0,0,0,.62)}' +
-    '.okc-kart{background:#1c1c1f;color:#f2efe9;border:1px solid rgba(255,255,255,.14);' +
-    'border-radius:16px;padding:22px;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
+    '.okc-kart{background:var(--color-panel,#232327);color:#f2efe9;border:1px solid rgba(255,255,255,.12);' +
+    'border-radius:22px;padding:20px;' +
+    'font:14px/1.5 var(--font-sans,system-ui),-apple-system,"Segoe UI",Roboto,sans-serif;' +
     'max-height:82vh;overflow:auto}' +
     '.okc-kat{border-top:1px solid rgba(255,255,255,.12);padding:14px 0}' +
     '.okc-kat-ust{display:flex;align-items:center;justify-content:space-between;gap:14px}' +

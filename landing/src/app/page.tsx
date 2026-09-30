@@ -1,3 +1,4 @@
+import Script from "next/script";
 import { YeniLanding } from "@/components/landing/YeniLanding";
 import { MobilKabuk } from "@/components/ui/MobilKabuk";
 
@@ -12,16 +13,17 @@ import { MobilKabuk } from "@/components/ui/MobilKabuk";
       bu dosyayi git gecmisinden cikarmak yeterli.
    ⚠️ `<main id="main">` SART: layout'taki "icerige atla" baglantisi o
       capaya gidiyor.
-   ⚠️⚠️ BETIKLER DUZ `<script defer>`, `next/script` DEGIL. Once
-      `next/script strategy="afterInteractive"` kullanildi ve OLCUMDE
-      CALISMADI: URL'ler HTML'e giriyor ama gercek `<script>` etiketi
-      hidrasyondan SONRA enjekte ediliyor, yani calismalari React'in
-      hidrasyonuna bagli kaliyor (olculdu: tur sekmesi 0, ASCII kurt 0
-      karakter). Bunlar duz DOM betikleri, React'e ihtiyaclari yok.
-      `defer` ile tarayici onlari HTML ayristirildiktan SONRA, DOMContentLoaded'
-      dan ONCE ve YAZILDIKLARI SIRADA calistiriyor.
-   ⚠️ `defer` SART, `async` DEGIL: sira onemli (`panel.js` sahneyi kuruyor,
-      `sahne.js` onun uzerine turu isliyor).
+   ⚠️⚠️ BETIKLER `next/script`, DUZ `<script>` DEGIL. Bir ara duz
+      `<script src defer />` denendi ve HIDRASYONU BOZDU: React 19 `src`li
+      script ogelerini istemcide `<head>`e tasiyor, sunucu ise onlari
+      yazildiklari yerde basiyor; fark React error #418 uretiyor ve React
+      butun agaci istemcide yeniden ciziyor (olculdu: etiketler cikarilinca
+      hata kayboluyor, geri konunca donuyor).
+   ⚠️⚠️ "next/script CALISMIYOR" diye bir ara not dusulmustu, YANLISTI:
+      o olcum `next dev` uzerinde yapilmisti ve dev bu kurulumda hic
+      hidrate olmuyor, dolayisiyla hidrasyona bagli her sey olu goruinuyor.
+      Uretim derlemesinde calisiyor. Bu dosyadaki davranislari bir daha
+      olcerken DEV DEGIL uretim derlemesini kullan.
    ⚠️ Betikler yalnizca ILK yuklemede calisir. Bu sayfa sitenin giris
       noktasi ve ic baglantilar capa; bir gun istemci tarafi gezinmeyle
       buraya donulurse davranislar olu kalir, o zaman React bilesenlerine
@@ -53,16 +55,16 @@ export default function Page() {
           ⚠️ Footer'dan SONRA: sabit konumlu, DOM sirasi yalniz odak
              sirasini etkiliyor ve cubuk sayfanin sonunda gelmeli. */}
       <MobilKabuk />
-      <script src="/maket/panel.js" defer />
-      <script src="/maket/sahne.js" defer />
-      <script src="/maket/soz.js" defer />
-      <script src="/maket/fiyat.js" defer />
-      <script src="/maket/sss.js" defer />
-      <script src="/maket/iletisim.js" defer />
-      <script src="/maket/is-akisi.js" defer />
-      <script src="/maket/menu.js" defer />
-      <script src="/maket/hero-ascii-kurt.js" defer />
-      <script src="/maket/hero-cta.js" defer />
+      <Script src="/maket/panel.js" strategy="afterInteractive" />
+      <Script src="/maket/sahne.js" strategy="afterInteractive" />
+      <Script src="/maket/soz.js" strategy="afterInteractive" />
+      <Script src="/maket/fiyat.js" strategy="afterInteractive" />
+      <Script src="/maket/sss.js" strategy="afterInteractive" />
+      <Script src="/maket/iletisim.js" strategy="afterInteractive" />
+      <Script src="/maket/is-akisi.js" strategy="afterInteractive" />
+      <Script src="/maket/menu.js" strategy="afterInteractive" />
+      <Script src="/maket/hero-ascii-kurt.js" strategy="afterInteractive" />
+      <Script src="/maket/hero-cta.js" strategy="afterInteractive" />
     </>
   );
 }
