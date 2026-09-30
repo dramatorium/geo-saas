@@ -99,6 +99,11 @@
 /* ——— aktivite grafigi ——— */
 .cp-aktivite { margin-top: 14px; }
 .cp-akt-ust { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+/* ⚠️⚠️ BASLIKLARA RENK: panel maketi ACIK bir pano (`.cp` -> #1d2432) ama
+   `globals.css` tabani `h1..h4`e #f7f7f5 veriyor ve oge kendi rengi
+   oldugu icin kaptan miras almiyor. Olculdu: uc h4 beyaz zeminde 1,07:1
+   kontrastla, yani goruinmez halde yaziliyordu. */
+.cp h1, .cp h2, .cp h3, .cp h4 { color: inherit; }
 .cp-akt-ust h4 { margin: 0; font-family: var(--f-baslik); font-size: 15px; font-weight: 600; }
 .cp-akt-ust p { margin: 3px 0 0; font-size: 11.5px; color: #77819a; }
 

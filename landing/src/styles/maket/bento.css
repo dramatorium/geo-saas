@@ -56,6 +56,14 @@
 /* ——— duz renkli kartlar ——— */
 .bento-terrakota { background: #bf4d24; color: #fff; }
 .bento-acik { background: #f4f1ea; color: #1b1b1e; }
+/* ⚠️⚠️ BASLIK RENGI ACIKCA VERILMEK ZORUNDA, kartin `color`unu MIRAS ALMIYOR.
+   `globals.css` taban katmaninda `h1,h2,h3,h4 { color: var(--color-t1) }`
+   var (#f7f7f5) ve bir ogenin KENDI rengi, atasindan miras alinan renge her
+   zaman baskin. Sonuc olculdu: bu kartin basligi krem zeminde 1,05:1
+   kontrastla yaziliyordu, yani okunmuyordu (WCAG AA esigi 4,5).
+   ⚠️ Ayni tuzak her ACIK yuzeyde gecerli; yeni bir acik kart eklersen
+      basligina da renk ver. Bugun etkilenenler: bu kart ve panel maketi. */
+.bento-acik h1, .bento-acik h2, .bento-acik h3, .bento-acik h4 { color: inherit; }
 
 /* ——— icerik ——— */
 /* ⚠️⚠️ SECICI `.bento-kart p.bento-goz`, duz `.bento-goz` DEGIL: etiket bir
