@@ -1,4 +1,5 @@
 import Script from "next/script";
+import { ANA_SAYFA_SSS } from "@/lib/anaSayfaSss";
 import { YeniLanding } from "@/components/landing/YeniLanding";
 import { MobilKabuk } from "@/components/ui/MobilKabuk";
 
@@ -33,6 +34,30 @@ import { MobilKabuk } from "@/components/ui/MobilKabuk";
 export default function Page() {
   return (
     <>
+      {/* ⚠️⚠️ FAQPage YAPISAL VERISI. Ana sayfada on dort soru ve cevabi
+          GORUNUR halde duruyordu ama semasi yoktu; arama sonucunda soru-cevap
+          bloklari ancak bu semayla cikiyor.
+          ⚠️ `/sss` sayfasinin da kendi `FAQPage`i var (45 soru). Ayni SSS'i
+             iki URL'de yayinlamak Google'in istemedigi bir durum; ORTUSME
+             OLCULDU: 14 sorudan yalnizca 2 tanesi `/sss` ile ayni. Ana sayfaya
+             soru eklerken bu orani yeniden olc.
+          ⚠️ Soru metinleri `lib/anaSayfaSss.ts`ten, yani isaretlemeyle TEK
+             KAYNAKTAN; nobetci test ikisinin ayrismadigini kolluyor. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "@id": "https://www.okamihub.com/#sss",
+            mainEntity: ANA_SAYFA_SSS.map((g) => ({
+              "@type": "Question",
+              name: g.soru,
+              acceptedAnswer: { "@type": "Answer", text: g.cevap },
+            })),
+          }),
+        }}
+      />
       <main id="main">
         <YeniLanding />
       </main>

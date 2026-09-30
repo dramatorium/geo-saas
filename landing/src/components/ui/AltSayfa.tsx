@@ -6,7 +6,12 @@
       alt sayfada `/#fiyatlar`, ana sayfada `#fiyatlar`. Ciplak capa alt
       sayfada hicbir sey yapmaz. */
 import { MaketNav } from "@/components/landing/MaketNav";
-import { Footer } from "@/components/sections/Footer";
+/* ⚠️⚠️ 2026-09-30: eski `sections/Footer` YERINE ortak `MaketKunye`.
+   Ana sayfa maket footerini, alt sayfalar eskisini kullaniyordu; ikisi farkli
+   sayida ic baglanti veriyordu. `Footer.tsx` SILINMEDI, yalnizca cagrilmiyor.
+   ⚠️ `bindirme` destegi MaketKunye'de YOK ve gerekmiyor: o destek eski
+      footerin yapiskan bindirmesi icindi, maket footerinde bindirme yok. */
+import { MaketKunye } from "@/components/landing/MaketKunye";
 
 /* ——— ALT SAYFA KABUĞU ———
    Ana sayfa dışındaki her sayfanın (blog, değişiklikler, vakalar ve vaka
@@ -31,7 +36,7 @@ export function AltSayfa({ children }: { children: React.ReactNode }) {
     <>
       <MaketNav />
       {children}
-      <Footer bindirme={false} />
+      <MaketKunye />
     </>
   );
 }
