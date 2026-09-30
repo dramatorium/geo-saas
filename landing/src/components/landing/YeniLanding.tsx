@@ -14,8 +14,14 @@
 
 import { MaketNav } from "./MaketNav";
 import { MaketKunye } from "./MaketKunye";
+import { MaketKitle } from "./MaketKitle";
 
-export function YeniLanding() {
+/* ⚠️ `vakaBolumu` SUNUCUDAN geliyor, burada uretilmiyor: bu bilesen
+   istemci tarafinda ve `MaketVaka` vaka verisini okuyor. Veri buradan
+   cagrilsaydi vakanin tum govdesi istemci paketine girerdi (gerekce
+   `MaketVaka.tsx` basinda). `MaketKitle` boyle bir veri tasimadigi icin
+   dogrudan cagriliyor. */
+export function YeniLanding({ vakaBolumu }: { vakaBolumu?: React.ReactNode }) {
   return (
     <>
 
@@ -615,6 +621,14 @@ export function YeniLanding() {
         </article>
       </div>
     </section>
+
+
+    {/* ⚠️⚠️ SIRA BRIEF'TEN: once kime hitap ettigimiz, sonra ne yaptigimiz,
+        EN SON fiyat. Bu iki bolum is akisi ile fiyat arasinda duruyor ve
+        yerleri keyfi degil; fiyati onlerine almak ziyaretciye kime ne
+        yaptigimizi anlatmadan rakam gosteriyor. */}
+    <MaketKitle />
+    {vakaBolumu}
 
   </div>
 

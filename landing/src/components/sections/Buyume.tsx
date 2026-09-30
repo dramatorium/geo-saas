@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Golge } from "@/components/ui/Golge";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useScrubSpring } from "@/lib/motion";
+import { KITLELER } from "@/lib/kitleler";
 
 /**
  * BÜYÜME — sayfanın TEK AYDINLIK bölümü. 0'dan yükselen ok + üç kitle.
@@ -66,6 +67,14 @@ const KOYU = "#1b1b1e";
          PanelSonuc/Odak'taki gibi ilerlemeyi sıkıştırmaya gerek yok, pistin
          tamamı kullanılabiliyor. Sonradan bir bölüm bindirilirse o desen
          buraya da gerekir. */
+/* ⚠️⚠️ BASLIK, METIN, GORSEL VE OLCEK ARTIK `lib/kitleler.ts`TEN
+   (2026-10-01). Ayni uc cumle once bu dosyada, `Audiences.tsx`te ve maket
+   bolumunde ayri ayri yaziliydi; kopyalardan biri (Audiences) 08-28
+   yeniden adlandirmasini kacirdi ve hala eski basliklari tasiyor.
+   Asagidaki gerekce yorumlari METINLERIN TARIHCESI, metnin kendisi degil:
+   metni degistirecegin yer o dosya.
+   ⚠️ `ara` ve `golge` BURADA KALIYOR, cunku ikisi de bu bolumun kaydirma
+      sahnesine ait; maket bolumunde karsiliklari yok. */
 const ASAMALAR = [
   {
     ara: [0, 0.25] as [number, number],
@@ -78,7 +87,7 @@ const ASAMALAR = [
           KOBİ bir büyüme değil, tür değişimiydi); yenisi tam oturuyor:
           kuruluş aşaması → KOBİ → dev şirket.
        ⚠️ Görsel dosyaları ve ölçekler DEĞİŞMEDİ. */
-    baslik: "Startup ve kuruluş aşamasındaki ekipler",
+    baslik: KITLELER[0].baslik,
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ihtiyacı
        varsayıyordu ("…bilmek, …kapatmak istiyorsunuz"); yenisi doğrudan eylem
        veriyor ve üç şeyi birden adlandırıyor: kim önerildi, rakip nerede önde,
@@ -89,9 +98,9 @@ const ASAMALAR = [
       /* ⚠️ 2026-08-28: kullanıcı "açıklamaya gerek bile yok, ama istersen
          kendin 1-2 cümle ekle, 'işletmenizi büyütmenizde yardımcı oluyoruz'
          falan yazabilirsin" dedi. Kısa tutuldu. */
-      "İşletmenizi büyütürken yapay zekâda da görünür olun. Nereden başlayacağınızı biz söyleyelim.",
-    gorsel: "/img/buyume-1.webp",
-    olcek: 0.52,
+      KITLELER[0].metin,
+    gorsel: KITLELER[0].gorsel,
+    olcek: KITLELER[0].olcek,
     /* alfa kutusu x %20,6-78,9 · dip y %75,5 → elips dipten YUKARI alındı */
     golge: { x: 49.8, y: 72.0, w: 68, oran: 0.2 },
   },
@@ -100,7 +109,7 @@ const ASAMALAR = [
     /* ⚠️ "SEO ve içerik ajansları" İDİ, "SEO ve" ATILDI — kullanıcı isteği.
        Audiences.tsx'te eski hâli duruyor ama o dosya sayfada DEĞİL; geri
        açarsan başlığı buradakiyle eşitle. */
-    baslik: "KOBİ'ler",
+    baslik: KITLELER[1].baslik,
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Eskisi ajansın
        ihtiyacını varsayıyordu ("…satmak ve …yönetmek istiyorsunuz"); yenisi
        doğrudan eylem veriyor.
@@ -115,15 +124,15 @@ const ASAMALAR = [
           dayanağı o nottan oku, silinen satırları anma.
        ⚠️ Aynı cümle sayfada olmayan `Audiences.tsx`te de vardı, o da güncellendi. */
     metin:
-      "Müşterileriniz artık yapay zekâya soruyor. O cevaplarda sizin de adınızın geçmesini sağlıyoruz.",
-    gorsel: "/img/buyume-2.webp",
-    olcek: 0.74,
+      KITLELER[1].metin,
+    gorsel: KITLELER[1].gorsel,
+    olcek: KITLELER[1].olcek,
     /* alfa kutusu x %23,4-76,2 · dip y %86,2 */
     golge: { x: 49.8, y: 82.8, w: 62, oran: 0.19 },
   },
   {
     ara: [0.6, 1] as [number, number],
-    baslik: "Büyük ve kurumsal şirketler",
+    baslik: KITLELER[2].baslik,
     /* ⚠️ METİN 08-08'de KULLANICI TARAFINDAN DEĞİŞTİRİLDİ. Üç kitle metninin
        sonuncusu; hepsi artık "…istiyorsunuz" varsayımından eylem kipine geçti.
        ⚠️ "EKSİKLERİ BİZ BULALIM" HER KADEMEDE DOĞRU KALIYOR. Bu not bir tur
@@ -137,9 +146,9 @@ const ASAMALAR = [
           Buraya koşulsuz bir deploy vaadi EKLEME; iddiayı değiştirmeden önce
           `Pricing.tsx` → `MATRIS`e bak. */
     metin:
-      "Marka görünürlüğünüzü tek panelden takip edin, eksikleri biz bulalım, ekiplerinize kolayca raporlayın.",
-    gorsel: "/img/buyume-3.webp",
-    olcek: 1,
+      KITLELER[2].metin,
+    gorsel: KITLELER[2].gorsel,
+    olcek: KITLELER[2].olcek,
     /* alfa kutusu x %34,7-66,0 · dip y %86,8 (kule + yanındaki küçük bina) */
     golge: { x: 50.3, y: 83.6, w: 42, oran: 0.22 },
   },

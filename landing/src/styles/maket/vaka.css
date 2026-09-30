@@ -1,0 +1,102 @@
+/* ——— BASARI HIKAYELERI (ana sayfa ozeti) ———
+   Gerekceler `MaketVaka.tsx` basinda.
+
+   ⚠️ Kart dili sayfanin geri kalaniyla ayni: 22px yaricap, kenarliksiz,
+      `--kat` zemin (bkz. `.fkart`, `.bento-kart`, `.is-akisi-kart`).
+      Yeni bir kart ailesi ACMA. */
+
+.vaka { margin-top: var(--bolum-pay); }
+
+.vaka-ust { text-align: center; }
+.vaka-ust h2 { margin-top: 20px; }
+.vaka-lede {
+  margin: 14px auto 0; max-width: 620px;
+  font-size: var(--g1); color: var(--metin-2);
+}
+
+/* ⚠️ TEK VAKA -> tek genis kart, ortali ve 880px'le sinirli: 1140'a
+   yayilan tek kart bir "kart" degil bir serit gibi okunuyor ve ozet
+   satirlari 100 karaktere ciiyordu. Ikinci vaka gelince
+   `.vaka-ikili` iki sutuna geciyor. */
+.vaka-liste { margin: 44px auto 0; max-width: 880px; }
+.vaka-ikili {
+  max-width: none;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;
+}
+
+.vaka-kart {
+  display: block; text-decoration: none; color: inherit;
+  padding: 32px; border-radius: 22px; background: var(--kat);
+  transition: background-color .2s ease;
+}
+.vaka-kart:hover { background: #292a2e; }
+
+.vaka-etiketler {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+}
+/* ⚠️ Sektor hapi KENARLIKLI, dolgulu degil: dolgu bir eylem rengi
+   isterdi ve bu bir etiket, dugme degil. */
+.vaka-sektor {
+  padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--cizgi);
+  font-size: 12px; color: var(--metin-2);
+}
+.vaka-donem { font-size: 13px; color: #8d8880; }
+
+.vaka-kart h3 {
+  margin-top: 16px;
+  font-size: clamp(21px, 2vw, 25px); line-height: 1.24;
+  letter-spacing: -0.015em; color: var(--metin);
+}
+.vaka-musteri { margin-top: 6px; font-size: var(--g2); font-weight: 600; color: var(--metin); }
+.vaka-ozet {
+  margin-top: 14px; max-width: 65ch;
+  font-size: var(--g2); line-height: 1.62; color: var(--metin-2);
+}
+
+/* ⚠️⚠️ UC METRIK, hepsi degil: kartin isi merak uyandirmak, vakayi
+   anlatmak degil. Dorduncusu vaka sayfasinda. */
+.vaka-metrikler {
+  margin-top: 28px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px;
+  padding-top: 24px; border-top: 1px solid var(--cizgi);
+}
+/* ⚠️ `tabular-nums`: rakamlar esit genislikte olmazsa uc sutun
+   birbirini tutmuyor. */
+.vaka-metrikler dd {
+  margin: 0;
+  font-family: var(--f-baslik);
+  font-size: clamp(24px, 2.4vw, 30px); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em; color: var(--metin);
+}
+.vaka-metrik-ad { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--metin-2); }
+/* ⚠️ KAYNAK SATIRI KALDIRILAMAZ: kaynaksiz sayi tam olarak elestirdigimiz
+   sey. Yer darsa punto kucult, satiri silme. */
+.vaka-metrik-kaynak { margin-top: 3px; font-size: 11.5px; line-height: 1.35; color: #83807a; }
+
+.vaka-bag {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin-top: 28px; min-height: 44px;
+  font-size: var(--g2); font-weight: 600; color: var(--metin);
+}
+.vaka-bag i { font-style: normal; transition: transform .2s ease; }
+.vaka-kart:hover .vaka-bag i { transform: translateX(3px); }
+
+.vaka-hepsi { margin-top: 26px; text-align: center; font-size: var(--g2); color: var(--metin-2); }
+.vaka-hepsi a { color: var(--metin); text-decoration: underline; text-underline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vaka-kart, .vaka-bag i { transition: none; }
+}
+
+/* ═══ DAR EKRAN ═══ */
+@media (max-width: 860px) {
+  .vaka-ikili { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .vaka-kart { padding: 24px 20px; }
+  /* ⚠️ 375px'te uc sutun her metrigi 95px'e sikistiriyor ve etiketler
+     kelime kelime sariyor; ikiye dusurulup ucuncusu alta geciyor. */
+  .vaka-metrikler { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+}

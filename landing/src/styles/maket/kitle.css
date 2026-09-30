@@ -1,0 +1,71 @@
+/* ——— KIMLERLE CALISIYORUZ ———
+   Gerekce ve hiza matematigi `MaketKitle.tsx` basinda.
+
+   ⚠️ KART YOK: sayfadaki besinci kart ailesi olmasin diye bolum yalniz bir
+      zemin cizgisi ve uc sutundan olusuyor. */
+
+.kitle { margin-top: var(--bolum-pay); }
+
+.kitle-ust { text-align: center; }
+.kitle-ust h2 { margin-top: 20px; }
+.kitle-lede {
+  margin: 14px auto 0; max-width: 560px;
+  font-size: var(--g1); color: var(--metin-2);
+}
+
+/* ⚠️⚠️ IZGARA BOSLUGU SIFIR ve bu SUS DEGIL: zemin cizgisi uc hucrenin
+   `border-bottom`u. Bosluk verilseydi cizgi uc parcaya bolunur ve
+   "ortak zemin" savi kaybolurdu. Sutunlar arasindaki nefes metne
+   verilen sag paydan geliyor. */
+.kitle-izgara {
+  --taban: 220px;   /* en buyuk cismin boyu; olcekler bununla carpiliyor */
+  margin-top: 44px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+}
+
+.kitle-oge { display: flex; flex-direction: column; }
+
+/* ⚠️ SABIT YUKSEKLIK: uc kutu da ayni boyda olmasa alt kenarlari
+   (yani cizgi) ayni hizaya gelmezdi. Taban + en buyuk itme kadar.
+   ⚠️ `overflow: hidden`: gorsel alta yaslanip bir de asagi itiliyor, yani
+      karenin cismin altinda kalan saydam kismi cizgiyi asiyor. */
+.kitle-kare {
+  display: flex; justify-content: center; align-items: flex-end;
+  height: calc(var(--taban) * 1.07);
+  overflow: hidden;
+  border-bottom: 1px solid var(--cizgi);
+}
+.kitle-kare img {
+  display: block; height: auto;
+  width: calc(var(--taban) * var(--olcek));
+  transform: translateY(calc(var(--taban) * var(--olcek) * (1 - var(--dip))));
+}
+
+.kitle-govde { padding: 22px 26px 0 0; }
+.kitle-oge:last-child .kitle-govde { padding-right: 0; }
+.kitle-govde h3 {
+  font-size: var(--h3); line-height: 1.3; letter-spacing: -0.01em;
+  color: var(--metin);
+}
+.kitle-govde p {
+  margin-top: 10px; font-size: var(--g2); line-height: 1.6;
+  color: var(--metin-2);
+}
+
+/* ═══ DAR EKRAN ═══
+   ⚠️ TEK SUTUNDA CISIM SOLA GECIYOR ama OLCEKLER KORUNUYOR: taban
+      kuculuyor, oranlar ayni. Dukkan hala gokdelenin yarisi kadar, yani
+      bolumun savi dar ekranda da okunuyor. Cisimleri esitlemek en kolay
+      yoldu ve bolumu anlamsizlastiriyordu. */
+@media (max-width: 860px) {
+  .kitle-izgara {
+    --taban: 84px;
+    grid-template-columns: 1fr; gap: 30px;
+  }
+  .kitle-oge {
+    flex-direction: row; align-items: center; gap: 18px;
+  }
+  .kitle-kare { flex: none; width: 96px; }
+  .kitle-govde { padding: 0; }
+  .kitle-oge:last-child .kitle-govde { padding-right: 0; }
+}

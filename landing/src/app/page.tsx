@@ -1,6 +1,7 @@
 import Script from "next/script";
 import { ANA_SAYFA_SSS } from "@/lib/anaSayfaSss";
 import { YeniLanding } from "@/components/landing/YeniLanding";
+import { MaketVaka } from "@/components/landing/MaketVaka";
 import { MobilKabuk } from "@/components/ui/MobilKabuk";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -59,7 +60,10 @@ export default function Page() {
         }}
       />
       <main id="main">
-        <YeniLanding />
+        {/* ⚠️ Basari hikayeleri BURADA uretiliyor, `YeniLanding`in icinde
+            degil: o bilesen istemci tarafinda ve vaka verisi sunucuda
+            kalmali (gerekce `MaketVaka.tsx` basinda). */}
+        <YeniLanding vakaBolumu={<MaketVaka />} />
       </main>
       {/* ⚠️⚠️ TELEFONDAKI YAPISKAN ALT CTA. Mobilde hero'nun ana eylemi
           ekrandan ciktiktan sonra sayfanin kalaninda tek bir donusum yolu
