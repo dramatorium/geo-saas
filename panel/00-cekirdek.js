@@ -180,6 +180,15 @@ function tryRefreshToken() {
 }
 
 async function api(path, { method = 'GET', body, auth = true, credentials = 'same-origin', _retry = false } = {}) {
+  /* ⚠️⚠️ DEMO KİPİ: `/demo` adresinde istek AĞA HİÇ ÇIKMIYOR, kurgu veriyle
+     karşılanıyor (`08h-demo.js`). Kesme noktası bilerek TEK: panelin bütün
+     veri trafiği buradan geçiyor, ikinci bir nokta açılırsa ikisi ayrışır.
+     ⚠️ `typeof` ile korunuyor, çünkü bu dosya parça sırasında demo
+        parçasından ÖNCE geliyor ve tanımsız bir ada doğrudan erişmek
+        ReferenceError verir. */
+  if (typeof demoKipi !== 'undefined' && demoKipi) {
+    return demoYanit(path, { method, body });
+  }
   const headers = { 'Content-Type': 'application/json' };
   if (auth && store.token) headers.Authorization = `Bearer ${store.token}`;
   /* ⚠️ `credentials` AÇIKÇA YAZILI, varsayılana güvenilmiyor. Uygulama Bearer
@@ -434,6 +443,11 @@ function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') 
   URL.revokeObjectURL(url);
 }
 async function downloadProtectedFile(path, filename) {
+  /* ⚠️⚠️ DEMO KİPİ: bu `api()` DEĞİL, ham `fetch`. Demo katmanı yalnız
+     `api()`yi kesiyor, yani burası kesilmeseydi istek GERÇEK sunucuya gider
+     ve ziyaretçi 401 alırdı (nöbetçi testin bulduğu açık, 2026-10-01).
+     İndirme demoda kapalı: dosya gerçek hesabın verisi olurdu. */
+  if (typeof demoKipi !== 'undefined' && demoKipi) throw demoKapali('İndirme demoda kapalı.');
   const res = await fetch(path, { headers: store.token ? { Authorization: `Bearer ${store.token}` } : {} });
   if (!res.ok) {
     let data = null;

@@ -54,6 +54,12 @@ const EXPRESS_YOLLARI = [
   "/billing/:path*",
   "/tenant/:path*",
   "/profil",
+  /* ⚠️⚠️ DEMO (2026-10-01): `/demo` panel kabuğunu serviyor, yani Express'e
+     gitmeli. Ayrımı `panel/08h-demo.js` yapıyor; o adreste panel ağa hiç
+     istek atmıyor, kurgu veriyle çalışıyor.
+     UYARI: ikizi `server.js` içindeki appShell listesi. Yalnız biri
+     eklenirse istek Next'e düşer ve ziyaretçi 404 görür. */
+  "/demo",
   /* ⚠️⚠️ `/rehber` VE `/sozlesme` BU LİSTEDE YOK, BİLEREK. İkisinin de Express'te
      bir karşılığı VAR (`public/app.js` → `renderGuide()` / `renderTerms()`) ve
      ikisi de Next'te yeniden yazıldı (`landing/src/app/rehber/page.tsx`,

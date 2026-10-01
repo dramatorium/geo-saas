@@ -116,6 +116,7 @@ const HEDEFLER = [
      parçanın aynı adı alması üç listeyi birden çakıştırır. Numara boşluğunun
      bedeli sıfır. */
   'panel/08g-sohbet.js',
+  'panel/08h-demo.js',
   'panel/09-yonlendirme.js',
   'public/cerez.js',
   'public/odeme.js',

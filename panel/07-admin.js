@@ -1955,6 +1955,10 @@ async function raporPaylas(tid, btn){
 
 async function exportTenantCsv(tid){
   try {
+    /* ⚠️⚠️ DEMO KİPİ: ham `fetch`, `api()` değil; demo katmanı burayı
+       kesmiyordu ve istek gerçek sunucuya gidip 401 dönüyordu (nöbetçi
+       testin bulduğu açık, 2026-10-01). */
+    if (typeof demoKipi !== 'undefined' && demoKipi) throw demoKapali('Dışa aktarma demoda kapalı.');
     const r = await fetch('/api/v1/insights/'+encodeURIComponent(tid)+'/export', { headers: store.token ? { Authorization:'Bearer '+store.token } : {} });
     if (!r.ok) throw new Error('Dışa aktarma başarısız ('+r.status+')');
     const blob = await r.blob();

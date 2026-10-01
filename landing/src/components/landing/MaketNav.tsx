@@ -41,6 +41,14 @@ export function MaketNav() {
             <a href={capa("nasil")}>Nasıl çalışır</a>
             <a href={capa("fiyatlar")}>Fiyatlar</a>
             <a href="/basari-hikayeleri">Başarı hikayeleri</a>
+            {/* ⚠️⚠️ DEMO (2026-10-01): `/demo` gercek panelin kendisi, veri
+                katmani kesilmis halde (`panel/08h-demo.js`). Menude
+                duruyor cunku urunun en ikna edici parcasi ve kayit
+                istemiyor.
+                ⚠️ Adres Express'e gidiyor, Next'e DEGIL; iki listede birden
+                   tanimli olmak zorunda (server.js appShell +
+                   next.config.ts EXPRESS_YOLLARI). */}
+            <a href="/demo">Demo</a>
             {/* ⚠️ 2026-09-30 kullanici istegi: blog ust menuye alindi. Onceden
                 yalniz footerdan erisiliyordu. */}
             <a href="/blog">Blog</a>

@@ -119,7 +119,12 @@ export function YeniLanding() {
           <span className="hero-cta-ok" aria-hidden="true">→</span>
         </button>
       </form>
-      <a className="dugme dugme-duz" href="#fiyatlar">Fiyatları incele</a>
+      {/* ⚠️⚠️ CANLI DEMO (2026-10-01). `/demo` GERÇEK panelin kendisi,
+          ekran görüntüsü ya da ikinci bir tasarım DEĞİL: veri katmanı
+          kesilmiş hâlde çalışıyor (`panel/08h-demo.js`). Hero'daki ikincil
+          yol artık fiyat değil demo, çünkü ziyaretçinin ilk sorusu "ne
+          kadar" değil "ne yapıyor". Fiyat bağlantısı menüde duruyor. */}
+      <a className="dugme dugme-duz" href="/demo">Canlı demoyu açın</a>
     </div>
     <div className="hero-kart">
       <div className="hero-zemin" aria-hidden="true"></div>
@@ -349,7 +354,9 @@ export function YeniLanding() {
         <p className="bento-goz">Panel</p>
         <h3>Kullanımı kolay panelimiz ile skorunuzu gözlemleyin ve arttırın</h3>
         <p>Kaç soruda geçtiğiniz, aylık anılma sayınız ve rakiplerinizle aranızdaki puanı gözlemleyin ve markanızı iyileştirin.</p>
-        <a className="satir-bag" href="/register">Ücretsiz başla <span>→</span></a>
+        {/* ⚠️ Panel kartının bağlantısı DEMOYA gidiyor, kayda değil: kart
+            paneli anlatıyor ve ziyaretçi onu kayıt olmadan görebiliyor. */}
+        <a className="satir-bag" href="/demo">Paneli canlı deneyin <span>→</span></a>
       </article>
 
       <article className="bento-kart bento-terrakota">

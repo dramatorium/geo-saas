@@ -217,6 +217,12 @@ const PANEL_PARCALARI = [
      çakışır. Boşluğun bedeli sıfır (bkz. `03` numarasının bilerek boş
      bırakılması); çakışmanın bedeli üç listenin birden ayrışması. */
   '08g-sohbet.js',
+  /* ⚠️ "08h" ADI BİLEREK, aynı gerekçeyle: yönlendirme (`09-…`) en sonda
+     kalmak zorunda ve klasörün alfabetik sırası bu listeyle birebir
+     eşleşmeli. Demo parçası `api()`yi kesiyor, yani ÇAĞRILMADAN önce
+     tanımlı olması yeter; `route()`tan önce olması şart değil ama bu
+     konum ikisini birden karşılıyor. */
+  '08h-demo.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI
@@ -366,6 +372,13 @@ app.get([
   '/billing/result/:status',
   '/tenant/:tenantId',
   '/tenant/:tenantId/queries',
+  /* ⚠️⚠️ DEMO (2026-10-01). Panel kabuğunun AYNISINI serviyor; ayrımı
+     `panel/08h-demo.js` yapıyor: `/demo` adresinde `api()` ağa hiç
+     çıkmıyor, kurgu veriyle karşılanıyor. Yani bu rota bir yetki yüzeyi
+     AÇMIYOR, sunucudan veri gelmiyor.
+     ⚠️ İKİZİ `landing/next.config.ts` -> EXPRESS_YOLLARI. Yalnız biri
+        eklenirse istek Next'e düşer ve ziyaretçi 404 görür. */
+  '/demo',
   '/sozlesme',
   '/rehber',
   '/profil',
