@@ -219,7 +219,17 @@ p  { margin: 0; font-size: var(--g2); line-height: 1.62; color: var(--metin-2); 
   width: min(var(--ic), calc(100% - 48px));
   transition: width .5s cubic-bezier(.22, 1, .36, 1);
 }
-.ustmenu-sarmal.yapisik > .ic { width: min(820px, calc(100% - 48px)); }
+/* ⚠️⚠️ 820 -> 880 (2026-10-01). Kapsul kaydirilinca daraliyor ve kusur TAM
+   ORADA cikti: menuye "Demo" eklenince (altinci bag) baglar sutunu buyudu,
+   yan sutunlar kuculdu ve sag taraftaki iki eylem SIKISTI. Olculdu (1440px,
+   kaydirilmis): izgara 174/410/174, eylem blogu 174px'e sikisti ama 202px
+   istiyordu; "Giris yap" ve "Ucretsiz basla" IKISER SATIRA sardi ve hapin
+   disina tasti (Range.getClientRects ile olculdu: 2 satir).
+   880'de izgara 214/390/214 oluyor: sutunlar ESIT (yani baglar tam ortada
+   kaliyor) ve eylem blogunun 12px payi var.
+   ⚠️ Yedinci bir bag eklersen bu butce yeniden olculmeli; nobetci test
+      bag sayisini kolluyor. */
+.ustmenu-sarmal.yapisik > .ic { width: min(880px, calc(100% - 48px)); }
 /* ⚠️ YAPISKAN CUBUK CAPAYI YER: `#sss`e atlayinca bolumun basligi cubugun
    ALTINDA kaliyor, cunku tarayici hedefi gorunumun tepesine hizaliyor ve
    cubuk orayi kapatiyor. `scroll-margin-top` hedefin ustune pay birakiyor.
@@ -255,12 +265,20 @@ html { scroll-behavior: smooth; }
       girmesin diye). Kucuk halde 48 + 2x8 = 64px; degeri 88px'te tuttum,
       ikisi arasinda nefes payi kaliyor. */
 .ustmenu-sarmal.yapisik { padding: 8px 0; }
-.ustmenu-sarmal.yapisik .ustmenu { width: 860px; }
+/* ⚠️⚠️ `860px` OLU KURALDI, `100%` oldu. Sarmal (`> .ic`) zaten daha dar
+   bir sinir koyuyordu ve kapsul olculdugunde 820 cikiyordu, 860 degil: iki
+   sayi birbiriyle celisiyordu ve hangisinin gecerli oldugu kodda
+   gorunmuyordu. Tek dogru kaynak artik sarmalin genisligi. */
+.ustmenu-sarmal.yapisik .ustmenu { width: 100%; }
 .ustmenu-sarmal.yapisik .ustmenu { height: 48px; padding: 0 8px 0 18px; }
 .ustmenu-sarmal.yapisik .marka-isaret { width: 22px; height: 22px; }
 .ustmenu-sarmal.yapisik .marka-ad { font-size: 16px; }
 .ustmenu-sarmal.yapisik .dugme-dolu { height: 34px; padding: 0 17px; }
-.ustmenu-sarmal.yapisik .baglar { gap: 22px; }
+/* ⚠️ 22 -> 18: baglar sutunu 410'dan 390'a iniyor ve kazanilan 20px yan
+   sutunlara gidiyor. Kapsulun genislemesiyle BIRLIKTE calisiyor; birini
+   geri alirsan oteki tek basina yetmiyor (olculdu: yalniz bosluk 18 iken
+   sutunlar 166/390/202 ile ESITSIZ kaliyordu, yani baglar ortadan kayiyordu). */
+.ustmenu-sarmal.yapisik .baglar { gap: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .ustmenu, .baglar a, .marka-ad { transition: none; }
 }
@@ -317,6 +335,14 @@ html { scroll-behavior: smooth; }
   transition: color .25s ease;
 }
 .baglar { display: flex; gap: 26px; font-size: var(--k1); justify-self: center; transition: gap .25s ease; }
+/* ⚠️⚠️ UST MENU ETIKETLERI ASLA SARMAZ. Bu kural olmadan dar bir sutunda
+   "Giris yap" ve "Ucretsiz basla" ikiye bolunup hapin disina tasiyor
+   (2026-10-01'de olculdu, altinci bag eklenince). Bir gezinme etiketi
+   sarmak yerine TASMALI: tasma gorunur bir kusurdur ve fark edilir,
+   sarma ise "tasarim boyle" sanilir.
+   ⚠️ `.ustmenu .dugme` SECICISI DAR: sayfanin oteki dugmeleri (hero,
+      fiyat, bento) sarabilsin diye yalniz ust menudekiler kilitli. */
+.baglar a, .nav-giris, .ustmenu .dugme { white-space: nowrap; }
 .baglar a { color: var(--metin-2); text-decoration: none; transition: color .25s ease; }
 /* ⚠️⚠️ TEPEDE HOVER ACIK, KAPSULDE KOYU. Bu ikisi TERSTI ve iki durumda da
    bag hover'da kayboluyordu: tepede (seffaf, koyu sayfa) `--nav-metin`
@@ -332,6 +358,11 @@ html { scroll-behavior: smooth; }
 /* ⚠️ Saga yaslama artik SARMALDA: `.dugme-mor` tek basina degil, yaninda
    "Giris yap" var. `justify-self` dugmede kalsaydi ikisi ayri hizalanirdi. */
 .ustmenu-eylem { display: flex; align-items: center; gap: 14px; justify-self: end; }
+/* ⚠️⚠️ IKI EYLEM KUCULMEZ. Flex ogeleri varsayilan olarak `flex-shrink: 1`
+   ve sutun daralinca ikisi de ezilip metinlerini sarıyordu. `flex: none`
+   ile sutun yetmezse SUTUN tasiyor, dugmeler bozulmuyor; hangisinin
+   yanlis oldugu boylece gorunur kaliyor. */
+.ustmenu-eylem > * { flex: none; }
 /* ⚠️ Giris ikincil eylem: dugme DEGIL duz bag. Iki dolu dugme yan yana
    durunca hangisinin birincil oldugu okunmuyordu.
    ⚠️ 44px dokunma hedefi (Fitts) korunuyor; punto baglarla ayni. */
