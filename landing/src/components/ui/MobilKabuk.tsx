@@ -222,37 +222,35 @@ export function MobilKabuk() {
           <b className="block text-sm leading-tight font-semibold text-t1">
             Ücretsiz başla
           </b>
-          {/* ALT SATIR DEĞİŞTİ (2026-09-14). Eskisi "Ödeme gerekmez · 2 dakikada
-              sonuç" idi. "2 dakikada" ölçümle çelişiyordu: tarama uçtan uca
-              p95 2.026 sn, yaklaşık 34 dk (services/observability/slo.js:62);
-              üstelik masaüstünde hiçbir yerde geçmiyordu.
-              Yeni satırın dayanakları:
-                · "İlk ölçüm ücretsiz": ücretsiz kademe ömür boyu 1 ölçüm
-                  (landing/src/lib/paketler.ts:99; config/plans.js:213-214,
-                  manualScans 1 + LIFETIME), kartın düğmesi /register
-                  (paketler.ts:62).
-                · "kart istenmez": kayıt sihirbazında Ödeme adımı YALNIZ paket
-                  seçilince var, ücretsiz kayıtta yok
-                  (panel/00-cekirdek.js:1076-1083).
-              Geri almak için eski satırı yaz, ama "2 dakikada" iddiasını geri
-              getirme. */}
-          <span className="block text-[0.6875rem] text-t4">
-            İlk ölçüm ücretsiz &middot; kart istenmez
-          </span>
+          {/* ⚠️⚠️ ALT SATIR KALDIRILDI (2026-10-01, kullanıcı: "ilk ölçüm
+              ücretsiz ve kart istenmezi kaldır"). İki tur yaşadı: önce
+              "Ödeme gerekmez · 2 dakikada sonuç", sonra "İlk ölçüm ücretsiz
+              · kart istenmez".
+              ⚠️ Geri koyacaksan İKİNCİ cümleyi koy, ilkini DEĞİL: "2
+                 dakikada" ölçümle çelişiyor (tarama uçtan uca p95 2.026 sn,
+                 yaklaşık 34 dk, services/observability/slo.js:62).
+              ⚠️ İkinci cümlenin dayanakları duruyor, iddia yanlış değildi:
+                 ücretsiz kademe ömür boyu 1 ölçüm (lib/paketler.ts:99;
+                 config/plans.js:213-214) ve kayıt sihirbazında Ödeme adımı
+                 yalnız paket seçilince çıkıyor (panel/00-cekirdek.js:1076).
+              ⚠️ Çubuk artık TEK SATIR: yükseklik hesabı aşağıdaki sayfa sonu
+                 payında duruyor, oranın notunu da oku. */}
         </div>
-        {/* ⚠️ MAVİ HAP (2026-09-13, onaylı plan: "tek ana düğme rengi").
-            Beyazdan kırık beyaza gradyanlı, 10px köşeli bir düğmeydi; sayfadaki
-            tek 10px köşe oydu (ölçüldü: 74,2x44px, 390px). Renk ve şekil
-            Hero'daki ana düğmeyle aynı; boy, dolgu ve punto değişmedi.
-            Kontrast (hesap): beyaz etiket mavide 4,70:1, hap `bg-deep`
-            çubukta 3,91:1 ayrışıyor.
-            ⚠️ Hedef (`/#hero`) ve etiket bu turda DEĞİŞMEDİ, yalnız görünüş.
-            NOT (2026-09-14): hedef `/#hero` idi, `/register` oldu (yukarıdaki
-            etiket notu). Görünüş değişmedi. Geri almak için href="/#hero". */}
+        {/* ⚠️⚠️ BEYAZ HAP (2026-10-01, kullanıcı: "başla butonu beyaz").
+            Maket diline geçince sayfanın birincil düğmeleri beyaz oldu
+            (`.dugme-dolu`, taban.css: #fff zemin / #17171a metin); bu çubuk
+            mavi kalmış tek ana eylemdi.
+            Üçüncü tur: 10px köşeli beyaz-gradyan düğme -> mavi hap
+            (09-13, "tek ana düğme rengi") -> beyaz hap.
+            Kontrast (hesap): #17171a metin beyaz hapta 17,1:1, hap `bg-deep`
+            çubuktan 15,5:1 ayrışıyor. Eski mavi hapta etiket 4,70:1 idi,
+            yani okunabilirlik DÜŞMEDİ, arttı.
+            ⚠️ Hedef `/register`: hero'nun ana düğmesiyle aynı yer. Etiket ne
+               diyorsa oraya gitmeli (kardeş kural, Nav.tsx). */}
         <a
           href="/register"
           tabIndex={gorun ? undefined : -1}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-mavi px-[18px] text-[0.9375rem] font-semibold text-white transition-colors duration-200 hover:bg-mavi-parlak"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-[18px] text-[0.9375rem] font-semibold text-[#17171a] transition-colors duration-200 hover:bg-[#e6e5e1]"
         >
           Başla
         </a>

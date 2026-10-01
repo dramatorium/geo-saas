@@ -158,7 +158,15 @@
       yerine kendi kabinda yatay kayiyor (WCAG 1.4.10, iki boyutlu
       icerik istisnasi) ve min-width telefonda 760'tan 560'a iniyor. */
 @media (max-width: 900px) {
-  .kiyas-ust { grid-template-columns: 1fr; gap: 20px; }
+  /* ⚠️⚠️ BASLIK BLOGU ORTALI (2026-10-01, kullanici: "burayi mobilde
+     ortala"). Iki sutun tek sutuna inince baslik ve paragraf sola yasli
+     kaliyordu; oysa dar ekranda sayfanin OTEKI butun bolum basliklari
+     ortali (akis, bento, is akisi, fiyat, geo-tanit). Tek bu bolum
+     ayriksi duruyordu.
+     ⚠️ ORTALANAN YALNIZ BASLIK BLOGU: tablo, baglanti ve kapanis
+        paragrafi sola yasli kaliyor, cunku onlar okunacak icerik. */
+  .kiyas-ust { grid-template-columns: 1fr; gap: 16px; text-align: center; }
+  .kiyas-ust p { margin-inline: auto; max-width: 56ch; }
   .kiyas-tablo { min-width: 640px; }
 }
 @media (max-width: 600px) {

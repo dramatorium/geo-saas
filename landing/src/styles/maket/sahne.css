@@ -150,19 +150,60 @@
   .sahne-sekmeler button { transition: none; }
 }
 
-/* ═══ DAR EKRAN ═══ */
+/* ═══ DAR EKRAN ═══
+   ⚠️⚠️ SEKMELER SARMIYOR, YATAY KAYIYOR (2026-10-01, kullanici: "burayi
+      duzelt"). Once `flex-wrap: wrap` ile dort satira sariyorlardi ve
+      OLCULDU (390px): beyaz kapsul 342x192px, kontrol ettigi panel ise
+      287x136px. Yani sekme kutusu paneli hem orluyor hem ondan buyuktu;
+      ekranin yarisi dort satirlik beyaz bir blok oluyordu.
+      Artik tek satir, kendi icinde kayan bir serit.
+   ⚠️ `min-height` 192 -> 54: deger yine OLCULDU, tahmin degil. Sekmeleri
+      `sahne.js` sonradan basiyor, sunucu HTML'inde kap BOS geliyor; bu
+      pay olmazsa yukseklik 0'dan sicriyor (CLS).
+   ⚠️ SERIT KENARDAN KENARA: kabin disina tasip (`margin-inline`) iki
+      yandan kenar payi kadar dolgu aliyor. Boylece ilk ve son sekme
+      ekranin kenarina yapismiyor ama kaydirma alani tam genislikte.
+      Bunu kaldirirsan serit `.ic` icinde sikisiyor ve dort sekmeden
+      ikisi hic gorunmuyor.
+   ⚠️ `scroll-snap`: parmak birakildiginda sekme ortaya oturuyor, yarim
+      kesik bir etiket kalmiyor. */
 @media (max-width: 900px) {
   .sahne-giris { margin-top: 40px; }
-  /* Dar ekranda sekmeler dort satira sariyor (olculdu: 390px'te 192px). */
-  .sahne-sekmeler { min-height: 192px; }
-  /* ⚠️ Sekmeler `width: fit-content` ve tek satirda dort etiket; dar
-     ekranda kapsulun kendisi kabi asiyordu. `max-width` + sarma. */
-  .sahne-sekmeler { max-width: 100%; flex-wrap: wrap; justify-content: center; }
-}
-@media (max-width: 900px) {
-  /* ⚠️ Dokunma hedefi: tur sekmeleri 40px yuksekliginde olculdu (768px). */
-  .sahne-sekmeler button { min-height: 44px; }
+  .sahne-sekmeler {
+    min-height: 54px;
+    display: flex; flex-wrap: nowrap;
+    width: auto; max-width: none;
+    margin-inline: calc(-1 * var(--kenar));
+    padding: 5px var(--kenar);
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    /* ⚠️ Kapsul tam ene yayilinca yuvarlak kose anlamsiz kaliyor: serit
+       artik bir hap degil, kayan bir satir. Zemin de saydam, cunku beyaz
+       bir blok panelin uzerinde ikinci bir yuzey olarak okunuyordu. */
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    /* Kaydirma cubugu gizli: serit zaten kenarda eriyerek kayabildigini
+       soyluyor (maske). */
+    scrollbar-width: none;
+  }
+  .sahne-sekmeler::-webkit-scrollbar { display: none; }
+  /* ⚠️ Her sekme KENDI hapi: ortak beyaz kap kalkinca secili olani
+     gosterecek baska bir isaret kalmiyordu. Secili koyu, otekiler
+     saydam-beyaz kenarlikli. */
+  .sahne-sekmeler button {
+    min-height: 44px;
+    flex: none;
+    scroll-snap-align: center;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .92);
+    color: #3a3a42;
+    box-shadow: 0 6px 18px -10px rgba(0, 0, 0, .7);
+  }
+  .sahne-sekmeler button[aria-selected="true"] { background: #25252a; color: #fff; }
 }
 @media (max-width: 600px) {
-  .sahne-sekmeler { border-radius: 22px; }
+  .sahne-sekmeler { padding-block: 4px; }
+  .sahne-sekmeler button { padding: 9px 16px; font-size: 12.5px; }
 }

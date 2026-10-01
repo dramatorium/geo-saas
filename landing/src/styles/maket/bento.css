@@ -140,13 +140,78 @@
   .bento-kart { min-height: 340px; padding: 26px; }
   .bento-kart h3 { font-size: 26px; }
 }
+/* ═══ TELEFON: YAPISKAN KART YIGINI ═══
+   2026-10-01 kullanici karari: "bu kartlar sticky note olsun".
+
+   ⚠️ YALNIZ 600px ALTINDA. 600-900 arasi IKI SUTUNLU izgara kaliyor:
+      tablette tek sutun kart 900px genisliginde bir serit oluyor ve
+      yigin orada bir sey kazandirmiyor.
+
+   ⚠️⚠️ IZGARA DEGIL FLEX: `position: sticky` bir IZGARA OGESINDE ISE
+      YARAMIYOR. Yapiskan ogenin kapsayan blogu izgarada KENDI HUCRESI
+      oluyor, hucre de ogenin boyunda; yani yapisacak yer yok ve kural
+      sessizce etkisiz kaliyor. Flex kapta kapsayan blok KABIN TAMAMI,
+      kart butun bolum boyunca yapisik kalabiliyor.
+      Bunu izgaraya geri cevirirsen yigin sessizce duz listeye doner.
+   ⚠️ HER KARTIN `top`U BIR ONCEKINDEN 12px ASAGIDA: ustte kalan serit
+      altta kalan kartin varligini gosteriyor. Hepsi ayni `top`ta olsaydi
+      kartlar birbirini tam ortup sira kayboluyordu.
+   ⚠️ `--yapiskan-ust` (taban.css) YAPISKAN MENUNUN ALTI. Kart oradan
+      yukari cikarsa menunun arkasina giriyor.
+   ⚠️⚠️ GORSELLI KARTLARA ZEMIN VERILDI. Oteki iki kartin kendi rengi var
+      ama gorselli kartin zemini YOK: gorsel `opacity: .28` ve ortu
+      ustte neredeyse saydam, yani yigilinca alttaki kart gorselli kartin
+      TEPESINDEN okunuyordu. Zemin `z-index: -1` olan gorseli ORTMUYOR
+      (boyama sirasi: kabin zemini once, negatif katman onun uzerine).
+   ⚠️ Yigin `prefers-reduced-motion`dan ETKILENMIYOR ve etkilenmemeli:
+      bu bir animasyon degil yerlesim; kaydiran kullanicinin kendisi. */
 @media (max-width: 600px) {
-  .bento { grid-template-columns: 1fr; }
-  .bento-genis { grid-column: auto; }
+  .bento {
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .bento-kart { position: sticky; top: var(--yapiskan-ust); }
+  .bento-kart:nth-child(2) { top: calc(var(--yapiskan-ust) + 12px); }
+  .bento-kart:nth-child(3) { top: calc(var(--yapiskan-ust) + 24px); }
+  .bento-kart:nth-child(4) { top: calc(var(--yapiskan-ust) + 36px); }
   .bento-kart { min-height: 300px; padding: 24px 20px; }
   .bento-kart h3 { font-size: 23px; }
+  .bento-gorselli { background: #141416; }
   /* ⚠️ Gorsel dar kartta DAHA DA kisik: `cover` dar kapta panel ekranini
      buyuterek kirpiyor ve kendi yazilari basligin arkasindan okunur hale
      geliyordu (genis ekranda .42 yetiyor). */
+  /* ⚠️⚠️ GORSEL TELEFONDA BULANIK. Opaklik tek basina yetmiyordu ve
+     sebebi gorselin KENDISI: `panel-aksiyon.webp` bastan asaga METIN
+     (aksiyon listesi), yani kirpma noktasi degistirilerek kacilabilecek
+     bir bolgesi yok. `cover` dar kapta o metni buyutuyor ve kartin
+     basligiyla yarisan ikinci bir metin katmani uretiyordu
+     ("Parke Isletmenizin Ilk SEO Taramasini Baslatin"). Bulaniklik
+     cumleleri OKUNAMAZ hale getiriyor ama "bu bir liste" izlenimini
+     koruyor.
+     ⚠️ Genis ekranda bulaniklik YOK ve olmamali: orada gorsel kirpilmiyor,
+        kendi yazilari kucuk kaliyor ve netlik panelin gercek oldugunu
+        soyluyor. */
   .bento-kart > img { opacity: .28; }
+  /* ⚠️ SECICI `.bento-gorselli`: bulaniklik YALNIZ panel ekran goruntulerine.
+     Duz `.bento-kart > img` yazilirsa terrakota ve acik kartin halka
+     gorselleri de bulaniyor; onlar zaten soyut, metinleri yok ve
+     netlikten bir sey kaybetmiyorlar. */
+  .bento-gorselli > img { filter: blur(1.6px); }
+  /* ⚠️⚠️ ORTU TELEFONDA DAHA GUCLU. Kisik opaklik TEK BASINA YETMIYORDU:
+     `cover` dar kapta panel ekranini buyutuyor, yani ekranin KENDI yazisi
+     da buyuyor ve "Parke Isletmenizin Ilk SEO Taramasini Baslatin" gibi
+     cumleler kartin basliginin arkasindan okunuyordu (yigin kartlari ust
+     uste getirince daha da gorunur oldu). Ust ucta tam saydamlik yok:
+     gorsel hala "bu bir panel" diye okunuyor ama ikinci bir METIN katmani
+     olmaktan cikiyor.
+     ⚠️ Genis ekranda ortu DEGISMEDI: orada gorsel kirpilmiyor ve kendi
+        yazilari zaten kucuk kaliyor. */
+  .bento-ortu {
+    background:
+      linear-gradient(to top,
+        rgba(10, 10, 12, .98) 0%,
+        rgba(10, 10, 12, .96) 34%,
+        rgba(10, 10, 12, .88) 60%,
+        rgba(10, 10, 12, .66) 84%,
+        rgba(10, 10, 12, .42) 100%);
+  }
 }

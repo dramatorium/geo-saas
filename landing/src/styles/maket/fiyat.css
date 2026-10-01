@@ -245,9 +245,42 @@
 /* ═══ DAR EKRAN ═══ */
 @media (max-width: 900px) {
   .fiyat-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* ⚠️⚠️ BOLUM KENDI KENAR PAYINI KURMUYORDU. `.fiyat` yalniz
+     `max-width: var(--ic)` tasiyor ve dar ekranda o sinir etkisiz; bolumun
+     `.ic` sarmali da yok, yani basligi ve kartlari EKRANIN KENARINA
+     yapisiyordu. Olculdu (390px): `.fkart` sol kenari x=0.
+     ⚠️ Asagidaki yatay serit bu paydan `margin-inline` ile KACIYOR; pay
+        kalkarsa serit sayfayi 32px genisletir (olculdu: yatay tasma 16px,
+        iki yandan). Ikisi birlikte calisiyor, birini silerken otekine bak. */
+  .fiyat { padding-inline: var(--kenar); }
 }
+/* ⚠️⚠️ DAR EKRANDA KARTLAR YATAY KAYIYOR (2026-10-01, kullanici:
+   "fiyatlar kismi sagdan sola kaydirilabilsin mobilde"). Once tek sutunda
+   alt alta duruyorlardi ve dort paketi gormek icin ~2.400px kaydirmak
+   gerekiyordu; yan yana kayinca dordu de bir hareketle kiyaslanabiliyor.
+   ⚠️ SERIT KABIN DISINA TASIYOR (`margin-inline` eksi, dolgu arti): ilk ve
+      son kart ekran kenarina yapismiyor ama kaydirma alani tam genislikte.
+      Bunu kaldirirsan kartlar `.ic` icinde sikisiyor.
+   ⚠️ `scroll-snap-align: center`: parmak birakildiginda kart ortaya
+      oturuyor, yarim kart kalmiyor.
+   ⚠️ Kart eni %82: kenarda bir SONRAKI kartin serit halinde gorunmesi
+      kaydirilabilirligi soyluyor. %100 verirsen hicbir isaret kalmiyor ve
+      ziyaretci dort paket oldugunu bilmiyor.
+   ⚠️ HIZALAMA PAYLARI (`min-height`) YINE KAPALI: kartlar artik yan yana
+      ama ayni anda neredeyse tek kart goruluyor, yani fiyat satirlarini
+      ayni yukseklige getirmenin gorsel karsiligi yok; acarsan dar kartta
+      baslik ile fiyat arasinda 100px bosluk doguyor (375px'te olculmustu). */
 @media (max-width: 600px) {
-  .fiyat-kartlar { grid-template-columns: 1fr; gap: 14px; }
+  .fiyat-kartlar {
+    display: flex; gap: 12px;
+    margin-inline: calc(-1 * var(--kenar));
+    padding-inline: var(--kenar);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .fiyat-kartlar::-webkit-scrollbar { display: none; }
+  .fkart { flex: 0 0 82%; scroll-snap-align: center; }
   /* ⚠️⚠️ HIZALAMA PAYLARI TEK SUTUNDA KALKAR. `min-height`ler dort kartin
      fiyat satirini AYNI YUKSEKLIGE getirmek icindi; tek sutunda hizalanacak
      kardes yok, geriye yalniz bosluk kaliyor. 375px'te olculdu: baslik ile

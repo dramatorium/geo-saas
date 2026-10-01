@@ -670,7 +670,21 @@
   .tel-egri path { stroke-dasharray: none; }
 }
 
-/* ═══ DAR EKRAN ═══ */
+/* ═══ TELEFON: YAPISKAN KART YIGINI ═══
+   2026-10-01 kullanici karari: "burasi da sticky olsun mobilde".
+
+   ⚠️ YALNIZ 600px ALTINDA (kullanici "mobilde" dedi). 600-900 arasi iki
+      sutunlu izgara kaliyor.
+   Bento bolumuyle AYNI kalip ve ayni gerekceler (`bento.css`, yigin notu).
+
+   ⚠️⚠️ IZGARA DEGIL FLEX: `position: sticky` izgara ogesinde ise yaramiyor
+      (kapsayan blok hucrenin kendisi, yapisacak yer yok). Izgaraya geri
+      cevirirsen yigin SESSIZCE duz listeye doner.
+   ⚠️ Dort kartin dordu de OPAK (`--kat` tabani + kendi renkleri), yani
+      bentodaki gibi ayri bir zemin kurali gerekmiyor. Yeni bir saydam
+      kart eklersen zemin ver.
+   ⚠️ Adim sirasi 01-04 ve yigin bunu BOZMUYOR: her kart bir oncekinin
+      12px altina yapisiyor, yani sira ustteki seritlerden okunuyor. */
 @media (max-width: 900px) {
   /* ⚠️ Sutun sayisi DEGISMIYOR: taban zaten iki sutun. Burada yalnizca
      bosluk ve kart ic olculeri kuculuyor. */
@@ -679,8 +693,16 @@
   .is-akisi-giris { margin-bottom: 36px; }
 }
 @media (max-width: 600px) {
-  .is-akisi-kartlar { grid-template-columns: 1fr; }
-  .is-akisi-kart { min-height: 300px; padding: 24px 20px; }
+  .is-akisi-kartlar {
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .is-akisi-kart {
+    position: sticky; top: var(--yapiskan-ust);
+    min-height: 300px; padding: 24px 20px;
+  }
+  .is-akisi-kart:nth-child(2) { top: calc(var(--yapiskan-ust) + 12px); }
+  .is-akisi-kart:nth-child(3) { top: calc(var(--yapiskan-ust) + 24px); }
+  .is-akisi-kart:nth-child(4) { top: calc(var(--yapiskan-ust) + 36px); }
   /* ⚠️ Kart icindeki SEMALAR sabit px: dar kartta kenardan tasiyorlar.
      Kucultmek yerine ORANLI olceklendiriliyor, cunku ic parcalarin
      (yoruinge noktalari, telefon dugmeleri) hepsi birbirine gore

@@ -103,6 +103,16 @@
      Dar ekranda 16'ya iniyor (asagida), cunku 24 telefonda satir
      uzunlugundan cok fazla yiyor. */
   --kenar: 24px;
+
+  /* ⚠️⚠️ YAPISKAN KARTLARIN UST PAYI (2026-10-01). Dar ekranda bento ve
+     is akisi kartlari ust uste yigiliyor (post-it yigini); yapistiklari
+     yer YAPISKAN MENUNUN ALTI olmali, yoksa kart menunun arkasina giriyor.
+     Deger menunun gercek boyundan: kapsul 48 + 2x8 dolgu = 64, ustune
+     nefes payi. `:target` icin yazilan 88px ile ayni aileden ama ayni
+     sey degil: o capaya atlarken hedefi menunun altinda birakiyor,
+     bu kartin yapistigi cizgi.
+     ⚠️ Menunun boyu degisirse BURAYI DA DEGISTIR. */
+  --yapiskan-ust: 76px;
 }
 
 * { box-sizing: border-box; }
@@ -785,9 +795,16 @@ html { scroll-behavior: smooth; }
   .hero-cizgi-kap { display: none; }   /* iki sac cizgi dar ekranda gurultu */
 }
 @media (max-width: 660px) { .hero-panel { zoom: .34; } }
-@media (max-width: 545px) { .hero-panel { zoom: .26; } }
-@media (max-width: 435px) { .hero-panel { zoom: .21; } }
-@media (max-width: 370px) { .hero-panel { zoom: .18; } }
+@media (max-width: 545px) { .hero-panel { zoom: .28; } }
+/* ⚠️⚠️ 2026-10-01: .21 -> .25. Olculdu (390px): panel 287x136px kaliyordu,
+   yani ustundeki sekme kapsulu (192px) KONTROL ETTIGI SEYDEN BUYUKTU.
+   Kart dolgusu 24 -> 16px indirilince iki yanda 16px daha yer aciliyor
+   (390 - 32 = 358) ve 1366 x .25 = 342px oraya siğiyor.
+   ⚠️ Zoom ile kart dolgusu BIRLIKTE degisir: dolguyu buyutursen zoom'u
+      kucult, yoksa panel cerceveyi asar. */
+@media (max-width: 435px) { .hero-panel { zoom: .25; } }
+@media (max-width: 370px) { .hero-panel { zoom: .21; } }
+@media (max-width: 600px) { .hero-kart { padding: 36px 16px 0; } }
 
 @media (max-width: 600px) {
   .hero-panel { margin-top: 24px; }
