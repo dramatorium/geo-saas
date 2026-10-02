@@ -448,7 +448,14 @@ function kurulumDosyalari(kanal) {
   const fn = calistir('function registerInstallDownloads(tab, tenant, latestRawKey)', {
     location: { origin: 'https://www.okamihub.com' },
     installDownloadPayloads: harita,
+    /* 2026-10-02: şablonlardaki adres artık `kurulumApiAdresi()`den geliyor
+       (demoda canlı adres, gerçek hesapta `location.origin`). Yardımcı
+       `demoKipi`ye bakıyor; burada tanımsız bırakılırsa `typeof` kalkanı
+       devreye girer ve gerçek-hesap dalı ölçülür. */
+    demoKipi: false,
   }, [
+    fonksiyonKaynagi('function kurulumApiAdresi()'),
+    parcaKaynagi("const CANLI_API_ADRESI = 'https://www.okamihub.com';", 'function kurulumApiAdresi()'),
     parcaKaynagi('const SLUG_TR = {', 'function fileSlug(value)'),
     fonksiyonKaynagi('function fileSlug(value)'),
     fonksiyonKaynagi('function cloudflareWorkerDosyaAdi(tenant)'),
@@ -499,7 +506,10 @@ test('WordPress kanalında yerel dosya üretilmiyor (zip sunucudan geliyor)', ()
 test('Cloudflare snippet\'i indirilen dosyaların ADINI söylüyor', () => {
   const fn = calistir('function installSnippet(tab, tenant, latestRawKey)', {
     location: { origin: 'https://www.okamihub.com' },
+    demoKipi: false,
   }, [
+    fonksiyonKaynagi('function kurulumApiAdresi()'),
+    parcaKaynagi("const CANLI_API_ADRESI = 'https://www.okamihub.com';", 'function kurulumApiAdresi()'),
     parcaKaynagi('const SLUG_TR = {', 'function fileSlug(value)'),
     fonksiyonKaynagi('function fileSlug(value)'),
     fonksiyonKaynagi('function cloudflareWorkerDosyaAdi(tenant)'),

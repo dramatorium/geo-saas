@@ -499,6 +499,14 @@ async function wireOverviewData(){
     if (lb){ if(liftDelta>=0){ lb.className='badge ok'; lb.innerHTML='<span class="pt"></span>Doğrulandı'; } else { lb.className='badge warn'; lb.innerHTML='<span class="pt"></span>Ölçüldü · düşüş'; } }
   } else if (caseEl){
     kartBosDurum(caseEl, 'Doğrulanmış artış, bir iyileştirme yayına alındıktan 7 gün sonra önce/sonra ölçümü tamamlanınca burada çıkıyor.');
+    /* ⚠️ 2026-10-02: ROZET DE YAZILIYOR. Kartın gövdesi boş-durum cümlesine
+       dönüyordu ama başlıktaki rozet markup'tan gelen `—` ile kalıyordu, yani
+       kart "bir şey hesaplanamadı" gibi okunuyordu. Rozet artık bekleme
+       durumunu söylüyor; sayı ya da yön UYDURMUYOR. */
+    const lbBos = byId('liftBadge');
+    if (lbBos){ lbBos.className = 'badge no'; lbBos.innerHTML = '<span class="pt"></span>Ölçüm bekliyor'; }
+    const lsumBos = byId('liftSummary');
+    if (lsumBos) lsumBos.textContent = '';
   }
   /* ── chunk 2b: Öncelikli Aksiyonlar (coaching.actions)
      ⚠️ 08-14: HEDEF ARTIK #ovActList. Eskiden ilk `.act` öğesi bulunup
@@ -960,7 +968,34 @@ async function bindPanelIslemleri(root){
 const MOTOR_ADI = {
   gemini: 'Gemini', openai: 'ChatGPT', chatgpt: 'ChatGPT', perplexity: 'Perplexity',
   claude: 'Claude', anthropic: 'Claude', grok: 'Grok', xai: 'Grok', copilot: 'Copilot',
+  /* ⚠️ 2026-10-02: iki Google yüzeyi eksikti ve bu tabloda kimlik ham çıkıyordu
+     ("ai_overview"). İkisi AYRI ürün: AI Overviews arama sonucunun üstündeki
+     özet, AI Modu ayrı bir sekme. Tek ada indirme. */
+  ai_overview: 'AI Overviews', ai_mode: 'Google AI Modu',
 };
+
+/* ——— HEDEF MOTOR HÜCRESİ (İçerik Fırsatları tablosu) ———
+   ⚠️⚠️ BU SÜTUN 2026-10-02'YE KADAR SABİT `—` BASIYORDU. Markup'ta başlık
+      ("Hedef motor") vardı, satırda ise elle yazılmış bir tire; yani tablo
+      müşteriye hiç dolmayan bir sütun gösteriyordu. Veri aslında ölçülüyordu
+      (`services/insights/coaching.js` → `engineBreakdown`), yalnız API'ye
+      taşınmıyordu.
+   ⚠️ HEDEF = EN ÇOK KAYBEDİLEN MOTOR, rastgele biri değil: liste görünürlük
+      oranı ARTAN sırada geliyor, ilk eleman en kötüsü. İkinciyi de yazmak
+      satırı taşırıyordu (ölçüldü: üç motorda hücre iki satıra iniyor), o
+      yüzden kalanı `title` içinde duruyor.
+   ⚠️ UYDURMA YOK: ölçüm hiç yoksa (eski sunucu ya da tarama öncesi) yine `—`
+      çıkıyor, ama artık bu "veri gelmedi" demek, "sütun ölü" demek değil. */
+function hedefMotorHucresi(q){
+  const liste = (q && Array.isArray(q.engineBreakdown)) ? q.engineBreakdown : [];
+  if (!liste.length) return '<span style="color:var(--sub)">—</span>';
+  const ad = function(e){ return MOTOR_ADI[String(e.engine)] || String(e.engine || 'motor'); };
+  const ilk = liste[0];
+  const yuzde = Math.round((Number(ilk.visibilityRate)||0)*100);
+  const kalan = liste.slice(1).map(function(e){ return ad(e)+' %'+Math.round((Number(e.visibilityRate)||0)*100); });
+  const baslik = kalan.length ? ' title="Diğer motorlar: '+esc(kalan.join(' · '))+'"' : '';
+  return '<span'+baslik+'><b>'+esc(ad(ilk))+'</b> <span style="color:var(--sub)">%'+yuzde+'</span></span>';
+}
 
 const MOTOR_HATA_SEBEBI = {
   insufficient_quota: 'kota bitti',
@@ -1849,7 +1884,19 @@ function bindPortfolio(root, tenants){
     const nums = sum.querySelectorAll('.kpi .num');
     if (nums[0]) nums[0].textContent = list.length;
     if (nums[1]) nums[1].textContent = scored.length ? '%'+avg : '—';
-    if (nums[2]) nums[2].textContent = '—'; // doğrulanmış lift portfolio ucunda yok → dürüstçe —
+    /* ⚠️⚠️ 2026-10-02: SABİT TİRE KALKTI. Burada `'—'` yazıyordu ve yorumu
+       "portfolio ucunda yok" diyordu; uç artık satır başına `verifiedLiftCount`
+       taşıyor (VERIFIED boost koşusu sayısı). Sabit tire, demoda dolu görünen
+       KPI'nin gerçek hesapta hiç dolmamasının sebebiydi.
+       ⚠️ 0 İLE TİRE AYRI ŞEY: 0 = ölçüldü, henüz doğrulanmış iyileştirme yok.
+          Tire = uç bu alanı hiç göndermedi (eski sürüm sunucu). İkisini
+          birleştirmek "ölçüm yok" ile "sonuç yok"u eşitlerdi. */
+    if (nums[2]){
+      const alanVar = list.some(function(t){ return typeof t.verifiedLiftCount === 'number'; });
+      nums[2].textContent = alanVar
+        ? String(list.reduce(function(a,t){ return a + (Number(t.verifiedLiftCount)||0); }, 0))
+        : '—';
+    }
     if (nums[3]) nums[3].textContent = alerts;
   }
   if (rowsEl){
@@ -3116,7 +3163,7 @@ function bindContent(root, ins, tid){
     opps.innerHTML = fq.length ? fq.map(function(q){
       const sc = Math.round(Number(q.score)||0);
       const prio = sc<15 ? '<span class="badge" style="color:var(--neg);background:var(--neg-soft)">Yüksek</span>' : '<span class="badge warn" style="padding:2px 8px">Orta</span>';
-      return '<tr><td><b>'+esc(q.query)+'</b></td><td><span class="badge no" style="padding:2px 8px">Eksik / zayıf</span></td><td><span style="color:var(--sub)">—</span></td><td>'+prio+'</td><td><span class="seeall" data-screen="actions">Aksiyon →</span></td></tr>';
+      return '<tr><td><b>'+esc(q.query)+'</b></td><td><span class="badge no" style="padding:2px 8px">Eksik / zayıf</span></td><td>'+hedefMotorHucresi(q)+'</td><td>'+prio+'</td><td><span class="seeall" data-screen="actions">Aksiyon →</span></td></tr>';
     }).join('') : '<tr><td colspan="5" style="color:var(--sub);padding:12px 2px">Tam tarama sonrası içerik fırsatları burada listelenir.</td></tr>';
   }
   const drafts = root.querySelector('#contentDrafts');

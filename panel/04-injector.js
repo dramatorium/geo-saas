@@ -28,6 +28,31 @@
       (`06-veri.js` -> `renderSetupCode`, `07-admin.js` -> `setupIndirmeleriniYaz`).
       Ölçüm: bunlar silinseydi Kurulum ekranı çöker. */
 
+/* ——— KURULUM ŞABLONLARINDAKİ API ADRESİ ———
+   ⚠️⚠️ ÖNCE `location.origin` İDİ VE DEMODA SIZIYORDU (2026-10-02 kullanıcı
+      bulgusu). `/demo` gerçek panelin kendisi olduğu için Kurulum ekranı da
+      çiziliyor ve şablonlara tarayıcının adresi yazılıyordu: yerelde
+      `http://localhost:3000`, yani demoyu açan ziyaretçi kendi bilgisayarının
+      adresini kurulum talimatı diye görüyordu.
+   ⚠️ ADRES GİZLENMEDİ, DÜZELTİLDİ. Gizlemek yanlış olurdu: `wrangler.toml`
+      içindeki `ASSETS_API` ve beacon `curl` satırları o adres olmadan
+      çalışmıyor, yani müşteri kopyaladığı şeyi kullanamazdı.
+   ⚠️ DEMODA CANLI ADRES YAZILIYOR: demo bir vitrin, oradaki talimat gerçek
+      kurulumun nasıl göründüğünü anlatmalı. Gerçek hesapta hiçbir şey
+      değişmiyor (yine `location.origin`), yani canlı müşteri kendi eriştiği
+      adresi görmeye devam ediyor.
+   ⚠️ SABİT ADRES BURADA TEK YERDE: ikinci bir yere yazma. Alan adı 07-29'da
+      bir kez taşındı (`api.ogrehub.com` -> `www.okamihub.com`) ve o tür bir
+      taşımada kopyalanmış adres sessizce geride kalır. */
+const CANLI_API_ADRESI = 'https://www.okamihub.com';
+function kurulumApiAdresi(){
+  /* `typeof` kalkanı `00-cekirdek.js`teki kalıbın aynısı: `demoKipi` daha
+     sonraki bir parçada tanımlı, bu fonksiyon ise yalnız ekran çizilirken
+     (yani tüm parçalar yüklendikten sonra) çağrılıyor. */
+  if (typeof demoKipi !== 'undefined' && demoKipi) return CANLI_API_ADRESI;
+  return location.origin;
+}
+
 /* ⚠️ TÜRKÇE HARFLER ÖNCE LATİNLEŞTİRİLİYOR (08-14, tarayıcıda görüldü).
    Eski hâli `[^a-z0-9-]` ile hepsini siliyordu ve "Örnek Yapı" → "rnek-yap"
    çıkıyordu; bu ad hem indirilen dosyada hem kurulum snippet'indeki
@@ -329,7 +354,7 @@ function manualEndpointsTemplate(tenant, apiBase, latestRawKey) {
 }
 
 function registerInstallDownloads(tab, tenant, latestRawKey) {
-  const apiBase = location.origin;
+  const apiBase = kurulumApiAdresi();
   const slug = fileSlug(tenant.name || tenant.id);
   const items = [];
 
@@ -375,7 +400,7 @@ function registerInstallDownloads(tab, tenant, latestRawKey) {
 }
 
 function installSnippet(tab, tenant, latestRawKey) {
-  const apiBase = location.origin;
+  const apiBase = kurulumApiAdresi();
   const edgeKey = latestRawKey || '<panelden-olusturulan-edge-anahtari>';
   if (tab === 'cloudflare') {
     /* ⚠️⚠️ SNIPPET TEK BAŞINA ÇALIŞMIYORDU (08-14 ölçümü). Eski hâli dört satırdı

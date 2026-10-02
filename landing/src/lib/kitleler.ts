@@ -6,12 +6,12 @@
    "Marka ve buyume ekipleri" / "Icerik ajanslari" / "Kurucular ve KOBI'ler".
 
    ⚠️⚠️ AYNI CUMLELER ONCE UC DOSYADA KOPYA DURUYORDU (`Buyume.tsx`,
-      `Audiences.tsx` ve simdi maket bolumu). Iki kopya bir kez zaten
-      ayristi: `Audiences.tsx` hala 08-28 oncesi basliklari tasiyor ve o
-      dosya sayfada DEGIL. Bu dosya o ayrismayi bitiriyor; metni burada
-      degistir, iki tarafta da degissin.
-   ⚠️ `Audiences.tsx` BILEREK baglanmadi: eski surum, sayfada yok ve
-      geri acilirsa yeniden yazilmasi gerekiyor.
+      `Audiences.tsx` ve maket bolumu). Iki kopya bir kez zaten ayristi:
+      `Audiences.tsx` 08-28 oncesi basliklari tasimaya devam etmisti.
+      2026-10-02'de o dosya da BURAYA baglandi, yani kopya kalmadi; metni
+      burada degistir, her yerde degissin.
+   ⚠️ `Audiences.tsx` HALA SAYFADA DEGIL (bolum yayindan kaldirildi) ama
+      artik eski metin tasimiyor: geri acilirsa dogru basliklarla acilir.
 
    ⚠️ SIRA BIR BUYUME SIRASI, keyfi degil: kurulus asamasi -> KOBI -> dev
       sirket. Gorseller de ayni yonde buyuyor (`olcek` 0,52 -> 0,74 -> 1).

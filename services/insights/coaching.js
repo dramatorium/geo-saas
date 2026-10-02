@@ -46,13 +46,25 @@ function normalizeQueryStats(metric) {
       visible: 0,
       competitors: {},
       engines: {},
+      engineVisible: {},
     };
 
     current.totalRuns += 1;
+    const gorundu = Boolean(run?.visible || run?.mentioned || run?.cited);
     if (run?.mentioned) current.mentioned += 1;
     if (run?.cited) current.cited += 1;
-    if (run?.visible || run?.mentioned || run?.cited) current.visible += 1;
-    if (run?.engine) current.engines[run.engine] = (current.engines[run.engine] || 0) + 1;
+    if (gorundu) current.visible += 1;
+    /* ⚠️⚠️ MOTOR BAŞINA GÖRÜNÜRLÜK (2026-10-02). `engines` yalnız KOŞU SAYISI
+       tutuyordu, yani "bu sorgu hangi motorda sorulmuş" sorusuna cevap veriyordu
+       ama "hangisinde görünmedin" sorusuna vermiyordu. Panelin İçerik Fırsatları
+       tablosundaki "Hedef motor" sütunu tam bu yüzden sabit `—` basıyordu.
+       ⚠️ İKİ SAYAÇ BİRDEN: toplam + görünen. Oranı panel kurmasın diye ikisi de
+          taşınıyor; tek sayı gönderseydik "3 koşudan kaçında" bilgisi kaybolurdu. */
+    if (run?.engine) {
+      const motor = String(run.engine);
+      current.engines[motor] = (current.engines[motor] || 0) + 1;
+      if (gorundu) current.engineVisible[motor] = (current.engineVisible[motor] || 0) + 1;
+    }
 
     for (const competitor of asArray(run?.competitors)) {
       const name = String(competitor || '').trim();
@@ -77,6 +89,16 @@ function normalizeQueryStats(metric) {
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
           .map(([name, count]) => ({ name, count })),
+        /* Bu sorgunun sorulduğu her motor: kaç koşuda soruldu, kaçında görüldün.
+           Sıra EN KÖTÜDEN iyiye (görünürlük oranı artan): panel ilk sıradakini
+           "hedef motor" diye yazıyor, yani müşteri en çok nerede kaybettiğini
+           görüyor. Eşitlikte çok sorulan önde (daha güvenilir ölçüm). */
+        engineBreakdown: Object.entries(item.engines)
+          .map(([engine, runs]) => {
+            const visible = item.engineVisible[engine] || 0;
+            return { engine, runs, visible, visibilityRate: runs ? visible / runs : 0 };
+          })
+          .sort((a, b) => a.visibilityRate - b.visibilityRate || b.runs - a.runs),
       };
     })
     .sort((a, b) => a.score - b.score || b.totalRuns - a.totalRuns);
@@ -635,6 +657,9 @@ export function buildCitationCoaching({
       score: item.score,
       totalRuns: item.totalRuns,
       topCompetitors: item.topCompetitors,
+      /* ⚠️ 2026-10-02: panelin "Hedef motor" sütunu buradan doluyor. Ölçüm hiç
+         yoksa boş dizi gider ve panel `—` yazar; UYDURMA MOTOR ADI YAZILMAZ. */
+      engineBreakdown: item.engineBreakdown,
       funnelStage: funnel.stageByQuery[item.query] || null,
       estVolume: estimateVolume(item.query, volumeIndex), // tahmini hacim (GSC proxy); yoksa null
     })),

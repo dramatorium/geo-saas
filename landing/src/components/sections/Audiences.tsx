@@ -1,6 +1,7 @@
 "use client";
 
 import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
+import { KITLELER } from "@/lib/kitleler";
 
 /**
  * KİMLERLE ÇALIŞIYORUZ — üç kitle, yan yana.
@@ -23,20 +24,22 @@ import { SectionHead, Reveal, RevealItem } from "@/components/ui/Reveal";
  *    boşluk yapısal olarak imkânsız.
  */
 
-const ROWS = [
-  {
-    title: "Marka ve büyüme ekipleri",
-    body: "AI'ın kimi önerdiğini, rakiplerinizin nerede öne çıktığını ve hangi alanlarda fırsat olduğunu keşfedin.",
-  },
-  {
-    title: "SEO ve içerik ajansları",
-    body: "AI görünürlüğünü tek panelden takip edin, fırsatları bulun ve sonuçları kolayca raporlayın.",
-  },
-  {
-    title: "Kurucular ve KOBİ'ler",
-    body: "Teknik detaylarla uğraşmadan markanızı yapay zekâ çağına hazırlayın. Eksikleri biz bulalım ve doğru adımları birlikte atalım.",
-  },
-];
+/* ⚠️⚠️ YEREL `ROWS` DİZİSİ KALDIRILDI (2026-10-02 kullanıcı bulgusu). Burada
+   üç başlık ve üç cümle KOPYA duruyordu ve 08-28 yeniden adlandırmasını
+   kaçırmıştı: bu dosya hâlâ "Marka ve büyüme ekipleri" / "SEO ve içerik
+   ajansları" / "Kurucular ve KOBİ'ler" diyordu, canlı metinler ise
+   "Startup ve kuruluş aşamasındaki ekipler" / "KOBİ'ler" / "Büyük ve
+   kurumsal şirketler".
+   Bölüm bugün SAYFADA DEĞİL, yani kimse yanlış metni görmüyordu; ama geri
+   açıldığı anda sitede iki farklı kitle adlandırması olacaktı. Eski kopya
+   zaten bir kez ayrışmıştı, ikinci kez ayrışmasın diye tek kaynağa bağlandı.
+   ⚠️ `lib/kitleler.ts` TEK KAYNAK: aynı metinler maket bölümünde
+      (`Buyume.tsx` üzerinden) de oradan okunuyor. Metni değiştireceksen
+      orada değiştir, iki yüzey birden değişsin.
+   ⚠️ `KITLELER` görsel alanları da taşıyor (`gorsel`, `olcek`, `dip`); bu
+      bölüm onları KULLANMIYOR (burada kart düzeni var, sahne değil). Kullanılmayan
+      alan kopya üretmekten iyidir; görseli de göstermek istersen maket
+      bölümündeki yerleşimi oradan al, yeniden ölçmeden kart içine koyma. */
 
 export function Audiences() {
   return (
@@ -50,14 +53,14 @@ export function Audiences() {
         </Reveal>
 
         <Reveal className="grid12 mt-12" stagger={0.08}>
-          {ROWS.map((r) => (
+          {KITLELER.map((k) => (
             <RevealItem
-              key={r.title}
+              key={k.baslik}
               className="col-span-full sm:col-span-2 lg:col-span-4"
             >
               <div className="h-full rounded-[var(--radius-surface)] border border-line bg-panel p-7">
-                <h3 className="text-h4">{r.title}</h3>
-                <p className="mt-3 leading-relaxed text-t2">{r.body}</p>
+                <h3 className="text-h4">{k.baslik}</h3>
+                <p className="mt-3 leading-relaxed text-t2">{k.metin}</p>
               </div>
             </RevealItem>
           ))}

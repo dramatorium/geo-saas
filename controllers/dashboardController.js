@@ -269,7 +269,7 @@ export async function getPortfolio(req, res) {
   const PORTFOY_METRIK = 8;
   const PORTFOY_BOOST = 12;
 
-  const [metrikListeleri, boostListeleri, anomalies] = await Promise.all([
+  const [metrikListeleri, boostListeleri, anomalies, dogrulananlar] = await Promise.all([
     Promise.all(ids.map((tid) => prisma.citationMetric.findMany({
       where: { tenantId: tid }, orderBy: { scannedAt: 'desc' }, take: PORTFOY_METRIK,
     }))),
@@ -282,12 +282,31 @@ export async function getPortfolio(req, res) {
       where: { tenantId: { in: ids }, resolved: false, severity: { in: ['WARNING', 'CRITICAL'] } },
       select: { tenantId: true }, take: 1000,
     }),
+    /* ⚠️⚠️ DOĞRULANMIŞ ARTIŞ SAYACI (2026-10-02 kullanıcı bulgusu). Portföydeki
+       "Doğrulanmış Artış" KPI'si panelde SABİT `—` basıyordu ve koddaki yorum
+       bunu "portfolio ucunda yok, o yüzden dürüstçe tire" diye gerekçelendiriyordu.
+       Gerekçe doğruydu ama eksikti: sayı ucun veremeyeceği bir şey DEĞİL, sadece
+       hiç sorulmamıştı. Demo kurgu veriyle dolu olduğu için fark canlıda görünüyordu
+       (demoda dolu, gerçek hesapta boş).
+       ⚠️ AYRI SORGU, `boostRuns` penceresinden DEĞİL: yukarıdaki sorgu tenant başına
+          son 12 koşuyu alıyor ve VERIFIED koşu o pencerenin dışında kalabilir
+          (doğrulama deploy'dan 7 gün sonra geliyor, arada yeni koşular birikiyor).
+          Pencereli sayım, doğrulaması olan siteyi "yok" gösterirdi.
+       ⚠️ SAYIM TENANT BAŞINA DEĞİL GRUPLU: `groupBy` tek sorguda tüm tenant'ları
+          veriyor, N+1 yok. */
+    prisma.boostRun.groupBy({
+      by: ['tenantId'],
+      where: { tenantId: { in: ids }, status: 'VERIFIED' },
+      _count: { _all: true },
+    }),
   ]);
   const metrics = metrikListeleri.flat();
   const boostRuns = boostListeleri.flat();
   const metricsBy = groupByTenant(metrics);
   const boostsBy = groupByTenant(boostRuns);
   const alertSet = new Set(anomalies.map((a) => a.tenantId));
+  /* tenantId -> doğrulanmış iyileştirme sayısı (0 yazılmıyor, yoksa yok). */
+  const verifiedBy = new Map(dogrulananlar.map((g) => [g.tenantId, g._count?._all || 0]));
 
   const rows = tenants.map((t) => {
     const tm = (metricsBy.get(t.id) || []).slice(0, 8);
@@ -313,6 +332,10 @@ export async function getPortfolio(req, res) {
       deployStatus: nudge.status,
       driftWarning: drift.drifted,
       hasAlert: alertSet.has(t.id),
+      /* Bu sitede kaç iyileştirme önce/sonra ölçümüyle doğrulandı (BoostRun
+         VERIFIED). Panel portföy KPI'sini bunun toplamından yazıyor; 0 gerçek
+         bir cevap, "ölçüm yok" değil. */
+      verifiedLiftCount: verifiedBy.get(t.id) || 0,
       /* SÖZLEŞME (panel): `GET /api/v1/insights/:tenantId` içindeki `contentBlock`
          ile BİREBİR AYNI şekil, aynı eşleyici (`tenantIcerikBloku`):
            null · ya da { reason:'PLAN_BLOCKED', detail, detectedAt, limit, contentHash }
