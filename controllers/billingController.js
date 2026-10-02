@@ -20,12 +20,15 @@ import {
   ONE_TIME_PACKAGES,
   getTestAbonelikPaketi,
   TEST_PAKETI_ID,
+  listKrediPaketleri,
+  getKrediPaketi,
 } from '../config/plans.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getWorkspaceUsage } from '../services/billing/usageService.js';
 import {
   createCheckout,
   createOneTimeCheckout,
+  createKrediCheckout,
   processIyzicoCallback,
   processOneTimeCallback,
   abonelikIptalEt,
@@ -344,6 +347,83 @@ export async function getStatus(req, res) {
     recentReservations,
     recentPayments,
     packages: billingPackages(),
+    /* ⚠️⚠️ EK KREDİ PAKETLERİ AYRI ALANDA, `packages` İÇİNDE DEĞİL (2026-10-02).
+       Panel `packages` listesini "plan seç" ekranında basıyor; kredi paketleri
+       oraya karışsaydı ₺2.500'lik bir kart planların yanında satılık görünür ve
+       müşteri paket aldığını sanırdı. Kredi satışı ayrı bir yüzey.
+       ⚠️ `available` kapısı YOK çünkü abonelik plan referansı gerekmiyor: tek
+          çekim ürünü, tutarı biz gönderiyoruz. */
+    krediPaketleri: listKrediPaketleri(),
+  });
+}
+
+/**
+ * OTOMATİK EK KREDİ AYARI — kredi bitince ne olacağı.
+ *
+ * ⚠️⚠️ VARSAYILAN KAPALI VE ÖYLE KALMALI (2026-10-02 kullanıcı kararı:
+ *    "müşteri izin verirse otomatik kredi çekebilir yoksa dursun"). İzin
+ *    alınmadan yapılan çekim iade ve itiraz üretir; mesafeli satış metni de
+ *    açık rıza istiyor. Bu ucun varsayılanı AÇMAK değil, müşterinin açtığını
+ *    KAYDETMEK.
+ *
+ * ⚠️ İZİN AÇIKKEN PAKET SEÇİLMEMİŞSE ÇEKİM YAPILMIYOR. "En pahalısını seç"
+ *    gibi bir varsayılan, müşterinin seçmediği tutarı çekmek olurdu; kapı
+ *    `krediOtomatikPaketId`in dolu olması.
+ *
+ * ⚠️ AYLIK TAVAN MÜŞTERİNİN: kaçak bir döngü (retry fırtınası) izinli hesapta
+ *    arka arkaya çekim açabilirdi. 0 = çekim yok.
+ */
+export async function krediOtomatikAyar(req, res) {
+  const workspaceId = req.user?.workspaceId;
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+
+  const g = req.body && typeof req.body === 'object' ? req.body : {};
+  const data = {};
+
+  if (g.acik !== undefined) data.krediOtomatikAlim = g.acik === true;
+  if (g.paketId !== undefined) {
+    const ham = String(g.paketId || '').trim();
+    if (ham) {
+      /* ⚠️ KATALOGDAN DOĞRULANIYOR: istemciden gelen kimliğe güvenmek, olmayan
+         bir pakete izin kaydetmek ve çekim anında sessiz bir hata demekti. */
+      if (!getKrediPaketi(ham)) throw new AppError('Geçersiz kredi paketi.', 400, { paketId: ham });
+      data.krediOtomatikPaketId = ham;
+    } else {
+      data.krediOtomatikPaketId = null;
+    }
+  }
+  if (g.aylikTavan !== undefined) {
+    const n = Number(g.aylikTavan);
+    if (!Number.isInteger(n) || n < 0 || n > 10) {
+      throw new AppError('Aylık otomatik çekim tavanı 0 ile 10 arasında olmalı.', 400);
+    }
+    data.krediOtomatikAylikTavan = n;
+  }
+  if (!Object.keys(data).length) throw new AppError('Değiştirilecek bir ayar gönderilmedi.', 400);
+
+  /* ⚠️ AÇMA İSTEĞİ PAKETSİZ GELEMEZ: izin açık ama paket boşsa çekim hiç
+     yapılmaz ve müşteri "açtım ama çalışmıyor" der. Hata, sessiz bir ölü
+     ayardan iyidir. */
+  if (data.krediOtomatikAlim === true) {
+    const mevcut = await prisma.workspace.findUnique({
+      where: { id: workspaceId }, select: { krediOtomatikPaketId: true },
+    });
+    const paketId = data.krediOtomatikPaketId ?? mevcut?.krediOtomatikPaketId;
+    if (!paketId) throw new AppError('Otomatik alımı açmadan önce bir kredi paketi seçin.', 400);
+  }
+
+  const ws = await prisma.workspace.update({
+    where: { id: workspaceId },
+    data,
+    select: { krediOtomatikAlim: true, krediOtomatikPaketId: true, krediOtomatikAylikTavan: true },
+  });
+  return res.status(200).json({
+    error: false,
+    otomatikAlim: {
+      acik: ws.krediOtomatikAlim,
+      paketId: ws.krediOtomatikPaketId,
+      aylikTavan: ws.krediOtomatikAylikTavan,
+    },
   });
 }
 
@@ -369,8 +449,17 @@ export async function checkout(req, res) {
   const packageId = req.body?.packageId;
   const paket = getAnyPackage(packageId);
   const tekCekim = paket?.billingType === 'ONE_TIME';
+  /* ⚠️⚠️ ÜÇÜNCÜ YOL: EK KREDİ (2026-10-02). Kredi paketleri de `ONE_TIME` ama
+     plan satmıyor; `createOneTimeCheckout`un kapıları (aktif abonelik yasağı,
+     paket çakışması) burada YANLIŞ olurdu: kredisi biten müşteri tam olarak
+     abone olan müşteri ve o kapı onu ödeme yapmaktan alıkoyardı.
+     Ayrımın işareti katalogdaki `krediPaketi` bayrağı, istemciden gelen bir
+     alan DEĞİL: ödeme ürününü kullanıcının seçmesi bu dosyanın başındaki
+     uyarının tam karşıtı olurdu. */
+  const krediSatisi = paket?.krediPaketi === true;
 
-  const result = await (tekCekim ? createOneTimeCheckout : createCheckout)({
+  const akis = krediSatisi ? createKrediCheckout : (tekCekim ? createOneTimeCheckout : createCheckout);
+  const result = await akis({
     workspaceId,
     userId: req.user.sub,
     packageId,

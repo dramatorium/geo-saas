@@ -20,7 +20,7 @@ import logger from '../logger.js';
    `getAnyPackage` iki katalogu da çözüyor; `billingType === 'SUBSCRIPTION'`
    kontrolü zaten her çağrı yerinde duruyor, yani tek çekim paketi bu yollara
    sızamıyor. */
-import { getAnyPackage, getOneTimePackage, formatTRY } from '../../config/plans.js';
+import { getAnyPackage, getOneTimePackage, getKrediPaketi, formatTRY } from '../../config/plans.js';
 import env from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
@@ -41,6 +41,8 @@ import { tekCekimSuresiniUzat, abonelikDevraldi, tekCekimKorumasiVar } from '../
 /* Paketin kredisi ödeme onaylanınca cüzdana giriyor; iki yol da (tek çekim ve
    abonelik) kendi işleminin içinde çağırıyor. */
 import { paketKredisiVer } from '../billing/krediYenileme.js';
+/* Ek kredi satışı plana dokunmuyor; gerekçesi `krediSatisi.js` başında. */
+import { krediOdemesiniIsle, krediCheckoutKaydiAc, krediPaketiCoz } from './krediSatisi.js';
 /* ⚠️ Fatura bilgisi ÖDEMEYE yazılıyor: fatura kesmek için müşterinin unvanı,
    VKN/TCKN'si ve adresi gerekiyor ve bunlar SATIŞ ANINDAKİ hâliyle lazım. */
 import { normalizeBillingProfile } from './billingProfile.js';
@@ -350,6 +352,89 @@ export async function createOneTimeCheckout({ workspaceId, userId, packageId, bi
 }
 
 /**
+ * Ek kredi ödemesinin callback tamamlaması.
+ *
+ * ⚠️⚠️ PLAN SAĞLAMA ZİNCİRİNE HİÇ GİRMİYOR: `planGranted` yazılmıyor,
+ *    `tekCekimSuresiniUzat` çağrılmıyor, `planPackageId` değişmiyor. Tek
+ *    yaptığı bakiyeye kredi eklemek.
+ * ⚠️ YARIŞ KAPISI AYNI DESEN: `updateMany` ile PENDING|FAILED -> PAID tek
+ *    yönlü geçiş; kazanan koşu krediyi yazıyor. İki paralel callback'in
+ *    ikisinin de kredi yazması, tek çekim tarafında ölçülmüş "her koşu bir ay
+ *    daha ekliyor" hatasının kredi ikizi olurdu.
+ * ⚠️ TUTAR DOĞRULAMASI ÜST FONKSİYONDA ZATEN YAPILDI (katalog fiyatıyla
+ *    karşılaştırma); buraya gelindiyse ödenen tutar doğru.
+ */
+async function krediCallbackiniTamamla(payment, sonuc, paket) {
+  const beklenen = Number(paket.priceTRY);
+  const odenen = Number(sonuc?.paidPrice ?? sonuc?.price ?? NaN);
+  if (!Number.isFinite(odenen) || odenen + 0.01 < beklenen) {
+    logger.error('[billing] kredi ödemesinde tutar eksik, kredi YÜKLENMEDİ', {
+      paymentId: payment.id, beklenen, odenen,
+    });
+    return { payment: publicPayment(payment), failed: true, reason: 'tutar eksik' };
+  }
+
+  const islem = await prisma.$transaction(async (tx) => {
+    const gecis = await tx.payment.updateMany({
+      where: { id: payment.id, status: { in: ['PENDING', 'FAILED'] } },
+      data: { status: 'PAID', paidAt: new Date(), rawPayload: sonuc },
+    });
+    if (gecis.count !== 1) return { kazandi: false };
+    const kredi = await krediOdemesiniIsle({ ...payment, id: payment.id }, { db: tx });
+    return { kazandi: true, kredi, guncel: await tx.payment.findUnique({ where: { id: payment.id } }) };
+  });
+
+  if (!islem.kazandi) {
+    const mevcut = await prisma.payment.findUnique({ where: { id: payment.id } });
+    return { payment: publicPayment(mevcut), alreadyProcessed: true, krediPaketi: true };
+  }
+  return {
+    payment: publicPayment(islem.guncel),
+    krediPaketi: true,
+    kredi: islem.kredi?.kredi ?? paket.kredi,
+    bakiye: islem.kredi?.bakiye ?? null,
+  };
+}
+
+/**
+ * EK KREDİ CHECKOUT'U — plan satmayan tek çekim.
+ *
+ * ⚠️⚠️ `createOneTimeCheckout`TAN AYRI VE AYRI KALMALI. O yolun üç kapısı
+ *    (aktif abonelik yasağı, paket çakışması, plan kademesi) kredi satışında
+ *    YANLIŞ olurdu: kredisi biten müşteri TAM OLARAK abone olan müşteri ve o
+ *    kapı onu ödeme yapmaktan alıkoyardı. Kredi paketi plana hiç dokunmuyor,
+ *    yani çakışacak bir şey de yok.
+ * ⚠️ Sağlayıcı ucu AYNI (`initializeIyzicoOneTimeCheckout`): iyzico tarafında
+ *    bu da tek çekim bir üründür, ayrışan yalnız bizim tarafımızdaki anlamı.
+ */
+export async function createKrediCheckout({ workspaceId, userId, packageId, billingProfile }) {
+  const paket = krediPaketiCoz(packageId);
+  if (!workspaceId) throw new AppError('Workspace bulunamadı.', 403);
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId }, select: { id: true, email: true, workspaceId: true },
+  });
+  if (!user || user.workspaceId !== workspaceId) throw new AppError('Kullanıcı workspace ile eşleşmiyor.', 403);
+
+  const paymentId = newPaymentId();
+  const checkout = await initializeIyzicoOneTimeCheckout({ paymentId, user, billingProfile, paket });
+  const payment = await krediCheckoutKaydiAc({
+    paymentId, workspaceId, paket,
+    providerRef: checkout.providerRef,
+    billingProfile,
+    raw: checkout.raw,
+  });
+
+  logger.info('[billing] kredi checkout başlatıldı', { paymentId, workspaceId, packageId: paket.id });
+  return {
+    payment: publicPayment(payment),
+    package: { ...paket },
+    checkoutToken: checkout.checkoutToken,
+    checkoutFormContent: checkout.checkoutFormContent,
+  };
+}
+
+/**
  * Tek çekim callback'ini işler: sonucu SAĞLAYICIDAN doğrular, planı verir.
  *
  * ⚠️⚠️ CALLBACK GÖVDESİNE GÜVENİLMİYOR. Tarayıcıdan dönen veri kullanıcının
@@ -416,6 +501,15 @@ export async function processOneTimeCallback({ token }) {
     }
     return { payment: null, failed: true, reason: sonuc?.errorMessage || null };
   }
+
+  /* ⚠️⚠️ EK KREDİ ÖDEMESİ BU YOLDAN AYRILIYOR (2026-10-02). Kredi paketleri de
+     `ONE_TIME` ve aynı callback'e düşüyor, ama `getOneTimePackage` onları
+     tanımıyor (ayrı katalog) ve aşağıdaki plan sağlama zinciri onlara
+     UYGULANMAMALI: kredi paketinin kademesi yok, süresi yok, paket kimliği
+     yazılmamalı. Ayrım burada yapılmazsa ya 409 "katalogda yok" dönerdi ya da
+     ₺2.500 ödeyen müşteri PRO kademesine çıkardı. */
+  const krediPaketi = getKrediPaketi(payment.packageId);
+  if (krediPaketi) return krediCallbackiniTamamla(payment, sonuc, krediPaketi);
 
   const pkg = getOneTimePackage(payment.packageId);
   if (!pkg) throw new AppError('Ödeme paketi katalogda yok.', 409, { packageId: payment.packageId });

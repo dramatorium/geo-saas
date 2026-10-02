@@ -13,6 +13,7 @@ import {
   tesekkurDogrula,
   subscriptionWebhook,
   oneTimeCheckout,
+  krediOtomatikAyar,
   cancelSubscription,
 } from '../controllers/billingController.js';
 
@@ -59,5 +60,12 @@ router.post('/one-time/checkout', odemeBaslatmaLimiter, asyncHandler(oneTimeChec
    ⚠️ `dashboardLimiter` JWT anahtarlı, yani bir müşterinin ısrarlı denemesi
       başka müşterileri etkilemiyor. */
 router.post('/subscription/cancel', dashboardLimiter, asyncHandler(cancelSubscription));
+/* ⚠️⚠️ OTOMATİK EK KREDİ AYARI (2026-10-02). Varsayılan KAPALI; bu uç yalnız
+   müşterinin açtığını kaydediyor. Yazma sınırlayıcısında: ayar kalıcı ve
+   PARA harcanmasına izin veren bir karar, okuma kovasında durmamalı.
+   ⚠️ Rol kapısı YOK, bilerek: izni veren kişi parayı ödeyen kişi ve çalışma
+      alanındaki herkes zaten ödeme başlatabiliyor (`/checkout`). Kapıyı buraya
+      koymak, ödeme yapabilen ama izin veremeyen bir rol üretirdi. */
+router.put('/kredi/otomatik', odemeBaslatmaLimiter, asyncHandler(krediOtomatikAyar));
 
 export default router;
