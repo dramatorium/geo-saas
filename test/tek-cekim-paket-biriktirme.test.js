@@ -60,14 +60,14 @@ test('ON KOSUL: iki paketin yetkileri GERCEKTEN farkli', () => {
   const ucuz = getPaketLimitleri('PRO', UCUZ_UZUN);
   const pahali = getPaketLimitleri('PRO', PAHALI_KISA);
   assert.notDeepEqual(ucuz, pahali, 'iki paketin limitleri ayni, test anlamsiz');
-  /* ⚠️ ÖRNEK ALAN İKİ KEZ DEĞİŞTİ. Önce `injector` (09-03'te iki pakette de
-     açıldı), sonra `rakipAiOlcumu` (2026-09-07: onu kapatan tek paket olan
-     `seo-danismanlik` kaldırıldı). İki paketi ayıran alan hâlâ var ve ölçüm
-     ona taşındı: MOTOR TAVANI (AI SEO 4, Kurumsal 8). Eski alan bırakılsaydı
-     bu ön koşul sessizce yanlış olur ve altındaki testler ölçecek bir şey
-     bulamadan yeşil kalırdı. */
-  assert.equal(ucuz.motorTavani, 4);
-  assert.equal(pahali.motorTavani, 8);
+  /* ⚠️ ÖRNEK ALAN ÜÇ KEZ DEĞİŞTİ. Sırayla: `injector` (09-03'te iki pakette
+     de açıldı), `rakipAiOlcumu` (2026-09-07: onu kapatan paket kaldırıldı),
+     `motorTavani` (2026-10-02: "tüm paketlerde 8 motor" kararıyla daraltma
+     kalktı). İki paketi ayıran alan hâlâ var ve ölçüm ona taşındı: KREDİ
+     (AI SEO 550, Kurumsal 1.100). Eski alan bırakılsaydı bu ön koşul sessizce
+     yanlış olur ve altındaki testler ölçecek bir şey bulamadan yeşil kalırdı. */
+  assert.equal(ucuz.aylikKredi, 550);
+  assert.equal(pahali.aylikKredi, 1100);
 });
 
 test('⚠️⚠️ BIRIKTIRME: farkli paket ODEME ALINMADAN reddediliyor', async () => {
@@ -112,10 +112,10 @@ test('⚠️⚠️ BIRIKTIRME: kapi atlansa bile YETKI GENISLEMIYOR', async () =
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: PAHALI_KISA });
 
   const access = await getWorkspacePlanAccess(WS);
-  /* ⚠️ Ölçüm alanı iki kez taşındı (`injector` -> `rakipAiOlcumu` ->
-     `motorTavani`); asıl kural "ucuz paketin süresine pahalı paketin yetkisi
-     binmesin", alan değil. Gerekçe yukarıdaki ön koşul notunda. */
-  assert.equal(access.limits.motorTavani, 4, 'ucuz paketin suresine pahali paketin yetkisi binmis');
+  /* ⚠️ Ölçüm alanı üç kez taşındı (`injector` -> `rakipAiOlcumu` ->
+     `motorTavani` -> `aylikKredi`); asıl kural "ucuz paketin süresine pahalı
+     paketin yetkisi binmesin", alan değil. Gerekçe yukarıdaki ön koşul notunda. */
+  assert.equal(access.limits.aylikKredi, 550, 'ucuz paketin suresine pahali paketin yetkisi binmis');
   assert.equal(access.packageId, UCUZ_UZUN, `etkin paket ${access.packageId} olmus`);
 });
 

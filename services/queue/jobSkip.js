@@ -69,7 +69,15 @@ export function atlamaEtiketi(kod) {
 export function atlamaKodu(sebep) {
   const metin = String(sebep || '');
   if (!metin.trim()) return ATLAMA_KODLARI.BILINMEYEN;
-  if (/kota/i.test(metin)) return ATLAMA_KODLARI.KOTA;
+  /* ⚠️⚠️ "KREDİ" DE KOTA SAYILIYOR (2026-10-02). Kota kovaları tek bir kredi
+     bakiyesine indirildi ve kapıların sebep cümlesi "kotası dolu" yerine
+     "kredi yetmiyor" demeye başladı; bu satır güncellenmeseydi her kredi
+     atlaması BILINMEYEN koduyla kaydedilir ve operatör ekranında "sebebi
+     bilinmiyor" diye görünürdü.
+     ⚠️ SIRA ANLAMLI: kredi/kota testi `plan|paket`ten ÖNCE. "Bu pakette kredi
+        yetmiyor" gibi bir cümle ikisini birden içeriyor ve asıl sebep
+        kredidir; ters sırada PLAN koduyla kaydedilirdi. */
+  if (/kota|kredi/i.test(metin)) return ATLAMA_KODLARI.KOTA;
   if (/zaten kuyrukta|tekrar işlenmedi/i.test(metin)) return ATLAMA_KODLARI.TEKRAR;
   if (/plan|paket/i.test(metin)) return ATLAMA_KODLARI.PLAN;
   return ATLAMA_KODLARI.BILINMEYEN;

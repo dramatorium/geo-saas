@@ -19,6 +19,7 @@ import {
 } from '../billing/usageService.js';
 import { ATLAMA_KODLARI } from '../queue/jobSkip.js';
 import logger from '../logger.js';
+import { krediFiyati } from '../../config/krediler.js';
 
 /**
  * KOTAYI KİM REZERVE ETTİ. Tek amacı ÇİFT REZERVASYONU önlemek.
@@ -440,7 +441,10 @@ export async function taslakUretimKapisi(tenantId, {
   if (!rezervasyon) {
     return {
       izinli: false,
-      sebep: 'aylık taslak üretim kotası dolu',
+      /* ⚠️ 2026-10-02: "aylık taslak üretim kotası dolu" idi; aylık kova artık
+         kapı değil, kredi bakiyesi kapı. Sayı cümleye yazılıyor çünkü
+         müşterinin ilk sorusu "ne kadar lazımdı". */
+      sebep: `kredi yetmiyor (bir üretim ${krediFiyati('CONTENT_DRAFT')} kredi)`,
       kod: ATLAMA_KODLARI.KOTA,
       muaf: false,
       rezervasyon: null,
@@ -645,7 +649,13 @@ async function autopilotKotaKapisi(tenantId) {
     // mı panelden mi geldiği okunabilsin (`api:content-drafts:` manuel uç).
     reason: `weekly-autopilot-drafts:${tenantId}`,
   });
-  if (!rezervasyon) return { izinli: false, sebep: 'aylık taslak üretim kotası dolu', rezervasyon: null };
+  if (!rezervasyon) {
+    return {
+      izinli: false,
+      sebep: `kredi yetmiyor (bir üretim ${krediFiyati('CONTENT_DRAFT')} kredi)`,
+      rezervasyon: null,
+    };
+  }
   return { izinli: true, sebep: null, rezervasyon };
 }
 

@@ -581,8 +581,8 @@ model ComparisonMetric {
 
 /// Uygulama kullanıcısı (RBAC). ADMIN tüm tenant'ları, CLIENT yalnız kendi tenant'ını görür.
 model User {
-  id                String         @id @default(cuid())
-  email             String         @unique
+  id                      String         @id @default(cuid())
+  email                   String         @unique
   /**
    * ⚠️⚠️ NULLABLE (08-19, Google ile giriş). Google'la gelen kullanıcının
    * parolası YOK ve uydurma bir hash yazmak iki kere yanlış olurdu: kullanıcı
@@ -596,20 +596,20 @@ model User {
    * `controllers/authController.js` içinde ve hepsi `parolaKurulmusMu`
    * kapısından geçiyor.
    */
-  password          String? // bcrypt hash; Google-only hesapta null
+  password                String? // bcrypt hash; Google-only hesapta null
   /**
    * Google hesabının DEĞİŞMEZ kimliği (`sub`). E-posta değişebilir, `sub`
    * değişmez; eşleştirme önce buradan yapılıyor ki kullanıcı Google
    * e-postasını değiştirdiğinde ikinci bir hesap doğmasın.
    */
-  googleSub         String?        @unique
-  name              String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
-  phone             String? // kayıtta toplanan telefon (ops.; satış/iletişim)
-  username          String?        @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)
-  bio               String? // kısa biyografi (profil; ≤160 karakter)
-  avatarUrl         String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
-  notificationPrefs Json? // bildirim tercihleri {weeklyReport,anomalyAlerts,boostVerified,productUpdates}; null = ürün-güncelleme hariç hepsi açık
-  role              Role           @default(CLIENT)
+  googleSub               String?        @unique
+  name                    String? // kayıtta toplanan ad-soyad (UI/rapor hitabı)
+  phone                   String? // kayıtta toplanan telefon (ops.; satış/iletişim)
+  username                String?        @unique // profil handle (benzersiz, opsiyonel; PATCH /auth/me)
+  bio                     String? // kısa biyografi (profil; ≤160 karakter)
+  avatarUrl               String? // profil görseli (http(s) URL; ≤500). Boş → baş-harf rozeti.
+  notificationPrefs       Json? // bildirim tercihleri {weeklyReport,anomalyAlerts,boostVerified,productUpdates}; null = ürün-güncelleme hariç hepsi açık
+  role                    Role           @default(CLIENT)
   /**
    * HESAP YASAĞI: tek doğruluk kaynağı `bannedAt`.
    * ⚠️⚠️ AYRI BİR `banned Boolean` YOK, BİLEREK. İki alan (bayrak + tarih)
@@ -625,12 +625,12 @@ model User {
    * (her istek), login, refresh ve iki Google ucu. Kuralın kendisi
    * `services/auth/hesapYasagi.js`te; oraya bakmadan yeni kapı ekleme.
    */
-  bannedAt          DateTime?
-  banReason         String? // kullanıcıya gösterilen kısa gerekçe (≤200)
-  bannedById        String? // yasağı koyan ADMIN'in id'si (FK YOK: admin silinse de iz kalsın)
-  workspaceId       String?
-  workspace         Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
-  emailVerifiedAt   DateTime?
+  bannedAt                DateTime?
+  banReason               String? // kullanıcıya gösterilen kısa gerekçe (≤200)
+  bannedById              String? // yasağı koyan ADMIN'in id'si (FK YOK: admin silinse de iz kalsın)
+  workspaceId             String?
+  workspace               Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  emailVerifiedAt         DateTime?
   /**
    * HOŞ GELDİN MEKTUBU (2026-09-15, kira ayrımı 09-16).
    * `hosgeldinSahiplenildiAt`: gönderim KİRASI. Nöbet ve toplu betik satırı
@@ -643,18 +643,18 @@ model User {
    * olarak kaybettiriyordu. Kuralın tamamı `services/email/hosgeldin.js`te.
    */
   hosgeldinSahiplenildiAt DateTime?
-  hosgeldinGonderildiAt DateTime?
+  hosgeldinGonderildiAt   DateTime?
   /// Alıcıya özgü kalıcı red sayısı (SMTP RCPT TO 5xx); `MAKS_DENEME`e ulaşan satır bir daha denenmiyor. Sağlayıcı arızası ve deploy kesintisi SAYMIYOR.
-  hosgeldinDenemeSayisi Int      @default(0)
-  sessionVersion    Int            @default(0)
+  hosgeldinDenemeSayisi   Int            @default(0)
+  sessionVersion          Int            @default(0)
   // 2FA / TOTP (#4): secret base32, secretBox AES-256-GCM ile ŞİFRELİ; backup kodları sha256.
-  totpSecret        String?
-  totpEnabled       Boolean        @default(false)
-  totpBackupCodes   String[]       @default([])
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  authTokens        AuthToken[]
-  refreshTokens     RefreshToken[]
+  totpSecret              String?
+  totpEnabled             Boolean        @default(false)
+  totpBackupCodes         String[]       @default([])
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  authTokens              AuthToken[]
+  refreshTokens           RefreshToken[]
 
   @@index([workspaceId])
 }
@@ -952,8 +952,56 @@ model Workspace {
   brandLogoUrl   String?
   // Kayıt formundan toplanan iş/pazarlama meta verisi (sektör, web sitesi, rol, nereden duydun).
   signupMeta     Json?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+
+  /// ——— KREDİ CÜZDANI (2026-10-02) ———
+  ///
+  /// ⚠️⚠️ TEK CÜZDAN, DÖRT KOVA DEĞİL. Ölçüm, içerik taslağı ve iyileştirme
+  ///    koşusu eskiden AYRI aylık kotalardan yanıyordu (`manualScans`,
+  ///    `contentDrafts`, `boostRuns`). Üç kova üç ayrı "neden durdu" cümlesi
+  ///    ve üç ayrı sayaç demekti; müşteri hangi hakkının bittiğini panelde üç
+  ///    yerden okuyordu. Kredi hepsini tek sayıya indiriyor ve harcamayı
+  ///    GERÇEK maliyetle orantılı kılıyor: 8 motorlu bir ölçüm 10 kredi,
+  ///    teknik tarama 2 kredi (bkz. `config/krediler.js`).
+  ///
+  /// ⚠️⚠️ BAKİYE DOĞRUNUN KAYNAĞI DEĞİL, ÖZETİ. Gerçek her zaman
+  ///    `KrediHareketi` defterinde: bakiye hareketlerin toplamı olmak zorunda
+  ///    ve `scripts/kredi-mutabakat.mjs` bunu karşılaştırıyor. Bakiyeyi
+  ///    deftere satır yazmadan değiştiren kod YAZMA; "kredim nereye gitti"
+  ///    sorusunun cevabı o defter.
+  ///
+  /// ⚠️ Rezervasyon mekanizması AYNEN duruyor (`UsageReservation`): kredi işin
+  ///    BAŞINDA rezerve ediliyor, iş bitince tüketiliyor, iş düşerse iade
+  ///    ediliyor. Bakiyeden doğrudan düşmek, yarıda kalan işte müşterinin
+  ///    kredisini yakardı.
+  krediBakiyesi Int @default(0)
+
+  /// Aylık kredinin bir sonraki yükleneceği an. `null` = yenileme yok
+  /// (ücretsiz kademe: kredi ÖMÜR BOYU bir kez verilir, ayda bir değil).
+  /// ⚠️ Yükleyici bu alana bakıyor (`services/billing/krediYenileme.js`); alan
+  ///    boşsa ay başında kredi EKLENMEZ, yani ücretsiz hesap her ay yeni hak
+  ///    kazanmaz. Ücretli pakette ödeme alındığında ileri atılıyor.
+  krediYenilemeAt DateTime?
+
+  /// ⚠️⚠️ OTOMATİK EK KREDİ YALNIZ İZİNLE (2026-10-02 kullanıcı kararı:
+  ///    "müşteri izin verirse otomatik kredi çekebilir yoksa dursun").
+  ///    `false` (varsayılan) iken kredi bitince otomatik iş AÇILMIYOR ve
+  ///    müşteriye haber veriliyor; kart çekilmiyor. `true` ise kayıtlı karttan
+  ///    `krediOtomatikPaketId` çekiliyor.
+  /// ⚠️ VARSAYILAN KAPALI OLMAK ZORUNDA: izin alınmadan yapılan çekim iade ve
+  ///    itiraz üretir, mesafeli satış metni de açık rıza istiyor. Bu alanı
+  ///    varsayılan `true` yapma.
+  krediOtomatikAlim       Boolean @default(false)
+  /// İzin verildiyse hangi ek kredi paketi çekilecek (`ONE_TIME_PACKAGES` kimliği).
+  /// ⚠️ İzin açık ama paket seçilmemişse çekim YAPILMIYOR: "en pahalısını seç"
+  ///    gibi bir varsayılan, müşterinin seçmediği tutarı çekmek olurdu.
+  krediOtomatikPaketId    String?
+  /// Bir ayda en fazla kaç otomatik çekim yapılabilir (müşteri tavanı).
+  /// ⚠️ TAVAN ŞART: kaçak bir döngü (retry fırtınası) izinli hesapta arka arkaya
+  ///    çekim açabilirdi. 0 = çekim yok.
+  krediOtomatikAylikTavan Int     @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tenants             Tenant[]
   users               User[]
@@ -965,6 +1013,7 @@ model Workspace {
   usageEvents         UsageEvent[]
   jobs                JobQueueTracker[]
   invites             WorkspaceInvite[]
+  krediHareketleri    KrediHareketi[]
 }
 
 /// Workspace'e ekip üyesi/müşteri daveti (C1). Ham token saklanmaz; yalnız hash tutulur.
@@ -1198,6 +1247,63 @@ model UsageReservation {
 }
 
 /// Başarıyla tüketilmiş plan kullanımı. Aylık/toplam kota denetiminin audit kaydı.
+/// ——— KREDİ DEFTERİ ———
+/// Bakiyeyi değiştiren HER olayın satırı. `Workspace.krediBakiyesi` bu
+/// satırların toplamıdır, tersi değil.
+///
+/// ⚠️⚠️ NEDEN AYRI TABLO, `UsageEvent` YETMİYOR: `UsageEvent` yalnız TÜKETİMİ
+///    yazıyor ve yalnız rezervasyon üzerinden. Kredi bakiyesini değiştiren
+///    başka üç olay var ve hiçbiri rezervasyondan geçmiyor: aylık paket
+///    yüklemesi, ek kredi satın alma, operatörün elle düzeltmesi. Hepsini
+///    `UsageEvent`e sıkıştırmak o tablonun anlamını ("kota kullanıldı")
+///    bozardı ve kota raporları satın almaları kullanım sanardı.
+///
+/// ⚠️ `miktar` İŞARETLİ: yükleme/iade pozitif, harcama NEGATİF. Mutlak değer
+///    tutup türden işaret çıkarmak denendi ve elendi: toplam almak için her
+///    satırda tür kontrolü gerekiyordu, tek bir unutma bakiyeyi sessizce
+///    bozardı. Toplam artık düz `SUM(miktar)`.
+///
+/// ⚠️ `reservationId` TEKİL DEĞİL: aynı rezervasyon önce HARCAMA (rezerve
+///    edildiğinde) sonra İADE (iş düşerse) satırı yazar. Tekil olsaydı iade
+///    yazılamaz ve müşterinin kredisi yarıda kalan işte yanardı.
+model KrediHareketi {
+  id            String           @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tur           KrediHareketTuru
+  /// Pozitif = bakiyeye eklendi, negatif = düşüldü.
+  miktar        Int
+  /// Hareketten SONRAKİ bakiye. Denetim için: defteri baştan toplamadan
+  /// "bu anda bakiye neydi" sorusu cevaplanabiliyor.
+  sonrakiBakiye Int
+  /// Harcama satırlarında hangi iş (`USAGE_OPERATIONS` değeri); diğerlerinde null.
+  operation     String?
+  /// Harcama ve iade satırlarını eşleyen rezervasyon.
+  reservationId String?
+  /// Satın alma satırlarında hangi ödeme kaydı.
+  paymentId     String?
+  tenantId      String?
+  /// İnsan diliyle ne olduğu; panelde bu satır gösteriliyor.
+  aciklama      String
+  createdAt     DateTime         @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([reservationId])
+}
+
+enum KrediHareketTuru {
+  /// Paketin aylık (ücretsizde ömür boyu tek) kredi yüklemesi.
+  PAKET_YENILEME
+  /// Ek kredi paketi satın alındı.
+  SATIN_ALMA
+  /// İş rezerve edildi, kredi düşüldü.
+  HARCAMA
+  /// İş düştü ya da iptal oldu, kredi geri verildi.
+  IADE
+  /// Operatörün elle düzeltmesi (destek, telafi).
+  ELLE
+}
+
 model UsageEvent {
   id            String    @id @default(cuid())
   workspaceId   String

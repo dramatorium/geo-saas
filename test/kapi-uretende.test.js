@@ -141,17 +141,13 @@ async function proYap() {
 }
 
 /** Kotayı doldur: PRO'nun 30 taslak üretim hakkını yak. */
+/* ⚠️⚠️ KAPI 2026-10-02'DE KOVADAN KREDİYE TAŞINDI. Bu yardımcı 30 `UsageEvent`
+   yazarak `contentDrafts: 30` kovasını dolduruyordu; o kova artık kapı değil.
+   Krediyi bir üretime (5) yetmeyecek kadar bırakmak aynı senaryoyu kuruyor.
+   ⚠️ 4 YAZILIYOR, 0 DEĞİL: "biraz var ama yetmiyor" hâli daha sert bir iddia,
+      kapı sıfırı değil YETERSİZLİĞİ görmeli. */
 async function taslakKotasiniDoldur() {
-  const periodKey = new Date().toISOString().slice(0, 7);
-  for (let i = 0; i < 30; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey,
-        amount: 1, reason: 'used', reservationId: `dolu-${i}`,
-      },
-    });
-  }
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 4 } });
 }
 
 /* ══════════ 1) İÇERİK TASLAĞI: kapı ÇEKİRDEKTE mi ══════════ */
@@ -169,14 +165,14 @@ test('ÇEKİRDEK: FREE hesapta `generateTenantContentDrafts` LLM parası yakmıy
   assert.equal(await prisma.usageReservation.count(), 0, 'reddedilen üretim rezervasyon açmamalı');
 });
 
-test('ÇEKİRDEK: aylık kota dolunca üretim durur (KOTA kodu, PLAN değil)', async () => {
+test('ÇEKİRDEK: kredi yetmeyince üretim durur (KOTA kodu, PLAN değil)', async () => {
   await proYap();
   await taslakKotasiniDoldur();
   const sayac = { cekim: 0, llm: 0 };
   const sonuc = await generateTenantContentDrafts(TENANT, sahteUretimBagimliliklari(sayac));
 
-  assert.equal(sayac.llm, 0, 'kota dolu, LLM çağrısı çıkmamalı');
-  assert.match(sonuc.skipped, /kotası dolu/);
+  assert.equal(sayac.llm, 0, 'kredi yetmiyor, LLM çağrısı çıkmamalı');
+  assert.match(sonuc.skipped, /kredi yetmiyor/);
   assert.equal(sonuc.skipKod, ATLAMA_KODLARI.KOTA);
 });
 

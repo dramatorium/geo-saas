@@ -122,16 +122,12 @@ test('PRO hesapta üretir ve TAM OLARAK BİR kullanım kaydı yazar', async () =
   assert.equal(usage.contentDrafts.reserved, 0);
 });
 
-test('aylık Boost kotası dolunca üretim yapılmaz (sınırsız haftalık üretim kapandı)', async () => {
-  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
-  for (let i = 0; i < 30; i += 1) {
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: AY,
-        amount: 1, reason: 'kullanıldı', reservationId: `rb${i}`,
-      },
-    });
-  }
+/* ⚠️⚠️ KAPI DEĞİŞTİ: AYLIK BOOST KOTASI -> KREDİ (2026-10-02). Kapatılan
+   DELİK AYNI ve hâlâ kapalı: haftalık nöbetin sınırsız üretim koşturması.
+   Artık her koşu 3 kredi yakıyor (`config/krediler.js`) ve kredi yetmeyince
+   nöbet işi hiç açmıyor. */
+test('kredi yetmeyince Boost üretimi yapılmaz (sınırsız haftalık üretim kapandı)', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO', krediBakiyesi: 2 } });
   const kayit = {};
   const sonuc = await processAssetGeneration(job({ source: 'AUTO_REBOOST', variation: true }), {
     tenantLock: gecirLock,
@@ -139,7 +135,7 @@ test('aylık Boost kotası dolunca üretim yapılmaz (sınırsız haftalık üre
   });
 
   assert.equal(kayit.cagrildi, undefined);
-  assert.match(sonuc.skipped, /kotası dolu/);
+  assert.match(sonuc.skipped, /kredi yetmiyor/);
   assert.equal(await prisma.boostRun.count(), 0);
 });
 

@@ -61,31 +61,44 @@ test('ON KOSUL: tek cekim paketi abonelik katalogunda YOK', async () => {
   assert.ok(PAKET_ADI, 'tek cekim paketi adsiz');
 });
 
-test('⚠️⚠️ HİÇBİR PAKET ARTIK BAYRAK KAPATMIYOR (403 "PAKET kapattı" senaryosu üretilemiyor)', async () => {
-  /* ⚠️⚠️ BU TEST BİR DAVRANIŞ TESTİNİN YERİNİ TUTUYOR. Eskiden burada
-     "requirePlanFeature 403 gövdesi TEK ÇEKİM paketinin adını yazıyor"
-     ölçülüyordu; senaryonun ön koşulu, bir PAKETİN bir bayrağı kapatmasıydı ve
-     örnek `seo-danismanlik` + `rakipAiOlcumu` idi. O paket 2026-09-07'de
-     kaldırılınca hiçbir paket bayrak kapatmaz oldu (ölçüldü), yani senaryo
-     gerçek bir katalogla ÜRETİLEMİYOR. Hemen altındaki kardeş test aynı şeyi
-     `injector` için zaten yaşamıştı.
-     KOD SİLİNMEDİ: `kapatanKaynak` PAKET dalı ve paket adı çözümü duruyor.
-     TEST DE SİLİNMEDİ, tripwire'a çevrildi: biri bayrak kapatan bir paket
-     eklediği gün kırmızıya döner ve davranış testinin geri yazılmasını
-     söyler. Sessizce kapsam kaybetmek yerine kaybı görünür kılıyoruz. */
-  const { getPlanLimits, getPaketLimitleri, BILLING_PACKAGES } = await import('../config/plans.js');
-  const kademe = getPlanLimits('PRO');
-  const kapatanlar = [];
-  for (const id of Object.keys(BILLING_PACKAGES)) {
-    const l = getPaketLimitleri('PRO', id);
-    for (const k of Object.keys(kademe)) {
-      if (kademe[k] === true && l[k] === false) kapatanlar.push(`${id}.${k}`);
-    }
-  }
-  assert.deepEqual(kapatanlar, [],
-    `bu paket(ler) bir bayrağı kapatıyor: ${kapatanlar.join(', ')}. `
-    + 'Artık gerçek bir senaryo var; buraya 403 gövdesinin paket adını yazdığını ölçen '
-    + 'DAVRANIŞ testi yaz (eski hâli git geçmişinde).');
+/* ⚠️⚠️ TRIPWIRE 2026-10-02'DE ATEŞLENDİ VE YERİNİ DAVRANIŞ TESTİNE BIRAKTI.
+   Buradaki eski test "hiçbir paket artık bayrak kapatmıyor" diyordu: senaryonun
+   ön koşulu (bir PAKETİN bir bayrağı kapatması) 2026-09-07'de `seo-danismanlik`
+   kaldırılınca kaybolmuştu ve test, biri bayrak kapatan bir paket eklediği gün
+   kırmızıya dönüp davranış testinin geri yazılmasını söyleyen bir nöbetçiye
+   çevrilmişti. `baslangic-paketi` (₺4.000) `injector`ı kapatıyor, yani senaryo
+   artık gerçek bir katalogla üretilebiliyor ve ölçülen şey yeniden DAVRANIŞ:
+   403 gövdesi hangi paketin kapattığını söyleyebiliyor mu. */
+const KAPATAN_PAKET = 'baslangic-paketi-tek-aylik';
+
+test('⚠️⚠️ 403 gövdesi TEK ÇEKİM paketinin ADINI yazıyor (paket bir bayrağı kapattığında)', async () => {
+  /* ÖN KOŞUL: paket gerçekten bir bayrağı kapatıyor olmalı, yoksa kapı hiç
+     403 vermez ve test sessizce yeşile döner. */
+  const { getPlanLimits, getPaketLimitleri } = await import('../config/plans.js');
+  assert.equal(getPlanLimits('PRO').injector, true, 'kademe injector vermiyor: ön koşul kalmamış');
+  assert.equal(getPaketLimitleri('PRO', KAPATAN_PAKET).injector, false,
+    'paket artık injector kapatmıyor: bu testin senaryosu kalmamış');
+
+  const bitis = new Date();
+  bitis.setMonth(bitis.getMonth() + 1);
+  await prisma.workspace.update({
+    where: { id: WS },
+    data: { planPackageId: KAPATAN_PAKET, planSource: 'ONE_TIME', planPaidUntil: bitis },
+  });
+
+  const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
+  const err = await runMiddleware(requirePlanFeature('injector'), req, mockRes());
+  assert.equal(err?.statusCode, 403);
+  /* ⚠️⚠️ ASIL İDDİA: tek çekim paketleri AYRI katalogda (`ONE_TIME_PACKAGES`)
+     ve kapı `getBillingPackage` kullansaydı ad `null` gelirdi. 08-28'de
+     ölçülen kusur buydu: ödemiş müşteri, hangi paketin ne kapattığını
+     okuyamadığı bir hata görüyordu. */
+  assert.equal(err.details?.kapatan, 'PAKET',
+    'kademe injector veriyor, kapatan paket: gövde bunu PAKET demeli');
+  assert.equal(err.details?.packageName, getAnyPackage(KAPATAN_PAKET).name,
+    'tek çekim paketinin adı çözülemiyor (getBillingPackage ile getAnyPackage karışmış olabilir)');
+  assert.doesNotMatch(String(err.message), /planınızı yükselt/i,
+    'paket kapattığında "planınızı yükseltin" denmemeli: müşteri zaten ödeme yapmış');
 });
 
 test('⚠️ enjektör tenant yolu: tek çekim SEO paketi artık GEÇİYOR (09-03)', async () => {

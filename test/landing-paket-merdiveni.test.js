@@ -86,6 +86,9 @@ test('⚠️⚠️ KARTLARDAKİ SAYILAR KATALOGLA BİREBİR (satılan = verilen)
   const k = kartlar();
   const beklenen = {
     'Test et': getPlanLimits('FREE'),
+    /* Giriş basamağı 2026-10-02'de eklendi; satır unutulsaydı yeni kartın
+       sayıları hiç ölçülmeden yeşil kalırdı. */
+    'Başlangıç Paketi': getPaketLimitleri('PRO', 'baslangic-paketi'),
     'SEO + AI SEO Paketi': getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
     'SEO + AI SEO Paketi Pro': getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
     'Ajans Ortaklığı': getPlanLimits('AGENCY'),
@@ -110,15 +113,22 @@ test('⚠️⚠️ KARTLARDAKİ SAYILAR KATALOGLA BİREBİR (satılan = verilen)
     assert.equal(Number(rakip[1]), L.competitorsPerSite,
       `"${kart.ad}": kart ${rakip[1]} rakip diyor, katalog ${L.competitorsPerSite}`);
 
-    if (L.manualScanPeriod === 'MONTHLY') {
-      const olcum = metin.match(/Ayda (\d+) AI görünürlük ölçümü/);
-      assert.ok(olcum, `"${kart.ad}": aylık ölçüm kotası maddesi yok`);
-      assert.equal(Number(olcum[1]), L.manualScans,
-        `"${kart.ad}": kart ayda ${olcum[1]} diyor, katalog ${L.manualScans}`);
-      const icerik = metin.match(/Ayda (\d+) içerik taslağı/);
-      assert.ok(icerik, `"${kart.ad}": içerik taslağı maddesi yok`);
-      assert.equal(Number(icerik[1]), L.contentDrafts,
-        `"${kart.ad}": kart ayda ${icerik[1]} taslak diyor, katalog ${L.contentDrafts}`);
+    /* ⚠️⚠️ KOTA MADDELERİ KREDİYE DÖNDÜ (2026-10-02). Burada "Ayda 30 AI
+       görünürlük ölçümü" ve "Ayda 30 içerik taslağı" maddeleri ölçülüyordu;
+       o kovalar kapı olmaktan çıktı ve her iş tek bir kredi bakiyesinden
+       yanıyor. Kart artık krediyi yazıyor, iddia da onun üstünde.
+       ⚠️ BİNLİK AYIRICI: kart "1.100" yazıyor, katalog 1100 tutuyor. */
+    const ayrili = (n) => Number(n).toLocaleString('tr-TR');
+    if (Number.isInteger(L.omurBoyuKredi)) {
+      assert.ok(
+        metin.includes(`${ayrili(L.omurBoyuKredi)} kredi (ömür boyu)`),
+        `"${kart.ad}": ömür boyu kredi maddesi katalogla uyuşmuyor (katalog ${L.omurBoyuKredi}).`,
+      );
+    } else {
+      const kredi = metin.match(/Ayda ([\d.]+) kredi/);
+      assert.ok(kredi, `"${kart.ad}": aylık kredi maddesi yok`);
+      assert.equal(kredi[1], ayrili(L.aylikKredi),
+        `"${kart.ad}": kart ayda ${kredi[1]} kredi diyor, katalog ${ayrili(L.aylikKredi)}`);
     }
   }
 });
@@ -128,6 +138,9 @@ test('⚠️ otomatik tarama maddeleri katalogdaki SIKLIKLA aynı', () => {
   const SIKLIK = { HAFTALIK: 'Haftalık', 'GÜNLÜK': 'Günlük' };
   const beklenen = {
     'Test et': getPlanLimits('FREE'),
+    /* Giriş basamağı 2026-10-02'de eklendi; satır unutulsaydı yeni kartın
+       sayıları hiç ölçülmeden yeşil kalırdı. */
+    'Başlangıç Paketi': getPaketLimitleri('PRO', 'baslangic-paketi'),
     'SEO + AI SEO Paketi': getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
     'SEO + AI SEO Paketi Pro': getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
     'Ajans Ortaklığı': getPlanLimits('AGENCY'),

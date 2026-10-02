@@ -18,16 +18,29 @@ beforeEach(() => {
   prisma.__seed('workspace', [{ id: WS, name: 'W', plan: 'FREE' }]);
 });
 
-test('FREE allows one lifetime manual scan and blocks the second', async () => {
+/* ⚠️⚠️ BU TESTİN KONUSU 2026-10-02'DE DEĞİŞTİ. Eskiden ücretsiz kademeyi
+   sınırlayan şey `manualScans: 1` kotasıydı; kredi sistemine geçişte o kova
+   kapı olmaktan çıktı ve sınır KREDİ BAKİYESİ oldu (ücretsiz kademe ömür boyu
+   15 kredi, bir ölçüm 10). İkinci ölçüm hâlâ reddediliyor, ama artık "hakkın
+   doldu" diye değil "kredin yetmiyor" diye.
+   ⚠️ Bakiye BURADA AÇIKÇA yazılıyor: `fakePrisma` varsayılanı bol (kredi
+      sistemiyle ilgilenmeyen yüzlerce test için), o varsayılana güvenen bir
+      kredi testi hiçbir şey ölçmez. */
+test('ücretsiz kademe: kredi bir ölçüme yetiyor, ikincisine yetmiyor', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 15 } });
   const reservation = await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN });
   assert.ok(reservation);
   assert.equal(reservation.periodKey, 'lifetime');
+  assert.equal(reservation.amount, 10, 'Rezervasyon kredi fiyatını taşımalı (config/krediler.js).');
   await consumeUsageReservation(reservation.id);
 
-  assert.equal(await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN }), null);
+  assert.equal(
+    await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN }), null,
+    'Kalan 5 kredi ikinci ölçüme (10) yetmiyor; rezervasyon açılmamalı.',
+  );
   const usage = await getWorkspaceUsage(WS);
   assert.equal(usage.manualScans.used, 1);
-  assert.equal(usage.manualScans.remaining, 0);
+  assert.equal(usage.kredi.bakiye, 5, 'Bir ölçüm 10 kredi düşmeli.');
 });
 
 test('comparison and manual scans share the same plan allowance', async () => {

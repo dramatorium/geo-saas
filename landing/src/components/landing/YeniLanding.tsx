@@ -670,21 +670,60 @@ export function YeniLanding() {
         <a className="fkart-cta fkart-cta-ikincil" href="/register">Ücretsiz dene</a>
         <p className="fkart-icerir">Şunları içerir</p>
         <ul>
-          <li>3 AI motorunda ölçüm</li>
+          <li>8 AI motorunda ölçüm</li>
           <li>AI görünürlük skoru</li>
           <li>1 site</li>
           <li>1 rakip takibi (kurulumda bir kez)</li>
-          <li>Ömür boyu 1 ölçüm</li>
+          <li>15 kredi (ömür boyu)</li>
           <li className="yok">Otomatik tarama yok</li>
           <li className="yok">Tanıtım kodlarını siteye yayınlama yok</li>
           <li className="yok">Rakipleri sizin yerinize bulma yok</li>
           <li className="yok">İçerik taslağı üretimi yok</li>
         </ul>
       </article>
+      {/* ⚠️⚠️ GİRİŞ BASAMAĞI (2026-10-02 kullanıcı: "ekstra plan ekle 4 bin
+          liralık"). Ücretsiz ile bir sonraki basamak arasında 10 katlık bir
+          boşluk vardı; ücretsiz ölçümü beğenen tek siteli işletmenin gidecek
+          yeri yoktu.
+          ⚠️⚠️ AD ÇAKIŞMASI VARDI VE ÇÖZÜLDÜ: bu kartın doğal adı "Başlangıç"
+             ve o ad ₺10.000'lik kartta duruyordu. Bu dosyadaki kart adları
+             katalogdakilerle (`config/plans.js` → `name`) zaten AYRIŞIKTI
+             (katalogda "SEO + AI SEO Paketi", burada "Başlangıç"), yani ad
+             zaten serbestti. ₺10.000 kartı "Büyüme" oldu, merdiven artık
+             Ücretsiz → Başlangıç → Büyüme → Profesyonel → Enterprise.
+          ⚠️ FİYAT `config/plans.js` -> `baslangic-paketi` ile EŞİT olmak
+             zorunda (`priceTRY: 4000`, `indirimliTRY: 3600`). Bu depoda fiyat
+             sürüklenmesi iki kez oldu ve ikisi de "ikinci bir yere yazıldığı"
+             için sessizce ilerledi. */}
+      <article className="fkart">
+        <div className="fkart-basliklar">
+          <h3 className="fkart-ad">Başlangıç</h3>
+          <p className="fkart-kitle">Tek siteli işletmeler</p>
+        </div>
+        <p className="fkart-liste" data-liste="4000"><s>₺4.000</s></p>
+        <p className="fkart-fiyat"><span className="fkart-tutar" data-ayl="4000">₺3.600</span><span className="fkart-birim">/ay</span></p>
+        <p className="fkart-donem-not" data-ayl="4000">İlk 3 ay, sonra ₺4.000/ay</p>
+        <p className="fkart-teklif"></p>
+        <a className="fkart-cta fkart-cta-ikincil" href="/register?paket=baslangic-paketi">Hemen başla</a>
+        <p className="fkart-icerir">Şunları içerir</p>
+        <ul>
+          <li>8 AI motorunda ölçüm</li>
+          <li>AI görünürlük skoru</li>
+          <li>1 site</li>
+          <li>Site başına 5 rakip takibi</li>
+          <li>Ayda 150 kredi</li>
+          <li>Haftalık otomatik AI taraması</li>
+          <li>Haftalık otomatik SEO taraması</li>
+          <li>Genel SEO çalışması</li>
+          <li>Rakipleri sizin yerinize bulma</li>
+          <li>Öncesi ve sonrası</li>
+          <li className="yok">Tanıtım kodlarını siteye yayınlama yok</li>
+        </ul>
+      </article>
       <article className="fkart">
         <span className="fkart-nisan">Popüler</span>
         <div className="fkart-basliklar">
-          <h3 className="fkart-ad">Başlangıç</h3>
+          <h3 className="fkart-ad">Büyüme</h3>
           <p className="fkart-kitle">KOBİ&#x27;ler ve büyüyen markalar</p>
         </div>
         <p className="fkart-liste" data-liste="10000"><s>₺10.000</s></p>
@@ -694,17 +733,17 @@ export function YeniLanding() {
         <a className="fkart-cta fkart-cta-birincil" href="/register?paket=yapay-zeka-danismanlik" data-ana-eylem>Hemen başla</a>
         <p className="fkart-icerir">Şunları içerir</p>
         <ul>
-          <li>4 AI motorunda ölçüm</li>
+          <li>8 AI motorunda ölçüm</li>
           <li>AI görünürlük skoru</li>
           <li>3 site</li>
           <li>Site başına 25 rakip takibi</li>
-          <li>Ayda 30 AI görünürlük ölçümü</li>
+          <li>Ayda 550 kredi</li>
           <li>Haftalık otomatik AI taraması</li>
           <li>Haftalık otomatik SEO taraması</li>
           <li>Genel SEO çalışması</li>
           <li>Rakipleri sizin yerinize bulma</li>
           <li>Tanıtım kodlarını siteye yayınlama</li>
-          <li>Ayda 30 içerik taslağı</li>
+          <li>İçerik taslağı üretimi</li>
           <li>Öncesi ve sonrası</li>
         </ul>
       </article>
@@ -724,13 +763,13 @@ export function YeniLanding() {
           <li>AI görünürlük skoru</li>
           <li>3 site</li>
           <li>Site başına 25 rakip takibi</li>
-          <li>Ayda 30 AI görünürlük ölçümü</li>
+          <li>Ayda 1.100 kredi</li>
           <li>Günlük otomatik AI taraması</li>
           <li>Haftalık otomatik SEO taraması</li>
           <li>Genel SEO çalışması</li>
           <li>Rakipleri sizin yerinize bulma</li>
           <li>Tanıtım kodlarını siteye yayınlama</li>
-          <li>Ayda 30 içerik taslağı</li>
+          <li>İçerik taslağı üretimi</li>
           <li>Öncesi ve sonrası</li>
           <li>Öncelikli destek</li>
         </ul>
@@ -751,13 +790,13 @@ export function YeniLanding() {
           <li>AI görünürlük skoru</li>
           <li>25 site</li>
           <li>Site başına 25 rakip takibi</li>
-          <li>Ayda 300 AI görünürlük ölçümü</li>
+          <li>Ayda 5.500 kredi</li>
           <li>Haftalık otomatik AI taraması</li>
           <li>Haftalık otomatik SEO taraması</li>
           <li>Genel SEO çalışması</li>
           <li>Rakipleri sizin yerinize bulma</li>
           <li>Tanıtım kodlarını siteye yayınlama</li>
-          <li>Ayda 300 içerik taslağı</li>
+          <li>İçerik taslağı üretimi</li>
           <li>Öncesi ve sonrası</li>
           <li>Öncelikli destek</li>
           <li>Kendi markanızla paylaşılan rapor</li>
@@ -785,36 +824,46 @@ export function YeniLanding() {
     </p>
 
     <button type="button" className="fiyat-karsilastir" aria-expanded="false" aria-controls="fiyat-karsilastirma">
-      <span><b>Paketleri tek tek karşılaştır</b><small>14 özellik, 4 paket</small></span>
+      <span><b>Paketleri tek tek karşılaştır</b><small>15 özellik, 5 paket</small></span>
       <i aria-hidden="true">+</i>
     </button>
     <div className="fiyat-tablo" id="fiyat-karsilastirma" hidden>
       <table>
         <thead>
-          <tr><th scope="col">Özellik</th><th scope="col">Ücretsiz</th><th scope="col">Başlangıç</th><th scope="col">Profesyonel</th><th scope="col">Enterprise</th></tr>
+          {/* ⚠️⚠️ SÜTUN SAYISI 4 -> 5 (2026-10-02). Sütun eklenirken HER satırın
+              hücresi de eklendi; biri unutulsa tablo kayar ve her satır bir
+              sonraki paketin değerini gösterir. Bu sınıf bu depoda bir kez
+              yaşandı (2026-09-07, sütun silinirken). */}
+          <tr><th scope="col">Özellik</th><th scope="col">Ücretsiz</th><th scope="col">Başlangıç</th><th scope="col">Büyüme</th><th scope="col">Profesyonel</th><th scope="col">Enterprise</th></tr>
         </thead>
         <tbody>
-            <tr><th scope="row">Takip edilen site</th><td>1</td><td>3</td><td>3</td><td>25</td></tr>
-            <tr><th scope="row">AI görünürlük ölçümü ve skoru</th><td>Ömür boyu 1</td><td>Ayda 30</td><td>Ayda 30</td><td>Ayda 300</td></tr>
-            <tr><th scope="row">Ölçümde kullanılan AI motoru</th><td>3</td><td>4</td><td>8</td><td>8</td></tr>
+            <tr><th scope="row">Takip edilen site</th><td>1</td><td>1</td><td>3</td><td>3</td><td>25</td></tr>
+            {/* ⚠️⚠️ SATIR KREDİYE DÖNDÜ (2026-10-02). Sabit ölçüm kotası
+                 ("Ayda 30") artık yanlış olurdu: ölçüm, içerik ve iyileştirme
+                 tek bir kredi bakiyesinden yanıyor ve müşteri krediyi istediği
+                 işe bölüyor. Fiyatlar `config/krediler.js`. */}
+            <tr><th scope="row">Aylık kredi</th><td>15 (ömür boyu)</td><td>150</td><td>550</td><td>1.100</td><td>5.500</td></tr>
+            <tr><th scope="row">Bir görünürlük ölçümünün bedeli</th><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td></tr>
+            <tr><th scope="row">Ölçümde kullanılan AI motoru</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
             {/* ⚠️ Motor ADLARI, kart ustundeki cumleden buraya tasindi
                  (kullanici o satiri kaldirtti). Kaynak `Pricing.tsx`teki
-                 "Olculen yapay zekalar" cumlesi; adlar BIREBIR o cumleden,
-                 sayilar ustteki satirla tutarli (3 / 4 / 8 / 8).
-                 ⚠️ Pro ve Ajans ayni sekizli. Birini degistirirsen ustteki
-                    sayi satirini da degistir, yoksa tablo kendi icinde
-                    celisir. */}
-            <tr><th scope="row">Ölçülen yapay zekalar</th><td className="motorlar">Gemini, ChatGPT, Google AI Mode</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td></tr>
-            <tr><th scope="row">Otomatik AI taraması</th><td className="yok" aria-label="yok">✕</td><td>Haftalık</td><td>Günlük</td><td>Haftalık</td></tr>
-            <tr><th scope="row">Otomatik SEO taraması (haftalık)</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">Takip edilen rakip (site başına)</th><td>1</td><td>25</td><td>25</td><td>25</td></tr>
-            <tr><th scope="row">Rakipleri sizin yerinize bulma</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">Genel SEO çalışması</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">Tanıtım kodlarını siteye yayınlama</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">Öncesi ve sonrası</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">İçerik taslağı üretimi</th><td className="yok" aria-label="yok">✕</td><td>Ayda 30</td><td>Ayda 30</td><td>Ayda 300</td></tr>
-            <tr><th scope="row">Öncelikli destek</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
-            <tr><th scope="row">Kendi markanızla paylaşılan rapor</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td></tr>
+                 "Olculen yapay zekalar" cumlesi.
+                 ⚠️⚠️ BES SUTUN DA AYNI SEKIZLI (2026-10-02 karari: "tum
+                    paketlerde 8 motor olsun"). Eskiden 3 / 4 / 8 / 8 idi.
+                    Birini daraltirsan ustteki sayi satirini da degistir,
+                    yoksa tablo kendi icinde celisir; ayrica daraltilan paketin
+                    skoru digerleriyle karsilastirilamaz hale gelir. */}
+            <tr><th scope="row">Ölçülen yapay zekalar</th><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td></tr>
+            <tr><th scope="row">Otomatik AI taraması</th><td className="yok" aria-label="yok">✕</td><td>Haftalık</td><td>Haftalık</td><td>Günlük</td><td>Haftalık</td></tr>
+            <tr><th scope="row">Otomatik SEO taraması (haftalık)</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">Takip edilen rakip (site başına)</th><td>1</td><td>5</td><td>25</td><td>25</td><td>25</td></tr>
+            <tr><th scope="row">Rakipleri sizin yerinize bulma</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">Genel SEO çalışması</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">Tanıtım kodlarını siteye yayınlama</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">Öncesi ve sonrası</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">İçerik taslağı üretimi</th><td className="yok" aria-label="yok">✕</td><td>5 kredi</td><td>5 kredi</td><td>5 kredi</td><td>5 kredi</td></tr>
+            <tr><th scope="row">Öncelikli destek</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
+            <tr><th scope="row">Kendi markanızla paylaşılan rapor</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td></tr>
         </tbody>
       </table>
     </div>

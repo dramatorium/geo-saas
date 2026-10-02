@@ -46,7 +46,12 @@ const TENANT = 'tnt-kacak';
 
 beforeEach(() => {
   prisma.__reset();
-  prisma.__seed('workspace', [{ id: WS, name: 'Kaçak WS', plan: 'FREE' }]);
+  /* ⚠️⚠️ KREDİ AÇIKÇA YAZILIYOR (2026-10-02). `fakePrisma` varsayılanı bol
+     (kredi sistemiyle ilgilenmeyen yüzlerce test için); bu dosyanın KONUSU
+     kota kaçakları, yani gerçek ücretsiz kademe bakiyesiyle koşmalı:
+     `config/plans.js` -> FREE `omurBoyuKredi: 15`. Varsayılana güvenseydi her
+     kaçak iddiası kredisi tükenmeyen bir hesapta ölçülür ve yeşil kalırdı. */
+  prisma.__seed('workspace', [{ id: WS, name: 'Kaçak WS', plan: 'FREE', krediBakiyesi: 15 }]);
   prisma.__seed('tenant', [{
     id: TENANT,
     name: 'Kaçak Ltd',
@@ -523,13 +528,11 @@ async function kapiZinciriniKostur({ role = 'CLIENT', workspaceId = WS, handler 
   }
 }
 
-test('ölçüm hakkı bitmiş FREE hesapta LLM HİÇ ÇAĞRILMIYOR (402)', async () => {
-  await prisma.usageEvent.create({
-    data: {
-      workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN,
-      periodKey: 'lifetime', amount: 1, reason: 'ömür boyu hak kullanıldı',
-    },
-  });
+test('kredisi bitmiş FREE hesapta LLM HİÇ ÇAĞRILMIYOR (402)', async () => {
+  /* ⚠️ 2026-10-02: ücretsiz kademeyi sınırlayan şey `manualScans:1` kovası
+     değil KREDİ (ömür boyu 15, bir ölçüm 10). Kapatılan delik aynı: kapısız
+     uçta 30/dk × 3 LLM = dakikada 90 çağrı. */
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 3 } });
 
   const { hata, handlerCagrildi } = await kapiZinciriniKostur({
     handler: async () => { throw new Error('buraya gelinmemeliydi'); },

@@ -190,6 +190,7 @@ const MUAF = new Map([
   ['PromptMeasurement', 'AYNI SINIF, HENÜZ KAPATILMADI (prompt omurgası, 08-17). Sahibi CitationMetric/TrackedPrompt üzerinden bağlı.'],
   ['AjanOnayi', 'YETKİ KAYDI, tenant FK\'si BİLEREK yok (Faz 1, 09-04). Onay kimin neyi yetkilendirdiğinin kalıcı kaydı; Cascade silme, kiracı silindiğinde "kim izin vermişti" sorusunun cevabını da silerdi. Aynı gerekçe LlmCall/AgentRun satırlarında yazılı.'],
   ['AgentRun', 'KOŞUM KAYDI, tenant FK\'si BİLEREK yok (Faz 1, 09-03). Aynı gerekçe LlmCall\'de yazılı: bağlam her zaman dolu değil (operatör tetiklemesi) ve Cascade silme, kiracı silindiğinde harcama geçmişini de silerdi.'],
+  ['KrediHareketi', 'DEFTER KAYDI, tenant FK\'si BİLEREK yok (kredi sistemi, 2026-10-02). Bakiye bu satırların toplamı; Cascade silme, site silindiğinde defteri bozar ve bakiye defterle TUTMAZ (`krediMutabakati` tam bunu ölçüyor). `tenantId` burada yalnız etiket: "bu kredi hangi site için yandı" dökümü. Sahibi Workspace, FK orada.'],
   ['LlmCall', 'MUHASEBE KAYDI, tenant FK\'si BİLEREK yok (Faz 1, 09-03). İki sebep: (a) bağlam AsyncLocalStorage\'dan geliyor ve her zaman dolu değil (operatör betiği, açılış işi), FK zorunlu olsa bağlamsız çağrı yazılamaz ve ölçüm kaybolurdu; (b) Cascade silme, kiracı silindiğinde GEÇMİŞ HARCAMAYI da silerdi. Aynı gerekçe UsageEvent/UsageReservation satırlarında da yazılı.'],
 ]);
 

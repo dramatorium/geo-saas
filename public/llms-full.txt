@@ -23,10 +23,10 @@
 
 ## Planlar
 Güncel fiyatlar: https://www.okamihub.com/#fiyat
-- **Test et**: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip.
-- **SEO Paketi**: genel SEO çalışması; 3 site, ayda 2 manuel tarama, haftalık otomatik tarama, site başına 1 rakip. İçerik üretimi ve yapısal sinyal yayınlama dâhildir (aylık 15 üretim, 5 iyileştirme koşusu).
-- **SEO + AI SEO Paketi**: GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama, haftalık otomatik tarama, site başına 25 rakip.
-- **SEO + AI SEO Paketi Pro**: SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama, site başına 25 rakip.
+- **Test et**: hesapsız teknik hazırlık taraması; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Ömür boyu 15 kredi.
+- **Başlangıç Paketi**: tek siteli işletmeler için ölçüm ve içerik; 1 site, ayda 30 manuel tarama hakkı, haftalık otomatik tarama, site başına 5 rakip. Aylık 150 kredi. Yapısal sinyal yayınlama yoktur.
+- **SEO + AI SEO Paketi**: GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama hakkı, haftalık otomatik tarama, site başına 25 rakip. Aylık 550 kredi.
+- **SEO + AI SEO Paketi Pro**: SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama hakkı, site başına 25 rakip. Aylık 1.100 kredi.
 - **Ajans Ortaklığı**: white-label rapor ve çok müşterili yönetim; teklife bağlı.
 
 ## Dürüstlük ilkesi

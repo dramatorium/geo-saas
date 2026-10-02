@@ -89,14 +89,22 @@ for (const [ad, metin] of KAMUYA_ACIK) {
 
   test(`⚠️⚠️ ${ad} ABARTILI kapsam iddiası taşımıyor`, () => {
     /* "tüm rakipler" ve "çok siteli" tam olarak buradaki iki yanlış iddiaydı.
-       Katalogda üç paketin de site hakkı AYNI (3); "çok siteli" ayırt edici bir
-       şey söylemiyor, üstelik yanlış. */
+       ⚠️⚠️ "ÇOK SİTELİ" YASAĞININ GEREKÇESİ 2026-10-02'DE DEĞİŞTİ, YASAK
+          DURUYOR. Eski gerekçe "üç paketin de site hakkı AYNI (3), yani ayırt
+          edici bir şey söylemiyor" idi; `baslangic-paketi` 1 site verince site
+          hakkı gerçekten ayrıştı. Yasak yine de kalıyor çünkü asıl sorun
+          ayırt edicilik değil ÖLÇÜLEBİLİRLİKTİ: "çok siteli" sayı vermeyen bir
+          vaat ve bu dosyalar AI motorlarının okuduğu metin. Sayı yazılmalı. */
     for (const abarti of ['tüm rakipler', 'sınırsız', 'çok siteli']) {
       assert.ok(!metin.toLocaleLowerCase('tr').includes(abarti.toLocaleLowerCase('tr')),
         `${ad} doğrulanamayan kapsam iddiası taşıyor: "${abarti}"`);
     }
-    const siteler = new Set(Object.values(BILLING_PACKAGES).map((p) => getPaketLimitleri(p.plan, p.id).sites));
-    assert.equal(siteler.size, 1, 'paketlerin site hakkı ayrıştı: "çok siteli" yasağı gözden geçirilmeli');
+    /* Her paketin site hakkı METİNDE SAYIYLA yazılı olmalı (yukarıdaki kapsam
+       iddiası bunu paket paket zaten doğruluyor); bu satır yalnız sayının
+       kaynağının katalog olduğunu kaydeder. */
+    const siteler = Object.values(BILLING_PACKAGES).map((p) => getPaketLimitleri(p.plan, p.id).sites);
+    assert.ok(siteler.every((n) => Number.isInteger(n) && n > 0),
+      'bir paketin site hakkı sayı değil: metne yazılacak rakam katalogdan türetilemiyor');
   });
 }
 

@@ -76,15 +76,10 @@ test('kod türetme, Boost kapısının GERÇEK sebep dizeleriyle eşleşiyor', a
   assert.equal(planKapali.izinli, false);
   assert.equal(atlamaKodu(planKapali.sebep), ATLAMA_KODLARI.PLAN, planKapali.sebep);
 
-  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
-  for (let i = 0; i < 30; i += 1) {
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.BOOST_RUN, periodKey: AY,
-        amount: 1, reason: 'kullanıldı', reservationId: `ra${i}`,
-      },
-    });
-  }
+  /* ⚠️ 2026-10-02: kota kovası yerine KREDİ bitiriliyor. `atlamaKodu` artık
+     "kredi" geçen sebebi de KOTA kodu sayıyor; bu güncellenmeseydi her kredi
+     atlaması operatör ekranında "sebebi bilinmiyor" diye görünürdü. */
+  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO', krediBakiyesi: 1 } });
   const kotaDolu = await boostUretimKapisi(TENANT, { source: 'CONTENT_CHANGE' });
   assert.equal(kotaDolu.izinli, false);
   assert.equal(atlamaKodu(kotaDolu.sebep), ATLAMA_KODLARI.KOTA, kotaDolu.sebep);

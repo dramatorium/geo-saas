@@ -30,6 +30,7 @@ import { refreshTenantFaqs } from '../boost/faqGenerator.js';
 import { ajaniKosur } from '../agents/kosum.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
+import { aylikKredileriYenile } from '../billing/krediYenileme.js';
 import { yenilemeHatirlatmalariniGonder } from '../billing/yenilemeHatirlatma.js';
 import { hosgeldinSupur } from '../email/hosgeldin.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
@@ -524,6 +525,22 @@ export async function runDailyScans() {
     if (gonderilen) logger.info('[agent] tek çekim yenileme hatırlatması gönderildi', { gonderilen });
   } catch (err) {
     logger.error('[agent] yenileme hatırlatıcı hata verdi, günlük tarama devam ediyor', { error: err && err.message });
+  }
+  /* ⚠️⚠️ AYLIK KREDİ YENİLEMESİ (2026-10-02). Abonelikte ayın parası iyzico
+     tarafında çekiliyor ama KREDİ bizim tarafımızda duruyor: bu çağrı olmadan
+     ödeyen müşteri ikinci ayında kredisiz kalırdı.
+     ⚠️ PLAN DÜŞÜRÜCÜDEN SONRA, BİLEREK: sıra tersine olsaydı o gün süresi
+        dolan müşteriye önce bir aylık kredi yazılır, hemen ardından planı
+        FREE'ye düşerdi; yani ödemediği bir dönemin kredisi cüzdanında kalırdı.
+     ⚠️ Yenileyici ücretsiz kademeyi HİÇ görmüyor (`krediYenilemeAt` boş);
+        gerekçesi `krediYenileme.js` başında.
+     ⚠️ Hatası YUTULUYOR ama loglanıyor: kredi yüklemesi patlasa bile günlük
+        tarama koşmalı, aynı duruş kardeş çağrılarda da yazılı. */
+  try {
+    const { yuklenen } = await aylikKredileriYenile();
+    if (yuklenen) logger.info('[agent] aylık kredi yüklendi', { yuklenen });
+  } catch (err) {
+    logger.error('[agent] kredi yenileyici hata verdi, günlük tarama devam ediyor', { error: err && err.message });
   }
   return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
 }

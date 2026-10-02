@@ -31,6 +31,7 @@ import { generateTotpSecret, buildOtpAuthUrl, verifyTotp, generateBackupCodes, c
 import QRCode from 'qrcode';
 import logger from '../services/logger.js';
 import { metaOlayiIlet, OLAYLAR, donusumKimligi } from '../services/attribution/metaCapi.js';
+import { krediBasla } from '../services/billing/krediYenileme.js';
 
 function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -787,6 +788,12 @@ export async function register(req, res) {
           ...(Object.keys(signupMeta).length ? { signupMeta } : {}),
         },
       });
+      /* ⚠️⚠️ AÇILIŞ KREDİSİ AYNI İŞLEMDE (2026-10-02). Yüklenmezse yeni
+         kullanıcı kaydolduğu gün hiçbir ölçüm yapamaz: kurulum slotu açılır
+         (kredisiz) ama hemen ardından koşan ilk ölçüm 10 kredi ister ve bakiye
+         0'dır. Kayıt işleminin DIŞINA alınamaz: işlem geri alınırsa kredi
+         yüklenmiş ama workspace yok olurdu. */
+      await krediBasla(workspace.id, { plan: 'FREE', db: tx });
       const user = await tx.user.create({
         data: {
           email,

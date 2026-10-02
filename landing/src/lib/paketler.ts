@@ -102,13 +102,19 @@ export const PAKETLER = [
     /* ⚠️ "Tek seferlik tarama" İDİ; kotanın gerçeği ÖMÜR BOYU 1
        (`PLAN_LIMITS.FREE.manualScans:1` + `manualScanPeriod:'LIFETIME'`).
        "Tek seferlik" ayda bir kez gibi de okunabiliyordu. */
-    /* ⚠️⚠️ MOTOR SAYISI PAKETE BAĞLI (09-03 kullanıcı kararı). Burada "8" yazıyordu
-       ve ücretsiz kademe artık 2 motor kullanıyor: satılan ile verilen ayrışıyordu.
+    /* ⚠️⚠️ MOTOR SAYISI ARTIK HER PAKETTE 8 (2026-10-02 kullanıcı kararı: "tüm
+       paketlerde 8 motor olsun"). Bu satır üç kez değişti: 8 -> 2 (09-03,
+       pakete bağlı daraltma) -> 3 (09-07, ücretsize AI Modu eklendi) -> 8.
+       Daraltmanın bedeli kıyaslanabilirlikti: müşteri paket değiştirince
+       skoru da değişiyordu ve bu gerçek bir görünürlük değişimi DEĞİLDİ.
+       Ayrım artık KREDİDE.
        Sayı `config/plans.js` -> `motorTavani` ile birebir olmak zorunda;
        `test/landing-motor-sayisi.test.js` bunu kolluyor. */
-    /* ⚠️ 2026-09-07: 2 -> 3. Ücretsiz pakete Google AI Mode eklendi (kullanıcı
-       kararı); `config/plans.js` -> FREE `motorlar` listesi açık liste, sayı da
-       o listenin uzunluğu. */
+    /* ⚠️⚠️ "Ömür boyu 1 ölçüm" MADDESİ "15 kredi (ömür boyu)" OLDU. Kota kovaları
+       kapı olmaktan çıktı; ücretsiz kademeyi sınırlayan şey kredi bakiyesi ve
+       15 kredi tam olarak 1 ölçüm (10) + 1 rakip karşılaştırması (4) demek.
+       Sayıyı değiştirirsen `config/plans.js` -> FREE `omurBoyuKredi` de
+       değişmeli. */
     /* "1 rakip takibi" İDİ; "(kurulumda bir kez)" EKİ 2026-09-14'te geldi
        (ziyaretçi değerlendirmesi). Madde sürekli takip gibi okunuyordu.
        Gerçek: ücretsiz kademede haftalık nöbet kapalı ve tek ölçüm hakkı ömür
@@ -124,11 +130,11 @@ export const PAKETLER = [
           kodlarını siteye yayınlama yok". Düğme maddelerin üstünde, hizayı
           etkilemez. */
     ozet: [
-      "3 AI motorunda ölçüm",
+      "8 AI motorunda ölçüm",
       "AI görünürlük skoru",
       "1 site",
       "1 rakip takibi (kurulumda bir kez)",
-      "Ömür boyu 1 ölçüm",
+      "15 kredi (ömür boyu)",
     ],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
        bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor
@@ -140,6 +146,38 @@ export const PAKETLER = [
       "Tanıtım kodlarını siteye yayınlama yok",
       "Rakipleri sizin yerinize bulma yok",
       "İçerik taslağı üretimi yok",
+    ],
+  },
+  /* ——— GİRİŞ BASAMAĞI (2026-10-02 kullanıcı kararı: "ekstra plan ekle 4 bin
+     liralık") ———
+     ⚠️⚠️ MERDİVENDEKİ YERİ: ücretsiz ile ₺10.000 arasında 10 katlık bir boşluk
+        vardı. Ücretsiz kademeyi beğenen küçük işletmenin gidecek yeri yoktu.
+     ⚠️ KART "kod yayınlama yok" DEMİYOR, `yok` listesinde söylüyor: kartın
+        özeti ne ALDIĞINI yazar, almadığını ayrı liste söyler (ücretsiz kartla
+        aynı kalıp).
+     ⚠️ Fiyat `config/plans.js` -> `baslangic-paketi` `priceTRY` ile EŞİT olmak
+        zorunda; `test/billing-landing-fiyat.test.js` şart koşuyor. */
+  {
+    id: "baslangic-paketi",
+    ad: "Başlangıç Paketi",
+    kitle: "Tek siteli işletmeler",
+    ayl: 4000,
+    ikon: "/img/plan-lego-2.webp",
+    cta: { et: "Hemen başla", href: "/register?paket=baslangic-paketi" },
+    ozet: [
+      "8 AI motorunda ölçüm",
+      "AI görünürlük skoru",
+      "1 site",
+      "Site başına 5 rakip takibi",
+      "Ayda 150 kredi",
+      "Haftalık otomatik AI taraması",
+      "Haftalık otomatik SEO taraması",
+      "Genel SEO çalışması",
+      "Rakipleri sizin yerinize bulma",
+      "Öncesi ve sonrası",
+    ],
+    yok: [
+      "Tanıtım kodlarını siteye yayınlama yok",
     ],
   },
   /* ⚠️⚠️ SEO PAKETİ (₺10.000) 2026-09-07'DE KALDIRILDI (kullanıcı kararı).
@@ -183,11 +221,11 @@ export const PAKETLER = [
           `manualScans:30`, `RAKIP_HEPSI:25`); nöbetçi test ikisini de
           karşılaştırıyor. */
     ozet: [
-      "4 AI motorunda ölçüm",
+      "8 AI motorunda ölçüm",
       "AI görünürlük skoru",
       "3 site",
       "Site başına 25 rakip takibi",
-      "Ayda 30 AI görünürlük ölçümü",
+      "Ayda 550 kredi",
       "Haftalık otomatik AI taraması",
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
@@ -205,7 +243,7 @@ export const PAKETLER = [
             llms.txt adlarıyla, /sss sayfasında). Teknik adları karta geri
             koyma; girdi bir gün kalkarsa açıklamayı yine SSS'e yaz. */
       "Tanıtım kodlarını siteye yayınlama",
-      "Ayda 30 içerik taslağı",
+      "İçerik taslağı üretimi",
       "Öncesi ve sonrası",
     ],
     yok: null,
@@ -238,13 +276,13 @@ export const PAKETLER = [
       "AI görünürlük skoru",
       "3 site",
       "Site başına 25 rakip takibi",
-      "Ayda 30 AI görünürlük ölçümü",
+      "Ayda 1.100 kredi",
       "Günlük otomatik AI taraması",
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
       "Rakipleri sizin yerinize bulma",
       "Tanıtım kodlarını siteye yayınlama",
-      "Ayda 30 içerik taslağı",
+      "İçerik taslağı üretimi",
       "Öncesi ve sonrası",
       /* "Daha geniş içerik kapsamı" MADDESİ 2026-09-14'te KALKTI (ziyaretçi
          değerlendirmesi). Kodda karşılığı yok: bu paket ile temel paket aynı
@@ -274,13 +312,13 @@ export const PAKETLER = [
       "AI görünürlük skoru",
       "25 site",
       "Site başına 25 rakip takibi",
-      "Ayda 300 AI görünürlük ölçümü",
+      "Ayda 5.500 kredi",
       "Haftalık otomatik AI taraması",
       "Haftalık otomatik SEO taraması",
       "Genel SEO çalışması",
       "Rakipleri sizin yerinize bulma",
       "Tanıtım kodlarını siteye yayınlama",
-      "Ayda 300 içerik taslağı",
+      "İçerik taslağı üretimi",
       "Öncesi ve sonrası",
       "Öncelikli destek",
       /* 2026-09-14 (ziyaretçi değerlendirmesi): ÜÇ MADDE KALKTI, BİRİ

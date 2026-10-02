@@ -100,6 +100,9 @@ test('KATALOG: test aboneligi GERCEK paket listesine SIZMIYOR', async () => {
   await katalogla(TAM, (m) => {
     const adlar = m.listBillingPackages().map((p) => p.id);
     assert.ok(!adlar.includes(m.TEST_ABONELIK_ID), 'test aboneligi gercek katalogda');
-    assert.equal(adlar.length, 2);
+    /* ⚠️ 2 -> 3 (2026-10-02, `baslangic-paketi` eklendi). Sayi elle pinli ve
+       oyle kalmali: paket sessizce eksilirse ya da sizarsa bu iddia onu
+       gormeden yesil kalir. */
+    assert.equal(adlar.length, 3);
   });
 });

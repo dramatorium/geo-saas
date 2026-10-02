@@ -34,6 +34,7 @@
 
 import prisma from '../db/prisma.js';
 import { revokeUserRefreshTokens } from './refreshTokens.js';
+import { krediBasla } from '../billing/krediYenileme.js';
 
 /** Kullanıcı yanıtlarında dönen alanlar (parola ve sırlar YOK). */
 export const GOOGLE_USER_SELECT = Object.freeze({
@@ -182,6 +183,10 @@ export async function googleHesabiCoz(profile, { db = prisma, bagiKur = true } =
         signupMeta: { provider: 'google' },
       },
     });
+    /* Açılış kredisi: gerekçesi `controllers/authController.js` kayıt akışında.
+       İki kayıt yolu da yüklemek zorunda, yoksa Google ile gelen kullanıcı
+       kredisiz kalır. */
+    await krediBasla(workspace.id, { plan: 'FREE', db: tx });
     const user = await tx.user.create({
       data: {
         email,

@@ -56,21 +56,25 @@ test('PRO hesapta taslak üretimi kota rezerve eder ve tarama kotasına DOKUNMAZ
   assert.equal(usage.manualScans.reserved, 0);
 });
 
-test('aylık taslak kotası dolunca 402 (sınırsız LLM üretimi kapandı)', async () => {
-  await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
-  const periodKey = new Date().toISOString().slice(0, 7);
-  for (let i = 0; i < 30; i += 1) {
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey,
-        amount: 1, reason: 'used', reservationId: `r${i}`,
-      },
-    });
-  }
+/* ⚠️⚠️ KAPI DEĞİŞTİ: AYLIK TASLAK KOTASI -> KREDİ (2026-10-02). Eskiden
+   `contentDrafts: 30` kovası doluyordu ve 402 oradan geliyordu; o kova kapı
+   olmaktan çıktı. Kapatılan DELİK AYNI ve hâlâ kapalı: ömür boyu 1 tarama
+   hakkı olan hesabın "Toplu taslak" düğmesine arka arkaya basarak sınırsız
+   LLM üretimi tetiklemesi. Artık her üretim 5 kredi yakıyor
+   (`config/krediler.js`) ve kredi bitince aynı 402 dönüyor.
+   ⚠️ Testin ölçtüğü şey DEĞİŞMEDİ: kapı gerçekten kapanıyor mu. */
+test('kredi bitince taslak üretimi 402 (sınırsız LLM üretimi kapandı)', async () => {
+  await prisma.workspace.update({
+    where: { id: WS },
+    /* 4 kredi bir üretime (5) yetmiyor; 0 yazmak da olurdu ama "biraz var ama
+       yetmiyor" hâli daha sert bir iddia: kapı sıfırı değil YETERSİZLİĞİ
+       görmeli. */
+    data: { plan: 'PRO', krediBakiyesi: 4 },
+  });
   const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS }, params: { tenantId: TENANT } });
   const err = await runMiddleware(usageGuard(USAGE_OPERATIONS.CONTENT_DRAFT), req, mockRes());
   assert.equal(err?.statusCode, 402);
-  assert.equal(err.details.usage.contentDrafts.remaining, 0);
+  assert.equal(err.details.usage.kredi.bakiye, 4, '402 gövdesi kalan krediyi söylemeli');
 });
 
 test('settleUsage: başarıda rezervasyon TÜKETİLİR (tam olarak bir kullanım kaydı)', async () => {
@@ -175,18 +179,13 @@ test('autopilot PRO hesapta üretir ve TAM OLARAK BİR kullanım kaydı yazar', 
 test('autopilot kota dolunca sessizce atlar (sınırsız haftalık üretim kapandı)', async () => {
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
   const periodKey = new Date().toISOString().slice(0, 7);
-  for (let i = 0; i < 30; i += 1) {
-    await prisma.usageEvent.create({
-      data: {
-        workspaceId: WS, operation: USAGE_OPERATIONS.CONTENT_DRAFT, periodKey,
-        amount: 1, reason: 'used', reservationId: `r${i}`,
-      },
-    });
-  }
+  /* ⚠️ 2026-10-02: kota kovası yerine KREDİ bitiriliyor (gerekçe yukarıdaki
+     402 testinde). Nöbet kredisi yetmeyen hesapta üretimi hiç açmamalı. */
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 4 } });
   const kayit = { cagrildi: false };
   const sonuc = await autoGenerateContentDrafts(TENANT, { generateFn: sahteUretici(kayit) });
   assert.equal(kayit.cagrildi, false);
-  assert.match(sonuc.skipped, /kotası dolu/);
+  assert.match(sonuc.skipped, /kredi yetmiyor/);
 });
 
 test('autopilot üretimi patlarsa rezervasyon BIRAKILIR (kota yanmaz)', async () => {

@@ -27,11 +27,12 @@ test('CLIENT reserves an available plan use', async () => {
   assert.ok(req.usageReservation?.id);
 });
 
-test('CLIENT is blocked with 402 when plan allowance is full', async () => {
-  const first = await prisma.usageEvent.create({
-    data: { workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN, periodKey: 'lifetime', amount: 1, reason: 'used' },
-  });
-  assert.ok(first);
+/* ⚠️⚠️ KAPI DEĞİŞTİ (2026-10-02): "plan allowance" kovası yerine KREDİ.
+   Eskiden ücretsiz kademenin `manualScans: 1` kotası doluyordu; o kova kapı
+   olmaktan çıktı ve iş durduran şey kredi bakiyesi oldu. 402 aynı yerden
+   dönüyor, sebebi değişti. */
+test('CLIENT is blocked with 402 when credits run out', async () => {
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 3 } });
   const req = mockReq({ user: { role: 'CLIENT', workspaceId: WS } });
   const err = await runMiddleware(usageGuard(USAGE_OPERATIONS.MANUAL_SCAN), req, mockRes());
   assert.equal(err.statusCode, 402);

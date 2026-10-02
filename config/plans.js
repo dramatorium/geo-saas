@@ -192,7 +192,7 @@ export const PLAN_LIMITS = Object.freeze({
        ⚠️ SIRA ANLAMLI: `ALL_ENGINES` öncelik sırasında ve tavan o sırayı
           kesiyor. Sırayı değiştiren, hangi paketin hangi motoru gördüğünü de
           değiştirir. */
-    motorTavani: 3,
+    motorTavani: 8,
     /* ⚠️⚠️ AÇIK LİSTE, TAVAN DEĞİL (2026-09-07 kullanıcı kararı: "ücretsiz
        planda google ai mod da olsun"). Tavan yalnız "öncelik sırasının ilk
        N'i" diyebiliyor ve `ai_mode` o sırada 6.; tavanla vermenin tek yolu
@@ -208,8 +208,19 @@ export const PLAN_LIMITS = Object.freeze({
           ücretli müşterilerle aynı kotayı yiyor. Ömür boyu 1 tarama x 5 sorgu
           x 3 tekrar = kayıt başına 15 SerpApi çağrısı. `saglayiciFreni.js`
           zaten bu sağlayıcı için yazılmıştı. */
-    motorlar: ['gemini', 'openai', 'ai_mode'],
+    /* ⚠️⚠️ AÇIK LİSTE KALDIRILDI (2026-10-02). Burada `['gemini','openai','ai_mode']`
+       duruyordu; artık HER PAKET 8 motor kullanıyor, yani kısıtlayacak bir şey yok
+       ve boş bir liste "hiç motor yok" diye okunabilirdi. Liste geri gelirse
+       `motorTavani` ile birebir uzunlukta olmak zorunda (nöbetçi:
+       `test/landing-motor-sayisi.test.js`). */
     sites: 1,
+    /* ⚠️⚠️ SAYISAL KOTALAR ARTIK KAPI DEĞİL (2026-10-02 kredi sistemi). Bu üç
+       alan DURUYOR çünkü panel geçmiş dökümünde hâlâ okunuyor ve bir gün kredi
+       dışında bir sınır gerekirse yeri burası; ama işi durduran şey KREDİ
+       BAKİYESİ (`services/billing/krediCuzdani.js`, fiyatlar `config/krediler.js`).
+       ⚠️ Ücretsiz kademenin kredisi ÖMÜR BOYU: `aylikKredi` değil `omurBoyuKredi`
+          yazılıyor, yani ay başında yenilenmiyor. Yenileme yazılsaydı ücretsiz
+          hesap her ay yeni ölçüm hakkı kazanırdı ve mıknatıs bir abonelik olurdu. */
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',
     scheduledScans: false,
@@ -218,6 +229,15 @@ export const PLAN_LIMITS = Object.freeze({
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
+    /* 15 kredi = 1 tam ölçüm (10) + 1 rakip karşılaştırması (4). Tam olarak
+       ücretsiz kademenin bugün sattığı şey: "ömür boyu 1 ölçüm, 1 rakip".
+       ⚠️ 8 MOTORUN BEDELİ ÖLÇÜLDÜ: tek ölçüm 8 × 5 sorgu × 3 tekrar = 120
+          sağlayıcı çağrısı (eskiden 3 motorla 45). Kredi tavanı bunu ömürde
+          bir kezle sınırlıyor, yani kayıt başına maliyet sabit.
+       ⚠️ `ai_mode` ve `ai_overview` SerpApi üzerinden çalışıyor ve o hesap
+          ücretli müşterilerle PAYLAŞILIYOR. Kayıt dalgasında önce o kota
+          biter; `saglayiciFreni.js` zaten bu sağlayıcı için yazılmıştı. */
+    omurBoyuKredi: 15,
     /* Ömür boyu TEK tarama, haftalık nöbet kapalı → mıknatıs açık, tekrar yok. */
     aiVisibility: true,
     /* FREE'de zaten `scheduledScans:false`, yani otonom döngü yok. Bayrak yine de
@@ -266,6 +286,11 @@ export const PLAN_LIMITS = Object.freeze({
        bağımsız, nöbet ikisini birden koşturabiliyor. */
     otomatikSeoTaramasi: true,
     rakipAiOlcumu: true,
+    /* ⚠️⚠️ KADEME KREDİ TAVANI (2026-10-02). Paket bunu `aylikKredi` övergüsüyle
+       KISABİLİR, büyütemez (`kisitlayiciBirlesim` sayı dalı `Math.min`). Yeni bir
+       pakete daha çok kredi satmak istersen önce BU sayıyı yükselt.
+       1.100 = en cömert PRO paketinin (Pro, ₺15.000) kredisi. */
+    aylikKredi: 1100,
     /* TAVAN: `seo-danismanlik` 2'ye kısıyor (`Math.min`). Büyütmek istersen
        BURAYI yükselt; paket satırına büyük sayı yazmak işe yaramaz. */
     taramaTekrari: 3,
@@ -292,6 +317,10 @@ export const PLAN_LIMITS = Object.freeze({
     otomatikAiTaramasi: true,
     otomatikSeoTaramasi: true,
     rakipAiOlcumu: true,
+    /* Ajans: 25 site × haftalık ölçüm + içerik + iyileştirme. Eski kotanın
+       (300 ölçüm + 300 taslak + 300 koşu) kredi karşılığı
+       300×10 + 300×5 + 300×3 = 5.400; yukarı yuvarlandı. */
+    aylikKredi: 5500,
     taramaTekrari: 3,
     taramaSikligi: 'HAFTALIK',
   }),
@@ -364,6 +393,50 @@ export const BILLING_PACKAGES = Object.freeze({
      ⚠️ iyzico plan referansları (`IYZICO_SEO_*`) ortamda durabilir; katalogda
         karşılığı olmadığı için yeni satış açılmıyor, mevcut abonelik
         sağlayıcının kendi takviminde devam ediyor. */
+  /* ——— GİRİŞ BASAMAĞI (2026-10-02 kullanıcı kararı: "ekstra plan ekle 4 bin
+     liralık") ———
+     ⚠️⚠️ MERDİVENDEKİ YERİ: ₺0 ile ₺10.000 arası. Ücretsiz kademe ömür boyu
+        TEK ölçüm veriyor, bir sonraki adım ₺10.000'di ve arada 10 katlık bir
+        boşluk vardı; tek ölçümü beğenen küçük işletmenin gidecek yeri yoktu.
+     ⚠️⚠️ KADEMESİ PRO AMA HAKLARI DAR. Kademe FREE olamazdı: FREE
+        `scheduledScans:false` ve paket övergüsü TEK YÖNLÜ (yalnız kısıtlar),
+        yani FREE kademesine oturan bir paket otomatik taramayı AÇAMAZDI.
+        Daraltma `limitler` övergüsünde: 1 site, 5 rakip, kod yayınlama yok,
+        150 kredi.
+     ⚠️⚠️ KOD YAYINLAMA (injector) BİLEREK KAPALI. Bu basamak ÖLÇÜM ve İÇERİK
+        satıyor; müşterinin sitesine kod basmak kurulum desteği, hata ayıklama
+        ve sorumluluk getiriyor ve o maliyet ₺4.000'e sığmıyor. Açmak istersen
+        `injector: true` yetmez, landing kartı ve fiyat matrisi de değişmeli.
+     ⚠️ MOTOR ÖVERGÜSÜ YOK: 8 motor her pakette (2026-10-02 kararı). Buraya
+        `motorTavani` yazma; yazarsan bu paketin skoru diğerleriyle
+        karşılaştırılamaz hâle gelir ve o tuzak bu depoda bir kez ısırdı
+        (2026-06-17: motor eksilince skor düştü sanıldı, gerçekte kota bitmişti).
+     ⚠️ iyzico plan referansları ORTAMDA: `IYZICO_BASLANGIC_*`. Tanımlı değilse
+        checkout bu paketi satamaz (katalogda görünür, ödeme adımında düşer);
+        canlıya almadan önce iki referans da kurulmalı. */
+  'baslangic-paketi': Object.freeze({
+    id: 'baslangic-paketi',
+    name: 'Başlangıç Paketi',
+    billingType: 'SUBSCRIPTION',
+    interval: 'MONTHLY',
+    plan: 'PRO',
+    priceTRY: 4000,
+    indirimliTRY: 3600,
+    indirimAySayisi: 3,
+    iyzicoGirisPlanRefEnv: 'IYZICO_BASLANGIC_GIRIS_PLAN_REFERENCE',
+    iyzicoListePlanRefEnv: 'IYZICO_BASLANGIC_LISTE_PLAN_REFERENCE',
+    limitler: Object.freeze({
+      /* 150 kredi ≈ ayda 10 ölçüm + 5 içerik taslağı + 5 iyileştirme koşusu
+         (10×10 + 5×5 + 5×3 = 140). Tek siteli bir işletmenin haftalık nöbeti
+         ayda ~4,3 ölçüm yakıyor, yani otomatik tur krediyi tüketmiyor ve
+         müşteriye elle çalışacak yer kalıyor. */
+      aylikKredi: 150,
+      sites: 1,
+      competitorsPerSite: 5,
+      injector: false,
+      taramaSikligi: 'HAFTALIK',
+    }),
+  }),
   'yapay-zeka-danismanlik': Object.freeze({
     id: 'yapay-zeka-danismanlik',
     name: 'SEO + AI SEO Paketi',
@@ -407,9 +480,19 @@ export const BILLING_PACKAGES = Object.freeze({
           "Hepsi" kademeden (`RAKIP_HEPSI`) geliyor; buraya sayı yazmak yalnız
           KISITLAR. */
     limitler: Object.freeze({
-      /* ⚠️ 4 MOTOR (09-03 kullanıcı kararı: "geo 1. paket 4"). Kurumsal pakette
-         övergü YOK, yani orası kademenin tamamını (8) alıyor. */
-      motorTavani: 4, injector: true, taramaSikligi: 'HAFTALIK' }),
+      /* ⚠️⚠️ MOTOR ÖVERGÜSÜ KALDIRILDI (2026-10-02 kullanıcı kararı: "tüm
+         paketlerde 8 motor olsun"). Burada `motorTavani: 4` duruyordu (09-03
+         kararı: "geo 1. paket 4"). O karar paket başına motor seti üretiyordu
+         ve bilinen bir tuzağı taşıyordu: müşteri PAKET DEĞİŞTİRDİĞİNDE skoru
+         da değişiyordu ve bu gerçek bir görünürlük değişimi DEĞİLDİ.
+         Farklılaşma artık motor sayısında değil KREDİDE.
+         Geri almak için: `motorTavani: 4`. Geri alırsan landing kartındaki
+         motor sayısı ve `test/landing-motor-sayisi.test.js` de değişmeli. */
+      /* 550 kredi = eski kotanın birebir karşılığı (30 ölçüm + 30 taslak +
+         30 koşu = 30×10 + 30×5 + 30×3 = 540), yukarı yuvarlandı. Mevcut
+         müşteri hak KAYBETMİYOR. */
+      aylikKredi: 550,
+      injector: true, taramaSikligi: 'HAFTALIK' }),
   }),
   'kurumsal-danismanlik': Object.freeze({
     id: 'kurumsal-danismanlik',
@@ -437,7 +520,14 @@ export const BILLING_PACKAGES = Object.freeze({
        'HAFTALIK' doğru: Türkçe yerelde I → ı olduğu için "haftalık" veriyor.
        ⚠️ Bu alan hiçbir yerde string KARŞILAŞTIRMASINA girmiyor (yalnız
           tanım + görüntüleme); değiştirmeden önce yine de grep'le. */
-    limitler: Object.freeze({ injector: true, taramaSikligi: 'GÜNLÜK' }),
+    /* 1.100 kredi: kardeş paketin (₺10.000 / 550) TAM İKİ KATI, fiyat ise 1,5
+       katı. Eski düzende bu paketin kardeşinden tek farkı günlük tarama
+       sıklığıydı ve kota aynıydı (ikisi de 30/30/30); yani ₺5.000 fazla ödeyen
+       müşteri ölçülebilir bir fazlalık almıyordu. Kredi o farkı somut kılıyor.
+       ⚠️ Kademe tavanı da 1.100 (`PLAN_LIMITS.PRO.aylikKredi`): bu paket
+          kademenin tamamını alıyor. Daha fazlasını satmak istersen önce
+          kademeyi yükselt, paket satırına büyük sayı yazmak işe yaramaz. */
+    limitler: Object.freeze({ aylikKredi: 1100, injector: true, taramaSikligi: 'GÜNLÜK' }),
   }),
 });
 
@@ -750,11 +840,77 @@ export function getTestAbonelikPaketi() {
   return testAbonelikPaketi();
 }
 
+/* ——— EK KREDİ PAKETLERİ (2026-10-02 kullanıcı kararı: "evet, ek kredi
+   paketi satılsın") ———
+
+   ⚠️⚠️ NİYE VAR: kredisi biten müşterinin tek yolu paket yükseltmek olmasın.
+      Yoğun bir ay geçiren tek siteli bir işletmenin ₺4.000'den ₺10.000'e
+      geçmesi gerekmiyor; eksik krediyi alıp devam ediyor.
+
+   ⚠️⚠️ BİRİM FİYAT PAKETTEN PAHALI, BİLEREK. Pakete dahil kredi ₺18 civarı
+      (₺10.000 / 550); ek kredide ₺18-25 arası. Ucuzlatmak, pakete dahil
+      krediyi anlamsız kılar ve müşteri en küçük paketi alıp krediyi tek tek
+      satın alırdı. Pahalılaştırmak da olmaz: o zaman ek kredi bir ceza gibi
+      okunur ve müşteri ölçümü bırakır.
+
+   ⚠️⚠️ KREDİ PAKETİ PLAN VERMİYOR. `plan` alanı YOK ve bu bilinçli: tek çekim
+      yolunda `planGranted` okunuyor ve bir değer yazsaydık ₺2.500 ödeyen
+      müşteri PRO kademesine çıkardı. Bu satırlar YALNIZ bakiyeye kredi
+      yazıyor (`services/payments/krediSatisi.js`), yetkiye dokunmuyor.
+
+   ⚠️ SÜRE YOK: satın alınan kredinin son kullanma tarihi yok. Tarih koymak
+      "ödediğim şey eridi" şikâyeti üretir ve bu üründe dürüstlük satıyoruz;
+      kredi bakiyede durur.
+
+   ⚠️ `kredi` ALANI ZORUNLU: satış yolu bu alanı görmezse ödeme alınır ve
+      kredi yüklenmez. `test/kredi-satisi.test.js` her satırda alanın varlığını
+      ve fiyat/kredi oranının merdivende azaldığını kolluyor. */
+export const KREDI_PAKETLERI = Object.freeze({
+  'kredi-100': Object.freeze({
+    id: 'kredi-100',
+    name: '100 kredi',
+    billingType: 'ONE_TIME',
+    kredi: 100,
+    priceTRY: 2500,
+    krediPaketi: true,
+  }),
+  'kredi-300': Object.freeze({
+    id: 'kredi-300',
+    name: '300 kredi',
+    billingType: 'ONE_TIME',
+    kredi: 300,
+    priceTRY: 6000,
+    krediPaketi: true,
+  }),
+  'kredi-1000': Object.freeze({
+    id: 'kredi-1000',
+    name: '1.000 kredi',
+    billingType: 'ONE_TIME',
+    kredi: 1000,
+    priceTRY: 18000,
+    krediPaketi: true,
+  }),
+});
+
+/** Ek kredi paketini id ile getirir; yoksa `null`. */
+export function getKrediPaketi(packageId) {
+  return KREDI_PAKETLERI[String(packageId || '').trim()] || null;
+}
+
+export function listKrediPaketleri() {
+  return Object.values(KREDI_PAKETLERI);
+}
+
 export const ONE_TIME_PACKAGES = Object.freeze({
   ...Object.fromEntries(
     /* ⚠️ `seo-danismanlik` 2026-09-07'de listeden çıkarıldı (paket satıştan
        kalktı); eski kimlikler `HALEF_PAKETLER` ile AI SEO'ya çözülüyor. */
-    ['yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
+    /* ⚠️ `baslangic-paketi` 2026-10-02'de eklendi. Banka kartıyla ödeyen
+       müşterinin tek yolu bu tek çekim kardeşi: abonelik kartın saklanmasını
+       gerektiriyor ve banka kartı o yolda geçmiyor. Liste dışı bırakılırsa
+       yeni paket banka kartıyla hiç satılamaz (`test/banka-karti-yolu.test.js`
+       her abonelik paketinin aylık kardeşini şart koşuyor). */
+    ['baslangic-paketi', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik'].flatMap((id) => [
       [`${id}-tek-aylik`, tekCekimTuret(id, { donem: 'AYLIK', ayAdedi: 1 })],
       [`${id}-tek-yillik`, tekCekimTuret(id, { donem: 'YILLIK', ayAdedi: 12 })],
     ]),
@@ -807,12 +963,17 @@ export function getAnyPackage(packageId) {
      ayrıca aranıyor. Buraya eklenmezse checkout paketi bulamaz ve makbuzda
      paket adı boş kalırdı. */
   if (id === TEST_ABONELIK_ID) return getTestAbonelikPaketi();
-  return getBillingPackage(id) || getOneTimePackage(id);
+  /* ⚠️ Ek kredi paketleri de buradan çözülüyor: checkout paketi bulamazsa
+     makbuzda ad boş kalır ve ödeme kaydı hangi ürüne ait olduğunu söylemez. */
+  return getBillingPackage(id) || getOneTimePackage(id) || getKrediPaketi(id);
 }
 
 export default {
   BILLING_PACKAGES,
   ONE_TIME_PACKAGES,
+  KREDI_PAKETLERI,
+  getKrediPaketi,
+  listKrediPaketleri,
   YILLIK_AY_CARPANI,
   getOneTimePackage,
   getTestAbonelikPaketi,

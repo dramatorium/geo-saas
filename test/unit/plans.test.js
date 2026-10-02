@@ -39,18 +39,14 @@ test('listBillingPackages returns copies, not catalog references', () => {
 
 test('plan limits match the subscription-only product model', () => {
   assert.deepEqual(getPlanLimits('FREE'), {
-    /* ⚠️⚠️ MOTOR SETİ (09-03 kullanıcı kararı, 09-07'de genişletildi): ücretsiz
-       kademe Gemini, ChatGPT ve Google AI Mode ile ölçüyor. Daha önce
-       REDDEDİLMİŞ bir daraltma ve gerekçesi hâlâ geçerli (paket değiştiren
-       müşterinin skoru ölçüm setine göre değişiyor, gerçek görünürlük değişimi
-       değil); bilerek alındı ve `enginesNarrowedByPlan` ile panelde
-       SÖYLENİYOR. Sessiz daraltma bu üründe kabul edilemez.
-       ⚠️⚠️ TAVAN DEĞİL AÇIK LİSTE, çünkü `ai_mode` öncelik sırasında 6. ve
-          tavan yalnız "ilk N" diyebiliyor; tavanla vermek ücretsiz pakete altı
-          motor açmak olurdu. Sırayı değiştirmek de elendi: ücretli paketlerin
-          içeriğini değiştirirdi. */
-    motorTavani: 3,
-    motorlar: ['gemini', 'openai', 'ai_mode'],
+    /* ⚠️⚠️ MOTOR SETİ ARTIK DARALTILMIYOR (2026-10-02 kullanıcı kararı: "tüm
+       paketlerde 8 motor olsun"). Bu alan iki kez değişti: 09-03'te daraltma
+       geldi (ücretsiz 2, sonra 3) ve 2026-10-02'de kalktı. Daraltmanın bedeli
+       kıyaslanabilirlikti: paket değiştiren müşterinin skoru da değişiyordu ve
+       bu gerçek bir görünürlük değişimi DEĞİLDİ. Ayrım artık kredide.
+       ⚠️ `motorlar` açık listesi de kalktı: kısıtlayacak bir şey yok ve boş
+          liste "hiç motor yok" diye okunabilirdi. */
+    motorTavani: 8,
     sites: 1,
     manualScans: 1,
     manualScanPeriod: 'LIFETIME',
@@ -64,6 +60,10 @@ test('plan limits match the subscription-only product model', () => {
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
+    /* ⚠️ ÖMÜR BOYU, AYLIK DEĞİL: ücretsiz kademede kredi ay başında
+       yenilenmiyor (`krediYenilemeAt` yazılmıyor). 15 = 1 ölçüm (10) +
+       1 rakip karşılaştırması (4); fiyatlar `config/krediler.js`. */
+    omurBoyuKredi: 15,
     /* 08-14 ürün kararı: FREE'de AI ölçümü AÇIK. Ömür boyu 1 tarama + haftalık
        nöbet kapalı olduğu için üst sınır TEK SEFER (ölçüm: 5 sorgu × 3 tekrar ×
        etkin motor + rakip başına 5 × 1 × motor). FREE'nin işlevi "AI'da
@@ -136,12 +136,19 @@ test('paket limitleri kademenin üstüne biner (satılan ile verilen aynı olsun
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').taramaSikligi, 'GÜNLÜK');
   /* SAYI övergüsünün canlıdaki ilk kullanımı (08-14 rakip kararı): "seoda 3
      rakip sadece", diğer iki pakette kademenin "hepsi"si. */
-  /* ⚠️⚠️ ÖRNEK DEĞİŞTİ, KURAL DEĞİL (2026-09-07). Övergünün kademeyi
-     gerçekten kıstığını gösteren örnek `seo-danismanlik`in rakip sayısıydı
-     (25 -> 1); o paket kaldırıldı. Aynı kuralı bugün gösteren alan MOTOR
-     TAVANI: kademe 8, AI SEO paketi 4'e kısıyor. Kural aynı, örnek canlı. */
+  /* ⚠️⚠️ ÖRNEK İKİ KEZ DEĞİŞTİ, KURAL DEĞİL. Övergünün kademeyi gerçekten
+     kıstığını gösteren örnek önce `seo-danismanlik`in rakip sayısıydı
+     (25 -> 1, paket 2026-09-07'de kaldırıldı), sonra MOTOR TAVANI oldu
+     (8 -> 4, daraltma 2026-10-02'de kaldırıldı). Bugün aynı kuralı gösteren
+     alan KREDİ ve SİTE: kademe 1.100 kredi ve 3 site veriyor, giriş basamağı
+     150 krediye ve 1 siteye kısıyor. Kural aynı, örnek canlı.
+     ⚠️ Motor tavanının artık HİÇBİR pakette kısılmadığı ayrıca ölçülüyor
+        (`test/paket-motor-tavani.test.js`); bu satır onun yerine geçmez. */
   assert.equal(getPlanLimits('PRO').motorTavani, 8);
-  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').motorTavani, 4);
+  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').motorTavani, 8);
+  assert.equal(getPlanLimits('PRO').aylikKredi, 1100);
+  assert.equal(getPaketLimitleri('PRO', 'baslangic-paketi').aylikKredi, 150);
+  assert.equal(getPaketLimitleri('PRO', 'baslangic-paketi').sites, 1);
   assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').competitorsPerSite, getPlanLimits('PRO').competitorsPerSite);
   /* ⚠️⚠️ 08-14 ÜRÜN KARARI, İKİNCİ TUR: "SEO pakette ai ölçüm olmalı freedeki
      gibi". Bu satır İKİ KEZ değişti: önce `30` (kademeden aynen), sonra `0`

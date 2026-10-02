@@ -177,11 +177,12 @@ test('YETKI: tek cekim paketi kademeyi GENISLETEMIYOR', async () => {
   assert.ok(tek.manualScans <= free.manualScans, 'tek cekim FREE kademeyi genisletti');
 });
 
-test('KATALOG: dört tek çekim paketi var ve fiyatları aboneliğin katı', async () => {
-  /* ⚠️ ALTI -> DÖRT (2026-09-07): SEO Paketi kaldırılınca iki tek çekim
-     kardeşi de düştü. Sayı elle pinli, çünkü katalog sessizce eksilirse
-     aşağıdaki fiyat iddiaları o paketi hiç görmeden yeşil kalır. */
-  assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 4);
+test('KATALOG: altı tek çekim paketi var ve fiyatları aboneliğin katı', async () => {
+  /* ⚠️ ALTI -> DÖRT (2026-09-07, SEO Paketi kaldırıldı) -> ALTI (2026-10-02,
+     Başlangıç Paketi eklendi: aylık + yıllık kardeşi). Sayı elle pinli, çünkü
+     katalog sessizce eksilirse aşağıdaki fiyat iddiaları o paketi hiç görmeden
+     yeşil kalır. */
+  assert.equal(Object.keys(ONE_TIME_PACKAGES).length, 6);
   const aylik = getOneTimePackage('yapay-zeka-danismanlik-tek-aylik');
   const yillik = getOneTimePackage('yapay-zeka-danismanlik-tek-yillik');
   /* ⚠️ Fiyat İKİ KEZ değişti, ikisi de kullanıcı kararı:

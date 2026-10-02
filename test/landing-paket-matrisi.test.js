@@ -29,6 +29,7 @@ import assert from 'node:assert/strict';
 import { ALL_ENGINES } from '../services/citation/engines/index.js';
 import { readFileSync } from 'node:fs';
 import { getPaketLimitleri, getPlanLimits } from '../config/plans.js';
+import { krediFiyati } from '../config/krediler.js';
 
 const PAKETLER_TS = 'landing/src/lib/paketler.ts';
 const PRICING_TSX = 'landing/src/components/sections/Pricing.tsx';
@@ -86,10 +87,10 @@ function kartlar() {
       yok: yok && yok[1] !== 'null' ? dizeler(yok[1]) : [],
     });
   }
-  /* ⚠️ 5 -> 4 (2026-09-07): SEO Paketi kartı kaldırıldı. Sayı elle pinli ve
-     öyle kalmalı: kart sessizce eksilirse aşağıdaki iddialar o kartı HİÇ
-     görmeden yeşil kalır. */
-  assert.ok(out.length >= 4, `PAKETLER ayrıştırılamadı (${out.length} kart) — regex güncellenmeli`);
+  /* ⚠️ 5 -> 4 (2026-09-07, SEO Paketi kaldırıldı) -> 5 (2026-10-02, Başlangıç
+     Paketi eklendi). Sayı elle pinli ve öyle kalmalı: kart sessizce eksilirse
+     aşağıdaki iddialar o kartı HİÇ görmeden yeşil kalır. */
+  assert.ok(out.length >= 5, `PAKETLER ayrıştırılamadı (${out.length} kart) — regex güncellenmeli`);
   return out;
 }
 
@@ -100,6 +101,9 @@ function kartlar() {
    ⚠️ "SEO Paketi" sütunu 2026-09-07'de düştü: paket satıştan kalktı. */
 const SUTUN_LIMITLERI = {
   'Test et': () => getPlanLimits('FREE'),
+  /* ⚠️ Giriş basamağı 2026-10-02'de eklendi; sütun eklenip bu satır
+     unutulsaydı yukarıdaki iddia "katalog karşılığı tanımlı değil" derdi. */
+  'Başlangıç Paketi': () => getPaketLimitleri('PRO', 'baslangic-paketi'),
   'SEO + AI SEO Paketi': () => getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'),
   'SEO + AI SEO Paketi Pro': () => getPaketLimitleri('PRO', 'kurumsal-danismanlik'),
   'Ajans Ortaklığı': () => getPlanLimits('AGENCY'),
@@ -114,7 +118,7 @@ test('matris sütunları kart adlarıyla aynı sırada (hücre kayması sessiz o
   }
 });
 
-test('matristeki rakip sayısı katalogla BİREBİR (1 · 3 · 25 · 25 · 25)', () => {
+test('matristeki rakip sayısı katalogla BİREBİR (1 · 5 · 25 · 25 · 25)', () => {
   const hucreler = matrisSatiri('Takip edilen rakip (site başına)');
   const s = sutunlar();
   assert.equal(hucreler.length, s.length, 'hücre sayısı sütun sayısından farklı');
@@ -128,7 +132,7 @@ test('matristeki rakip sayısı katalogla BİREBİR (1 · 3 · 25 · 25 · 25)',
   });
 });
 
-test('⚠️⚠️ matristeki MOTOR sayısı katalogla BİREBİR (2 · 3 · 4 · 8 · 8)', () => {
+test('⚠️⚠️ matristeki MOTOR sayısı katalogla BİREBİR (her pakette 8)', () => {
   /* ⚠️⚠️ BU NÖBETÇİ 09-03'TE, BİR AYRIŞMA CANLIYA ÇIKTIKTAN SONRA YAZILDI.
      Paket başına motor tavanı eklendiğinde landing'in iki yeri "8 motor"
      demeye devam etti (ücretsiz kart özeti ve matris satırının ETİKETİ) ve
@@ -225,36 +229,45 @@ test('rakip KEŞFİ satırı `competitorDiscovery` bayrağını yansıtıyor', (
       (ölçüm yok) ile verilen (ayda 2 ölçüm) yine ayrışırdı, bu kez ters yönde.
    ⚠️ İDDİA KATALOGA BAĞLI: sayı `manualScans` + `manualScanPeriod`,
       otomatik olup olmadığı `otomatikAiTaramasi`, sıklık `taramaSikligi`. */
-function kotaMetni(limitler) {
-  return limitler.manualScanPeriod === 'LIFETIME'
-    ? `Ömür boyu ${limitler.manualScans}`
-    : `Ayda ${limitler.manualScans}`;
+/* Katalogdaki kredi sayısını matristeki yazımla eşleştirir.
+   ⚠️ BİNLİK AYIRICI: matris "1.100" yazıyor (okunur), katalog 1100 tutuyor.
+      Karşılaştırma öncesi aynı biçime getirilmeli, yoksa nöbetçi doğru
+      sayfada yalancı kırmızı verir. */
+function krediMetni(limitler) {
+  const ayrili = (n) => Number(n).toLocaleString('tr-TR');
+  if (Number.isInteger(limitler.omurBoyuKredi)) return `${ayrili(limitler.omurBoyuKredi)} (ömür boyu)`;
+  return ayrili(limitler.aylikKredi);
 }
 
-test('AI ölçümü satırı katalogdaki KOTAYI yazıyor (ömür boyu 1 · ayda 2 · 30 · 300)', () => {
-  /* ⚠️ SATIR ADINDA SAYI SABİTLENMİYOR: motor sayısı `ALL_ENGINES`ten geliyor
-     ve 08-20'de 6 -> 8 oldu; sabit metin arayan bu satır, davranış hiç
-     bozulmadığı hâlde kırmızıya döndü. Ölçülen şey KOTA sütunları.
-     ⚠️⚠️ 09-03: SAYI ETİKETTEN TAMAMEN ÇIKTI. Motor sayısı artık PAKETE bağlı
-        (2/3/4/8/8), yani tek bir sayı etikette dört sütunun üçünde yalan
-        olurdu. Sayı kendi satırına taşındı ve orada sütun sütun ölçülüyor. */
-  const h = matrisSatiri('AI görünürlük ölçümü ve skoru');
+/* ⚠️⚠️ TESTİN KONUSU 2026-10-02'DE DEĞİŞTİ. Eskiden "AI görünürlük ölçümü ve
+   skoru" satırı ölçüm KOTASINI yazıyordu (ömür boyu 1 · ayda 30 · ayda 300) ve
+   bu nöbetçi onu katalogla karşılaştırıyordu. O kovalar kapı olmaktan çıktı:
+   ölçüm, içerik taslağı ve iyileştirme koşusu tek bir kredi bakiyesinden
+   yanıyor. Satır "Aylık kredi" oldu, iddia da onun üstüne taşındı.
+   ⚠️ Sayılar ELLE YAZILMIYOR, katalogdan türetiliyor: kredi değişince test
+      kendiliğinden yeni sayıyı bekliyor, sayfa eskirse kırmızı veriyor. */
+test('Aylık kredi satırı katalogla BİREBİR', () => {
+  const h = matrisSatiri('Aylık kredi');
   sutunlar().forEach((sutun, i) => {
-    const beklenen = kotaMetni(SUTUN_LIMITLERI[sutun]());
+    const beklenen = krediMetni(SUTUN_LIMITLERI[sutun]());
     assert.equal(
       h[i], beklenen,
       `SATILAN ≠ VERİLEN — "${sutun}" sütunu "${h[i]}" diyor, katalog "${beklenen}" veriyor.`,
     );
   });
-  /* ⚠️ Kaldırılan paketin kotasını (ayda 2) ölçen ek iddia 2026-09-07'de
-     düştü. Yerine ÖN KOŞUL: en az bir sütunun kotası kademeden KISILMIŞ
-     olmalı, yoksa bu test sütunları hiç ayırt etmeden yeşil kalır. */
-  const kisilmis = sutunlar().filter((sutun) => {
-    const L = SUTUN_LIMITLERI[sutun]();
-    return Number.isFinite(L.manualScans) && L.manualScans < getPlanLimits('PRO').manualScans;
-  });
-  assert.ok(kisilmis.length >= 1,
-    'hiçbir sütunun ölçüm kotası kademeden farklı değil: tablo paketleri ayırt etmiyor');
+  /* ÖN KOŞUL: en az iki sütunun kredisi farklı olmalı, yoksa bu test
+     sütunları hiç ayırt etmeden yeşil kalır (paketler krediyle ayrışıyor). */
+  const farkli = new Set(sutunlar().map((sutun) => krediMetni(SUTUN_LIMITLERI[sutun]())));
+  assert.ok(farkli.size >= 3,
+    'kredi sayıları paketleri ayırt etmiyor: merdiven krediyle kurulmuş olmalı');
+});
+
+test('⚠️ bir ölçümün kredi bedeli KATALOGDAN geliyor ve her pakette aynı', () => {
+  /* ⚠️ Bedel pakete göre DEĞİŞMEMELİ: değişirse aynı iş iki müşteriye farklı
+     fiyatlanır ve "10 kredi" diyen tek bir cümle kurulamaz. */
+  const h = matrisSatiri('Bir görünürlük ölçümünün bedeli');
+  const beklenen = `${krediFiyati('MANUAL_SCAN')} kredi`;
+  for (const hucre of h) assert.equal(hucre, beklenen, `matris "${hucre}" diyor, katalog "${beklenen}".`);
 });
 
 test('otomatik AI taraması satırı `otomatikAiTaramasi` + sıklıkla BİREBİR', () => {
@@ -364,7 +377,7 @@ test('⚠️⚠️ kart rayı MOBİLE ÖZEL: `sm:` üstünde ızgara geri geliyo
   const SINIF =
     'scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory ' +
     'items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 ' +
-    'sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4';
+    'sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-5';
   assert.ok(
     FIYAT_KODU.includes(SINIF),
     'kart kabının sınıf dizisi değişmiş. Mobilde YATAY RAY, `sm:` üstünde ' +

@@ -81,8 +81,8 @@ test('⚠️ ETKIN LIMIT: paketin daralttigi tavan uygulaniyor (kademe DEGIL)', 
      PAKETTEN okunduğunu ölçüyordu ve örneği `seo-danismanlik`in rakip
      kısıtıydı (25 -> 1); o paket kaldırıldı ve kalan paketler rakip sayısını
      kısmıyor. Ölçülen şey aynı: tavan KADEMEDEN değil ETKİN limitten geliyor.
-     Bugün kısılan alan motor tavanı; rakip tarafında beklenen değer artık
-     kademenin kendisi ve iddia onu kilitliyor. */
+     Bugün kısılan alan KREDİ (2026-10-02; ondan önce motor tavanıydı); rakip
+     tarafında beklenen değer artık kademenin kendisi ve iddia onu kilitliyor. */
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'PRO' } });
   prisma.__seed('billingSubscription', [{
     id: 'sub-1', workspaceId: WS, provider: 'iyzico', packageId: 'yapay-zeka-danismanlik',
@@ -95,7 +95,11 @@ test('⚠️ ETKIN LIMIT: paketin daralttigi tavan uygulaniyor (kademe DEGIL)', 
     'tavan etkin limitten okunmuyor: kademeye bakan bir tavan paketin satmadığı rakibi kabul eder');
   /* ÖN KOŞUL: paket gerçekten bir şeyi kısıyor olmalı, yoksa bu test
      "daraltma uygulanıyor mu" sorusunu hiç sormamış olur. */
-  assert.ok(etkin.motorTavani < (await import('../config/plans.js')).getPlanLimits('PRO').motorTavani,
+  /* ⚠️ ÖN KOŞUL ALANI 2026-10-02'DE DEĞİŞTİ: `motorTavani` kısıtı kalktı
+     ("tüm paketlerde 8 motor olsun"), paketin kademeden ayrıştığı alan artık
+     KREDİ. Ön koşulun kendisi aynı: paket gerçekten bir şeyi kısmıyorsa bu
+     test "daraltma uygulanıyor mu" sorusunu hiç sormamış olur. */
+  assert.ok(etkin.aylikKredi < (await import('../config/plans.js')).getPlanLimits('PRO').aylikKredi,
     'paket kademeden hiç ayrışmıyor: testin ön koşulu kalmamış');
   assert.match(tavan.kaynak, /yapay-zeka-danismanlik/);
 });

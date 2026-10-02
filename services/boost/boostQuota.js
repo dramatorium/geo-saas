@@ -38,6 +38,7 @@ import {
   reserveUsage,
 } from '../billing/usageService.js';
 import logger from '../logger.js';
+import { krediFiyati } from '../../config/krediler.js';
 
 /* Kotadan muaf Boost kaynakları. Genişletirken dikkat: buraya eklenen her kaynak
    "bu üretim başka bir kovada ölçülüyor" demek zorunda, yoksa delik açarsın. */
@@ -93,7 +94,12 @@ export async function boostUretimKapisi(tenantId, { source = null, reason = null
     // değişikliğinden mi trend re-boost'undan mı geldiği okunabilsin.
     reason: reason || `boost:${String(source || 'ASSET_GENERATION').toUpperCase()}:${tenantId}`,
   });
-  if (!rezervasyon) return { izinli: false, sebep: 'aylık Boost üretim kotası dolu', rezervasyon: null };
+  /* ⚠️ CÜMLE 2026-10-02'DE DEĞİŞTİ: "aylık Boost üretim kotası dolu" idi ve
+     artık yanlış olurdu (aylık kova yok, kredi var). Sayı cümleye yazılıyor
+     çünkü müşterinin ilk sorusu "ne kadar lazımdı". */
+  if (!rezervasyon) {
+    return { izinli: false, sebep: `kredi yetmiyor (bu çalışma ${krediFiyati('BOOST_RUN')} kredi)`, rezervasyon: null };
+  }
   return { izinli: true, sebep: null, rezervasyon };
 }
 

@@ -141,6 +141,11 @@ const TL = (n: number) => "₺" + n.toLocaleString("tr-TR");
    (`test/landing-yeniden-adlandirma.test.js`). */
 const SUTUNLAR = [
   "Test et",
+  /* ⚠️ GİRİŞ BASAMAĞI 2026-10-02'de eklendi (kullanıcı: "ekstra plan ekle 4 bin
+     liralık"). Her satırın İKİNCİ hücresi de aynı turda eklendi; biri
+     unutulsaydı matris kayar ve her satır bir sonraki paketin değerini
+     gösterirdi (2026-09-07'de sütun silinirken yaşanan sınıfın aynısı). */
+  "Başlangıç Paketi",
   /* ⚠️⚠️ Kaldırılan paketin sütunu 2026-09-07'de buradan çıktı (paket satıştan
      kalktı). Aşağıdaki her satırın İKİNCİ hücresi de aynı turda düştü; biri
      kalsaydı matris kayardı ve her satır bir sonraki paketin değerini
@@ -171,21 +176,33 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      seç ekranı müşteriye ZATEN "3 site" gösteriyor. İki yüzeyde farklı bilgi
      vermek, hiç vermemekten kötü.
      Kaynak: `getPlanLimits`/`getPaketLimitleri` → sites. */
-  { ad: "Takip edilen site", d: ["1", "3", "3", "25"] },
+  { ad: "Takip edilen site", d: ["1", "1", "3", "3", "25"] },
   /* ⚠️⚠️ ETİKETTEN "(8 motor)" KALDIRILDI (09-03): motor sayısı artık pakete
      bağlı ve tek bir sayı yazmak dört sütunun üçünde yalan olurdu. Sayı kendi
      satırına taşındı. */
-  { ad: "AI görünürlük ölçümü ve skoru", d: ["Ömür boyu 1", "Ayda 30", "Ayda 30", "Ayda 300"] },
+  /* ⚠️⚠️ SATIR KREDİYE DÖNDÜ (2026-10-02). Eskiden "Ayda 30" gibi sabit bir
+     ölçüm kotası yazıyordu; o kovalar kapı olmaktan çıktı ve her iş tek bir
+     kredi bakiyesinden yanıyor (`config/krediler.js`: ölçüm 10, içerik
+     taslağı 5, iyileştirme koşusu 3). Sabit sayı yazmak artık YANLIŞ olurdu:
+     müşteri kredisini istediği işe harcıyor.
+     Kaynak: `config/plans.js` -> `aylikKredi` / `omurBoyuKredi`. */
+  { ad: "Aylık kredi", d: ["15 (ömür boyu)", "150", "550", "1.100", "5.500"] },
+  { ad: "Bir görünürlük ölçümünün bedeli", d: ["10 kredi", "10 kredi", "10 kredi", "10 kredi", "10 kredi"] },
   /* ⚠️⚠️ KATALOGLA BİREBİR (`config/plans.js` -> `motorTavani`). Ayrışırsa site
      satmadığı kapsamı vaat eder; `test/landing-motor-sayisi.test.js` kolluyor.
      ⚠️ Skorlar farklı motor sayılarıyla alındığında birebir karşılaştırılamaz;
         panel bunu "paketinizin kapsamı" notuyla söylüyor. */
-  { ad: "Ölçümde kullanılan AI motoru", d: ["3", "4", "8", "8"] },
+  /* ⚠️⚠️ HER PAKETTE 8 (2026-10-02 kullanıcı kararı: "tüm paketlerde 8 motor
+     olsun"). Eskiden ["3","4","8","8"] idi ve bu satır paketler arasındaki en
+     büyük ayrımdı; artık ayrım kredide. Daraltma geri gelirse skorlar
+     paketler arasında karşılaştırılamaz hâle gelir (depoda ölçülmüş tuzak,
+     2026-06-17). */
+  { ad: "Ölçümde kullanılan AI motoru", d: ["8", "8", "8", "8", "8"] },
   /* ⚠️⚠️ ASIL KADEME FARKI BU SATIR: ölçüm her pakette var, OTOMATİĞİ yok.
      `otomatikAiTaramasi` bayrağı (`seo-danismanlik` false); değeri de sıklık
      (`taramaSikligi`: Kurumsal GÜNLÜK, diğerleri HAFTALIK). SEO paketinde
      haftalık nöbet AI yerine teknik SEO taraması koşturuyor, o da alt satırda. */
-  { ad: "Otomatik AI taraması", d: [false, "Haftalık", "Günlük", "Haftalık"] },
+  { ad: "Otomatik AI taraması", d: [false, "Haftalık", "Haftalık", "Günlük", "Haftalık"] },
   /* ⚠️ YALNIZ SEO SÜTUNUNDA ✓, ve bu bir eksiklik değil: üst paketlerin haftalık
      nöbeti AI taraması koşturuyor (ikisi aynı nöbette birlikte koşmuyor,
      `services/scheduler/agentHeartbeat.js` → mod SEO ya da AI). */
@@ -196,24 +213,30 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      koşturur hâle geldi (`OLCUM_MODLARI.AI_VE_SEO`); artık `scheduledScans`
      açık olan her pakette var. Kaynak: `config/plans.js` ->
      `otomatikSeoTaramasi`. */
-  { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, true, true] },
+  { ad: "Otomatik SEO taraması (haftalık)", d: [false, true, true, true, true] },
   /* ⚠️ SAYI, ✓ DEĞİL: bu satır "var/yok" değil KAÇ TANE sorusunun cevabı ve
      kademeler arasındaki en somut fark. Gerekçe ve senkron kuralı yukarıda. */
-  { ad: "Takip edilen rakip (site başına)", d: ["1", "25", "25", "25"] },
+  { ad: "Takip edilen rakip (site başına)", d: ["1", "5", "25", "25", "25"] },
   /* ⚠️ Rakip TAKİBİ ile rakip KEŞFİ ayrı satır: ücretsiz kademede 1 rakip
      takip edilebiliyor ama adayları biz bulmuyoruz (arama destekli LLM
      çağrısı = ücretli). Tek satırda birleştirilirse ücretsiz kullanıcı ya
      hakkını ya da elle girmesi gerektiğini öğrenemiyor. */
-  { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true] },
-  { ad: "Genel SEO çalışması", d: [false, true, true, true] },
+  { ad: "Rakipleri sizin yerinize bulma", d: [false, true, true, true, true] },
+  { ad: "Genel SEO çalışması", d: [false, true, true, true, true] },
   /* "(JSON-LD · llms.txt)" EKİ 2026-09-14'te KALKTI; gerekçe, eski etiket ve
      dayanak `lib/paketler.ts` temel paket kartındaki aynı maddenin üstünde. */
-  { ad: "Tanıtım kodlarını siteye yayınlama", d: [false, true, true, true] },
-  { ad: "Öncesi ve sonrası", d: [false, true, true, true] },
+  /* ⚠️ GİRİŞ BASAMAĞINDA ✗ ve bu bilinçli: o paket ölçüm ve içerik satıyor,
+     müşterinin sitesine kod basmak kurulum desteği ve sorumluluk getiriyor.
+     Kaynak: `config/plans.js` -> `baslangic-paketi` `injector: false`. */
+  { ad: "Tanıtım kodlarını siteye yayınlama", d: [false, false, true, true, true] },
+  { ad: "Öncesi ve sonrası", d: [false, true, true, true, true] },
   /* ⚠️ `contentDrafts` kotası: FREE 0, SEO 0, PRO 30, AGENCY 300. Ayırt edici
      ve matriste hiç yoktu; başarısız sorgular için içerik taslağı üretimi
      ücretli kademelerin somut bir çıktısı. */
-  { ad: "İçerik taslağı üretimi", d: [false, "Ayda 30", "Ayda 30", "Ayda 300"] },
+  /* ⚠️ Kota değil FİYAT yazıyor: üretim artık kredi bakiyesinden yanıyor
+     (üretim başına 5 kredi), yani "ayda kaç tane" sorusunun cevabı müşterinin
+     krediyi nasıl böldüğüne bağlı. */
+  { ad: "İçerik taslağı üretimi", d: [false, "5 kredi", "5 kredi", "5 kredi", "5 kredi"] },
   /* 2026-09-14: ÜÇ SATIR SİLİNDİ, BİRİ YENİDEN ADLANDI (kartlarla aynı tur;
      gerekçeler ve kod dayanakları `lib/paketler.ts` Pro ve Ajans kartlarının
      maddeleri arasında). Geri almak için silinen satırlar ve hücreleri:
@@ -225,8 +248,8 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      yok (`panel/05-genel-bakis.js:1608`, `prisma/schema.prisma:92-95`); marka
      yalnız paylaşılan rapora işleniyor (`controllers/authController.js:497-503`,
      `services/growth/sharedReport.js:34-40`). */
-  { ad: "Öncelikli destek", d: [false, false, true, true] },
-  { ad: "Kendi markanızla paylaşılan rapor", d: [false, false, false, true] },
+  { ad: "Öncelikli destek", d: [false, false, false, true, true] },
+  { ad: "Kendi markanızla paylaşılan rapor", d: [false, false, false, false, true] },
 ];
 
 function Fiyat({ ayl, yillik }: { ayl: number | null; yillik: boolean }) {
@@ -381,13 +404,18 @@ export function Pricing() {
           {/* ⚠️ 2026-09-19 (kullanıcı: "fiyatlandırma başlığı ile paketler
               ortalanmalı"). Başlık ve lede ortalandı; kart ızgarası zaten dört
               sütunun tamamını kullanıyor, yani kartlar için ayrı bir ortalama
-              gerekmiyor (paket sayısı 4, `xl:grid-cols-4` ile birebir).
+              gerekmiyor (paket sayısı 5, `xl:grid-cols-5` ile birebir;
+              2026-10-02'de 4'ten 5'e çıktı, giriş basamağı eklendi ve ara
+              kırılım `lg:grid-cols-3` o turda geldi).
               ⚠️ Lede `measure-wide` ile sınırlı ve `block`; ortalamak için
                  `mx-auto` ŞART, yalnız `text-center` metni ortalar ama kutuyu
                  solda bırakır.
-              ⚠️ Paket sayısı değişirse ızgarayı yeniden ölç: 5 pakette son
-                 kart alt satıra tek başına düşer ve ortalanmış başlığın altında
-                 dengesiz durur. */}
+              ⚠️ Paket sayısı değişirse ızgarayı yeniden ölç. Bu uyarı
+                 2026-10-02'de karşılığını buldu: paket 5 oldu ve ızgara
+                 `xl:grid-cols-5` yapıldı, yani son kart alt satıra tek başına
+                 düşmüyor. 6. paket eklenirse aynı soru yeniden sorulmalı;
+                 `test/landing-paket-matrisi.test.js` sütun sayısını kart
+                 sayısıyla karşılaştırıyor. */}
           <SectionHead
             className="text-center"
             title="Fiyatlandırma"
@@ -644,7 +672,7 @@ export function Pricing() {
             ⚠️ Negatif marj + iç dolgu: ray ekranın kenarına ulaşıyor ama ilk
                kart `wrap` hizasında başlıyor. */}
         <Reveal
-          className="scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4"
+          className="scroll-x -mx-[var(--gutter)] mt-10 flex snap-x snap-mandatory items-stretch gap-4 overscroll-x-contain px-[var(--gutter)] pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 xl:grid-cols-5"
           stagger={0.07}
         >
           {PAKETLER.map((p, pi) => (

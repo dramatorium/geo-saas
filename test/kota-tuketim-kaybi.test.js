@@ -227,8 +227,16 @@ test('5 ardışık tüketim hatası artık 5 BEDAVA üretim DEĞİL (üst sını
   assert.equal(await prisma.usageEvent.count(), KOSU);
 });
 
-test('kota dolduğunda kapı KAPANIYOR: borç sayılmadan yeni üretim açılamaz', async () => {
-  // 28/30 kullanılmış bir ay: iki koşuluk yer kaldı.
+test('kredi bittiğinde kapı KAPANIYOR: borç sayılmadan yeni üretim açılamaz', async () => {
+  /* ⚠️⚠️ SINIR 2026-10-02'DE KOVADAN KREDİYE TAŞINDI. Eskiden `boostRuns: 30`
+     kovası doluyordu; şimdi kapıyı kredi tutuyor. Ölçülen DELİK AYNI ve hâlâ
+     kapalı: tüketimi patlayan koşular süpürmeyle RELEASED yazılırsa iz
+     bırakmadan siliniyor ve ay boyunca sınırsız üretim açılabiliyordu.
+     ⚠️ Kredi TAM İKİ KOŞULUK bırakılıyor (2 × 3 = 6): aşağıdaki iki patlayan
+        koşu krediyi bitiriyor ve üçüncüsü reddedilmeli. Bol kredi verilseydi
+        bu test deliği hiç yoklamadan yeşil kalırdı. */
+  await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 6 } });
+  // 28/30 kullanılmış bir ay: sayaç dolgusu (kova artık kapı değil, döküm için).
   for (let i = 0; i < 28; i += 1) {
     // eslint-disable-next-line no-await-in-loop
     await prisma.usageEvent.create({
@@ -253,7 +261,9 @@ test('kota dolduğunda kapı KAPANIYOR: borç sayılmadan yeni üretim açılama
     ucuncu.izinli, false,
     'ESKİ KODDA İZİN VERİLİRDİ: süpürme patlayan tüketimleri bırakıyor, kota hiç dolmuyordu',
   );
-  assert.match(ucuncu.sebep, /kota/i);
+  /* ⚠️ 2026-10-02: kapı artık krediden; sebep cümlesi "kredi yetmiyor" diyor
+     ve `atlamaKodu` onu yine KOTA koduyla kaydediyor. */
+  assert.match(ucuncu.sebep, /kredi|kota/i);
   assert.equal((await getWorkspaceUsage(WS)).boostRuns.used, 30, 'iki borç da faturalandı');
 });
 

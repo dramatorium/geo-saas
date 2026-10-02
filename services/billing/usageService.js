@@ -18,7 +18,9 @@
 import prisma from '../db/prisma.js';
 import logger from '../logger.js';
 import { getPlanLimits, TASLAK_URETIM_BASINA_TAVAN } from '../../config/plans.js';
+import { krediFiyati, krediIslemAdi } from '../../config/krediler.js';
 import { getWorkspacePlanAccess } from './planLimits.js';
+import { krediDus, krediIade, krediDurumu } from './krediCuzdani.js';
 
 /* ⚠️ `UsageReservation.operation` / `UsageEvent.operation` şemada String (enum
    DEĞİL) → yeni bir işlem türü eklemek migration GEREKTİRMEZ. Türü buradan
@@ -180,17 +182,56 @@ function sayisalKota(deger) {
   return typeof deger === 'number' && Number.isFinite(deger) && deger > 0 ? deger : 0;
 }
 
+/* ——— KOTA SORUSU 2026-10-02'DE İKİYE AYRILDI ———
+ *
+ * ⚠️⚠️ ESKİDEN HER İŞİN KENDİ AYLIK KOVASI VARDI (`manualScans`,
+ *    `contentDrafts`, `boostRuns`) ve bu fonksiyon hepsini buradan
+ *    cevaplıyordu. Kredi sistemine geçişte o üç kova KALKTI: artık o işlerin
+ *    kapısı KREDİ BAKİYESİ (`services/billing/krediCuzdani.js`), fiyatları
+ *    `config/krediler.js`.
+ *
+ * ⚠️⚠️ İKİ ŞEY KREDİYE ÇEVRİLMEDİ, BİLEREK:
+ *      · SİTE SAYISI (`sites`): kaç site kurabileceğin bir PAKET hakkı, bir
+ *        tüketim değil. Krediye çevirmek, kredisi olan ücretsiz hesabın
+ *        sınırsız site açması demekti.
+ *      · OTOMATİK TARAMA BAYRAĞI (`scheduledScans`): nöbetin bu pakette
+ *        dönüp dönmediği evet/hayır sorusu. Kredi "kaç tane" sorusunu
+ *        cevaplıyor, "hiç var mı" sorusunu değil.
+ *
+ * ⚠️ Kredi kapısı olan işler için burası `Number.MAX_SAFE_INTEGER` döndürüyor,
+ *    yani sayım kapıyı TUTMUYOR. Sayım yine de koşuyor çünkü `usageEvent`
+ *    kayıtları panelin "bu ay ne yaptın" dökümünü besliyor; onları kapatmak
+ *    kullanım geçmişini kör ederdi.
+ */
 function operationQuota(limits, operation) {
   if (operation === USAGE_OPERATIONS.ONBOARDING) return sayisalKota(limits.sites);
-  if (MANUAL_OPERATIONS.includes(operation)) return sayisalKota(limits.manualScans);
   if (operation === USAGE_OPERATIONS.SCHEDULED_SCAN) {
     return limits.scheduledScans === true ? Number.MAX_SAFE_INTEGER : 0;
   }
-  // FREE'de 0 → plan kapısı zaten 403 verir, buraya düşerse 402 ile kapanır.
-  if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) return sayisalKota(limits.contentDrafts);
-  /* Kademede tanımlı DEĞİLSE 0: yeni bir hakkı yalnız `PLAN_LIMITS`e yazarak
-     açabilirsin (config/plans.js'teki tek yönlü birleşim kuralının ikizi). */
-  if (operation === USAGE_OPERATIONS.BOOST_RUN) return sayisalKota(limits.boostRuns);
+  /* ——— ÖLÇÜM / KARŞILAŞTIRMA / İÇERİK / İYİLEŞTİRME: KAPI KREDİDE ———
+     ⚠️⚠️ AMA "SIFIR" HÂLÂ ANLAMLI VE BU AYRIMI SİLME. Kota sayısı 0 ise o iş
+        bu pakette HİÇ YOK (ücretsiz kademede `contentDrafts: 0`,
+        `boostRuns: 0`); kredi ne kadar olursa olsun açılmamalı. İlk denemede
+        burası koşulsuz `Number.MAX_SAFE_INTEGER` dönüyordu ve ölçüldü: kredisi
+        olan ücretsiz hesap içerik taslağı üretebiliyordu, yani ücretli bir
+        özellik sessizce açılmıştı.
+     ⚠️ İKİ CEVAP İKİ AYRI CÜMLE: 0 -> "bu paket içermiyor" (kapsam dili),
+        yetersiz kredi -> "krediniz yetmiyor". Birini ötekinin yerine yazmak
+        bu depoda bir kez düzeltilmiş bir kusur ("hiç olmayan hak 'doldu' diye
+        anlatılmamalı", `test/seo-paketi-olcum.test.js`).
+     ⚠️ POZİTİF SAYI ARTIK TAVAN DEĞİL: 30 ile 300 arasındaki fark krediyle
+        anlatılıyor, sayının kendisi yalnız "var mı yok mu" sorusunu
+        cevaplıyor. Buraya yeniden gerçek bir tavan koyarsan iki kapı olur ve
+        müşteri kredisi dururken "hakkınız doldu" cevabı alır. */
+  if (MANUAL_OPERATIONS.includes(operation)) {
+    return sayisalKota(limits.manualScans) > 0 ? Number.MAX_SAFE_INTEGER : 0;
+  }
+  if (operation === USAGE_OPERATIONS.CONTENT_DRAFT) {
+    return sayisalKota(limits.contentDrafts) > 0 ? Number.MAX_SAFE_INTEGER : 0;
+  }
+  if (operation === USAGE_OPERATIONS.BOOST_RUN) {
+    return sayisalKota(limits.boostRuns) > 0 ? Number.MAX_SAFE_INTEGER : 0;
+  }
   return 0;
 }
 
@@ -299,6 +340,12 @@ export async function reserveUsage({
   amount = 1,
 } = {}) {
   if (!workspaceId || !Object.values(USAGE_OPERATIONS).includes(operation) || amount !== 1) return null;
+  /* ⚠️⚠️ `amount` HÂLÂ 1 OLMAK ZORUNDA ve bu kredi sisteminden SONRA da geçerli.
+     Rezervasyonun birimi İŞ, kredi değil: bir çağrı bir iş rezerve ediyor.
+     Kredi fiyatı ayrı hesaplanıp `UsageReservation.amount` alanına yazılıyor
+     (aşağıda `krediTutari`). İkisini karıştırıp buraya kredi geçirmek, kota
+     sayımını (`usageCount`) "kaç iş" yerine "kaç kredi" sayar hâle getirirdi
+     ve panelin kullanım dökümü anlamını kaybederdi. */
 
   /* Lazy self-heal: bu workspace'in sızmış (orphan) RESERVED rezervasyonlarını önce
      bırak → kota yanlış "dolu" görünmesin. Best-effort; rezervasyonu bloklamaz.
@@ -334,16 +381,64 @@ export async function reserveUsage({
       return null;
     }
 
+    /* ——— KREDİ DÜŞÜMÜ (2026-10-02) ———
+       ⚠️⚠️ SIRA ANLAMLI: önce paket kapısı (yukarıdaki sayım), sonra kredi.
+          Ters sırada, paketi bu işe hiç izin vermeyen müşterinin kredisi
+          düşer ve iş yine reddedilirdi.
+       ⚠️⚠️ KREDİ REZERVE ANINDA DÜŞÜYOR, iş bitince değil. Gerekçe: iş kuyruğa
+          giriyor ve dakikalar sürüyor; arada açılan ikinci iş aynı krediyi
+          harcayabilirdi. Düşen kredi iş düşerse `releaseUsageReservation`
+          üzerinden GERİ VERİLİYOR (`krediIade`, çift iade korumalı).
+       ⚠️ FİYATI OLMAYAN İŞ REDDEDİLİYOR (bedava koşmuyor): `krediFiyati` null
+          dönerse katalogda o iş tanımsız demektir ve bu depoda "kapısız uç"
+          sınıfı dört kez ısırdı. */
+    const krediTutari = krediFiyati(operation);
+    if (krediTutari === null) {
+      logger.error('[usage] iş türünün kredi fiyatı yok, rezervasyon reddedildi', {
+        workspaceId, operation,
+      });
+      return null;
+    }
+    /* ⚠️ FİYATI 0 OLAN İŞ (kurulum slotu) KREDİYE HİÇ DOKUNMUYOR ve deftere
+       satır YAZMIYOR: sıfırlık bir hareket defteri şişirir ve "kredim nereye
+       gitti" dökümünü okunmaz kılar. Gerekçesi `config/krediler.js`te. */
+    const kredi = krediTutari === 0 ? { bakiye: null, hareketId: null } : await krediDus({
+      workspaceId,
+      miktar: krediTutari,
+      operation,
+      tenantId,
+      aciklama: `${krediIslemAdi(operation)} (${cleanReason(reason)})`,
+      db: tx,
+    });
+    if (!kredi) {
+      logger.warn('[usage] kredi yetmedi', {
+        workspaceId, plan: access.plan, packageId: access.packageId, operation, krediTutari,
+      });
+      return null;
+    }
+
     const reservation = await tx.usageReservation.create({
       data: {
         workspaceId,
         tenantId,
         operation,
         periodKey,
-        amount,
+        /* ⚠️ BU ALAN ARTIK KREDİ TUTARI, iş sayısı değil. Sayımlar `count()`
+           kullanıyor (satır sayar), `sum(amount)` değil; ikisi karışırsa kota
+           dökümü kredi sayar. `test/kredi-rezervasyonu.test.js` bunu kolluyor. */
+        amount: krediTutari,
         reason: cleanReason(reason),
       },
     });
+    /* Defter satırı rezervasyon kimliğini TAŞIMAK ZORUNDA: iade eşleşmesi ve
+       "kredim nereye gitti" dökümü buna bağlı. Rezervasyon kimliği düşümden
+       sonra doğduğu için satır burada güncelleniyor; ikisi aynı işlemde. */
+    if (kredi.hareketId) {
+      await tx.krediHareketi.update({
+        where: { id: kredi.hareketId },
+        data: { reservationId: reservation.id },
+      });
+    }
     return publicReservation(reservation);
   });
 }
@@ -489,6 +584,28 @@ export async function releaseUsageReservation(reservationId, releaseReason = 'jo
         releasedAt: new Date(),
         releaseReason: cleanReason(releaseReason),
       },
+    });
+    /* ——— KREDİ İADESİ (2026-10-02) ———
+       ⚠️⚠️ İŞ DÜŞTÜYSE KREDİ GERİ VERİLİYOR. Kredi rezervasyon anında düşüyor
+          (çift harcamayı engellemek için); bırakma yolu onu geri vermezse
+          müşteri hiç koşmamış bir iş için ödemiş olurdu.
+       ⚠️ ÜST BLOKLARDAKİ ERKEN DÖNÜŞLER BİLEREK İADESİZ:
+            · RELEASED (zaten bırakılmış)  → iade zaten yazıldı
+            · CONSUMED (iş teslim edildi)  → iade, teslim edilen işi bedava yapar
+            · damgalı (`consumeFailedAt`)  → ürün çıktı, yalnız muhasebe yazılamadı
+          Bu üçünde iade yazmak kredi basmak olurdu.
+       ⚠️ `krediIade` ÇİFT İADE KORUMALI: bırakma yolu idempotent ve tekrar
+          çağrılabiliyor; koruma olmasa her tekrar çağrı bedava kredi yazardı. */
+    /* Fiyatı 0 olan iş için düşülen kredi yok, iade de yok (`krediIade`
+       zaten 0'ı reddediyor; koşul niyeti okunur kılıyor). */
+    if (reservation.amount > 0) await krediIade({
+      workspaceId: reservation.workspaceId,
+      miktar: reservation.amount,
+      operation: reservation.operation,
+      reservationId,
+      tenantId: reservation.tenantId,
+      aciklama: `${krediIslemAdi(reservation.operation)} iadesi (${cleanReason(releaseReason)})`,
+      db: tx,
     });
     return { ok: true, reservation: publicReservation(updated), idempotentReplay: false };
   });
@@ -674,10 +791,22 @@ export async function getWorkspaceUsage(workspaceId) {
   // Kapıyla AYNI süzgeç: panel de rezervasyonla aynı sayıyı görsün (boolean sızarsa 0).
   const draftLimit = sayisalKota(limits.contentDrafts);
   const boostLimit = sayisalKota(limits.boostRuns);
+  /* ⚠️⚠️ KOTA SATIRLARI DURUYOR AMA ARTIK KAPI DEĞİL (2026-10-02). Panel bu
+     sayıları hâlâ okuyor ("bu ay 12 ölçüm yaptın"), ama işi DURDURAN şey
+     kredi bakiyesi. İki sayıyı tek ekranda göstermek "hakkın var ama kredin
+     yok" gibi çelişkili bir cümle kurdurabilir; panel bu yüzden kalan hakkı
+     DEĞİL yapılan işi yazıyor ve kalan tek sayı kredi.
+     ⚠️ `limit` alanları kredi düzeninde `Number.MAX_SAFE_INTEGER` geliyor
+        (`operationQuota`); panelde ham basılırsa ekranda 9007199254740991
+        çıkar. `kapiKredide: true` tam bunun için: okuyan yüzey sayının
+        anlamsız olduğunu bilsin. */
+  const kredi = await krediDurumu(workspaceId);
   return {
     plan: access.plan,
     packageId: access.packageId,
     limits,
+    /* Tek cüzdan: bakiye, yenileme tarihi, otomatik alım ayarı, son hareketler. */
+    kredi,
     sites: {
       /* ⚠️ `used` = canlı site ile ömür boyu kurulumun BÜYÜĞÜ (kapıyla aynı
          kural). Ücretli pakette ömür boyu bileşen 0'dır, yani sayı değişmez. */
@@ -701,6 +830,8 @@ export async function getWorkspaceUsage(workspaceId) {
       remaining: Math.max(0, limits.manualScans - manualUsed - manualReserved),
       periodKey: manualPeriodKey,
       period: limits.manualScanPeriod,
+      /* Bu işin kapısı artık kredi; `limit`/`remaining` yalnız geçmiş uyumu için. */
+      kapiKredide: true,
     },
     /* İçerik taslağı üretimi ayrı kova (LLM parası). 402 gövdesinde görünür ki
        kullanıcı "neden durdu" sorusunun cevabını panelden okusun.
@@ -716,6 +847,7 @@ export async function getWorkspaceUsage(workspaceId) {
       remaining: Math.max(0, draftLimit - draftUsed - draftReserved),
       periodKey: draftPeriodKey,
       period: 'MONTHLY',
+      kapiKredide: true,
       unitLabel: 'üretim',
       draftsPerRun: TASLAK_URETIM_BASINA_TAVAN,
     },
@@ -731,6 +863,7 @@ export async function getWorkspaceUsage(workspaceId) {
       remaining: Math.max(0, boostLimit - boostUsed - boostReserved),
       periodKey: boostPeriodKey,
       period: 'MONTHLY',
+      kapiKredide: true,
       unitLabel: 'üretim koşusu',
     },
   };

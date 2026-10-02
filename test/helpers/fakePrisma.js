@@ -201,10 +201,24 @@ function matchField(rowValue, condition) {
       switch (op) {
         case 'equals': return operand === null ? bosMu(rowValue) : esitMi(rowValue, operand);
         case 'not': return operand === null ? !bosMu(rowValue) : !esitMi(rowValue, operand);
-        case 'gt': return rowValue > operand;
-        case 'gte': return rowValue >= operand;
-        case 'lt': return rowValue < operand;
-        case 'lte': return rowValue <= operand;
+        /* ⚠️⚠️ NULL KARŞILAŞTIRMASI SQL ANLAMBİLİMİYLE: `NULL <= x` SQL'de NULL
+           döner, yani satır ELENİR. JavaScript'te `null <= tarih` ise `true`
+           (null sayıya 0'a çevriliyor) ve bu SESSİZ bir sapma üretiyordu:
+           ölçüldü (2026-10-02, kredi yenileyici) `krediYenilemeAt: null` olan
+           ücretsiz hesaplar "dönemi gelmiş" sayılıp yenileme listesine
+           giriyordu. Üretimde eleniyor, testte geçiyordu; yani nöbetçi yanlış
+           davranışı doğrulardı. `notIn` dalında aynı ders zaten yazılı. */
+        case 'gt': return !bosMu(rowValue) && rowValue > operand;
+        case 'gte': return !bosMu(rowValue) && rowValue >= operand;
+        case 'lt': return !bosMu(rowValue) && rowValue < operand;
+        case 'lte': return !bosMu(rowValue) && rowValue <= operand;
+        /* ⚠️ `contains`: Prisma'nın dize içinde arama operatörü. Düzenek bunu
+           desteklemiyordu ve kullanan ilk sorgu (kredi defterindeki dönem izi)
+           "unsupported where operator" ile patladı. Varsayılan büyük/küçük
+           harf DUYARLI, Prisma'daki gibi. */
+        case 'contains':
+          return typeof rowValue === 'string' && typeof operand === 'string'
+            && rowValue.includes(operand);
         case 'in': return Array.isArray(operand) && operand.includes(rowValue);
         /* ⚠️ `notIn` GERÇEK PRISMA/SQL ANLAMBİLİMİYLE: `NULL NOT IN (...)` SQL'de
            NULL döner, yani satır ELENİR. Düzenek bunu "eşleşmiyorsa dahil et"
@@ -625,7 +639,24 @@ const TABLES = {
   trackedPrompt: { unique: ['id'], composite: [['tenantId', 'textHash']], defaults: { clusterId: null, sourceDetail: null, funnelStage: null, commercialIntent: null, provenance: 'SYNTHETIC', trackingState: 'TRACKED' } },
   promptIntentClassification: { unique: ['id'], defaults: { evidence: null, version: 1 } },
   promptMeasurement: { unique: ['id'], composite: [['metricId', 'promptId']], defaults: { competitorHits: {}, engineIds: [] } },
-  workspace: { unique: ['id'], defaults: { plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL' } },
+  /* ⚠️⚠️ `krediBakiyesi` VARSAYILANI ŞEMADAKİNDEN FARKLI (2026-10-02, kredi
+     sistemi). Şemada 0; burada bol bir değer çünkü yüzlerce test kredi
+     sistemiyle HİÇ ilgilenmiyor, yalnız kota/kapı mantığını ölçüyor ve
+     hepsine elle kredi yüklemek o testlerin konusunu bulandırırdı.
+     Gerçek hayatta bakiye sıfır kalmıyor: workspace açılırken paketin kredisi
+     yükleniyor (`services/billing/krediYenileme.js` → `krediBasla`).
+     ⚠️ KREDİ DAVRANIŞINI ÖLÇEN TEST BU VARSAYILANA GÜVENMEMELİ: bakiyeyi
+        açıkça yazsın (`__seed('workspace', [{ ..., krediBakiyesi: 0 }])`).
+        `test/kredi-rezervasyonu.test.js` tam bunu yapıyor. */
+  workspace: {
+    unique: ['id'],
+    defaults: {
+      plan: 'FREE', planPaidUntil: null, planSource: 'MANUAL',
+      krediBakiyesi: 100000, krediYenilemeAt: null,
+      krediOtomatikAlim: false, krediOtomatikPaketId: null, krediOtomatikAylikTavan: 1,
+    },
+  },
+  krediHareketi: { unique: ['id'], defaults: { operation: null, reservationId: null, paymentId: null, tenantId: null } },
   workspaceInvite: { unique: ['id', 'tokenHash'], defaults: { email: null, acceptedAt: null, invitedById: null, role: 'CLIENT' } },
   /* ⚠️ `googleSub` HEM unique HEM default (08-19, Google ile giriş):
      `googleHesabiCoz` ilk olarak `findUnique({ where: { googleSub } })`

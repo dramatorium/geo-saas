@@ -57,10 +57,11 @@ test('KATALOG ON KOSULU: tek cekim SEO paketi kademeden gercekten kisitli', () =
      ayrıştığı alan" örneği olarak kullanıyordu, ama o kapı kullanıcı kararıyla
      SEO paketine açıldı ve artık kademeyle AYNI. Testin konusu ayrışmanın
      KENDİSİ; örnek hâlâ ayrışan bir alanla değiştirildi. */
-  /* ⚠️ ÖRNEK ALAN 2026-09-07'DE YİNE DEĞİŞTİ: `manualScans` kaldırılan SEO
-     paketinin kısıtıydı (30 -> 2). Bugün kademeden ayrışan alan MOTOR TAVANI
-     (8 -> 4). Testin konusu ayrışmanın KENDİSİ, örnek canlı tutuluyor. */
-  assert.ok(ayrisan.includes('motorTavani'), `paket kisiti kaybolmus: ${ayrisan.join(',')}`);
+  /* ⚠️ ÖRNEK ALAN ÜÇÜNCÜ KEZ DEĞİŞTİ (2026-10-02): `motorTavani` kısıtı
+     kalktı ("tüm paketlerde 8 motor olsun"), ondan önce `manualScans`
+     kalkmıştı. Bugün kademeden ayrışan alan KREDİ: kademe 1.100, bu paket
+     550. Testin konusu ayrışmanın KENDİSİ; örnek canlı tutuluyor. */
+  assert.ok(ayrisan.includes('aylikKredi'), `paket kisiti kaybolmus: ${ayrisan.join(',')}`);
 });
 
 test('⚠️⚠️ TEK CEKIM: paket kisiti etkin limitlere UYGULANIYOR', async () => {
@@ -82,15 +83,17 @@ test('⚠️ TEK CEKIM: paket kisiti etkin limitlere uygulaniyor (AI olcumu)', a
      yolundaki kısıt denetimi korumasız kalırdı. */
   await tekCekimSuresiniUzat(WS, { plan: 'PRO', ayAdedi: 1, packageId: SEO_TEK });
 
-  /* ⚠️ ÖLÇÜLEN ALAN 2026-09-07'DE YİNE TAŞINDI: `manualScans` ve
-     `rakipAiOlcumu` kaldırılan SEO paketinin kısıtlarıydı. Bugün tek çekim
-     paketinin kademeden ayrıştığı alan MOTOR TAVANI. Konu değişmedi: tek
-     çekimle alınan paketin kısıtı etkin limitlere gerçekten uygulanıyor mu. */
+  /* ⚠️ ÖLÇÜLEN ALAN ÜÇÜNCÜ KEZ TAŞINDI (2026-10-02): `manualScans` ve
+     `rakipAiOlcumu` kaldırılan SEO paketinin kısıtlarıydı, sonra `motorTavani`
+     ölçülüyordu ve o daraltma da kalktı. Bugün tek çekim paketinin kademeden
+     ayrıştığı alan KREDİ. Konu değişmedi: tek çekimle alınan paketin kısıtı
+     etkin limitlere gerçekten uygulanıyor mu. */
   const access = await getWorkspacePlanAccess(WS);
   const kademe = getPlanLimits('PRO');
-  assert.ok(kademe.motorTavani > 4, 'ön koşul: kademe tavanı pakettekinden büyük olmalı');
-  assert.equal(access.limits.motorTavani, 4,
-    `tek çekim müşterisine kademe tavanı (${kademe.motorTavani}) açık: paket kısıtı uygulanmıyor`);
+  const paket = getPaketLimitleri('PRO', SEO_TEK);
+  assert.ok(kademe.aylikKredi > paket.aylikKredi, 'ön koşul: kademe kredisi pakettekinden büyük olmalı');
+  assert.equal(access.limits.aylikKredi, paket.aylikKredi,
+    `tek çekim müşterisine kademe kredisi (${kademe.aylikKredi}) açık: paket kısıtı uygulanmıyor`);
 });
 
 test('PAKETSIZ tek cekim (eski kayit) yalniz kademe limitleri aliyor', async () => {

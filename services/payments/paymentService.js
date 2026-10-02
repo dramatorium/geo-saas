@@ -38,6 +38,9 @@ import {
    unutulur ve iptal etmiş müşteri tek çekim yapamaz hâle gelir. */
 import { TERMINAL_ABONELIK_DURUMLARI } from '../billing/planLimits.js';
 import { tekCekimSuresiniUzat, abonelikDevraldi, tekCekimKorumasiVar } from '../billing/planExpiry.js';
+/* Paketin kredisi ödeme onaylanınca cüzdana giriyor; iki yol da (tek çekim ve
+   abonelik) kendi işleminin içinde çağırıyor. */
+import { paketKredisiVer } from '../billing/krediYenileme.js';
 /* ⚠️ Fatura bilgisi ÖDEMEYE yazılıyor: fatura kesmek için müşterinin unvanı,
    VKN/TCKN'si ve adresi gerekiyor ve bunlar SATIŞ ANINDAKİ hâliyle lazım. */
 import { normalizeBillingProfile } from './billingProfile.js';
@@ -488,6 +491,15 @@ export async function processOneTimeCallback({ token }) {
     await tekCekimSuresiniUzat(payment.workspaceId, {
       plan: pkg.plan, ayAdedi: pkg.ayAdedi, packageId: pkg.id,
     }, { db: tx });
+    /* ⚠️⚠️ KREDİ DE AYNI YARIŞ KAPISININ İÇİNDE (2026-10-02). Dışarı alınsaydı
+       paralel callback'lerin her biri bir kez daha kredi yazardı; süre
+       tarafında ölçülmüş hatanın (her koşu bir ay daha ekliyor) kredi
+       ikizi. `ayAdedi` geçiliyor: 12 aylık tek çekim 12 aylık krediyi PEŞİN
+       alıyor, çünkü tek çekimde ay başlarını yürütecek bir sinyal yok
+       (gerekçenin tamamı `krediYenileme.js` içinde). */
+    await paketKredisiVer(payment.workspaceId, {
+      plan: pkg.plan, packageId: pkg.id, ayAdedi: pkg.ayAdedi, paymentId: payment.id,
+    }, { db: tx });
     const taze = await tx.payment.findUnique({ where: { id: payment.id } });
     return { kazandi: true, guncel: taze };
   });
@@ -592,6 +604,15 @@ async function provisionSubscriptionCheckout(providerRef, result) {
        `planSource`/`planPaidUntil` geride kalıyor ve süre bitirici ödeyen
        aboneyi FREE'ye düşürüyordu. Alan listesi tek yerde (`planExpiry`). */
     const workspace = await abonelikDevraldi(payment.workspaceId, { plan: pkg.plan }, { db: tx });
+    /* ⚠️⚠️ ABONELİKTE DE KREDİ YÜKLENİYOR, aynı işlemde. Yüklenmezse abone
+       olan müşteri ödediği ayın kredisini alamaz ve ilk ölçümünü yapamaz.
+       ⚠️ DENEMEDE DE YÜKLENİYOR ve bu bilinçli: 7 günlük denemenin amacı
+          ürünü çalıştırmak, kredisiz bir deneme hiçbir şey göstermiyor. Para
+          çekilmeden verilen kredi bir maliyet; tavanı paketin aylık kredisi,
+          yani en fazla bir aylık. */
+    await paketKredisiVer(payment.workspaceId, {
+      plan: pkg.plan, packageId: pkg.id, ayAdedi: 1, paymentId: payment.id,
+    }, { db: tx });
     return {
       payment: await tx.payment.findUnique({ where: { id: payment.id } }),
       workspace,

@@ -30,22 +30,29 @@ const kod = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, 
 
 /* ═══ 1) KADEME VE PAKET TAVANLARI ═══ */
 
-test('⚠️⚠️ tavanlar kullanıcının verdiği sayılarla birebir', () => {
-  /* "ücretsiz 2, seoda 3, geo 1. paket 4, geo 2. paket hepsi" (09-03)
-     ⚠️⚠️ ÜCRETSİZ 2 -> 3 (2026-09-07 kullanıcı kararı: "ücretsiz planda google
-        ai mod da olsun"). Ücretsiz paket artık TAVANLA değil AÇIK LİSTEYLE
-        tanımlı, çünkü `ai_mode` öncelik sırasında 6. ve tavan yalnız "ilk N"
-        diyebiliyor. Sayı listenin uzunluğu; ikisi ayrışırsa site satmadığı
-        kapsamı vaat eder, o yüzden aşağıda ayrıca kilitli. */
-  assert.equal(getPlanLimits('FREE').motorTavani, 3, 'ücretsiz kademe tavanı değişmiş');
-  assert.deepEqual(getPlanLimits('FREE').motorlar, ['gemini', 'openai', 'ai_mode'],
-    'ücretsiz paketin motor listesi değişmiş');
-  /* ⚠️ `seo-danismanlik` satırı 2026-09-07'de düştü: paket kaldırıldı ve
-     kullanıcının 09-03'te verdiği "seoda 3" sayısı artık bir pakete karşılık
-     gelmiyor. Kalan üç sayı kullanıcının verdiği hâliyle duruyor. */
-  assert.equal(getPaketLimitleri('PRO', 'yapay-zeka-danismanlik').motorTavani, 4, 'SEO + AI SEO Paketi tavanı değişmiş');
-  assert.equal(getPaketLimitleri('PRO', 'kurumsal-danismanlik').motorTavani, ALL_ENGINES.length,
-    'Pro paketi tüm motorları almıyor');
+/* ⚠️⚠️ DARALTMA 2026-10-02'DE KALDIRILDI (kullanıcı kararı: "tüm paketlerde 8
+   motor olsun"). Dosyanın başındaki gerekçe artık TARİHSEL: 09-03'te motor
+   seti pakete bağlanmıştı (ücretsiz 3, ilk paket 4, üst paket hepsi) ve o
+   kararın bedeli kıyaslanabilirlikti. Farklılaşma artık KREDİDE
+   (`config/krediler.js`): 8 motorlu bir ölçüm 10 kredi, paket ne kadar kredi
+   verdiğiyle ayrışıyor. Motor seti herkeste aynı olduğu için paket değiştiren
+   müşterinin skoru artık DEĞİŞMİYOR.
+   ⚠️ DARALTMA MEKANİZMASI SİLİNMEDİ, yalnız hiçbir paket kullanmıyor:
+      `motorlariTavanaKes` ve kayda yazılan `enginesNarrowedByPlan` duruyor.
+      Bu süitin geri kalanı o zinciri kollamaya devam ediyor; bir gün tavan
+      geri gelirse sessiz daraltma yine imkânsız olsun. */
+test('⚠️⚠️ HER PAKET 8 MOTOR: daraltma övergüsü kalmadı', () => {
+  assert.equal(getPlanLimits('FREE').motorTavani, ALL_ENGINES.length,
+    'Ücretsiz kademe tüm motorları almıyor; "tüm paketlerde 8 motor" kararı bozulmuş.');
+  assert.equal(getPlanLimits('FREE').motorlar, undefined,
+    'Ücretsiz kademede açık motor listesi geri gelmiş; liste tavanla ayrışırsa site satmadığı kapsamı vaat eder.');
+  for (const id of ['baslangic-paketi', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+    assert.equal(
+      getPaketLimitleri('PRO', id).motorTavani, ALL_ENGINES.length,
+      `${id}: paket motor setini daraltıyor. Daraltma müşteri paket değiştirince skorunu da `
+      + 'değiştirir ve bu gerçek bir görünürlük değişimi değildir (2026-06-17 tuzağı).',
+    );
+  }
 });
 
 test('⚠️ üst paket tavanı MOTOR SAYISIYLA aynı (sabit 8 kalmasın)', () => {
@@ -60,7 +67,7 @@ test('⚠️ paket övergüsü TEK YÖNLÜ: tavanı büyütemez', () => {
      fazlasını isteyemez; isteyebilseydi paket satın alarak kademe kapısı
      aşılırdı. */
   const pro = getPlanLimits('PRO').motorTavani;
-  for (const id of ['yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+  for (const id of ['baslangic-paketi', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
     const t = getPaketLimitleri('PRO', id).motorTavani;
     assert.ok(t <= pro, `${id}: paket tavanı (${t}) kademeyi (${pro}) aşıyor`);
   }
@@ -178,20 +185,19 @@ test('⚠️⚠️ LİSTEDEKİ HER MOTOR GERÇEKTEN VAR (hayalet kimlik yok)', (
   }
 });
 
-test('⚠️⚠️ ÜCRETSİZ PAKET GERÇEKTEN Google AI Mode ÖLÇÜYOR (yapılandırma değil, SEÇİM)', () => {
-  /* ⚠️⚠️ BU TESTİN NEDEN GEREKTİĞİ ÖLÇÜLDÜ. Açık liste dalı
-     (`motorlariTavanaKes` içindeki `limits.motorlar`) devre dışı bırakılınca
-     seçim sessizce tavana düşüyor ve ücretsiz paket Gemini + ChatGPT +
-     PERPLEXITY alıyor, yani `ai_mode` HİÇ koşmuyor. Bu mutasyon 4876 testin
-     hepsini yeşil bırakıyordu: yapılandırmayı okuyan testler doğru cevabı
-     görüyor ama SEÇİMİ kimse ölçmüyordu.
-     Kullanıcı kararı "ücretsiz planda google ai mod da olsun" tam olarak bu
-     seçim; iddia da onun üstünde olmalı. */
+test('⚠️⚠️ ÜCRETSİZ PAKET SEKİZ MOTORU DA ÖLÇÜYOR (yapılandırma değil, SEÇİM)', () => {
+  /* ⚠️⚠️ BU TESTİN NEDEN YAPILANDIRMAYI DEĞİL SEÇİMİ ÖLÇTÜĞÜ ÖLÇÜLDÜ. Eski
+     hâlinde ücretsiz paketin açık listesi vardı ve o dal devre dışı
+     bırakılınca seçim sessizce tavana düşüyordu; mutasyon 4876 testi yeşil
+     bırakıyordu çünkü yapılandırmayı okuyan testler doğru cevabı görüyor ama
+     SEÇİMİ kimse ölçmüyordu. Liste kalktı, iddia aynı yerde kaldı: önemli
+     olan taramanın gerçekten neyi koşturduğu.
+     2026-10-02 kullanıcı kararı "tüm paketlerde 8 motor olsun". */
   const secim = motorlariTavanaKes(ALL_ENGINES, getPlanLimits('FREE'));
-  assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai', 'ai_mode'],
-    'ücretsiz paketin ölçtüğü motorlar değişmiş');
-  assert.equal(secim.motorTavani, 3);
-  assert.equal(secim.daraltildi, true, 'daraltma SÖYLENMELİ: sessiz daraltma bu üründe kabul edilemez');
+  assert.deepEqual(secim.motorlar.map((m) => m.id), ALL_ENGINES.map((m) => m.id),
+    'ücretsiz paketin ölçtüğü motorlar daraltılmış');
+  assert.equal(secim.motorTavani, ALL_ENGINES.length);
+  assert.equal(secim.daraltildi, false, 'Daraltma yokken "daraltıldı" demek, olmayan bir kısıtı ilan eder.');
 });
 
 test('⚠️ açık liste ÖNCELİK SIRASINI koruyor (kayıtta motor sırası pakete göre değişmiyor)', () => {
@@ -201,24 +207,29 @@ test('⚠️ açık liste ÖNCELİK SIRASINI koruyor (kayıtta motor sırası pa
   assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai', 'ai_mode']);
 });
 
-test('⚠️ listedeki motorun ANAHTARI YOKSA vaat edilmiyor (etkin olandan seçiliyor)', () => {
-  /* SerpApi anahtarı yoksa `ai_mode` etkin listede değildir; o durumda ücretsiz
-     paket iki motorla ölçer ve kayıt bunu `completedEngines` ile söyler.
-     "Verdik" ile "ölçebildik" karışmamalı. */
+test('⚠️ ANAHTARI OLMAYAN motor vaat edilmiyor (etkin olandan seçiliyor)', () => {
+  /* SerpApi anahtarı yoksa `ai_mode` ve `ai_overview` etkin listede değildir;
+     o durumda tarama kalanlarla koşar ve kayıt bunu `completedEngines` ile
+     söyler. "Verdik" ile "ölçebildik" karışmamalı.
+     ⚠️ `daraltildi` BURADA FALSE ve bu doğru: daraltan şey PAKET değil
+        yapılandırma (anahtar yok). İkisini aynı bayrakla söylemek, müşteriye
+        "paketiniz kıstı" demek olurdu. Anahtarsızlık `completedEngines`
+        üzerinden ayrıca görünüyor. */
   const anahtarsiz = ALL_ENGINES.filter((m) => m.provider !== 'serpapi');
   const secim = motorlariTavanaKes(anahtarsiz, getPlanLimits('FREE'));
-  assert.deepEqual(secim.motorlar.map((m) => m.id), ['gemini', 'openai'],
+  assert.deepEqual(secim.motorlar.map((m) => m.id), anahtarsiz.map((m) => m.id),
     'etkin olmayan motor seçime sızmış');
-  assert.equal(secim.daraltildi, true);
+  assert.equal(secim.daraltildi, false);
 });
 
-test('⚠️ açık listesi OLMAYAN paketler eski tavan kuralında kalıyor', () => {
-  /* Yeni dal yalnız listesi olan pakete dokunmalı; ücretli paketlerin içeriği
-     bu değişiklikten etkilenmemeli. */
-  const ai = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'yapay-zeka-danismanlik'));
-  assert.deepEqual(ai.motorlar.map((m) => m.id), ['gemini', 'openai', 'perplexity', 'claude'],
-    'AI SEO paketinin motor seti değişmiş: açık liste dalı ücretli pakete sızmış');
-  const kurumsal = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', 'kurumsal-danismanlik'));
-  assert.equal(kurumsal.motorlar.length, ALL_ENGINES.length, 'Pro paketi tüm motorları almıyor');
-  assert.equal(kurumsal.daraltildi, false);
+test('⚠️ HİÇBİR PAKET motor setini daraltmıyor (kıyaslanabilirlik)', () => {
+  /* ⚠️⚠️ ASIL İDDİA BU. Bir pakete `motorTavani` övergüsü geri konursa o
+     paketin müşterisi diğerleriyle karşılaştırılamaz bir skor alır ve paket
+     değiştirince skoru "düşer". Depoda ölçülmüş tuzak (2026-06-17): motor
+     eksilince skor %38'den %20'ye düştü sanılmıştı, gerçekte kota bitmişti. */
+  for (const id of ['baslangic-paketi', 'yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+    const secim = motorlariTavanaKes(ALL_ENGINES, getPaketLimitleri('PRO', id));
+    assert.equal(secim.motorlar.length, ALL_ENGINES.length, `${id}: paket motor setini daraltıyor`);
+    assert.equal(secim.daraltildi, false, `${id}: daraltma bayrağı açık`);
+  }
 });

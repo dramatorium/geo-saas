@@ -93,10 +93,20 @@
       satiri 1,3rem, teklif satiri 2,4rem. Bunlar sus degil; kaldirilirsa
       kartlarin fiyat satiri ve dugmesi hizadan cikiyor (kaynakta olculmus:
       buton ustleri 740/740/788/766/740). */
+/* ⚠️⚠️ SUTUN SAYISI KART SAYISIYLA AYNI OLMAK ZORUNDA (4 -> 5, 2026-10-02).
+   Bu depoda tersi canlida goruldu: 2026-09-07'de kart 5'ten 4'e indi, izgara
+   `repeat(5, ...)` kaldi ve kartlar sola yiğilip sagda bir sutunluk bosluk
+   kaldi. Kart ekleyip cikarirken bu satir da degisir.
+   ⚠️ BES KART 1200px ALTINDA DARALIYOR: ara kirilim (1200px) eklendi, orada
+      uc sutun. Olcusuz birakilsaydi 1024px'te kart eni ~180px'e dusuyor ve
+      "Site basina 25 rakip takibi" maddesi uc satira sariyordu. */
 .fiyat-kartlar {
   margin-top: 40px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;
   align-items: stretch;
+}
+@media (max-width: 1200px) {
+  .fiyat-kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* Her paketin ust sahnesinde ayri bir soyut olcum motifi var. Bilgi alani

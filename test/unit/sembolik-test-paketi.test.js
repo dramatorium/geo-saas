@@ -34,7 +34,10 @@ test('⚠️⚠️ BAYRAK KAPALI: test paketi katalogda HIC YOK', async () => {
 
 test('BAYRAK KAPALI: gercek paketler etkilenmiyor', async () => {
   const m = await katalogYukle('false');
-  assert.equal(Object.keys(m.ONE_TIME_PACKAGES).length, 4);
+  /* ⚠️ 4 -> 6 (2026-10-02, Başlangıç Paketi'nin aylık + yıllık kardeşi).
+     Sayı elle pinli: sembolik test paketi sızarsa ya da gerçek bir paket
+     sessizce düşerse bu satır görür. */
+  assert.equal(Object.keys(m.ONE_TIME_PACKAGES).length, 6);
   assert.ok(m.getOneTimePackage('yapay-zeka-danismanlik-tek-aylik'));
 });
 
