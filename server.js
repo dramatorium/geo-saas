@@ -223,6 +223,10 @@ const PANEL_PARCALARI = [
      tanımlı olması yeter; `route()`tan önce olması şart değil ama bu
      konum ikisini birden karşılıyor. */
   '08h-demo.js',
+  /* ⚠️ "08i" ADI BİLEREK, kardeşleriyle aynı gerekçeyle: yönlendirme (`09-…`)
+     en sonda kalmak zorunda ve klasörün alfabetik sırası bu listeyle birebir
+     eşleşmeli. Rapor ekranı `route()` çağrılmadan önce tanımlı olmalı. */
+  '08i-rapor.js',
   '09-yonlendirme.js',
 ];
 const PANEL_KAYNAGI = PANEL_PARCALARI

@@ -171,6 +171,34 @@ var KILAVUZLAR = {
       ] },
     ],
   },
+  /* ⚠️ RAPOR KILAVUZU (2026-10-02). Ekran ücretsiz pakette de açık ve
+     kilitli bölüm orada da görünüyor; kılavuz bu yüzden kilidin NE OLDUĞUNU
+     da anlatıyor. "Kilidi açmak için şunu alın" demiyor: kılavuz bir satış
+     yüzeyi değil, ne gördüğünü açıklayan metin. */
+  rapor: {
+    baslik: 'Site Raporu kılavuzu',
+    ozet: 'Sitenin yapay zekâ motorlarına hazırlık durumu: tek skor, bulgu sayıları ve bulgu listesi.',
+    bolumler: [
+      { t: 'Genel hazırlık skoru', m: [
+        'Sitenin yapay zekâ motorlarına ne kadar hazır olduğunu tek sayıda özetler (0-100).',
+        'Rakamın altındaki rozet durumu kelimeyle de söyler: iyi durumda, orta ya da zayıf.',
+        'Ölçüm yapılamadıysa rakam yerine tire çıkar. Hesaplanamayan bir skor sıfır olarak gösterilmez.',
+      ] },
+      { t: 'Üç sayım kartı', m: [
+        '<b>Kritik sorun.</b> Önce bunlar düzeltilmeli; biri varken diğer iyileştirmelerin karşılığı az olur.',
+        '<b>Uyarı.</b> Engel değil ama görünürlüğü sınırlıyor.',
+        '<b>Geçen kontrol.</b> Bu alanlar hazır. Listede ayrıca yazılmaz, sayıda görünür.',
+      ] },
+      { t: 'Bulgular', m: [
+        'Her satır bir bulgudur: ne olduğu, hangi alandan geldiği ve kritik mi uyarı mı olduğu yazar.',
+        'Sıra kritikten başlar.',
+      ] },
+      { t: 'Kilitli bölüm', m: [
+        'Ücretsiz pakette bulguların sayısını ve türünü görürsün; ilk iki bulgunun ayrıntısı da açıktır.',
+        'Kalan bulguların ne olduğu ve nasıl düzeltileceği ücretli pakette açılır. Kaç tanesinin kilitli olduğu yazar; gizlenen şey sayı değil, ayrıntı.',
+      ] },
+    ],
+  },
   visibility: {
     baslik: 'AI Görünürlük kılavuzu',
     ozet: 'Sitenin yapay zekâ motorlarındaki görünürlüğünün ayrıntısı: motor motor, soru soru.',

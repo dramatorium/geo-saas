@@ -1251,6 +1251,65 @@ async function bindIletisim(root){
   };
 }
 
+/* ══════════ KREDİ KARTI ══════════
+     ⚠️⚠️ İŞİ DURDURAN TEK SAYI BURADA. Kredi sistemine geçişte kullanım
+        kartındaki "kalan hak" sayıları anlamını kaybetti (kapı artık kredide);
+        müşterinin "daha kaç ölçüm yapabilirim" sorusunun tek cevabı bu kart.
+     ⚠️ FİYAT LİSTESİ DE YAZILIYOR: bakiye tek başına "ne kadar iş" sorusunu
+        cevaplamıyor. Sayılar sunucudan gelen `kredi.fiyatlar` alanından değil,
+        bakiyeden türetilen bir ÖRNEKTEN geliyor; ikinci bir fiyat kaynağı
+        açmamak için tek tek yazılmıyor, "kaç ölçüme yeter" olarak söyleniyor.
+     ⚠️ HAREKET DÖKÜMÜ KISA: son beş satır. Tamamı için ayrı bir ekran
+        gerekirdi ve bugün o soru sorulmadı; beş satır "kredim nereye gitti"
+        sorusunun ilk cevabını veriyor. */
+function billKrediKartiniDoldur(screen, status, statusHatasi){
+  const krediEl = screen.querySelector('#billKredi');
+  if (krediEl){
+    const kredi = status && status.usage && status.usage.kredi;
+    if (!kredi){
+      krediEl.innerHTML = '<div class="s" style="padding:10px 2px;color:var(--sub)">'
+        + (statusHatasi ? 'Kredi bilgisi alınamadı.' : 'Kredi bilgisi bu hesap için gelmedi.') + '</div>';
+    } else {
+      const bakiye = Number(kredi.bakiye) || 0;
+      /* ⚠️ BİR ÖLÇÜM 10 KREDİ: sayı `config/krediler.js`ten geliyor ama panele
+         ayrı bir uçla taşınmıyor. Değişirse BURAYI da değiştir; nöbetçi
+         (test/kredi-panel-yuzeyi.test.js) iki tarafı karşılaştırıyor. */
+      const OLCUM_KREDISI = 10;
+      const olcumAdedi = Math.floor(bakiye / OLCUM_KREDISI);
+      const az = bakiye < OLCUM_KREDISI;
+      const turAdi = { PAKET_YENILEME:'Paket kredisi', SATIN_ALMA:'Satın alınan kredi', HARCAMA:'Harcama', IADE:'İade', ELLE:'Elle düzeltme' };
+      const hareketler = Array.isArray(kredi.hareketler) ? kredi.hareketler.slice(0, 5) : [];
+      krediEl.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
+          + '<span style="font-size:30px;font-weight:700;line-height:1'
+          + (az ? ';color:var(--neg)' : '') + '">' + bakiye + '</span>'
+          + '<span style="color:var(--sub);font-size:13px">kredi kaldı</span></div>'
+        + '<div class="note2" style="margin-top:8px">'
+          + (az
+            ? 'Kalan kredi bir görünürlük ölçümüne (' + OLCUM_KREDISI + ' kredi) yetmiyor. Yeni ölçüm ve içerik üretimi şu anda açılmıyor.'
+            : 'Yaklaşık ' + olcumAdedi + ' görünürlük ölçümüne yetiyor. Bir ölçüm ' + OLCUM_KREDISI
+              + ', bir içerik taslağı üretimi 5, bir site iyileştirmesi 3 kredi.')
+          + '</div>'
+        + (kredi.yenilemeAt
+          ? '<div class="note2" style="margin-top:6px">Bir sonraki paket kredisi: ' + esc(dateTR(kredi.yenilemeAt)) + '</div>'
+          /* ⚠️ Ücretsiz kademede yenileme YOK ve bu SÖYLENİYOR: tarih yokluğunu
+             sessiz bırakmak, müşterinin ay başında kredi beklemesine yol açardı. */
+          : '<div class="note2" style="margin-top:6px">Bu kademede kredi ay başında yenilenmiyor.</div>')
+        + (hareketler.length
+          ? '<div style="margin-top:14px;border-top:1px solid var(--hair);padding-top:10px">'
+            + hareketler.map(function(h){
+                const art = Number(h.miktar) > 0;
+                return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:4px 0">'
+                  + '<span style="color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+                  + esc(turAdi[h.tur] || h.tur) + ' · ' + esc(dateTR(h.createdAt)) + '</span>'
+                  + '<b style="flex:none;color:var(--' + (art ? 'pos' : 'sub') + ')">'
+                  + (art ? '+' : '') + Number(h.miktar) + '</b></div>';
+              }).join('')
+            + '</div>'
+          : '');
+    }
+  }
+}
+
 async function bindBilling(root, status, statusHatasi){
   const screen = root.querySelector('.screen[data-screen="billing"]');
   if (!screen) return;
@@ -1429,9 +1488,22 @@ async function bindBilling(root, status, statusHatasi){
       const satir = function(baslik, k, birim){
         const kullanilan = (Number(k.used)||0) + (Number(k.reserved)||0);
         const limit = Number(k.limit)||0;
+        const rez = (Number(k.reserved)||0) > 0 ? ' (' + k.reserved + ' rezerve)' : '';
+        /* ⚠️⚠️ KAPISI KREDİDE OLAN İŞTE LİMİT BASILMIYOR (2026-10-02). Sunucu
+           o kovalar için `limit` olarak `Number.MAX_SAFE_INTEGER` gönderiyor
+           (kapı artık kredi bakiyesinde) ve bu satır onu ham basıyordu: ekranda
+           "12 / 9007199254740991 tarama" çıkıyordu. Sözleşmedeki `kapiKredide`
+           tam bunun için var; alan gelmeyen eski sunucuda eski davranış sürüyor.
+           ⚠️ ÇUBUK DA ÇİZİLMİYOR: oranı olmayan bir ilerleme çubuğu ya hep boş
+              ya hep dolu görünür, ikisi de yalan söyler. Yerine YAPILAN İŞ
+              sayısı yazılıyor; kalan hak tek bir yerde (kredi kartı) duruyor. */
+        if (k.kapiKredide === true) {
+          return '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px">'
+            + '<span style="color:var(--sub)">' + esc(baslik) + '</span>'
+            + '<b>' + kullanilan + ' ' + esc(birim) + esc(rez) + '</b></div>';
+        }
         const oran = limit > 0 ? Math.min(100, Math.round(kullanilan/limit*100)) : 0;
         const bitti = limit > 0 && kullanilan >= limit;
-        const rez = (Number(k.reserved)||0) > 0 ? ' (' + k.reserved + ' rezerve)' : '';
         return '<div style="margin-bottom:14px">'
           + '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">'
           + '<span style="color:var(--sub)">' + esc(baslik) + '</span>'
@@ -1442,7 +1514,11 @@ async function bindBilling(root, status, statusHatasi){
       /* ⚠️ İÇERİK TASLAĞI AYRI KOVA (08-14 sunucu değişikliği): LLM parası
          harcadığı için satılan manuel tarama hakkından ayrıldı. Kullanıcı
          402'yi görmeden önce kalan hakkını burada görebilmeli. */
-      const taslakVar = u.contentDrafts && Number(u.contentDrafts.limit) > 0;
+      /* ⚠️ "Bu pakette kapalı" KARARI ARTIK `kapiKredide` İLE BİRLİKTE: kapısı
+         kredide olan bir kovanın limiti MAX_SAFE_INTEGER, yani `> 0` kontrolü
+         her zaman doğru. Sıfır limit hâlâ "kapalı" demek (ücretsiz kademede
+         `contentDrafts: 0`) ve o ayrım korunuyor. */
+      const taslakVar = u.contentDrafts && (u.contentDrafts.kapiKredide === true || Number(u.contentDrafts.limit) > 0);
       const sikligi = _panelYetki && _panelYetki.limits && _panelYetki.limits.taramaSikligi;
       /* ⚠️⚠️ BİRİM SUNUCUDAN OKUNUYOR, KODA SABİTLENMİYOR (08-14, sunucu
          sözleşmesi `d0985b1`). Burada sabit 'taslak' yazıyordu ve YANLIŞTI:
@@ -1476,15 +1552,23 @@ async function bindBilling(root, status, statusHatasi){
             + (taslakBasina > 1 ? '<div class="note2" style="margin:-6px 0 14px">Her üretim en fazla ' + taslakBasina + ' taslak çıkarır.</div>' : '')
           : '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">İçerik taslağı</span><b>bu pakette kapalı</b></div>')
         + (boost
-          ? (Number(boost.limit) > 0
+          ? ((boost.kapiKredide === true || Number(boost.limit) > 0)
             ? satir('Site iyileştirmesi üretimi (ay)', boost, boostBirim)
               + '<div class="note2" style="margin:-6px 0 14px">Bir koşu JSON-LD, llms.txt ve meta etiketlerini birlikte yeniler; İyileştirme geçmişinde tek satır olarak görünür.</div>'
             : '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">Yapısal sinyal üretimi</span><b>bu pakette kapalı</b></div>')
           : '')
         + (sikligi ? '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px"><span style="color:var(--sub)">Otomatik tarama</span><b>' + esc(String(sikligi).toLocaleLowerCase('tr')) + '</b></div>' : '')
-        + '<div class="note2" style="margin-top:0">Rezerve edilenler başlamış ama bitmemiş işlerdir; iş düşerse hak geri verilir.</div>';
+        + '<div class="note2" style="margin-top:0">Rezerve edilenler başlamış ama bitmemiş işlerdir; iş düşerse kredi geri verilir.</div>';
     }
   }
+  /* ⚠️⚠️ KREDİ KARTI AYRI FONKSİYONDA, `bindBilling` GÖVDESİNDE DEĞİL
+     (2026-10-02). Blok burada yazılıyordu ve `bindBilling`i 17.000 karakterlik
+     nöbetçi penceresinin dışına taşırdı: `test/panel-olu-kontroller.test.js`
+     o pencerede `faturaFormunuDoldur(` çağrısını arıyor ve bulamayınca
+     "formu geri doldurmuyor" diye kırmızı verdi. Nöbetçiyi gevşetmek yerine
+     fonksiyonu bölmek doğru olanı: blok zaten kendi başına bir iş. */
+  billKrediKartiniDoldur(screen, status, statusHatasi);
+
   // ── Ödeme geçmişi: `recentPayments` de zaten geliyordu, hiç basılmıyordu.
   const payEl = screen.querySelector('#billPayments');
   if (payEl){

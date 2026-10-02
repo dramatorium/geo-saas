@@ -131,8 +131,13 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
             1280px altında ilk sekmeyi kırpıyordu ("AI Görünürlük" -> "lük").
      ⚠️ SEKME AZALDI AMA EKRAN AZALMADI: üçü hâlâ var ve hâlâ kilitlenebilir
         olmalı; aşağıdaki kapsam testinin notuna bak. */
+  /* 2026-10-02: `rapor` eklendi (Site Raporu), 7 -> 8. ⚠️ Bu sekme FREE
+     listesine YAZILMADI ve bu bilinçli: raporun TAMAMI ücretsiz pakette de
+     görünüyor, kilitlenen şey bulguların AYRINTISI (gerekçesi
+     `panel/08i-rapor.js` başında). Kilit ekranın içinde, kapının arkasında
+     değil; aşağıdaki kapsam testinin istisna listesine bak. */
   const nav = domKur().kalanlar('.nav');
-  assert.equal(nav.length, 7, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
+  assert.equal(nav.length, 8, `navbar ${nav.length} sekme tasiyor: ${nav.join(',')}`);
   assert.ok(nav.includes('overview'), 'overview navbarda yok');
   /* ⚠️⚠️ DÖRDÜ DE NAVBARDA DEĞİL (2026-09-07 kullanıcı kararı: "bunlar daha
      hazır değil"). Ekranlar duruyor ve derin bağlantıyla açılabiliyor, yani
@@ -146,15 +151,25 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
 
 /* ─────────────── FREE ─────────────── */
 
-test('⚠️⚠️ FREE: navbarda YALNIZ Genel Bakis kaliyor', () => {
-  assert.deepEqual(navSonucu({ plan: 'FREE' }), ['overview']);
+/* ⚠️⚠️ BEKLENEN LİSTE 2026-10-02'DE İKİYE ÇIKTI (`overview` + `rapor`).
+   Rapor ekranı ücretsiz pakette BİLEREK açık: kullanıcının kararı "çok
+   detaylı ücretsiz pakette raporda kilitli kısım olsun", yani kilit ekranın
+   İÇİNDE (bulgu ayrıntıları), kapının arkasında değil. Raporu da gizlemek
+   ücretsiz kullanıcıya hiçbir çıktı vermemek olurdu ve o kademenin tek işi
+   ürünün ne yaptığını göstermek. */
+const FREE_ACIK = ['overview', 'rapor'];
+
+test('⚠️⚠️ FREE: navbarda Genel Bakis ve Rapor kaliyor', () => {
+  assert.deepEqual(navSonucu({ plan: 'FREE' }), FREE_ACIK);
 });
 
 test('⚠️ FREE: MOBIL CEKMECE ve FOOTER da temizleniyor', () => {
-  /* Yalnız üst çubuğu temizlemek kullanıcıya ikinci bir kapı bırakırdı. */
+  /* Yalnız üst çubuğu temizlemek kullanıcıya ikinci bir kapı bırakırdı.
+     ⚠️ Çekmece ve footer `rapor` bağlantısı TAŞIMIYOR (nav'a eklendi, o iki
+        yüzeye eklenmedi), o yüzden beklenen liste burada yalnız `overview`. */
   const o = ortamKur({ plan: 'FREE' });
   o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.drawer'), ['overview'], 'cekmece temizlenmemis');
+  assert.deepEqual(o.dom.kalanlar('.drawer'), ['overview', 'rapor'], 'cekmece temizlenmemis');
   assert.deepEqual(o.dom.kalanlar('.foot-col'), ['overview'], 'footer temizlenmemis');
 });
 
@@ -228,13 +243,19 @@ test('⚠️ FATURALANDIRMA, PROFIL ve AKSIYONLAR hicbir listede DEGIL', () => {
   }
 });
 
-test('KAPSAM: FREE listesi navbardaki overview disi HER sekmeyi kapsiyor', () => {
+test('KAPSAM: FREE listesi navbardaki ÜCRETLİ her sekmeyi kapsiyor', () => {
   /* Navbara yeni bir sekme eklenip FREE listesine yazılmazsa, ücretsiz
-     kullanıcı onu görmeye devam eder ve kusur sessiz olur. */
+     kullanıcı onu görmeye devam eder ve kusur sessiz olur.
+     ⚠️⚠️ İSTİSNA LİSTESİ (`FREE_ACIK`) ELLE TUTULUYOR ve kısa kalmalı. Her ad
+        burada bir ÜRÜN KARARI: o ekran ücretsiz pakette bilerek açık. Listeye
+        ad eklemek, "gizlemeyi unuttum" ile "bilerek açtım" arasındaki farkı
+        kayda geçirmek demek; kapıyı zayıflatmak için kullanılırsa bu testin
+        tamamı anlamını kaybeder. */
   const { PAKET_GIZLI_EKRANLAR } = ortamKur({ plan: 'FREE' });
-  const navdakiler = domKur().kalanlar('.nav').filter((k) => k !== 'overview');
+  const navdakiler = domKur().kalanlar('.nav').filter((k) => !FREE_ACIK.includes(k));
   const eksik = navdakiler.filter((k) => !PAKET_GIZLI_EKRANLAR.FREE.includes(k));
   assert.deepEqual(eksik, [], `navbarda olup FREE listesinde OLMAYAN: ${eksik.join(',')}`);
+  assert.ok(FREE_ACIK.length <= 2, 'ücretsiz pakette açık ekran listesi büyümüş: her ad bir ürün kararı');
 });
 
 test('KAPSAM: her liste yalniz GERCEK navbar ekranlarini sayiyor', () => {

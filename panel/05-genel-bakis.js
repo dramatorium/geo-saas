@@ -96,6 +96,7 @@ function renderOverview(){
       <nav class="nav">
         <a href="#" class="active" data-screen="overview">Genel Bakış</a>
         <a href="#" data-screen="visibility">AI Görünürlük</a>
+        <a href="#" data-screen="rapor">Rapor</a>
         <a href="#" data-screen="seo">SEO</a>
         <a href="#" data-screen="content">İçerik</a>
         <a href="#" data-screen="studio">Studio</a>
@@ -171,6 +172,7 @@ function renderOverview(){
     <div class="dbrand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
     <a href="#" class="active" data-screen="overview">Genel Bakış</a>
     <a href="#" data-screen="visibility">AI Görünürlük</a>
+    <a href="#" data-screen="rapor">Rapor</a>
     <a href="#" data-screen="seo">SEO</a>
     <a href="#" data-screen="content">İçerik</a>
     <a href="#" data-screen="studio">Studio</a>
@@ -207,6 +209,13 @@ function renderOverview(){
     <a href="#" data-screen="visibility">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg>
       <span>Görünürlük</span></a>
+    <!-- ⚠️ RAPOR ALT CUBUKTA DA VAR (2026-10-02): telefonda alt cubuk TEK
+         gezinme yolu (hamburger ve cekmece gizli), yani buraya yazilmayan bir
+         ekrana telefondan ulasilamaz. Nobetci bunu kolluyor
+         (test/panel-mobil-uyum.test.js). -->
+    <a href="#" data-screen="rapor">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg>
+      <span>Rapor</span></a>
     <a href="#" data-screen="seo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg>
       <span>SEO</span></a>
@@ -837,6 +846,18 @@ function renderOverview(){
         <div class="card" id="billSureKart" hidden>
           <div class="card-h"><div><div class="t">Paket Süresi</div><div class="s" id="billSureAlt">Tek çekim paketlerde otomatik yenileme yok</div></div></div>
           <div id="billSure"></div>
+        </div>
+        <!-- ⚠️⚠️ KREDI KARTI PLAN KARTININ HEMEN ALTINDA (2026-10-02). Kredi,
+             isi durduran tek sayi; kullanim dokumunun altina konsaydi musteri
+             "neden durdu" sorusunun cevabini ucuncu kartta arardi.
+             ⚠️ Govdeyi bindKredi yaziyor (panel/06-veri.js). Markup'a RAKAM
+                YAZMA: bu depoda prototip rakamlari iki kez canliya cikti.
+             UYARI: bu yoruma TERS TIRNAK koyma; sablon dizesi erken kapanir ve
+             node --check "Unexpected identifier" veriyor. Bu satirin kendisi de
+             bir kez o tuzaga dustu. -->
+        <div class="card" id="billKrediKart">
+          <div class="card-h"><div><div class="t">Krediniz</div><div class="s">Ölçüm, içerik ve iyileştirme çalışmaları bu bakiyeden harcanır</div></div></div>
+          <div id="billKredi"><div class="s" style="color:var(--sub)">Yükleniyor…</div></div>
         </div>
         <div class="card">
           <div class="card-h"><div><div class="t">Kullanım &amp; Kota</div><div class="s">Bu dönem tüketilen haklar</div></div></div>
@@ -1734,6 +1755,16 @@ function renderOverview(){
 let pendingPanelScreen = null;
 // Dropdown'dan seçilen aktif tenant (null = ilk skorlu tenant). wireOverviewData buna göre primary seçer.
 let selectedTenantId = null;
+/* ⚠️⚠️ SEÇİLİ SİTENİN ADRESİ (2026-10-02, rapor ekranı için). `selectedTenantId`
+   yalnız kimliği taşıyor; rapor ucu (`/api/audit`) ADRES istiyor ve site
+   listesi `wireOverviewData`nın içinde yerel bir değişkende duruyor, yani
+   dışarıdan okunamıyordu.
+   ⚠️ KİMLİKLE BİRLİKTE YAZILIYOR (`panel/06-veri.js`, `selectedTenantId` ile
+      aynı satır grubunda): ikisi ayrı yerlerde güncellenirse ekran bir sitenin
+      kimliğiyle başka bir sitenin adresini kullanır. Bu depoda aynı sınıf bir
+      kez yaşandı: `selectedTenantId` elle seçilene kadar null kalıyordu ve
+      Studio "önce bir site seçin" basıyordu. */
+let selectedTenantUrl = '';
 // Görünürlük dönem-toggle'ı (Günlük/Haftalık/Aylık) için son insights+tenant (AI trafik penceresini yeniler).
 let _lastIns = null, _lastTid = null;
 /* ——— ETKİN YETKİ: KADEME DEĞİL, SATIN ALINAN PAKET ———
@@ -2112,6 +2143,13 @@ function wireOverview(){
     if (_kscr && !_kscr.querySelector('.screen[data-screen="sohbet"]')) {
       _kscr.insertAdjacentHTML('beforeend', sohbetScreenHtml());
       sohbetDinleyicileriTak();
+    }
+    /* ⚠️ RAPOR EKRANI (2026-10-02). Kardeşleriyle aynı desen: markup bir kez
+       enjekte ediliyor, verisi ekran AÇILDIĞINDA yükleniyor (`raporEkraniAcildi`).
+       Veriyi burada çekmek, ekranı hiç açmayan her kullanıcı için `/api/audit`
+       çağrısı demekti ve o uç gerçek bir sayfa çekimi yapıyor. */
+    if (_kscr && !_kscr.querySelector('.screen[data-screen="rapor"]')) {
+      _kscr.insertAdjacentHTML('beforeend', raporScreenHtml());
     }
   }
   /* Ekran kilavuzu dugmeleri (bilgi isareti): kaydi olan her ekranin
@@ -2547,6 +2585,19 @@ function wireOverview(){
     if (key === 'komuta' && found && typeof komutaYukle === 'function'){
       komutaYukle(selectedTenantId);
     }
+    /* ⚠️⚠️ RAPOR DA EKRAN AÇILINCA YÜKLENİYOR, kardeşleriyle aynı gerekçe:
+       `/api/audit` müşterinin sitesini CANLI indiriyor. Panel açılışında
+       çekmek, raporu hiç açmayan her kullanıcı için bir sayfa çekimi demekti.
+       ⚠️⚠️ İKİNCİ AÇILIŞTA YENİDEN İSTEK YOK: sonuç bellekte (`raporSonVeri`).
+          Uç IP başına dakikada 20 ile sınırlı ve sekme değiştirmek o kotayı
+          yakacak bir sebep değil. Tazelemeyi kullanıcı site değiştirerek ya da
+          sayfayı yenileyerek yapıyor.
+       ⚠️ ADRES SEÇİLİ SİTEDEN: rapor "şu an baktığın site" hakkında. Site
+          seçici değişince bellekteki rapor da düşürülüyor, yoksa ekran başka
+          bir sitenin raporunu gösterir. */
+    if (key === 'rapor' && found && typeof raporEkraniAcildi === 'function'){
+      raporEkraniAcildi();
+    }
     /* Strateji grafiği de ekran açılınca yükleniyor (aynı gerekçe) ve
        SEÇİLİ SİTEYE bağlı: hafıza kiracı başına. */
     /* ⚠️ EKRAN AÇILIŞINDA YÜKLENİYOR. Bu depoda daha önce iki kez yaşandı:
@@ -2943,7 +2994,7 @@ function ekranlariHataylaDoldur(root, tekrarDene){
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
     // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure'],
+    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure','billKredi'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede

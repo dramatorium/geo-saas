@@ -334,6 +334,11 @@ async function wireOverviewData(){
         esitliyor: `primary` zaten ayni tenant, asagidaki tum ekranlar da onu
         kullaniyor. */
   selectedTenantId = primary.id;
+  /* ⚠️ ADRES DE BURADA: rapor ekranı `/api/audit`e adres gönderiyor ve bu
+     değişken olmadan site listesine ulaşamıyor (liste bu fonksiyonun yerel
+     kapsamında). Kimlikle AYNI satır grubunda kalmak zorunda; ayrışırsa ekran
+     bir sitenin kimliğiyle başka bir sitenin adresini kullanır. */
+  selectedTenantUrl = String(primary.url || '');
   const dom = domainLabel(primary.url) || primary.name || 'site';
   setTxt('tnGreet', dom); setTxt('tnPill', dom);
   // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit bir örnek alan adı değil)

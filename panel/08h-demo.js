@@ -122,7 +122,53 @@ const DEMO_KAPALI_YOLLAR = [
 /* ——— YAZMA YANITLARI ———
    Çoğu yazma için `{ok:true}` yetiyor; burada yalnız çağıranın DÖNEN VERİYİ
    okuduğu uçlar var. */
-const DEMO_YAZMALAR = {};
+const DEMO_YAZMALAR = {
+  /* ⚠️⚠️ RAPOR EKRANI DEMODA DA DOLU OLMAK ZORUNDA (2026-10-02). `/api/audit`
+     bir POST ve demo her POST'a `{ok:true}` döndürüyor; rapor ekranı o yanıtta
+     hiçbir bulgu bulamayıp "bulgu çıkmadı" yazıyordu, yani demoyu gezen
+     ziyaretçi ürünün en görünür çıktısını BOŞ görüyordu.
+     ⚠️ KURGU BULGULAR GERÇEKÇİ AMA GERÇEK DEĞİL: hiçbiri gerçek bir müşteri
+        sitesinden alınmadı (deponun kuralı, kardeş kayıtların notuna bak).
+     ⚠️ SKOR 61: demo tenant'ın görünürlük skoruyla (%47) KARIŞTIRILMAMALI,
+        bu site HAZIRLIK skoru. İkisini eşitlemek, iki ayrı ölçümü tek sayı
+        sanmaya yol açardı. */
+  'POST /api/audit': {
+    error: false,
+    type: 'audit',
+    /* ⚠️ `company` alanı YOK, bilerek: `D_MARKA` bu satırdan SONRA tanımlı
+       (TDZ) ve adı ikinci kez yazmak kurgu markayı iki kaynağa bölerdi. Rapor
+       ekranı bu alanı zaten göstermiyor; alt başlık seçili sitenin adresinden
+       geliyor. */
+    fetched: true,
+    report: { score: 61 },
+    kusurlar: { bulgular: [
+      { seviye: 'critical', baslik: 'Ana sayfa arama motorlarına kapalı', aciklama: 'Sayfada noindex etiketi var; yapay zekâ motorları sayfayı dizine alamıyor.' },
+      { seviye: 'critical', baslik: 'Üç bağlantı ölü', aciklama: 'Hizmetler sayfasındaki üç bağlantı 404 veriyor.' },
+      { seviye: 'warning', baslik: 'Görsellerin yarısında alternatif metin yok', aciklama: '18 görselden 9 tanesinde alt metni boş.' },
+    ] },
+    teknik: { bulgular: [
+      { seviye: 'critical', baslik: 'Karışık içerik', aciklama: 'Güvenli sayfada http üzerinden kaynak yükleniyor.' },
+      { seviye: 'warning', baslik: 'Sıkıştırma kapalı', aciklama: 'HTML sıkıştırılmadan gönderiliyor; sayfa 2,1 MB.' },
+      { seviye: 'warning', baslik: 'Engelleyici betik', aciklama: 'İki betik sayfanın çizilmesini geciktiriyor.' },
+      { seviye: 'ok', baslik: 'HTTPS ve HSTS açık', aciklama: '' },
+      { seviye: 'ok', baslik: 'Karakter kümesi doğru bildiriliyor', aciklama: '' },
+    ] },
+    erisilebilirlik: { bulgular: [
+      { seviye: 'warning', baslik: 'Etiketsiz form alanı', aciklama: 'İletişim formundaki iki alanın etiketi yok.' },
+      { seviye: 'ok', baslik: 'Sayfa dili bildirilmiş', aciklama: '' },
+      { seviye: 'ok', baslik: 'Başlık hiyerarşisi tutarlı', aciklama: '' },
+    ] },
+    seo: { bulgular: [
+      { seviye: 'warning', baslik: 'Sayfa açıklaması yok', aciklama: 'Meta açıklama alanı boş; arama sonucunda metni motor seçiyor.' },
+      { seviye: 'ok', baslik: 'Başlık uzunluğu uygun', aciklama: '' },
+      { seviye: 'ok', baslik: 'Site haritası bulundu', aciklama: '' },
+      { seviye: 'ok', baslik: 'Yapısal veri bulundu', aciklama: '' },
+    ] },
+    erisim: { bulgular: [
+      { seviye: 'ok', baslik: 'robots.txt yapay zekâ botlarını engellemiyor', aciklama: '' },
+    ] },
+  },
+};
 
 /* ——— KURGU VERİ KAYITLARI ———
    ⚠️ Şekiller sunucunun KENDİ sözleşmelerinden türetildi
