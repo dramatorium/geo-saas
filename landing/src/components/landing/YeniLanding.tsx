@@ -845,15 +845,6 @@ export function YeniLanding() {
             <tr><th scope="row">Aylık kredi</th><td>15 (ömür boyu)</td><td>150</td><td>550</td><td>1.100</td><td>5.500</td></tr>
             <tr><th scope="row">Bir görünürlük ölçümünün bedeli</th><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td></tr>
             <tr><th scope="row">Ölçümde kullanılan AI motoru</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
-            {/* ⚠️ Motor ADLARI, kart ustundeki cumleden buraya tasindi
-                 (kullanici o satiri kaldirtti). Kaynak `Pricing.tsx`teki
-                 "Olculen yapay zekalar" cumlesi.
-                 ⚠️⚠️ BES SUTUN DA AYNI SEKIZLI (2026-10-02 karari: "tum
-                    paketlerde 8 motor olsun"). Eskiden 3 / 4 / 8 / 8 idi.
-                    Birini daraltirsan ustteki sayi satirini da degistir,
-                    yoksa tablo kendi icinde celisir; ayrica daraltilan paketin
-                    skoru digerleriyle karsilastirilamaz hale gelir. */}
-            <tr><th scope="row">Ölçülen yapay zekalar</th><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td><td className="motorlar">Gemini, ChatGPT, Perplexity, Claude, Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok</td></tr>
             <tr><th scope="row">Otomatik AI taraması</th><td className="yok" aria-label="yok">✕</td><td>Haftalık</td><td>Haftalık</td><td>Günlük</td><td>Haftalık</td></tr>
             <tr><th scope="row">Otomatik SEO taraması (haftalık)</th><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td><td className="var" aria-label="var">✓</td></tr>
             <tr><th scope="row">Takip edilen rakip (site başına)</th><td>1</td><td>5</td><td>25</td><td>25</td><td>25</td></tr>
@@ -866,6 +857,18 @@ export function YeniLanding() {
             <tr><th scope="row">Kendi markanızla paylaşılan rapor</th><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="yok" aria-label="yok">✕</td><td className="var" aria-label="var">✓</td></tr>
         </tbody>
       </table>
+      {/* ⚠️⚠️ MOTOR ADLARI TABLODAN ÇIKIP NOTA İNDİ (2026-10-02). Satır
+          tablodaydı ve beş sütunun BEŞİ DE aynı sekizliyi yazıyordu ("tüm
+          paketlerde 8 motor" kararından sonra), yani hiçbir şey ayırt etmiyor
+          ama tabloyu şişiriyordu: her hücre uzun bir liste, `max-width: 15rem`
+          ile beş sütun ~1.200px ve dar ekranda yatay kaydırma uzayıp gidiyordu.
+          ⚠️ BİLGİ KAYBOLMADI, TEKİLLEŞTİ. Adlar `services/citation/engines`
+             kaydıyla birebir kalmak zorunda; nöbetçi
+             (`test/motor-sayisi-iddiasi.test.js`) onu kolluyor. */}
+      <p className="fiyat-not fiyat-motor-not">
+        Her pakette aynı sekiz motor ölçülüyor: Gemini, ChatGPT, Perplexity, Claude,
+        Google AI Overviews, Google AI Mode, Microsoft Copilot, Grok.
+      </p>
     </div>
   </section>
 

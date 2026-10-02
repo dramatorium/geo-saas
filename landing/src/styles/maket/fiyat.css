@@ -239,12 +239,18 @@
 .fiyat-tablo tbody tr { border-bottom: 1px solid rgba(255, 255, 255, .03); }
 .fiyat-tablo tbody th { padding: 12px 16px 12px 0; font-weight: 400; color: var(--c-t2); }
 .fiyat-tablo td { padding: 12px; text-align: center; color: var(--c-t2); }
-/* ⚠️ Motor adlari satiri: hucreler uzun metin tasiyor, ortalanmis tek
-   satir olarak sikisiyordu. Sol hizali, kucuk punto ve dar olcu. */
+/* ⚠️⚠️ `td.motorlar` KURALI DURUYOR AMA ARTIK KULLANAN YOK (2026-10-02).
+   Motor adlari satiri tablodan cikip tablonun altindaki nota indi: "tum
+   paketlerde 8 motor" karariyla bes sutunun besi de ayni listeyi yaziyordu,
+   yani hicbir seyi ayirt etmeden tabloyu ~1.200px'e sisiriyordu.
+   ⚠️ KURAL SILINMEDI: satir geri gelirse (bir gun motor seti yine pakete
+      baglanirsa) olcusu burada hazir. Olu kod degil, park edilmis kural. */
 .fiyat-tablo td.motorlar {
   text-align: left; font-size: 12.5px; line-height: 1.5;
   color: var(--c-t3); max-width: 15rem;
 }
+/* Tablonun altindaki motor notu: olcu metninden dar, ortali. */
+.fiyat-motor-not { max-width: 54ch; margin-inline: auto; }
 .fiyat-tablo td.var { color: var(--c-aksan); }
 .fiyat-tablo td.yok { color: var(--c-t3); }
 
