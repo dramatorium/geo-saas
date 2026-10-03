@@ -1917,6 +1917,20 @@ let _lastIns = null, _lastTid = null;
    ⚠️ VERİ YOKLUĞU ≠ KAPALI: yük gelmezse null kalıyor ve pakete bağlı cümleler
       YAZILMIYOR (nötr metin basılıyor). Bu dosyanın her yerindeki kural. */
 let _panelYetki = null;
+/* ⚠️⚠️ ÜÇ DURUMU AYIRIYOR, İKİSİNİ DEĞİL: `undefined` "veri hiç gelmedi",
+   `null` "site hiç ölçülmemiş", tarih "şu an ölçülmüş". İkiye indirseydik
+   (ör. yalnız `null`) panel açılışında, veri gelmeden, "Henüz ölçülmedi"
+   rozeti yanıp sönerdi ve ölçülmüş bir siteye bakan kullanıcı bir an için
+   yanlış bilgi görürdü. Başlangıç değeri bilerek `undefined`.
+   Yazan: `bindOverview` (panel/06-veri.js). Okuyan: `taramaRozeti`. */
+let _panelSonTarama;
+/* ⚠️⚠️ AÇIK EKRANIN ADI, SATIR İÇİ STİLDEN OKUNMUYOR. İlk yazımda veri
+   bağlayıcısı açık ekranı `:not([style*="display: none"])` ile arıyordu; iki
+   sebeple yanlış: (1) o seçici boşluklu yazıma bağlı (`display:none` yazan bir
+   satır eşleşmez), (2) bir nöbetçi kapsamsız `[data-screen]` seçicisi
+   kullanımını kolluyor ve haklı olarak kırdı. Hangi ekranın açık olduğunu
+   zaten `ovSwitch` biliyor; söylemesi yeterli. */
+let _acikEkran = 'overview';
 /** Bir limit anahtarının etkin değeri; yük gelmediyse `null` (hüküm yok). */
 function panelLimiti(ad){
   if (!_panelYetki || !_panelYetki.limits) return null;
@@ -2848,6 +2862,94 @@ function wireOverview(){
         `.subnav-item.active` biliyor (ilk açılışta markup'tan, sonra
         `altSekmeyeGec`ten). Çubuk ondan okuyor, ayrı bir değişken tutulmuyor;
         ikinci bir durum ikinci bir bayatlama noktası demek. */
+  /* ═══════════ A3 · SAYFA BAŞLIĞI BLOĞU (tasarım referansı) ═══════════
+     Referanstaki sıra: kırıntı yolu (soluk, `›` ayraçlı) → büyük başlık +
+     yanında durum rozeti → aynı satırın sağ ucunda eylem düğmeleri → altta tek
+     satır açıklama. Panelde başlık, açıklama ve eylemler ZATEN vardı; eksik
+     olan ilk iki parçaydı.
+
+     ⚠️⚠️ İKİSİ DE MARKUP'A ELLE YAZILMADI, ÇİZİLİYOR. On iki ekranın her
+        birine kırıntı yolu yazmak on iki ayrı bakım noktası demekti ve bölüm
+        adı değişince biri mutlaka geride kalırdı. Yol, kenar çubuğundaki
+        gezinmeden TÜRETİLİYOR: bölüm adı `.nav > a.active` başlığından, alt
+        başlık `.nav-alt-item.active` başlığından, site adı `#tnPill`den.
+        Yani adların tek kaynağı var.
+     ⚠️⚠️ ROZET UYDURMUYOR. Referanstaki "● Active" bir ürün durumu; bizim
+        karşılığımız seçili sitenin ÖLÇÜM TAZELİĞİ, çünkü panelin söyleyeceği
+        tek dürüst "durum" bu. Üç hâl var ve üçü de gerçek veriden:
+          · tarih yok   -> "Henüz ölçülmedi" (nötr)  — uydurma bir tarih değil
+          · 48 saatten eski -> "N gün önce ölçüldü" (uyarı)
+          · taze        -> "N saat önce ölçüldü" (olumlu)
+        Veri gelmediyse rozet HİÇ ÇİZİLMİYOR; boş bir rozet "ölçüm yok"
+        demenin sessiz hâli olurdu.
+     ⚠️ KIRINTI YOLU GENEL BAKIŞ'TA YOK: orası hiyerarşinin kökü ve kendine
+        giden bir yol göstermek bilgi değil gürültü. Referansta da sihirbazda
+        kırıntı yok, yerini adım göstergesi alıyor. */
+  function taramaRozeti(){
+    const at = _panelSonTarama;
+    if (at === undefined) return null;          // veri hiç gelmedi: rozet yok
+    if (!at) return { sinif: 'no', metin: 'Henüz ölçülmedi' };
+    const ms = Date.now() - new Date(at).getTime();
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    const saat = Math.floor(ms / 3600000);
+    if (saat < 1) return { sinif: 'ok', metin: 'Az önce ölçüldü' };
+    if (saat < 48) return { sinif: 'ok', metin: saat + ' saat önce ölçüldü' };
+    return { sinif: 'warn', metin: Math.floor(saat / 24) + ' gün önce ölçüldü' };
+  }
+
+  function sayfaBasligiYaz(ekranAnahtari){
+    const r = view();
+    const ekran = r.querySelector('.screen[data-screen="' + ekranAnahtari + '"]');
+    if (!ekran) return;
+    const hero = ekran.querySelector('.hero');
+    if (!hero) return;
+
+    /* ─── kırıntı yolu ─── */
+    let yol = hero.querySelector('.kirinti');
+    const bolum = r.querySelector('.nav > a[data-screen="' + ekranAnahtari + '"]');
+    const altAktif = r.querySelector('.nav-alt[data-alt="' + ekranAnahtari + '"] .nav-alt-item.active');
+    const siteAdi = (function(){ const t = document.getElementById('tnPill'); const v = t && t.textContent.trim(); return (v && v !== '—') ? v : null; })();
+    const parcalar = [];
+    if (siteAdi) parcalar.push(siteAdi);
+    if (bolum) parcalar.push((bolum.getAttribute('title') || '').trim());
+    if (altAktif) parcalar.push((altAktif.getAttribute('title') || '').trim());
+    const gorunur = ekranAnahtari !== 'overview' && parcalar.filter(Boolean).length >= 2;
+    if (!gorunur){
+      if (yol) yol.remove();
+    } else {
+      if (!yol){
+        yol = document.createElement('nav');
+        yol.className = 'kirinti';
+        yol.setAttribute('aria-label', 'Konum');
+        hero.insertBefore(yol, hero.firstChild);
+      }
+      /* ⚠️ SON PARÇA `aria-current`: ekran okuyucuya "buradasın" diyen şey
+         rengin kendisi değil. */
+      yol.innerHTML = parcalar.filter(Boolean).map(function(ad, i, dizi){
+        const son = i === dizi.length - 1;
+        return '<span class="kp"' + (son ? ' aria-current="page"' : '') + '>' + esc(ad) + '</span>'
+          + (son ? '' : '<span class="ka" aria-hidden="true">›</span>');
+      }).join('');
+    }
+
+    /* ─── başlık yanındaki durum rozeti ─── */
+    const h1 = hero.querySelector('.greet h1');
+    if (!h1) return;
+    let rozet = hero.querySelector('.baslik-rozet');
+    const d = taramaRozeti();
+    if (!d){
+      if (rozet) rozet.remove();
+      return;
+    }
+    if (!rozet){
+      rozet = document.createElement('span');
+      rozet.className = 'badge baslik-rozet';
+      h1.insertAdjacentElement('afterend', rozet);
+    }
+    rozet.className = 'badge ' + d.sinif + ' baslik-rozet';
+    rozet.innerHTML = '<span class="pt"></span>' + esc(d.metin);
+  }
+
   function kenarAltSenkron(ekranAnahtari){
     const r = view();
     const ekran = r.querySelector('.screen[data-screen="' + ekranAnahtari + '"]');
@@ -2877,7 +2979,13 @@ function wireOverview(){
     });
     /* ⚠️ Çubuk da takip ediyor: gerekçe `kenarAltSenkron` tanımında. */
     const sahipEkran = duzen.closest('.screen[data-screen]');
-    if (sahipEkran) kenarAltSenkron(sahipEkran.getAttribute('data-screen'));
+    if (sahipEkran){
+      const ad = sahipEkran.getAttribute('data-screen');
+      kenarAltSenkron(ad);
+      /* Kırıntı yolunun son parçası alt başlık: sekme değişince yol da
+         değişmeli, yoksa "Motorlar"dayken yol "Sorgular" der. */
+      sayfaBasligiYaz(ad);
+    }
   }
 
   function ovSwitch(key, sub){
@@ -3041,7 +3149,11 @@ function wireOverview(){
        görünür yapıyor ve o blok bir önceki ziyaretten kalma vurguyu taşıyor
        olabilir. `altSekmeyeGec` yalnız `sub` verildiğinde çağrılıyor, yani
        tek başına yetmez. */
+    _acikEkran = found ? key : 'soon';
     kenarAltSenkron(navKey);
+    /* ⚠️ KENAR ALT SENKRONUNDAN SONRA: kırıntı yolunun son parçası aktif alt
+       başlıktan okunuyor, yani o vurgu önce yerine oturmak zorunda. */
+    sayfaBasligiYaz(key);
     window.scrollTo(0,0);
   }
   // Event delegation: dinamik (bind sonrası) eklenen [data-screen] linkleri de çalışsın

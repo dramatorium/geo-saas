@@ -2310,6 +2310,32 @@
         `.okp` altında bir öğeye `display` verip onu `hidden` ile yönetiyorsan
         karşılığını da yaz. Bir nöbetçi ikisini birden kolluyor. */
   .okp .nav-alt[hidden]{ display:none; }
+
+  /* ═══════════ A3 · KIRINTI YOLU VE BAŞLIK ROZETİ ═══════════
+     Referansın sayfa başlığı bloğu: yol → büyük başlık + rozet → sağda
+     eylemler → altta açıklama. İlk iki parça `sayfaBasligiYaz` tarafından
+     çiziliyor (gerekçesi orada).
+     ⚠️ SON PARÇA DAHA AÇIK, öncekiler soluk: referansta da yolun sonu
+        "buradasın" diyen tek parça.
+     ⚠️ Ayraç `aria-hidden`: ekran okuyucu "büyüktür işareti" diye okumasın. */
+  /* ⚠️⚠️ YOL `.greet` İLE AYNI KUTUYA OTURUYOR, ÖLÇÜLDÜ. Yol `.hero`nun ilk
+     çocuğu olarak çiziliyor ama yatay payı `.greet` taşıyor
+     (`max-width:var(--maxw); margin:0 auto; padding:0 26px`): aynı kuralları
+     almayınca yol başlıktan 33px solda başlıyor ve kenar çubuğunun altına
+     giriyordu (karede ilk harf kesikti). İki kutu aynı hizada olmak zorunda,
+     yoksa sayfa başlığı bloğu tek parça okunmuyor. */
+  .okp .kirinti{ max-width:var(--maxw); margin:0 auto 9px; padding:0 26px; display:flex; align-items:center; flex-wrap:wrap; gap:7px; font-size:12.5px; }
+  .okp .kirinti .kp{ color:var(--sub); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:calc(260px / 1.2); }
+  .okp .kirinti .kp[aria-current]{ color:var(--ink); font-weight:600; }
+  .okp .kirinti .ka{ color:var(--faint); }
+  /* ⚠️⚠️ ROZET BAŞLIĞIN YANINDA, ALTINDA DEĞİL: `.greet h1` blok bir öğe, yani
+     rozet kendi satırına düşüyordu. Başlık satır içine alınıp ikisi aynı
+     esnek satıra konuyor. Hizalama `baseline` değil `center`: başlık 30px,
+     rozet 12px ve taban hizasında rozet başlığın altına sarkıyor. */
+  .okp .greet h1:has(+ .baslik-rozet){ display:inline-flex; }
+  .okp .baslik-rozet{ vertical-align:middle; margin-left:11px; }
+  /* `:has` desteklenmeyen bir tarayıcıda rozet alt satıra düşer ama OKUNUR
+     kalır; kritik bilgi kaybolmuyor. */
   /* ⚠️⚠️ SEÇİCİLER `.okp .sidebar .nav` İLE BAŞLIYOR, ÖLÇÜLMÜŞ SEBEP (10-04).
      Alt başlıklar `.sidebar .nav` içinde duruyor, yani bölüm kurallarının
      (`.okp .sidebar .nav a`, özgüllük 0-4-1) kapsamına giriyorlar. Daha kısa
@@ -2554,7 +2580,13 @@
         (`test/panel-hero-serit-kabi.test.js`) sapmayı kırmızıya çeviriyor. */
   .okp .hero-serit{ max-width:var(--maxw); margin:0 auto; padding:0 26px; }
 
-  .okp .greet{ max-width:var(--maxw); margin:0 auto; padding:0 26px; display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+  /* ⚠️⚠️ EYLEMLER BAŞLIK SATIRINA HİZALANIYOR, ALTA DEĞİL (referans A3).
+     `align-items:flex-end` idi: sol blok iki satır (başlık + açıklama), sağ
+     blok tek satır, yani düğmeler açıklamanın hizasına düşüyordu ve referansın
+     "başlık satırının sağ ucu" kuralı bozuluyordu (karede ölçüldü).
+     ⚠️ `flex-start` + `.greet-actions` üstüne küçük bir pay: düğme yüksekliği
+        (37px) başlık yüksekliğinden (36px) farklı, ikisi tam oturmuyordu. */
+  .okp .greet{ max-width:var(--maxw); margin:0 auto; padding:0 26px; display:flex; align-items:flex-start; justify-content:space-between; gap:18px; flex-wrap:wrap; }
   .okp .greet h1{ margin:0; font-size:27px; font-weight:700; letter-spacing:-.02em; color:var(--ink); }
   /* ⚠️ Hero alt başlığı KART üstünde değil --page üstünde duruyor; --sub orada
      4,20 ölçtü (kartta 4,83). --sub-strong 5,31. */

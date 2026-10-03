@@ -360,6 +360,22 @@ async function wireOverviewData(){
      gönderiyor (dashboardController → `latest?.score ?? null`) ve `||0` onu
      sıfıra çeviriyordu. Sınıf `bindVisibility`/`bindCompetitors` ile aynı,
      kapısı da aynı: sayı değilse hüküm yok. */
+  /* ⚠️⚠️ SAYFA BAŞLIĞINDAKİ DURUM ROZETİ BURADAN BESLENİYOR (10-04).
+     Referansın başlık yanındaki "● Active" rozetinin bizdeki karşılığı seçili
+     sitenin ÖLÇÜM TAZELİĞİ; panelin söyleyebileceği tek dürüst durum bu.
+     ⚠️ `null` İLE `undefined` AYRI TUTULUYOR: alan gelmemişse (eski sunucu,
+        kısmi yanıt) `null` yazılıyor ve rozet "Henüz ölçülmedi" diyor; o cümle
+        DOĞRU, çünkü bu uç tarama olmuş bir sitede tarihi gönderiyor. Değişkenin
+        başlangıç değeri `undefined` ve orada rozet HİÇ çizilmiyor; gerekçe
+        tanımında.
+     ⚠️ ROZET SİTE DEĞİŞİNCE DE TAZELENİYOR: bu bağlayıcı tenant değişiminde
+        baştan koşuyor, yani ayrı bir tetikleyici gerekmiyor. */
+  _panelSonTarama = primary.lastScanAt || null;
+  /* Açık ekran hangisiyse onun başlığı tazeleniyor; on iki ekranı birden
+     dolaşmak görünmeyen on birini boşuna çizmek olurdu. Hangisinin açık
+     olduğunu `ovSwitch` söylüyor (`_acikEkran`); satır içi stilden okumak
+     yazım biçimine bağlı ve kırılgan olurdu. */
+  if (typeof sayfaBasligiYaz === 'function' && typeof _acikEkran === 'string') sayfaBasligiYaz(_acikEkran);
   const score = (typeof primary.score === 'number' && Number.isFinite(primary.score))
     ? Math.round(Math.max(0, Math.min(100, primary.score)))
     : null;

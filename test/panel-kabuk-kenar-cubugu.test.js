@@ -277,3 +277,59 @@ test('⚠️⚠️ ŞERİT MASAÜSTÜNDE GİZLİ AMA SİLİNMEDİ (dar ekranın 
   const blok = CSS.slice(i, CSS.indexOf('\n  }', i));
   assert.match(blok, /\.vis-layout\{ grid-template-columns:1fr/, 'düzen tek sütuna inmiyor: boş sütun kalıyor');
 });
+
+/* ═══════════ A3 · SAYFA BAŞLIĞI BLOĞU ═══════════ */
+
+test('⚠️⚠️ KIRINTI YOLU ÇİZİLİYOR, MARKUP\'A ELLE YAZILMIYOR', () => {
+  /* On iki ekranın her birine yol yazmak on iki bakım noktası demekti ve
+     bölüm adı değişince biri mutlaka geride kalırdı. */
+  assert.ok(!/<nav class="kirinti"/.test(GB),
+    'kırıntı yolu markup\'a elle yazılmış: bölüm adı değişince biri geride kalır');
+  const f = GB.slice(GB.indexOf('function sayfaBasligiYaz('));
+  const govde = f.slice(0, f.indexOf('\n  }\n'));
+  /* Adların TEK kaynağı kenar çubuğundaki gezinme. */
+  assert.match(govde, /\.nav > a\[data-screen="/, 'bölüm adı gezinmeden okunmuyor');
+  assert.match(govde, /nav-alt-item\.active/, 'alt başlık adı gezinmeden okunmuyor');
+  assert.match(govde, /tnPill/, 'site adı site seçicisinden okunmuyor');
+  /* Referansta da kökte yol yok; sihirbazda yerini adım göstergesi alıyor. */
+  assert.match(govde, /ekranAnahtari !== 'overview'/, 'Genel Bakış\'ta da yol çiziliyor: köke giden yol bilgi değil gürültü');
+});
+
+test('⚠️⚠️ BAŞLIK ROZETİ UYDURMUYOR: veri yoksa ÇİZİLMİYOR', () => {
+  const f = GB.slice(GB.indexOf('function taramaRozeti()'));
+  const govde = f.slice(0, f.indexOf('\n  }\n'));
+  /* ⚠️ ÜÇ DURUM AYRI: `undefined` veri hiç gelmedi, `null` site hiç
+     ölçülmemiş, tarih ölçülmüş. İkiye indirilirse panel açılışında
+     "Henüz ölçülmedi" yanıp söner ve ölçülmüş siteye bakan kullanıcı bir an
+     yanlış bilgi görür. */
+  assert.match(govde, /at === undefined/, 'veri gelmemiş hâli ayrı tutulmuyor: boş rozet yanıp söner');
+  assert.match(govde, /Henüz ölçülmedi/, 'hiç ölçülmemiş site için dürüst metin yok');
+  assert.ok(!/Aktif|Active|Çalışıyor/.test(govde),
+    'rozet "aktif" diyor; panelde öyle bir durum yok, referansın cümlesini birebir çevirmek yalan olur');
+  /* Veri gerçek alandan geliyor. */
+  assert.match(VERI, /_panelSonTarama = primary\.lastScanAt \|\| null/, 'rozet gerçek son tarama alanından beslenmiyor');
+  assert.match(GB, /^let _panelSonTarama;$/m, 'başlangıç değeri verilmiş: undefined olmalı ki "veri gelmedi" ayırt edilsin');
+});
+
+test('⚠️ AÇIK EKRAN SATIR İÇİ STİLDEN OKUNMUYOR', () => {
+  /* İlk yazım `:not([style*="display: none"])` kullanıyordu: boşluklu yazıma
+     bağlı ve kapsamsız `[data-screen]` nöbetçisini haklı olarak kırdı. */
+  assert.ok(!/style\*="display: none"/.test(VERI),
+    'açık ekran satır içi stilden okunuyor: yazım biçimine bağlı, kırılgan');
+  assert.match(GB, /_acikEkran = found \? key : 'soon'/, 'ovSwitch açık ekranı bildirmiyor');
+});
+
+test('⚠️⚠️ YOL VE BAŞLIK AYNI KUTUYA OTURUYOR', () => {
+  /* Yol `.hero`nun ilk çocuğu ama yatay payı `.greet` taşıyor; aynı kuralları
+     almayınca yol başlıktan 33px solda başlıyor ve kenar çubuğunun altına
+     giriyordu (karede ilk harf kesikti). */
+  const k = CSS.slice(CSS.indexOf('.okp .kirinti{'), CSS.indexOf('.okp .kirinti .kp{'));
+  const g = CSS.slice(CSS.indexOf('.okp .greet{'), CSS.indexOf('.okp .greet h1{'));
+  for (const kural of ['max-width:var(--maxw)', 'padding:0 26px']) {
+    assert.ok(k.includes(kural), `kırıntı yolu ${kural} taşımıyor: başlıkla hizalanmıyor`);
+    assert.ok(g.includes(kural), `ön koşul: .greet ${kural} taşımıyor, kıyas geçersiz`);
+  }
+  /* Eylemler başlık satırına hizalanıyor, açıklamanın hizasına değil. */
+  assert.match(g, /align-items:flex-start/,
+    'eylem düğmeleri başlık satırına hizalanmıyor: referansın "başlık satırının sağ ucu" kuralı bozuluyor');
+});

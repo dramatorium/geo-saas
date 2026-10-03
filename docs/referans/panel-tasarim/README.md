@@ -499,7 +499,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | A1 · Sayı rozeti (`Approvals 7`) | **yapıldı ama YERİ FARKLI**: referans rozeti bir gezinme öğesine koyuyor, bizde "seni bekleyen iş" sayısı bir ekranda değil bildirim listesinde; rozet zilde |
 | A2 · Üst çubuk + arama + ⌘K | **yapıldı** (komut paleti gerçek, 12 bölüm + siteler) |
 | A2 · Sağ tarafın ekrana göre değişmesi | **kendiliğinden tutuyor**: sihirbaz ayrı adreste, bu kabuğu kullanmıyor |
-| A3 · Sayfa başlığı (breadcrumb + büyük başlık + rozet + düğmeler) | **yapılmadı** |
+| A3 · Sayfa başlığı (breadcrumb + büyük başlık + rozet + düğmeler) | **yapıldı** · yol gezinmeden türetiliyor, rozet ölçüm tazeliği |
 | B · Detay sayfası düzeni (vurgu kartı, ölçü kartları, defter tablosu, sağ sütun) | **yapılmadı** |
 | C · Sihirbaz düzeni | **yapılmadı** |
 | D · Onay + sohbet düzeni | **yapılmadı** |
@@ -522,7 +522,15 @@ bulundu, bizim ürüne özgü):
 2. **Durum rozeti masaüstüne özel.** 700px'te üst çubuk 889px ediyordu.
 3. **Telefon başlığında arama yok** — referansın mobil ekranlarıyla aynı
    karar, ayrıca ölçülmüş bir taşma sebebi.
-4. **Daraltılmış çubuk referansta YOK.** Referans yalnız daraltma DÜĞMESİNİ
+4. **Başlık rozeti referanstakinden farklı şey söylüyor.** Referansta
+   "● Active" bir ürün durumu; bizim karşılığımız seçili sitenin ÖLÇÜM
+   TAZELİĞİ ("5 saat önce ölçüldü" / "3 gün önce ölçüldü" / "Henüz
+   ölçülmedi"), çünkü panelin söyleyebileceği tek dürüst durum bu. Veri
+   gelmediyse rozet hiç çizilmiyor.
+5. **Kırıntı yolu üç parça ve kaynağı gezinme:** site adı › bölüm › alt
+   başlık. Markup'a yazılmıyor; bölüm ve alt başlık adları kenar çubuğundan
+   okunuyor, yani adların tek kaynağı var.
+6. **Daraltılmış çubuk referansta YOK.** Referans yalnız daraltma DÜĞMESİNİ
    gösteriyor, basılmış hâlini göstermiyor; daralmış görünüm bizim kararımız:
    72px, yalnız ikonlar, grup başlıkları ince ayraca iniyor, etiketler
    erişilebilirlik ağacında kalıyor.
