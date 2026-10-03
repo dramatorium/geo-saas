@@ -1145,13 +1145,49 @@ function wizardProgress() {
     return onboardingWizard.step === icerikAdim ? 'active' : (onboardingWizard.step > icerikAdim ? 'done' : '');
   };
 
-  return `<div class="onb-stepper">
+  /* ═══════════ ADIM RAYI (tasarım referansı C) ═══════════
+     Referansın sihirbazı üç sütun: adım listesi · içerik · önizleme. Liste
+     DİKEY ve her adım daire + başlık + ALT DEĞER taşıyor (seçilen şey), yani
+     kullanıcı geri dönmeden ne girdiğini görüyor.
+
+     ⚠️⚠️ ÖNİZLEME SÜTUNU YAPILMADI, BİLEREK. Referansta o panel ajanın
+        kurallarının canlı özetini gösteriyor; bizim sihirbazımızda kurulan şey
+        bir kural seti değil, bir site kaydı. Özetlenecek bir şey uydurmak
+        ekrana boş bir kutu koymak olurdu. Kapsam dışı bırakma kaydı
+        docs/referans/panel-tasarim/README.md bölüm G'de.
+     ⚠️ ALT DEĞERLER GERÇEK DURUMDAN, metin uydurulmuyor: girilmemiş bir adımın
+        alt satırı HİÇ çizilmiyor (boş bir satır "girildi ama boş" izlenimi
+        verirdi).
+     ⚠️ SINIFLAR DEĞİŞMEDİ (`.onb-stepper` / `.stp` / `.sd` / `.sl`): mevcut
+        kurallar ve nöbetçiler bu adlara bakıyor; değişen düzen, sözleşme
+        değil. Eklenen tek sınıf alt değer (`.sv`) ve grup başlığı. */
+  const altDeger = (label) => {
+    const w = onboardingWizard;
+    if (label === 'Site') return w.normalizedUrl || w.url || '';
+    if (label === 'İşletme') return [w.businessName, w.sector].filter(Boolean).join(' · ');
+    if (label === 'Rakipler') {
+      const n = Array.isArray(w.selectedCompetitorUrls) ? w.selectedCompetitorUrls.length : 0;
+      return n ? `${n} rakip seçildi` : '';
+    }
+    if (label === 'Ödeme') return w.odendi ? 'Ödendi' : (w.paket ? String(w.paket) : '');
+    return '';
+  };
+
+  const aktifSira = labels.findIndex((_, i) => durumHesapla(i) === 'active');
+  return `<div class="onb-ray">
+    <div class="onb-ray-bas">Kurulum</div>
+    <div class="onb-stepper">
     ${labels.map((label, idx) => {
       const durum = durumHesapla(idx);
       const cls = durum ? ` ${durum}` : '';
       const inner = durum === 'done' ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg>' : (idx + 1);
-      return `<div class="stp${cls}"><span class="sd">${inner}</span><span class="sl">${esc(label)}</span></div>`;
+      const deger = durum === 'done' ? altDeger(label) : '';
+      return `<div class="stp${cls}"><span class="sd">${inner}</span><span class="stx"><span class="sl">${esc(label)}</span>${
+        deger ? `<span class="sv">${esc(deger)}</span>` : ''
+      }</span></div>`;
     }).join('')}
+    </div>
+    <div class="onb-ray-dip">Adım ${aktifSira >= 0 ? aktifSira + 1 : 1} / ${labels.length}</div>
   </div>`;
 }
 

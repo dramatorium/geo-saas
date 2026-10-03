@@ -455,7 +455,13 @@ function renderOnboardingWizard(zorla = false) {
   const epostaUyarisi = onboardingWizard.epostaGitmedi
     ? `<div class="onb-note" style="color:var(--warn)">Doğrulama e-postası şu anda gönderilemedi (posta servisimiz yanıt vermedi). Kurulumun etkilenmez; adresini sonra <a href="/resend-verification" class="flink">yeniden gönder</a> ile doğrulayabilirsin.</div>`
     : '';
-  el.innerHTML = `${wizardProgress()}<div class="onb-card"><div class="ostep">${epostaUyarisi}${wizardStepContent()}</div></div>`;
+  /* ⚠️⚠️ İKİ SÜTUN: adım rayı solda, içerik sağda (tasarım referansı C).
+     Ray eskiden içeriğin ÜSTÜNDE yatay bir şeritti; dikeye dönünce iki kutu
+     yan yana gelmek zorunda, yoksa ray tek başına bir sütun yüksekliği kadar
+     yer kaplar ve içerik ekranın altına iner.
+     ⚠️ Dar ekranda tek sütuna iniyor ve ray yatayda kalıyor (kural app.html'de);
+       telefonda yan yana iki sütun 170px'lik bir içerik sütunu demekti. */
+  el.innerHTML = `<div class="onb-duzen">${wizardProgress()}<div class="onb-card"><div class="ostep">${epostaUyarisi}${wizardStepContent()}</div></div></div>`;
   /* ⚠️ Kabuk YALNIZ ödeme adımında genişliyor: `.okami-onb` 760px, iki sütun +
      iyzico formu için dar. Diğer adımlar dar kalmalı — tek alanlı formlar 1040px
      içinde ortada yüzer gibi duruyor. Sınıf burada, `wizardStepContent()` içinde

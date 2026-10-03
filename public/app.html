@@ -1787,15 +1787,52 @@
          Login'de de aynısı yapıldı — landing'in tek yüzeyi var, auth ekranları
          landing ile panel arasındaki köprü; tema anahtarına bağlanırsa aynı
          akışın iki adımı iki farklı dünyada açılıyor. */
-      .okami-onb .onb-stepper{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:28px; position:relative; }
-      .okami-onb .stp{ display:flex; flex-direction:column; align-items:center; gap:8px; flex:1; position:relative; z-index:1; }
-      .okami-onb .stp:not(:last-child)::after{ content:""; position:absolute; top:16px; left:calc(50% + 20px); width:calc(100% - 40px); height:2px; background:var(--rule); z-index:-1; }
+      /* ═══════════ C · SİHİRBAZ: DİKEY ADIM RAYI ═══════════
+         Referansın sihirbazında adım listesi SOLDA ve DİKEY; her adım daire +
+         başlık + alt değer taşıyor ve daireler dikey çizgiyle bağlı.
+         ⚠️⚠️ ÇİZGİ TAMAMLANANLAR ARASINDA RENKLİ (referans F2-3): çizgi de
+            ilerlemeyi gösteriyor, yalnız daireler değil.
+         ⚠️ RAY YAPIŞKAN: uzun bir adım içeriğinde (rakip listesi) kullanıcı
+            kaydırırken nerede olduğunu kaybediyordu.
+         ⚠️ 880px ALTINDA ESKİ YATAY ŞERİT GERİ GELİYOR: iki sütun telefonda
+            170px'lik bir içerik sütunu demekti. Kurallar aşağıda, bu bloğun
+            sonunda. */
+      .okami-onb .onb-duzen{ display:grid; grid-template-columns:minmax(200px,230px) 1fr; gap:26px; align-items:start; }
+      .okami-onb .onb-ray{ position:sticky; top:18px; }
+      .okami-onb .onb-ray-bas{ font-size:10.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--sub); margin-bottom:14px; }
+      .okami-onb .onb-ray-dip{ margin-top:16px; font-size:12px; color:var(--sub); }
+      .okami-onb .onb-stepper{ display:flex; flex-direction:column; align-items:stretch; gap:0; position:relative; }
+      .okami-onb .stp{ display:flex; flex-direction:row; align-items:flex-start; gap:12px; position:relative; z-index:1; padding-bottom:18px; }
+      .okami-onb .stp:last-child{ padding-bottom:0; }
+      .okami-onb .stp:not(:last-child)::after{ content:""; position:absolute; top:34px; bottom:0; left:16px; width:2px; height:auto; background:var(--rule); z-index:-1; }
       .okami-onb .stp.done:not(:last-child)::after{ background:var(--cyan); }
+      /* ⚠️ `text-align:left` AÇIKÇA: sihirbaz kabuğunun bir üst kuralı metni
+         ortalıyor ve dikey rayda etiket alt değerin üstünde ORTALANMIŞ
+         görünüyordu (karede yakalandı). Dikey listede hizalama sola olmak
+         zorunda, yoksa her satır farklı yerden başlıyor. */
+      .okami-onb .stp .stx{ display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:2px; min-width:0; padding-top:7px; }
+      /* Alt değer: girilen şey. Kırpılıyor, satır sarmıyor; uzun bir adres
+         rayı genişletirdi. */
+      .okami-onb .stp .sv{ font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .okami-onb .stp .sd{ width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; background:var(--card); color:var(--sub); border:2px solid var(--rule); transition:.2s; }
       .okami-onb .stp.active .sd{ border-color:var(--cyan); color:var(--cyan); box-shadow:0 0 0 4px rgba(34,211,238,.16); }
       .okami-onb .stp.done .sd{ background:var(--cyan-koyu); color:#fff; border-color:var(--cyan-koyu); }
-      .okami-onb .stp .sl{ font-size:11.5px; font-weight:600; color:var(--sub); text-align:center; }
+      .okami-onb .stp .sl{ font-size:12.5px; font-weight:600; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .okami-onb .stp.active .sl, .okami-onb .stp.done .sl{ color:var(--ink); }
+      /* ⚠️⚠️ DAR EKRANDA ESKİ YATAY ŞERİT. Kurallar tek tek geri alınıyor
+         (grid tek sütun, şerit satır, çizgi yatay, alt değer gizli): dikey ray
+         880px altında içeriği 170px'lik bir sütuna sıkıştırıyordu. */
+      @media(max-width:880px){
+        .okami-onb .onb-duzen{ grid-template-columns:1fr; gap:0; }
+        .okami-onb .onb-ray{ position:static; margin-bottom:24px; }
+        .okami-onb .onb-ray-bas, .okami-onb .onb-ray-dip{ display:none; }
+        .okami-onb .onb-stepper{ flex-direction:row; align-items:flex-start; justify-content:space-between; }
+        .okami-onb .stp{ flex-direction:column; align-items:center; gap:8px; flex:1; padding-bottom:0; }
+        .okami-onb .stp:not(:last-child)::after{ top:16px; bottom:auto; left:calc(50% + 20px); width:calc(100% - 40px); height:2px; }
+        .okami-onb .stp .stx{ padding-top:0; align-items:center; }
+        .okami-onb .stp .sv{ display:none; }
+        .okami-onb .stp .sl{ text-align:center; font-size:11.5px; }
+      }
       @media(max-width:560px){ .okami-onb .stp .sl{ display:none; } }
       .okami-onb .onb-card{ background:var(--card); border-radius:24px; box-shadow:var(--o-shadow); padding:34px; }
       .okami-onb .ostep{ animation:onbFade .25s ease; }
