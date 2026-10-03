@@ -89,8 +89,21 @@ dayanağı odur; görseller eklenince bu tablo onları işaret edecek.
 
 - Arama kutusu **solda ve geniş** (~470px), ortalanmış değil
 - İçinde sağa yaslı `⌘K` rozeti
-- Sağda: durum rozeti (yeşil nokta + metin) ve bildirim zili (okunmamışsa nokta)
 - Çubuk içerik alanının üstünde, kenar çubuğunun sağında başlar
+
+⚠️⚠️ **ÜST ÇUBUĞUN SAĞI HER EKRANDA YOK** (üç referansı yan yana koyunca
+çıkan fark):
+
+| Ekran | Üst çubuğun sağı |
+|---|---|
+| Cüzdan detayı | `● 18 agents active` rozeti **+** bildirim zili |
+| Sihirbaz (New agent) | **boş** — yalnız arama |
+| Onay detayı (AP-2291) | **boş** — yalnız arama |
+
+Yani sağ taraf **genel durum alanı** ve odaklanılmış bir akışta (sihirbaz,
+tek kaydın detayı) kaldırılıyor. Bir işin ortasındayken genel sayaç ve zil
+dikkat dağıtıyor. Bizde karşılığı: kurulum sihirbazı ve onay detayında sağ
+taraf boş kalmalı.
 
 ## A3 · Sayfa başlığı bloğu
 
@@ -106,6 +119,15 @@ Virtual card ending 4417 · funded from the AgentPay operating account
 - Aynı satırın **sağ ucunda eylem düğmeleri**: ikonlu, çerçeveli; **sonuncusu
   dolu birincil** (referansta mavi, bizde panel yeşili)
 - Altında tek satır açıklama, soluk
+
+⚠️ **BREADCRUMB HER SAYFADA YOK**: cüzdan detayında ve onay detayında var,
+sihirbazda YOK. Sihirbazda yerini `Step 5 of 6 · Marketing Agent` alıyor.
+Kural: bir hiyerarşinin içindeysen breadcrumb, bir akışın içindeysen adım
+göstergesi.
+
+⚠️ **ONAY DETAYINDA SAĞ ÜSTTE `✕` KAPATMA** var (cüzdan detayında yok). O
+sayfa bir kayda odaklanmış geçici bir görünüm, yani kapatılıp listeye
+dönülebiliyor. Bizde onay/rapor detayı aynı davranmalı.
 
 ---
 
@@ -420,6 +442,20 @@ Spent $583 of $610
 - Altında **kalın ilerleme çubuğu** (kategori rengiyle)
 - Altında "harcanan / toplam"
 
+## E6-ek · Mobil ile masaüstü arasındaki üç fark
+
+Referanslar iki ayrı ürün ama **bilinçli olarak farklı** davranıyorlar; bizde
+de aynı ayrım korunmalı:
+
+| | Masaüstü | Mobil |
+|---|---|---|
+| Kart kenarı | ince **çerçeve**, gölge yok | **gölge**, çerçeve yok |
+| İlerleme çubuğu | ince | **kalın** (~8px), yuvarlak uçlu |
+| Sayı vurgusu | tek renk | **anlamlı renk**: `$89` sarı (tutar), `31` mor (adet) |
+
+⚠️ Mobilde liste satırının sonunda **küçük sarı nokta** var (`−$100 ●`): hesap
+türü göstergesi. Tutarın yanında, metin değil işaret.
+
 ## E7 · Alt tab bar + FAB
 
 ```
@@ -452,6 +488,30 @@ Spent $583 of $610
     yüksekliği sabit kalıyor (tablo ve liste satırlarında)
 11. **Mobilde renkli vurgu alanı dekorlu**: düz renk değil, soluk organik
     desen taşıyor; bizde karşılığı mevcut landing dokusundan gelebilir
+
+---
+
+# F2 · ÜÇÜNCÜ TURDA ÇIKAN İNCE DETAYLAR
+
+Bunlar ilk iki turda gözden kaçtı; uygulamada atlanırsa referansa benzemeyen
+bir sonuç çıkar:
+
+1. **Vurgu kartı gradyanlı**, düz renk değil: sol üstten sağ alta açılan bir
+   geçiş. Üzerindeki `Virtual` rozeti **şeffaf zeminli, beyaz çerçeveli**
+   (dolu değil).
+2. **Vurgu kartının alt bloğu iki satır × iki sütun**: solda `MARKETING AGENT`
+   / `4417`, sağda `EXP` / `09/29`. Etiketler küçük versal, değerler monospace.
+3. **Sihirbaz adımlarındaki çizgi tamamlananlar arasında renkli**, bekleyenler
+   arasında soluk. Yani çizgi de ilerlemeyi gösteriyor.
+4. **Sihirbazın önizleme paneli ekrandan taşıyor** ve üstünde yuvarlak `›`
+   düğmesi var: panel kaydırılarak açılıyor. Dar ekranda gizlenip bu düğmeyle
+   çağrılan bir yüzey.
+5. **Onay başlığındaki marka logosu büyük ve yuvarlak** (~56px), diğer
+   sayfalardaki satır içi logolardan belirgin biçimde iri.
+6. **Sohbette sistem olayı ortada**: ne solda ne sağda; ortalanmış, monospace,
+   koyu kapsül. Mesajlardan görsel olarak ayrı bir katman.
+7. **Mobil yatay şerit, renkli vurgu alanının ALT KENARINA biniyor** (negatif
+   üst pay). Kartlar alanın içinde değil, sınırın üstünde duruyor.
 
 ---
 
