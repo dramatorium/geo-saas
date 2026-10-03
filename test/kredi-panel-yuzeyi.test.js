@@ -32,10 +32,20 @@ test('⚠️⚠️ kapısı kredide olan kovada LİMİT BASILMIYOR (MAX_SAFE_INT
 });
 
 test('⚠️ kredi kartı panelde VAR ve bakiyeyi yazıyor', () => {
+  /* ⚠️⚠️ İDDİA 10-04'TE DÜZELTİLDİ, KOLLADIĞI ŞEY DEĞİŞMEDİ. Eskiden
+     "kredi kaldı" DİZESİNİ arıyordu; kart tasarım referansının vurgu kartına
+     geçince (büyük rakam + üstünde "Kullanılabilir" etiketi) o cümle kalktı
+     ve nöbetçi, SAYI hâlâ ekranda olmasına rağmen kırdı. Yani iddia yüzeyin
+     metnine bağlıydı, işin kendisine değil.
+     Kollanan şey: işi durduran sayının GERÇEK VERİDEN basılıyor olması. */
   const kod = yorumsuz(APP_JS);
   assert.match(kod, /id="billKredi"/, 'kredi kartı markup\'ta yok');
-  assert.match(kod, /kredi kaldı/, 'bakiye cümlesi yok: işi durduran sayı panelde görünmüyor');
   assert.match(kod, /status\.usage\.kredi/, 'kart sunucudan gelen kredi alanını okumuyor');
+  assert.match(kod, /const bakiye = Number\(kredi\.bakiye\)/, 'bakiye sunucudan okunmuyor');
+  /* Sayı ekrana YAZILIYOR mu: değişkeni okuyup basmamak sessiz bir kayıp olurdu. */
+  assert.match(kod, /kv-tutar[^>]*>'\s*\+ bakiye/, 'bakiye ekrana basılmıyor: işi durduran sayı görünmüyor');
+  /* Rakam markup'a elle yazılmamalı; bu depoda prototip rakamı iki kez canlıya çıktı. */
+  assert.ok(!/class="kv-tutar[^"]*"[^>]*>\d/.test(kod), 'vurgu kartına sabit bir rakam yazılmış');
 });
 
 test('⚠️⚠️ PANELDEKİ ÖLÇÜM FİYATI KATALOGLA AYNI', () => {

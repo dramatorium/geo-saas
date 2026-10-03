@@ -2334,6 +2334,101 @@
      rozet 12px ve taban hizasında rozet başlığın altına sarkıyor. */
   .okp .greet h1:has(+ .baslik-rozet){ display:inline-flex; }
   .okp .baslik-rozet{ vertical-align:middle; margin-left:11px; }
+
+  /* ═══════════ B · DETAY KALIBI: KREDİ CÜZDANI ═══════════
+     Referansın cüzdan detay sayfası (B1 vurgu kartı, B2 ayar kartı, B3 defter
+     tablosu). Alanlar birebir uyuyor çünkü sunucu zaten bakiye, otomatik alım
+     ayarı ve hareket defterini gönderiyor (`services/billing/krediCuzdani.js`).
+
+     ⚠️ VURGU KARTI GRADYANLI, DÜZ RENK DEĞİL (referans F2-1): sol üstten sağ
+        alta açılan bir geçiş. Rozet şeffaf zeminli, beyaz çerçeveli.
+     ⚠️ KART KOYU ZEMİNLİ olduğu için metin tokenları BURADA GEÇERLİ DEĞİL:
+        `--ink` açık temada koyu ve kartın üstünde okunmaz. Renkler bilerek
+        sabit beyaz/şeffaf beyaz. */
+  .okp .kredi-vurgu{
+    position:relative; border-radius:var(--r-card); padding:20px 22px 18px; color:#fff;
+    background:linear-gradient(135deg, var(--accent) 0%, var(--accent-line) 55%, #17502a 100%);
+    box-shadow:var(--shadow-sm);
+  }
+  .okp .kredi-vurgu.az{ background:linear-gradient(135deg, #8d2f26 0%, #a83b30 55%, #5d1c16 100%); }
+  .okp .kredi-vurgu .kv-ust{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .okp .kredi-vurgu .kv-marka{ font-size:13px; font-weight:700; letter-spacing:-.01em; }
+  .okp .kredi-vurgu .kv-rozet{ font-size:11px; font-weight:600; padding:3px 10px; border-radius:var(--r-pill); border:1px solid rgba(255,255,255,.45); }
+  .okp .kredi-vurgu .kv-etiket{ margin-top:16px; font-size:12px; color:rgba(255,255,255,.72); }
+  .okp .kredi-vurgu .kv-tutar{ font-size:38px; font-weight:750; line-height:1.05; letter-spacing:-.03em; }
+  /* İki satır × iki sütun: solda ne olduğu, sağda ne zaman yenileneceği. */
+  .okp .kredi-vurgu .kv-alt{ display:flex; justify-content:space-between; gap:14px; margin-top:18px; }
+  .okp .kredi-vurgu .kv-alt > div{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .okp .kredi-vurgu .kv-alt .sag{ text-align:right; }
+  .okp .kredi-vurgu .kv-alt span{ font-size:10px; letter-spacing:.1em; color:rgba(255,255,255,.62); }
+  .okp .kredi-vurgu .kv-alt b{ font-size:13px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .okp .kredi-ayar{ margin-top:16px; border:1px solid var(--hair); border-radius:16px; background:var(--card); }
+  .okp .kredi-ayar .ka-ust{ display:flex; align-items:flex-start; gap:12px; padding:15px 16px; }
+  .okp .kredi-ayar .ka-ikon{ flex:none; width:34px; height:34px; border-radius:11px; background:var(--inset); color:var(--sub); display:inline-flex; align-items:center; justify-content:center; }
+  .okp .kredi-ayar .ka-ikon svg{ width:17px; height:17px; }
+  .okp .kredi-ayar .ka-metin{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .okp .kredi-ayar .ka-metin b{ font-size:13.5px; font-weight:650; }
+  .okp .kredi-ayar .ka-metin span{ font-size:12.5px; color:var(--sub); line-height:1.55; }
+  /* Dört sütunlu parametre satırı; son sütun sağa yaslı (referans B2). */
+  .okp .kredi-ayar .ka-satir{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; border-top:1px solid var(--hair); padding:13px 16px; }
+  .okp .kredi-ayar .ka-satir > div{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .okp .kredi-ayar .ka-satir .sag{ text-align:right; }
+  .okp .kredi-ayar .ka-satir span{ font-size:11px; color:var(--sub); }
+  .okp .kredi-ayar .ka-satir b{ font-size:13px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media(max-width:816px){ .okp .kredi-ayar .ka-satir{ grid-template-columns:1fr 1fr; } .okp .kredi-ayar .ka-satir .sag{ text-align:left; } }
+
+  /* ⚠️ ANAHTAR `<button role="switch">`, `<input type=checkbox>` DEĞİL: panelde
+     hiç onay kutusu stili yok ve tek bir kontrol için ikinci bir form öğesi
+     dili açmak gerekmiyor. Durum `aria-checked`te, yani ekran okuyucu da
+     okuyor. */
+  .okp .anahtar{ flex:none; width:42px; height:24px; border-radius:999px; border:1px solid var(--rule); background:var(--inset); cursor:pointer; padding:0; position:relative; transition:background .18s, border-color .18s; }
+  .okp .anahtar .top{ position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .18s; }
+  .okp .anahtar.acik{ background:var(--accent); border-color:var(--accent); }
+  .okp .anahtar.acik .top{ transform:translateX(18px); }
+  .okp .anahtar:disabled{ opacity:.55; cursor:progress; }
+  .okp .anahtar:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+  .okp .kredi-defter{ margin-top:16px; border:1px solid var(--hair); border-radius:16px; background:var(--card); overflow:hidden; }
+  .okp .kredi-defter .kd-bas{ padding:14px 16px 10px; }
+  .okp .kredi-defter .kd-bas b{ display:block; font-size:13.5px; font-weight:650; }
+  .okp .kredi-defter .kd-bas span{ font-size:12.5px; color:var(--sub); }
+  /* ⚠️ TABLO KENDİ KABINDA KAYIYOR: beş sütun dar ekranda sığmıyor ve sayfayı
+     yatay taşırmak yerine tablo kendi içinde kaymalı. */
+  .okp .kredi-defter .kd-kaydir{ overflow-x:auto; }
+  /* ⚠️⚠️ `table-layout:fixed` ŞART, ÖLÇÜLDÜ. `auto` düzende tarayıcı hücre
+     `max-width`ini YOK SAYIYOR: açıklama hücresine `white-space:nowrap` ve
+     `max-width` verilmişti ama uzun bir açıklama yine iki satıra sarıyordu
+     (karede görüldü). Referansın kuralı da bu: sütun genişliği sabit, metin
+     taşmıyor, kesiliyor (B3-ek).
+     ⚠️ Genişlikler `th`lerde ve dar olanlar piksel, açıklama kalanı alıyor. */
+  .okp .kredi-defter .kd-tablo{ width:100%; table-layout:fixed; border-collapse:collapse; font-size:12.5px; }
+  .okp .kredi-defter .kd-tablo th:nth-child(1){ width:calc(96px / 1.2); }
+  .okp .kredi-defter .kd-tablo th:nth-child(3){ width:calc(176px / 1.2); }
+  /* ⚠️ ROZET SARMIYOR: sabit sütun düzenine geçince "Satın alma" ve "Paket
+     kredisi" rozetleri iki satıra iniyor ve satır yüksekliği bozuluyordu
+     (karede görüldü). Sütun genişletildi ve rozet tek satıra kilitlendi;
+     ikisi birlikte gerekli, yalnız genişletmek daha uzun bir tür adında aynı
+     kusuru geri getirirdi. */
+  .okp .kredi-defter .badge{ white-space:nowrap; }
+  .okp .kredi-defter .kd-tablo th:nth-child(4),
+  .okp .kredi-defter .kd-tablo th:nth-child(5){ width:calc(88px / 1.2); }
+  .okp .kredi-defter .kd-tablo th{ text-align:left; font-size:11px; font-weight:600; color:var(--sub); padding:8px 16px; border-top:1px solid var(--hair); border-bottom:1px solid var(--hair); white-space:nowrap; }
+  .okp .kredi-defter .kd-tablo td{ padding:10px 16px; border-bottom:1px solid var(--hair); vertical-align:top; }
+  .okp .kredi-defter .kd-tablo tr:last-child td{ border-bottom:0; }
+  /* "Ne zaman" iki parça: üstte tarih, altında saat, ikisi de monospace. */
+  .okp .kredi-defter .kd-ne b{ display:block; font-family:var(--mono); font-size:12px; font-weight:600; color:var(--sub-strong); }
+  .okp .kredi-defter .kd-ne span{ display:block; font-family:var(--mono); font-size:11px; color:var(--sub); }
+  .okp .kredi-defter .kd-ac{ min-width:0; }
+  .okp .kredi-defter .kd-ac b{ display:block; font-size:12.5px; font-weight:650; }
+  /* Taşan açıklama satırı kesiliyor, sütunu genişletmiyor (referans B3-ek). */
+  .okp .kredi-defter .kd-ac b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Makine kimliği monospace ve soluk (referans B3: `TXN-90412`). */
+  .okp .kredi-defter .kd-ac .kd-kod{ display:block; font-family:var(--mono); font-size:11px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .kredi-defter .kd-sayi{ text-align:right; font-family:var(--mono); white-space:nowrap; }
+  .okp .kredi-defter .kd-sayi.arti{ color:var(--pos); font-weight:650; }
+  .okp .kredi-defter .kd-bakiye{ color:var(--sub); }
+  .okp .kredi-defter .kd-dip{ padding:10px 16px; border-top:1px solid var(--hair); font-size:12px; color:var(--sub); }
   /* `:has` desteklenmeyen bir tarayıcıda rozet alt satıra düşer ama OKUNUR
      kalır; kritik bilgi kaybolmuyor. */
   /* ⚠️⚠️ SEÇİCİLER `.okp .sidebar .nav` İLE BAŞLIYOR, ÖLÇÜLMÜŞ SEBEP (10-04).

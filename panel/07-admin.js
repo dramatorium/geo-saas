@@ -1300,49 +1300,155 @@ function billKrediPaketleriniDoldur(screen, status){
 
 function billKrediKartiniDoldur(screen, status, statusHatasi){
   const krediEl = screen.querySelector('#billKredi');
-  if (krediEl){
-    const kredi = status && status.usage && status.usage.kredi;
-    if (!kredi){
-      krediEl.innerHTML = '<div class="s" style="padding:10px 2px;color:var(--sub)">'
-        + (statusHatasi ? 'Kredi bilgisi alınamadı.' : 'Kredi bilgisi bu hesap için gelmedi.') + '</div>';
-    } else {
-      const bakiye = Number(kredi.bakiye) || 0;
-      /* ⚠️ BİR ÖLÇÜM 10 KREDİ: sayı `config/krediler.js`ten geliyor ama panele
-         ayrı bir uçla taşınmıyor. Değişirse BURAYI da değiştir; nöbetçi
-         (test/kredi-panel-yuzeyi.test.js) iki tarafı karşılaştırıyor. */
-      const OLCUM_KREDISI = 10;
-      const olcumAdedi = Math.floor(bakiye / OLCUM_KREDISI);
-      const az = bakiye < OLCUM_KREDISI;
-      const turAdi = { PAKET_YENILEME:'Paket kredisi', SATIN_ALMA:'Satın alınan kredi', HARCAMA:'Harcama', IADE:'İade', ELLE:'Elle düzeltme' };
-      const hareketler = Array.isArray(kredi.hareketler) ? kredi.hareketler.slice(0, 5) : [];
-      krediEl.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">'
-          + '<span style="font-size:30px;font-weight:700;line-height:1'
-          + (az ? ';color:var(--neg)' : '') + '">' + bakiye + '</span>'
-          + '<span style="color:var(--sub);font-size:13px">kredi kaldı</span></div>'
-        + '<div class="note2" style="margin-top:8px">'
-          + (az
-            ? 'Kalan kredi bir görünürlük ölçümüne (' + OLCUM_KREDISI + ' kredi) yetmiyor. Yeni ölçüm ve içerik üretimi şu anda açılmıyor.'
-            : 'Yaklaşık ' + olcumAdedi + ' görünürlük ölçümüne yetiyor. Bir ölçüm ' + OLCUM_KREDISI
-              + ', bir içerik taslağı üretimi 5, bir site iyileştirmesi 3 kredi.')
-          + '</div>'
-        + (kredi.yenilemeAt
-          ? '<div class="note2" style="margin-top:6px">Bir sonraki paket kredisi: ' + esc(dateTR(kredi.yenilemeAt)) + '</div>'
-          /* ⚠️ Ücretsiz kademede yenileme YOK ve bu SÖYLENİYOR: tarih yokluğunu
-             sessiz bırakmak, müşterinin ay başında kredi beklemesine yol açardı. */
-          : '<div class="note2" style="margin-top:6px">Bu kademede kredi ay başında yenilenmiyor.</div>')
-        + (hareketler.length
-          ? '<div style="margin-top:14px;border-top:1px solid var(--hair);padding-top:10px">'
-            + hareketler.map(function(h){
-                const art = Number(h.miktar) > 0;
-                return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:4px 0">'
-                  + '<span style="color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
-                  + esc(turAdi[h.tur] || h.tur) + ' · ' + esc(dateTR(h.createdAt)) + '</span>'
-                  + '<b style="flex:none;color:var(--' + (art ? 'pos' : 'sub') + ')">'
-                  + (art ? '+' : '') + Number(h.miktar) + '</b></div>';
-              }).join('')
-            + '</div>'
-          : '');
-    }
+  if (!krediEl) return;
+  const kredi = status && status.usage && status.usage.kredi;
+  if (!kredi){
+    krediEl.innerHTML = '<div class="s" style="padding:10px 2px;color:var(--sub)">'
+      + (statusHatasi ? 'Kredi bilgisi alınamadı.' : 'Kredi bilgisi bu hesap için gelmedi.') + '</div>';
+    return;
+  }
+  /* ⚠️ BİR ÖLÇÜM 10 KREDİ: sayı `config/krediler.js`ten geliyor ama panele
+     ayrı bir uçla taşınmıyor. Değişirse BURAYI da değiştir; nöbetçi
+     (test/kredi-panel-yuzeyi.test.js) iki tarafı karşılaştırıyor. */
+  const OLCUM_KREDISI = 10;
+  const bakiye = Number(kredi.bakiye) || 0;
+  const olcumAdedi = Math.floor(bakiye / OLCUM_KREDISI);
+  const az = bakiye < OLCUM_KREDISI;
+
+  /* ═══════════ B1 · VURGU KARTI (tasarım referansı) ═══════════
+     Referansın ilk KPI kartı dolu renkli zeminli ve kredi kartı gibi
+     kurulmuş: üstte marka + tür rozeti, ortada büyük tutar, altta iki satır
+     iki sütun küçük versal bilgi. Bizim karşılığımız kredi cüzdanı.
+     ⚠️ ALT BLOK İKİ SATIR × İKİ SÜTUN (referans F2-1): solda ne olduğu,
+        sağda ne zaman yenileneceği.
+     ⚠️ "Yenilenmiyor" DURUMU SÖYLENİYOR: ücretsiz kademede yenileme yok ve
+        tarih yokluğunu sessiz bırakmak müşterinin ay başında kredi
+        beklemesine yol açardı. */
+  const vurgu = '<div class="kredi-vurgu' + (az ? ' az' : '') + '">'
+    + '<div class="kv-ust"><span class="kv-marka">Okami kredi</span>'
+      + '<span class="kv-rozet">' + (az ? 'Yetersiz' : 'Cüzdan') + '</span></div>'
+    + '<div class="kv-etiket">Kullanılabilir</div>'
+    + '<div class="kv-tutar tnum">' + bakiye + '</div>'
+    + '<div class="kv-alt">'
+      + '<div><span>KALAN ÖLÇÜM</span><b class="tnum">' + olcumAdedi + '</b></div>'
+      + '<div class="sag"><span>YENİLENME</span><b>'
+        + (kredi.yenilemeAt ? esc(dateTR(kredi.yenilemeAt)) : 'Yok') + '</b></div>'
+    + '</div></div>';
+
+  /* ═══════════ B2 · AYAR KARTI (toggle + parametreler) ═══════════
+     ⚠️⚠️ BU YÜZEY HİÇ YOKTU VE UÇ VARDI. `PUT /api/billing/kredi/otomatik`
+        yazılmıştı (controllers/billingController.js `krediOtomatikAyar`) ama
+        panelde onu çağıran tek bir düğme bile yoktu: müşteri izni yalnız
+        veritabanından değiştirilebiliyordu. Referansın "Auto top-up" kartı
+        tam bu ayarın şekli.
+     ⚠️⚠️ "OTOMATİK ÇEKİLİR" DEMİYOR, DİYEMEZ. Saklı kart yok (iyzico
+        yinelenen çekim için kart saklamıyor, gerekçe billingController'da);
+        izin AÇIKKEN olan tek şey, kredi bitince gönderilen postanın tek
+        tıklık ödeme bağlantısı taşıması. Bir nöbetçi posta metninde
+        "çekildi" denmemesini zaten kolluyor; aynı dürüstlük bu kartta da
+        geçerli.
+     ⚠️ PARAMETRE SATIRI DÖRT SÜTUN ve değerler monospace (referans B2). */
+  const oto = (kredi.otomatikAlim && typeof kredi.otomatikAlim === 'object') ? kredi.otomatikAlim : null;
+  const ayar = oto ? ('<div class="kredi-ayar">'
+    + '<div class="ka-ust">'
+      + '<span class="ka-ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17.5h16"/><path d="M4 12h16"/><path d="M4 6.5h16"/></svg></span>'
+      + '<div class="ka-metin"><b>Kredi azalınca haber ver</b>'
+        + '<span>İzin verirsen kredin bitmeye yakınken tek tıkla ödeme bağlantısı içeren bir posta gönderiyoruz. Saklı kart yok, kendiliğinden tahsilat YAPILMIYOR.</span></div>'
+      + '<button type="button" class="anahtar' + (oto.acik ? ' acik' : '') + '" id="krediOtoAnahtar" role="switch" aria-checked="'
+        + (oto.acik ? 'true' : 'false') + '" aria-label="Kredi azalınca haber ver"><span class="top"></span></button>'
+    + '</div>'
+    + '<div class="ka-satir">'
+      + '<div><span>Eşik</span><b class="tnum">' + OLCUM_KREDISI + ' kredi</b></div>'
+      + '<div><span>Önerilen paket</span><b>' + (oto.paketId ? esc(oto.paketId) : 'Seçilmedi') + '</b></div>'
+      + '<div><span>Aylık tavan</span><b class="tnum">' + (Number(oto.aylikTavan) || 0) + '</b></div>'
+      + '<div class="sag"><span>Durum</span><b>' + (oto.acik ? 'İzin verildi' : 'Kapalı') + '</b></div>'
+    + '</div></div>') : '';
+
+  /* ═══════════ B3 · DEFTER TABLOSU ═══════════
+     Referansın tablosu birebir uyuyor çünkü alanlar zaten var: "When"
+     (createdAt), "Description" (aciklama), "Type" (tur), "Amount" (miktar),
+     "Balance" (sonrakiBakiye).
+     ⚠️ "WHEN" SÜTUNU İKİ PARÇA (referans B3-ek): üstte tarih, altında saat,
+        ikisi de monospace ve soluk.
+     ⚠️ TÜR ROZETİ RENKLİ NOKTA + METİN ve renk anlamlı: yükleme/iade
+        olumlu, harcama nötr, elle düzeltme uyarı. Referansta da dört tür
+        dört ayrı renk taşıyordu.
+     ⚠️ TUTAR VE BAKİYE MONOSPACE VE SAĞA YASLI; artı değerler yeşil.
+     ⚠️ Liste SINIRLI (sunucu 20 gönderiyor, tabloda 8): altta kaç tanesinin
+        gösterilmediği YAZILIYOR. Sessizce kırpmak "toplam bu kadar" demenin
+        başka bir yolu olurdu. */
+  const turAdi = { PAKET_YENILEME:'Paket kredisi', SATIN_ALMA:'Satın alma', HARCAMA:'Harcama', IADE:'İade', ELLE:'Elle düzeltme' };
+  /* ⚠️ HER TÜRÜN BİR ROZET SINIFI VAR, BOŞ BIRAKILAN YOK (karede ölçüldü).
+     İlk yazımda HARCAMA boştu ve `class="badge "` üretiyordu: o satır
+     rozetsiz, zeminsiz düz metin olarak çiziliyordu ve tablodaki tek
+     biçimsiz hücreydi. Referansta dört türün dördü de rozet taşıyor, ayrımı
+     RENK yapıyor, rozetin varlığı değil.
+     ⚠️ `mid` KULLANILIYOR, `warn` DİYE BİR SINIF YOK: badge varyantları
+        `ok` / `mid` / `no`. Olmayan bir sınıf yazmak sessizce zeminsiz bir
+        rozet üretir. */
+  const turSinif = { PAKET_YENILEME:'ok', SATIN_ALMA:'ok', HARCAMA:'no', IADE:'ok', ELLE:'mid' };
+  const tumu = Array.isArray(kredi.hareketler) ? kredi.hareketler : [];
+  const gosterilen = tumu.slice(0, 8);
+  const satirlar = gosterilen.map(function(h){
+    const art = Number(h.miktar) > 0;
+    const d = h.createdAt ? new Date(h.createdAt) : null;
+    const tarih = d ? d.toLocaleDateString('tr-TR', { day:'2-digit', month:'short' }) : '—';
+    const saat = d ? d.toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' }) : '';
+    const bak = (h.sonrakiBakiye === null || h.sonrakiBakiye === undefined) ? '—' : Number(h.sonrakiBakiye);
+    return '<tr>'
+      + '<td class="kd-ne"><b>' + esc(tarih) + '</b><span>' + esc(saat) + '</span></td>'
+      /* ⚠️ AÇIKLAMA HÜCRESİ TÜRÜ TEKRARLAMIYOR (karede görüldü): ilk yazımda
+         üst satır tür adıydı ve hemen sağdaki Tür sütunuyla birebir aynı şeyi
+         söylüyordu. Referansın düzeni: üstte insan okunur ad, altında
+         monospace makine kimliği. Bizde üst satır `aciklama` (ör. "Görünürlük
+         ölçümü (elle başlatıldı)"), alt satır `operation` kodu. */
+      + '<td class="kd-ac"><b>' + esc(h.aciklama || turAdi[h.tur] || h.tur || '—') + '</b>'
+        + (h.operation ? '<span class="kd-kod">' + esc(h.operation) + '</span>' : '') + '</td>'
+      + '<td><span class="badge ' + (turSinif[h.tur] || '') + '"><span class="pt"></span>'
+        + esc(turAdi[h.tur] || h.tur || '—') + '</span></td>'
+      + '<td class="kd-sayi tnum' + (art ? ' arti' : '') + '">' + (art ? '+' : '') + Number(h.miktar) + '</td>'
+      + '<td class="kd-sayi tnum kd-bakiye">' + bak + '</td>'
+      + '</tr>';
+  }).join('');
+  const defter = tumu.length ? ('<div class="kredi-defter">'
+    + '<div class="kd-bas"><div><b>Kredi defteri</b><span>Cüzdana giren ve çıkan her hareket</span></div></div>'
+    + '<div class="kd-kaydir"><table class="kd-tablo"><thead><tr>'
+      + '<th>Ne zaman</th><th>Açıklama</th><th>Tür</th><th class="kd-sayi">Miktar</th><th class="kd-sayi">Bakiye</th>'
+    + '</tr></thead><tbody>' + satirlar + '</tbody></table></div>'
+    + '<div class="kd-dip">' + gosterilen.length + ' / ' + tumu.length + ' hareket gösteriliyor'
+      + (tumu.length > gosterilen.length ? ' · en yenisi üstte' : '') + '</div>'
+    + '</div>') : '<div class="note2" style="margin-top:14px">Henüz kredi hareketi yok.</div>';
+
+  const not = '<div class="note2" style="margin-top:12px">'
+    + (az
+      ? 'Kalan kredi bir görünürlük ölçümüne (' + OLCUM_KREDISI + ' kredi) yetmiyor. Yeni ölçüm ve içerik üretimi şu anda açılmıyor.'
+      : 'Bir ölçüm ' + OLCUM_KREDISI + ', bir içerik taslağı üretimi 5, bir site iyileştirmesi 3 kredi.')
+    + '</div>'
+    + (kredi.yenilemeAt ? '' : '<div class="note2" style="margin-top:6px">Bu kademede kredi ay başında yenilenmiyor.</div>');
+
+  krediEl.innerHTML = vurgu + not + ayar + defter;
+
+  /* ⚠️⚠️ ANAHTAR HER TURDA YENİDEN BAĞLANIYOR ÇÜNKÜ DÜĞÜM YENİ: `innerHTML`
+     üstüne yazıldığı için eski dinleyici zaten ölü. `dataset.wired` kullanmak
+     burada YANLIŞ olurdu, yeni düğümde o bayrak hiç yok ve kontrol sessizce
+     ölü kalırdı. */
+  const anahtar = krediEl.querySelector('#krediOtoAnahtar');
+  if (anahtar){
+    anahtar.addEventListener('click', async function(){
+      const yeniDurum = anahtar.getAttribute('aria-checked') !== 'true';
+      anahtar.disabled = true;
+      try {
+        await api('/api/billing/kredi/otomatik', { method:'PUT', body:{ acik: yeniDurum } });
+        anahtar.setAttribute('aria-checked', yeniDurum ? 'true' : 'false');
+        anahtar.classList.toggle('acik', yeniDurum);
+        toast(yeniDurum ? 'Kredi azalınca haber vereceğiz.' : 'Kredi uyarısı kapatıldı.', 'ok');
+      } catch (err){
+        /* ⚠️ GÖRÜNÜM GERİ ALINMIYOR ÇÜNKÜ HİÇ DEĞİŞMEDİ: anahtar yalnız
+           sunucu onayladıktan sonra çevriliyor. İyimser çevirme, başarısız
+           istekte kullanıcıya kapanmış bir izni açık gösterirdi. */
+        toast(err.message, 'error');
+      } finally { anahtar.disabled = false; }
+    });
   }
 }
 

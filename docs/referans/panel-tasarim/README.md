@@ -500,7 +500,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | A2 · Üst çubuk + arama + ⌘K | **yapıldı** (komut paleti gerçek, 12 bölüm + siteler) |
 | A2 · Sağ tarafın ekrana göre değişmesi | **kendiliğinden tutuyor**: sihirbaz ayrı adreste, bu kabuğu kullanmıyor |
 | A3 · Sayfa başlığı (breadcrumb + büyük başlık + rozet + düğmeler) | **yapıldı** · yol gezinmeden türetiliyor, rozet ölçüm tazeliği |
-| B · Detay sayfası düzeni (vurgu kartı, ölçü kartları, defter tablosu, sağ sütun) | **yapılmadı** |
+| B · Detay sayfası düzeni (vurgu kartı, ayar kartı, defter tablosu, sağ sütun) | **yapıldı** · Faturalandırma ekranındaki kredi cüzdanı; alanlar sunucuda zaten vardı |
 | C · Sihirbaz düzeni | **yapılmadı** |
 | D · Onay + sohbet düzeni | **yapılmadı** |
 | E · Mobil kalıpları | kısmen: alt çubuk zaten vardı, başlık alanı yapılmadı |
