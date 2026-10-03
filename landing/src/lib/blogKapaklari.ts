@@ -22,11 +22,25 @@
       16/10, 16/11, 16/9 ve 1200/630. Fark `object-fit: cover` ile
       kirpiliyor, o yuzden gorsellerin konusu ORTADA duruyor; kenara
       yaslanmis bir kompozisyon buyuk kartta kirpilirdi.
+
+   ⚠️⚠️ KAPAKLAR ARTIK PEXELS FOTOGRAFLARI (2026-10-02 kullanici karari),
+      onceden AI uretimiydi (recraft_v4_1, commit 27459b2). Kaynak, lisans,
+      fotografci ve isleme olculeri: `public/img/blog/LISANS.md`.
+      ⚠️ YENI KAPAK EKLERKEN: Pexels lisansi ticari kullanima acik ve atif
+         zorunlu degil, ama LISANS.md'ye satir EKLE. Bir fotograf ileride
+         kaldirilirsa ya da lisansi degisirse hangi kapagin etkilendigini
+         bulmanin tek yolu o kayit.
+      ⚠️ DIKEY FOTOGRAF KULLANMA: 1.75 oranina kirpilirken yarisindan fazlasi
+         gidiyor (olculdu, 0,67 oranli bes aday bu yuzden elendi). Pexels
+         aramasina `?orientation=landscape` ekle.
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** Kapagi olan dilimler, `public/img/blog/<dilim>-{760,1200}.webp`. */
 const KAPAKLI = [
   "ai-tarayicilarini-engelliyor-olabilirsiniz",
+  /* ⚠️ 2026-10-02'de eklendi: yazi 13 kapakli dilimin disindaydi ve yedek yol
+     baska bir yazinin kapagini veriyordu (yanlis degil ama tekrarli). */
+  "isletmeler-neden-geo-ve-aiseo-ya-ihtiyac-duyuyor",
   "chatgpt-optimizasyonu",
   "chatgptte-markam-nasil-gorunur",
   "geo-ai-seo-icin-icerik-nasil-yazilir",

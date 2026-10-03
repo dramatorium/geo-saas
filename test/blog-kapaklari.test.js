@@ -79,3 +79,20 @@ test('liste bileşeni kapakları KULLANIYOR, OG kartına dönmemiş', () => {
   assert.match(b, /olcu="yan"/, 'yan kartlara kendi ölçüsü verilmemiş.');
   assert.match(b, /olcu="buyuk"/, 'öne çıkan büyük karta kendi ölçüsü verilmemiş.');
 });
+
+/* ⚠️⚠️ LİSANS KAYDI EŞLEŞMEYLE SENKRON (2026-10-02). Kapaklar artık Pexels
+   fotoğrafları ve her birinin sahibi `public/img/blog/LISANS.md`te yazılı.
+   Pexels atıf zorunlu tutmuyor, ama kayıt olmadan bir fotoğraf kaldırıldığında
+   ya da lisansı değiştiğinde hangi kapağın etkilendiği BULUNAMAZ. Kapak
+   eklenip kayda satır yazılmazsa bu nöbetçi görür. */
+test('⚠️⚠️ her kapağın LİSANS kaydı var (kaynak ve sahip izlenebilir)', () => {
+  const kayit = oku(KLASOR + '/LISANS.md');
+  for (const dilim of kapakliDilimler()) {
+    assert.ok(
+      kayit.includes('`' + dilim + '`'),
+      `${dilim}: LISANS.md'de satırı yok. Kapak eklerken kaynağı da yaz; `
+      + 'fotoğraf kaldırılırsa ya da lisansı değişirse izi kalmaz.',
+    );
+  }
+  assert.match(kayit, /pexels\.com\/license/, 'lisans metnine bağlantı yok');
+});
