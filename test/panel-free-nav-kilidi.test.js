@@ -79,7 +79,21 @@ function domKur() {
   });
   return {
     kok: { querySelectorAll: (sel) => $('#kok').find(sel).toArray().map(sar) },
-    kalanlar: (yuzey) => $('#kok').find(`${yuzey} a[data-screen]`).toArray().map((e) => $(e).attr('data-screen')),
+    /* ⚠️⚠️ ALT BAŞLIKLAR SAYIMA GİRMİYOR (10-04). Kenar çubuğuna bölüm
+       ALTI başlıklar eklendi (`.nav-alt .nav-alt-item`, AI Görünürlük'ün
+       sekiz alt ekranı gibi) ve onlar da ebeveyniyle AYNI `data-screen`
+       değerini taşıyor: navigasyon `ovSwitch(ekran, sub)` üzerinden
+       yürüyor ve alt başlığın da hangi ekrana ait olduğunu söylemesi
+       gerekiyor.
+       Eski seçici (`.nav a[data-screen]`) onları da sayıyordu ve ön koşul
+       8 yerine 26 buluyordu; aşağıdaki FREE/paket iddiaları da aynı ekranı
+       defalarca listeliyordu.
+       ⚠️ KİLİT YİNE DE ALT BAŞLIKLARI SİLİYOR ve silmeli: `navKilidiniUygula`
+          seçicisi `data-screen` üzerinden çalıştığı için kilitli bir bölümün
+          alt başlıkları da kendiliğinden kalkıyor. Ayrı bir iddia bunu
+          kolluyor (aşağıda). */
+    kalanlar: (yuzey) => $('#kok').find(`${yuzey} a[data-screen]`).not('.nav-alt a').toArray().map((e) => $(e).attr('data-screen')),
+    altKalanlar: () => $('#kok').find('.nav-alt a[data-screen]').toArray().map((e) => $(e).attr('data-screen')),
   };
 }
 
@@ -165,6 +179,22 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
    ücretsiz kullanıcıya hiçbir çıktı vermemek olurdu ve o kademenin tek işi
    ürünün ne yaptığını göstermek. */
 const FREE_ACIK = ['overview', 'rapor'];
+
+test('⚠️⚠️ KİLİTLİ BÖLÜMÜN ALT BAŞLIKLARI DA SİLİNİYOR', () => {
+  /* Alt başlıklar ebeveyniyle aynı `data-screen` taşıyor, yani `navKilidiniUygula`
+     onları kendiliğinden siliyor. Bu iddia o "kendiliğinden"i kilitliyor:
+     seçici bir gün `.nav > a` yapılırsa FREE hesapta kilitli bölümün sekiz
+     alt başlığı çubukta ASILI KALIR ve tıklanınca Genel Bakış'a düşer. */
+  const o = ortamKur({ plan: 'FREE' });
+  const once = o.dom.altKalanlar();
+  assert.ok(once.length > 0, 'ön koşul: alt başlık hiç yok');
+  o.navKilidiniUygula();
+  const sonra = o.dom.altKalanlar();
+  const kalanUst = o.dom.kalanlar('.nav');
+  for (const ekran of sonra) {
+    assert.ok(kalanUst.includes(ekran), `kilitli bölümün alt başlığı çubukta kalmış: ${ekran}`);
+  }
+});
 
 test('⚠️⚠️ FREE: navbarda Genel Bakis ve Rapor kaliyor', () => {
   assert.deepEqual(navSonucu({ plan: 'FREE' }), FREE_ACIK);

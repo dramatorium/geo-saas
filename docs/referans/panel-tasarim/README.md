@@ -505,6 +505,14 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | D · Onay + sohbet düzeni | **yapılmadı** |
 | E · Mobil kalıpları | kısmen: alt çubuk zaten vardı, başlık alanı yapılmadı |
 
+**REFERANSTA OLMAYAN, KULLANICININ İSTEDİĞİ (10-04):** ekran içindeki alt sekme
+şeridi (`.subnav`) kenar çubuğuna, bulunduğu bölümün ALTINA taşındı. Dört
+bölümün alt başlığı var: AI Görünürlük (8), SEO (3), İçerik (3), Studio (4).
+Akordiyon: yalnız açık bölümünki görünür, çünkü 8 + 18 = 26 satır çubuğa
+sığmıyor ve dip bloğunu dışarı itiyor. Şerit masaüstünde gizleniyor (aynı
+sekmeler iki yerde olmasın), 1176px altında geri geliyor, çünkü orada çubuk
+gizli ve şerit tek alt sekme yüzeyi.
+
 Kabuk turunda ortaya çıkan ve referansta yazılı OLMAYAN üç kural (ölçümle
 bulundu, bizim ürüne özgü):
 

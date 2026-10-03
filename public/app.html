@@ -2262,12 +2262,80 @@
   /* ⚠️ Etiket KIRPILIYOR, TAŞMIYOR: çubuk sabit genişlikte ve uzun bir bölüm
      adı çubuğu genişletmek yerine üç noktaya inmeli (referans kuralı 10). */
   .okp .sidebar .nav a .tx{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .okp .sidebar .nav a:hover{ color:var(--ink); background:var(--inset); }
-  .okp .sidebar .nav a.active{ color:var(--ink); background:var(--inset); box-shadow:inset 0 0 0 1px var(--rule); }
+  /* ⚠️⚠️ AKTİF DURUM `--inset` İLE GÖRÜNMÜYORDU, TARAYICIDA ÖLÇÜLDÜ (10-04).
+     İlk yazım yatay şeridin kuralını taşımıştı: `background:var(--inset)`
+     (#f5f6f9). O kural ŞERİTTE çalışıyordu çünkü şeridin zemini `--page`
+     (#edeff4), yani dolgu zeminden AÇIK kalıyordu. Kenar çubuğunun zemini ise
+     `--card` (#ffffff) ve #f5f6f9 ile arasında %2'lik bir fark var: seçili
+     bölüm ekranda seçili GÖRÜNMÜYORDU. Hesaplanan değerle doğrulandı
+     (bg=rgb(245,246,249) üzerinde beyaz kart).
+     ⚠️ ÇÖZÜM PANELİN KENDİ DİLİ, yeni bir şey değil: `.tenant-nav-item.is-active`
+        aynı sorunu aynı biçimde çözüyor (accent-soft + accent metin + sol
+        çizgi). İki dikey gezinme yüzeyi aynı görünmek zorunda.
+     ⚠️ Referans burada nötr bir dolgu kullanıyor ama o çubuk koyu zeminli;
+        bizim paletimizde nötr dolgu okunmuyor. Kullanıcının kuralı "renkler
+        değil, düzen" olduğu için vurgu rengine geçmek kapsam içinde. */
+  .okp .sidebar .nav a:hover{ color:var(--ink); background:var(--hair); }
+  .okp .sidebar .nav a.active{ color:var(--accent); font-weight:650; background:var(--accent-soft); box-shadow:inset 2px 0 0 var(--accent); }
   .okp .sidebar .nav a.active .ic{ color:var(--accent); }
   /* Grup başlığı: referansta küçük, versal, harf aralıklı ve İLK gruptan önce
      daha çok boşluk var (ilk öğe gruplanmamış durumda). */
   .okp .nav-grp{ font-size:10.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--sub); padding:15px 10px 5px; }
+
+  /* ═══════════ ALT BAŞLIKLAR (kullanıcı isteği 10-04) ═══════════
+     Ekran içindeki alt sekme şeridi (`.subnav`) kenar çubuğuna, bulunduğu
+     bölümün ALTINA taşındı. Dört bölümün alt başlığı var: AI Görünürlük (8),
+     SEO (3), İçerik (3), Studio (4).
+
+     ⚠️⚠️ AKORDİYON, HEPSİ AÇIK DEĞİL: 8 + 18 = 26 satır bir çubuğa sığmaz ve
+        kısa ekranda dip bloğunu (güvenlik kutusu + kullanıcı kartı) dışarı
+        iter. Yalnız açık bölümün bloğu görünüyor; `hidden` özniteliğini
+        `ovSwitch` yönetiyor.
+     ⚠️⚠️ İKİ YÜZEY AYNI ANDA GÖRÜNMÜYOR. `.subnav` masaüstünde gizleniyor
+        (aşağıda, 1177px kuralı) çünkü aynı sekmeleri iki yerde birden
+        göstermek hem yer yiyor hem "hangisi asıl" sorusunu doğuruyor. Dar
+        ekranda çubuk gizli olduğu için şerit geri geliyor; yani hiçbir
+        genişlikte alt sekmeler ULAŞILAMAZ olmuyor.
+     ⚠️ SOL ÇİZGİ HİYERARŞİYİ TAŞIYOR: girinti tek başına 18 satırda zayıf
+        kalıyor ve alt başlıklar üst bölümlerle karışıyor.
+     ⚠️ İKONLAR ŞERİTTEN GELDİ, YENİDEN ÇİZİLMEDİ: markup ekranın kendi
+        `.subnav` bloğundan türetildi, yani iki yüzeyde aynı ikon duruyor. */
+  .okp .nav-alt{ display:flex; flex-direction:column; gap:1px; margin:2px 0 6px 20px; padding-left:11px; border-left:1px solid var(--rule); }
+  /* ⚠️⚠️ AYNI `[hidden]` TUZAĞI İKİNCİ KEZ (10-04, karede görüldü). Kendi
+     `display:flex` kuralımız tarayıcının `[hidden]{ display:none }`
+     varsayılanını eziyor: `ovSwitch` blokları `hidden` yapıyor ama SEO'nun ve
+     İçerik'in alt başlıkları ekranda duruyordu, yani akordiyon hiç
+     çalışmıyordu ve çubuk 26 satıra uzuyordu.
+     ⚠️ İlk kurban durum rozetiydi (`.livepill[hidden]`, aynı gün). Kural:
+        `.okp` altında bir öğeye `display` verip onu `hidden` ile yönetiyorsan
+        karşılığını da yaz. Bir nöbetçi ikisini birden kolluyor. */
+  .okp .nav-alt[hidden]{ display:none; }
+  /* ⚠️⚠️ SEÇİCİLER `.okp .sidebar .nav` İLE BAŞLIYOR, ÖLÇÜLMÜŞ SEBEP (10-04).
+     Alt başlıklar `.sidebar .nav` içinde duruyor, yani bölüm kurallarının
+     (`.okp .sidebar .nav a`, özgüllük 0-4-1) kapsamına giriyorlar. Daha kısa
+     yazılan `.okp .nav-alt-item` (0-3-0) onları EZEMİYOR: aktif alt başlık
+     ebeveynin dolgulu kapsülünü ve sol çizgisini alıyordu, yani hiyerarşi
+     okunmuyordu (karede görüldü). Özgüllük eşitlenmek zorunda. */
+  .okp .sidebar .nav a.nav-alt-item{
+    display:flex; align-items:center; gap:9px; min-height:calc(34px / 1.2);
+    padding:5px 9px; border-radius:9px; font-size:12.5px; font-weight:520;
+    color:var(--sub); white-space:nowrap; background:transparent; box-shadow:none;
+  }
+  .okp .sidebar .nav a.nav-alt-item .ic{ flex:none; width:14px; height:14px; display:inline-flex; align-items:center; justify-content:center; color:var(--faint); }
+  .okp .sidebar .nav a.nav-alt-item .ic svg{ width:100%; height:100%; display:block; }
+  .okp .sidebar .nav a.nav-alt-item .tx{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .okp .sidebar .nav a.nav-alt-item:hover{ color:var(--ink); background:var(--inset); }
+  /* Aktif alt başlık ÜST ÖĞEDEN FARKLI vurgulanıyor: üst öğe dolgulu kapsül,
+     alt başlık renk + sol çizginin kalınlaşması. İkisi aynı olsaydı hangisinin
+     bölüm hangisinin alt başlık olduğu okunmazdı. */
+  /* ⚠️ ALT BAŞLIĞIN AKTİF HÂLİ EBEVEYNDEN DAHA HAFİF: ebeveyn dolgulu kapsül +
+     sol çizgi, alt başlık yalnız renk + kalınlık. İkisi aynı olsaydı hangisinin
+     bölüm hangisinin alt başlık olduğu okunmazdı. */
+  .okp .sidebar .nav a.nav-alt-item.active{ color:var(--accent); font-weight:650; background:transparent; }
+  .okp .sidebar .nav a.nav-alt-item.active .ic{ color:var(--accent); }
+  /* Daraltılmış çubukta alt başlıklar yok: 72px'e etiket sığmıyor ve sekiz
+     ikonu daha alt alta dizmek bölüm ikonlarıyla karışırdı. */
+  .okp.cubuk-dar .nav-alt{ display:none; }
   .okp .sb-foot{ flex:none; padding:11px; border-top:1px solid var(--hair); display:flex; flex-direction:column; gap:9px; }
   /* Referansın kırmızı çerçeveli kutusu. Dolu değil çerçeveli: kalıcı olarak
      ekranda duran bir eylem, dolu kırmızı olduğunda sayfanın ağırlık merkezini
@@ -3046,6 +3114,29 @@
   .okp .subnav-item .sni{ width:30px; height:30px; border-radius:9px; background:var(--inset); display:inline-flex; align-items:center; justify-content:center; color:var(--sub); flex-shrink:0; transition:.15s; }
   .okp .subnav-item.active .sni{ background:var(--card); color:var(--accent); box-shadow:0 0 0 1px var(--hair); }
   .okp .subnav-item .sni svg{ width:16px; height:16px; }
+
+  /* ⚠️⚠️ EKRAN İÇİ ALT SEKME ŞERİDİ MASAÜSTÜNDE GİZLİ (10-04). Aynı sekmeler
+     kenar çubuğunda duruyor (`.nav-alt`); ikisini birden göstermek 225px'lik
+     bir sütunu tekrar için harcamak ve "hangisi asıl" sorusunu doğurmak
+     olurdu.
+     ⚠️⚠️ BLOĞUN YERİ ANLAMLI, YUKARI TAŞIMA. Kural ilk yazımda üst çubuk
+        kurallarının yanına kondu ve HİÇ ÇALIŞMADI: `.okp .subnav{ display:flex }`
+        tanımı bu satırlarda, yani DAHA SONRA geliyor; aynı özgüllükteki iki
+        kuraldan sonra gelen kazanıyor ve medya sorgusu bunu değiştirmiyor.
+        Tarayıcıda ölçüldü: 1512px'te şerit hâlâ GÖRÜNÜRDÜ. Bu depoda aynı
+        sıra tuzağı daha önce iki kez yaşandı (alt sekme şeridi ve KPI
+        ızgarası); bir nöbetçi artık bu bloğun `.okp .subnav{` tanımından
+        SONRA geldiğini kolluyor.
+     ⚠️ ŞERİT SİLİNMEDİ: 1176px altında kenar çubuğu gizli ve şerit o
+        genişliğin TEK alt sekme yüzeyi. Silinseydi tablette ve telefonda AI
+        Görünürlük'ün sekiz alt ekranına hiçbir yol kalmazdı.
+     ⚠️ DÜZEN DE TEK SÜTUNA İNİYOR: `.vis-layout` iki sütunlu bir ızgara
+        (şerit + içerik); yalnız şeridi gizlemek 225px'lik boş bir sütun
+        bırakırdı. */
+  @media (min-width:1177px){
+    .okp .subnav{ display:none; }
+    .okp .vis-layout{ grid-template-columns:1fr; }
+  }
 
   /* ⚠️⚠️ BU BLOK BİLEREK `.subnav-item` KURALLARININ ARKASINDA. Aynı özgüllükte
      (`.okp .subnav-item.active`, `.okp .subnav-item .sni`) yazılmış kurallar

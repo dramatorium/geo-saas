@@ -73,12 +73,38 @@ function renderOverview(){
       <a href="#" class="active" data-screen="overview" title="Genel Bakış"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="tx">Genel Bakış</span></a>
       <div class="nav-grp">Ölçüm</div>
       <a href="#" data-screen="visibility" title="AI Görünürlük"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="tx">AI Görünürlük</span></a>
+      <div class="nav-alt" data-alt="visibility" hidden>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="motorlar" title="Motorlar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="tx">Motorlar</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="kaybedilen" title="Kaybedilenler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><span class="tx">Kaybedilenler</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="gorevler" title="Görevler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span><span class="tx">Görevler</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="kaynaklar" title="Kaynaklar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span><span class="tx">Kaynaklar</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="kalite" title="Kalite"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span><span class="tx">Kalite</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="huni" title="Huni"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg></span><span class="tx">Huni</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="trafik" title="Trafik"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 17 6-6 4 4 8-8"/><path d="M21 7v4h-4"/></svg></span><span class="tx">Trafik</span></a>
+        <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="sorgular" title="Sorgular"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><span class="tx">Sorgular</span></a>
+      </div>
       <a href="#" data-screen="competitors" title="Rakipler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="tx">Rakipler</span></a>
       <a href="#" data-screen="rapor" title="Rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="tx">Rapor</span></a>
       <div class="nav-grp">İyileştirme</div>
       <a href="#" data-screen="seo" title="SEO"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="tx">SEO</span></a>
+      <div class="nav-alt" data-alt="seo" hidden>
+        <a href="#" class="nav-alt-item" data-screen="seo" data-sub="sayfa" title="Sayfa Denetimi"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 11h3"/></svg></span><span class="tx">Sayfa Denetimi</span></a>
+        <a href="#" class="nav-alt-item" data-screen="seo" data-sub="teknik" title="Teknik &amp; Sıralama"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></span><span class="tx">Teknik &amp; Sıralama</span></a>
+        <a href="#" class="nav-alt-item" data-screen="seo" data-sub="otorite" title="Otorite &amp; Erişim"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="tx">Otorite &amp; Erişim</span></a>
+      </div>
       <a href="#" data-screen="content" title="İçerik"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></span><span class="tx">İçerik</span></a>
+      <div class="nav-alt" data-alt="content" hidden>
+        <a href="#" class="nav-alt-item" data-screen="content" data-sub="firsatlar" title="Fırsatlar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></span><span class="tx">Fırsatlar</span></a>
+        <a href="#" class="nav-alt-item" data-screen="content" data-sub="taslaklar" title="Taslaklar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><span class="tx">Taslaklar</span></a>
+        <a href="#" class="nav-alt-item" data-screen="content" data-sub="boost" title="İyileştirmeler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></span><span class="tx">İyileştirmeler</span></a>
+      </div>
       <a href="#" data-screen="studio" title="Studio"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg></span><span class="tx">Studio</span></a>
+      <div class="nav-alt" data-alt="studio" hidden>
+        <a href="#" class="nav-alt-item" data-screen="studio" data-sub="genel" title="Genel Bakış"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><span class="tx">Genel Bakış</span></a>
+        <a href="#" class="nav-alt-item" data-screen="studio" data-sub="sayfalar" title="Sayfalar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="tx">Sayfalar</span></a>
+        <a href="#" class="nav-alt-item" data-screen="studio" data-sub="marka" title="Marka Profili"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 4.4 3.2 8.2 8 9 4.8-.8 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="tx">Marka Profili</span></a>
+        <a href="#" class="nav-alt-item" data-screen="studio" data-sub="baglanti" title="Bağlantılar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></span><span class="tx">Bağlantılar</span></a>
+      </div>
       <div class="nav-grp">Kurulum</div>
       <a href="#" data-screen="setup" title="Kurulum"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg></span><span class="tx">Kurulum</span></a>
       <!-- Komuta girisi yayindan kaldirildi; gerekce komuta-dortlusu notunda. -->
@@ -2812,6 +2838,29 @@ function wireOverview(){
   /* Alt sekme gecisinin TEK YERI: hem tiklama hem `ovSwitch` hem klavye
      buradan geciyor. Uc ayri yerde ayni dort satiri yazmak, birinde
      aria guncellemesini unutmak demekti. */
+  /* ═══════════ KENAR ÇUBUĞUNDAKİ ALT BAŞLIĞI SENKRONLA ═══════════
+     ⚠️⚠️ İKİ YÜZEY, TEK DOĞRU. Alt sekmeler iki yerde birden duruyor: ekranın
+        içindeki şerit (`.subnav`, dar ekranda görünür) ve kenar çubuğu
+        (`.nav-alt`, masaüstünde görünür). Hangisinden geçilirse geçilsin
+        diğeri de güncellenmek zorunda; aksi hâlde kullanıcı telefonda şeritten
+        "Sorgular"a geçip pencereyi büyüttüğünde çubuk hâlâ "Motorlar" der.
+     ⚠️ DOĞRU KAYNAK EKRANIN KENDİSİ: hangi alt sekmenin açık olduğunu
+        `.subnav-item.active` biliyor (ilk açılışta markup'tan, sonra
+        `altSekmeyeGec`ten). Çubuk ondan okuyor, ayrı bir değişken tutulmuyor;
+        ikinci bir durum ikinci bir bayatlama noktası demek. */
+  function kenarAltSenkron(ekranAnahtari){
+    const r = view();
+    const ekran = r.querySelector('.screen[data-screen="' + ekranAnahtari + '"]');
+    const aktif = ekran && ekran.querySelector('.subnav-item.active[data-sub]');
+    const sub = aktif ? aktif.getAttribute('data-sub') : null;
+    r.querySelectorAll('.nav-alt[data-alt="' + ekranAnahtari + '"] .nav-alt-item').forEach(function(a){
+      const secili = sub !== null && a.getAttribute('data-sub') === sub;
+      a.classList.toggle('active', secili);
+      if (secili) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
   function altSekmeyeGec(duzen, sub, odakla){
     if (!duzen) return;
     duzen.querySelectorAll('.subnav-item[data-sub]').forEach(function(b){
@@ -2826,6 +2875,9 @@ function wireOverview(){
     duzen.querySelectorAll('.vis-sub').forEach(function(p){
       p.hidden = (p.getAttribute('data-sub') !== sub);
     });
+    /* ⚠️ Çubuk da takip ediyor: gerekçe `kenarAltSenkron` tanımında. */
+    const sahipEkran = duzen.closest('.screen[data-screen]');
+    if (sahipEkran) kenarAltSenkron(sahipEkran.getAttribute('data-screen'));
   }
 
   function ovSwitch(key, sub){
@@ -2871,10 +2923,21 @@ function wireOverview(){
     const ustEkran = { strateji: 'komuta', dagitim: 'komuta', sohbet: 'komuta' };
     const navKey = ustEkran[key] || key;
     let navAktif = null;
-    r.querySelectorAll('.nav a[data-screen]').forEach(function(a){
+    /* ⚠️⚠️ `.nav > a` DOĞRUDAN ÇOCUK, `.nav a` DEĞİL (10-04). Kenar çubuğuna
+       alt başlıklar eklendi (`.nav-alt` içindeki `.nav-alt-item`) ve onlar da
+       `data-screen` taşıyor; eski seçici hepsini "aktif" yapıyordu, yani
+       AI Görünürlük açıkken sekiz alt başlığın SEKİZİ de vurgulu çıkıyordu.
+       Alt başlıkların vurgusu `kenarAltSenkron` içinde, `data-sub` ile. */
+    r.querySelectorAll('.nav > a[data-screen]').forEach(function(a){
       const secili = a.getAttribute('data-screen')===navKey;
       a.classList.toggle('active', secili);
       if (secili) navAktif = a;
+    });
+    /* ⚠️ ALT BAŞLIKLAR AKORDİYON: yalnız açık bölümünki görünüyor. Hepsi birden
+       açık olsaydı çubuk 8 + 18 = 26 satır olur ve kısa bir ekranda dip bloğu
+       (güvenlik kutusu + kullanıcı kartı) görüntünün dışına çıkardı. */
+    r.querySelectorAll('.nav .nav-alt').forEach(function(b){
+      b.hidden = b.getAttribute('data-alt') !== navKey;
     });
     tabbarAktifiGoster(navAktif, '.nav');
     r.querySelectorAll('.drawer a[data-screen]').forEach(function(a){ a.classList.toggle('active', a.getAttribute('data-screen')===navKey); });
@@ -2974,6 +3037,11 @@ function wireOverview(){
       const duzen = dugme && dugme.closest('.vis-layout');
       if (duzen) altSekmeyeGec(duzen, sub);
     }
+    /* ⚠️ `sub` VERİLMESE DE KOŞUYOR: ekran değiştirmek alt başlık bloğunu
+       görünür yapıyor ve o blok bir önceki ziyaretten kalma vurguyu taşıyor
+       olabilir. `altSekmeyeGec` yalnız `sub` verildiğinde çağrılıyor, yani
+       tek başına yetmez. */
+    kenarAltSenkron(navKey);
     window.scrollTo(0,0);
   }
   // Event delegation: dinamik (bind sonrası) eklenen [data-screen] linkleri de çalışsın

@@ -63,6 +63,12 @@ test('⚠️⚠️ DURUM ROZETİ `hidden` İKEN GERÇEKTEN GİZLİ', () => {
      eziyor ve rozet içi boş çiziliyordu. */
   assert.match(CSS, /\.okp \.livepill\[hidden\]\{ display:none/,
     'rozetin hidden kuralı yok: markup gizli derken ekranda duruyor');
+  /* ⚠️⚠️ AYNI TUZAK İKİNCİ KEZ ÇIKTI: alt başlık blokları da `display:flex`
+     taşıyor ve `hidden` ile yönetiliyor. Akordiyon hiç çalışmıyordu, çubuk
+     26 satıra uzuyordu. Bu iddia ikisini birden kolluyor; `.okp` altında
+     `display` verilip `hidden` ile yönetilen her öğenin karşılığı olmalı. */
+  assert.match(CSS, /\.okp \.nav-alt\[hidden\]\{ display:none/,
+    'alt başlık bloğunun hidden kuralı yok: akordiyon çalışmaz, hepsi açık kalır');
   assert.match(GB, /id="livePill" hidden/, 'rozet gizli başlamıyor: veri gelmeden boş çiziliyor');
   assert.ok(!/livePillTx[^<]*>\s*\d/.test(GB), 'markup rozete rakam yazmış; sayı yalnız bağlayıcıdan gelir');
 });
@@ -162,10 +168,16 @@ test('⚠️⚠️ DARALMIŞ ÇUBUKTA ETİKETLER ERİŞİLEBİLİR KALIYOR', () 
   assert.ok(!/display:none/.test(blok), 'etiketler display:none ile gizlenmiş: ekran okuyucu bölüm adlarını kaybeder');
   assert.match(blok, /clip-path:inset\(50%\)/, 'görsel gizleme kalıbı kullanılmıyor');
   /* Fare kullanıcısı için de ikonun hangi bölüm olduğu okunabilmeli. */
+  /* ⚠️ ALT BAŞLIKLAR DA SAYILIYOR AMA AYRI: bölüm bağlantıları `.nav`in
+     doğrudan çocuğu, alt başlıklar `.nav-alt` içinde. İkisinin de ipucusu
+     olmak zorunda, ama sayıları ayrı iddialarda. */
   const nav = GB.slice(GB.indexOf('<nav class="nav"'), GB.indexOf('</nav>'));
-  const baglantilar = nav.match(/<a href="#"[^>]*>/g) || [];
-  assert.equal(baglantilar.length, 8, `nav ${baglantilar.length} bağlantı taşıyor`);
-  for (const a of baglantilar) {
+  const tumu = nav.match(/<a href="#"[^>]*>/g) || [];
+  const altlar = tumu.filter((a) => a.includes('nav-alt-item'));
+  const ustler = tumu.filter((a) => !a.includes('nav-alt-item'));
+  assert.equal(ustler.length, 8, `nav ${ustler.length} bölüm bağlantısı taşıyor`);
+  assert.equal(altlar.length, 18, `nav ${altlar.length} alt başlık taşıyor (AI Görünürlük 8 + SEO 3 + İçerik 3 + Studio 4 = 18)`);
+  for (const a of ustler) {
     assert.match(a, /title="/, `daralmış çubukta ipucusuz bir ikon kalıyor: ${a.slice(0, 70)}`);
   }
 });
@@ -195,4 +207,73 @@ test('⚠️⚠️ ZİL ROZETİ SAYI TAŞIYOR ve 9 üstü kırpılıyor', () => 
      sessiz hâli olurdu. Bu kural taşımada korunmalı. */
   const b = GB.slice(GB.indexOf("const dot = document.querySelector('#bellBtn .dot')"));
   assert.match(b.slice(0, 400), /if \(dot && !hataMi\)/, 'hata dalında rozet yine de yazılıyor: uç düşünce "uyarı yok" deniyor');
+});
+
+test('⚠️⚠️ ALT BAŞLIKLAR İKİ YÜZEYDE AYNI, ÇÜNKÜ TEK KAYNAKTAN TÜREDİ', () => {
+  /* Alt başlıklar ekranın kendi `.subnav` şeridinden türetildi. İki liste
+     ayrışırsa kullanıcı çubukta olmayan bir sekmeyi şeritte görür (ya da
+     tersi) ve hangisinin doğru olduğunu bilemez. */
+  const altlar = (ekran) => {
+    const m = GB.indexOf('<section class="screen" data-screen="' + ekran + '"');
+    const b = GB.indexOf('<aside class="subnav">', m);
+    const e = GB.indexOf('</aside>', b);
+    return [...GB.slice(b, e).matchAll(/data-sub="([a-z0-9-]+)"/g)].map((x) => x[1]);
+  };
+  const kenar = (ekran) => {
+    const b = GB.indexOf('<div class="nav-alt" data-alt="' + ekran + '"');
+    const e = GB.indexOf('</div>', b);
+    return [...GB.slice(b, e).matchAll(/data-sub="([a-z0-9-]+)"/g)].map((x) => x[1]);
+  };
+  for (const ekran of ['visibility', 'seo', 'content', 'studio']) {
+    assert.deepEqual(kenar(ekran), altlar(ekran),
+      `${ekran}: kenar çubuğundaki alt başlıklar ekran içindeki şeritten farklı`);
+  }
+});
+
+test('⚠️⚠️ ALT BAŞLIK AKORDİYON: hepsi birden açılmıyor', () => {
+  /* 8 bölüm + 18 alt başlık = 26 satır bir çubuğa sığmaz ve kısa ekranda dip
+     bloğunu (güvenlik kutusu + kullanıcı kartı) dışarı iter. */
+  const nav = GB.slice(GB.indexOf('<nav class="nav"'), GB.indexOf('</nav>'));
+  const bloklar = nav.match(/<div class="nav-alt"[^>]*>/g) || [];
+  assert.equal(bloklar.length, 4, `${bloklar.length} alt başlık bloğu var, 4 bekleniyor`);
+  for (const b of bloklar) {
+    assert.match(b, /hidden/, `alt başlık bloğu açık başlıyor: ${b}`);
+  }
+  const ov = GB.slice(GB.indexOf('function ovSwitch(key, sub){'));
+  assert.match(ov.slice(0, 4000), /\.nav \.nav-alt'\)\.forEach/, 'ekran değişince alt başlık bloğu açılıp kapanmıyor');
+});
+
+test('⚠️⚠️ ÜST ÖĞE SEÇİCİSİ DOĞRUDAN ÇOCUK (alt başlıklar toplu "aktif" olmuyor)', () => {
+  /* ÖLÇÜLMÜŞ TUZAK: alt başlıklar ebeveyniyle aynı `data-screen` taşıyor.
+     `.nav a[data-screen]` seçicisi AI Görünürlük açıkken sekiz alt başlığın
+     sekizini birden vurgulu yapardı. */
+  const ov = GB.slice(GB.indexOf('function ovSwitch(key, sub){'));
+  assert.match(ov.slice(0, 4000), /querySelectorAll\('\.nav > a\[data-screen\]'\)/,
+    'üst öğe seçicisi doğrudan çocuk değil: alt başlıkların hepsi aktif görünür');
+  assert.match(GB, /function kenarAltSenkron\(/, 'alt başlık vurgusunu senkronlayan yardımcı yok');
+  /* İki yüzey, tek doğru: ekran içi şeritten geçiş çubuğu da güncellemeli. */
+  const ask = GB.slice(GB.indexOf('function altSekmeyeGec(duzen, sub, odakla){'));
+  assert.match(ask.slice(0, 1500), /kenarAltSenkron\(/,
+    'şeritten geçince çubuk güncellenmiyor: iki yüzey ayrışır');
+});
+
+test('⚠️⚠️ ŞERİT MASAÜSTÜNDE GİZLİ AMA SİLİNMEDİ (dar ekranın tek yolu)', () => {
+  const i = CSS.indexOf('.okp .subnav{ display:none; }');
+  assert.notEqual(i, -1, 'ekran içi şerit masaüstünde gizlenmiyor: aynı sekmeler iki yerde');
+  const once = CSS.slice(0, i);
+  const son = once.lastIndexOf('@media');
+  assert.match(once.slice(son, son + 40), /min-width:1177px/,
+    'şerit yanlış kırılma noktasında gizleniyor; 1176px altında çubuk yok ve şerit TEK alt sekme yüzeyi');
+  /* ⚠️⚠️ SIRA TUZAĞI, ÖLÇÜLDÜ. Kural ilk yazımda üst çubuk kurallarının yanına
+     kondu ve hiç çalışmadı: `.okp .subnav{ display:flex }` tanımı DAHA SONRA
+     geliyor, aynı özgüllükteki iki kuraldan sonra gelen kazanıyor ve medya
+     sorgusu bunu değiştirmiyor. 1512px'te şerit hâlâ görünüyordu. Bu depoda
+     aynı tuzak daha önce iki kez yaşandı. */
+  const tanim = CSS.indexOf('.okp .subnav{ background:var(--card)');
+  assert.notEqual(tanim, -1, 'şeridin temel kuralı bulunamadı');
+  assert.ok(i > tanim,
+    'gizleme kuralı şeridin temel tanımından ÖNCE geliyor: sonra gelen kural eziyor ve kural hiç çalışmıyor');
+  /* Yalnız şeridi gizlemek 225px'lik boş bir sütun bırakır. */
+  const blok = CSS.slice(i, CSS.indexOf('\n  }', i));
+  assert.match(blok, /\.vis-layout\{ grid-template-columns:1fr/, 'düzen tek sütuna inmiyor: boş sütun kalıyor');
 });
