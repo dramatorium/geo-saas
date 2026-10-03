@@ -66,6 +66,27 @@ test('⚠️ hareket dökümü var ("kredim nereye gitti" cevapsız kalmasın)',
   assert.match(kod, /kredi\.hareketler/, 'hareket dökümü basılmıyor');
 });
 
+test('⚠️⚠️ EK KREDİ SATIN ALMA YOLU PANELDE VAR', () => {
+  /* Katalog ve uç hazırken yüzey olmazsa kredi satışı ölü kod olur: müşteri
+     kredisi bitince yalnız "paket yükselt" görür, oysa ürün kararı tam tersi
+     (kredisi biten müşteri paket değiştirmeden devam edebilmeli). */
+  const kod = yorumsuz(APP_JS);
+  assert.match(kod, /id="billKrediPaketleri"/, 'kredi paketi kabı markup\'ta yok');
+  assert.match(kod, /status\.krediPaketleri/, 'paket listesi sunucudan okunmuyor');
+  assert.match(kod, /data-kredi-paket/, 'satın alma düğmesi basılmıyor');
+  assert.match(kod, /startCheckout\(b\.getAttribute\('data-kredi-paket'\)/,
+    'düğme checkout\'a bağlı değil: tıklayan hiçbir şey olmadığını görür');
+});
+
+test('⚠️ kredi paketi düğmesi FİYATI katalogdan basıyor (markup\'ta rakam yok)', () => {
+  const kod = yorumsuz(APP_JS);
+  const i = kod.indexOf('function billKrediPaketleriniDoldur');
+  assert.notEqual(i, -1);
+  const govde = kod.slice(i, i + 1800);
+  assert.match(govde, /p\.priceTRY/, 'fiyat katalogtan okunmuyor');
+  assert.ok(!/2500|6000|18000/.test(govde), 'panele fiyat sabitlenmiş: tek kaynak config/plans.js');
+});
+
 test('⚠️ rezerve cümlesi KREDİ diyor (eski "hak" dili kalmadı)', () => {
   const kod = yorumsuz(APP_JS);
   assert.match(kod, /iş düşerse kredi geri verilir/,

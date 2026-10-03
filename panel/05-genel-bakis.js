@@ -858,6 +858,14 @@ function renderOverview(){
         <div class="card" id="billKrediKart">
           <div class="card-h"><div><div class="t">Krediniz</div><div class="s">Ölçüm, içerik ve iyileştirme çalışmaları bu bakiyeden harcanır</div></div></div>
           <div id="billKredi"><div class="s" style="color:var(--sub)">Yükleniyor…</div></div>
+          <!-- ⚠️⚠️ EK KREDI SATIN ALMA AYNI KARTIN ICINDE (2026-10-02). Ayri bir
+               kart acmak "paket al" ile "kredi al" arasinda ikinci bir karar
+               noktasi uretirdi; kredisi biten musterinin istedigi sey paket
+               degistirmek degil devam etmek.
+               ⚠️ Govdeyi bindKrediPaketleri yaziyor; buraya FIYAT YAZMA, tek
+                  kaynak config/plans.js.
+               UYARI: bu yoruma TERS TIRNAK koyma; sablon dizesi erken kapanir. -->
+          <div id="billKrediPaketleri" style="margin-top:14px"></div>
         </div>
         <div class="card">
           <div class="card-h"><div><div class="t">Kullanım &amp; Kota</div><div class="s">Bu dönem tüketilen haklar</div></div></div>

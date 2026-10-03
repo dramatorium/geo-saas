@@ -1262,6 +1262,42 @@ async function bindIletisim(root){
      ⚠️ HAREKET DÖKÜMÜ KISA: son beş satır. Tamamı için ayrı bir ekran
         gerekirdi ve bugün o soru sorulmadı; beş satır "kredim nereye gitti"
         sorusunun ilk cevabını veriyor. */
+/* ══════════ EK KREDİ PAKETLERİ ══════════
+   ⚠️⚠️ AYNI KARTIN İÇİNDE, AYRI BİR KART DEĞİL. Kredisi biten müşterinin
+      istediği şey paket değiştirmek değil DEVAM ETMEK; ayrı bir kart "plan
+      al" ile "kredi al" arasında ikinci bir karar noktası üretirdi.
+   ⚠️⚠️ `startCheckout` AYNEN KULLANILIYOR. Ödeme ürününü istemci seçmiyor:
+      sunucu `getAnyPackage(packageId).krediPaketi` bayrağına bakıp kredi
+      dalına gidiyor (`controllers/billingController.js`). İstemciye bayrak
+      sordurmak, ödeme ürününü kullanıcının seçebilmesi demek olurdu ve o
+      dosyanın başındaki uyarının tam karşıtı.
+   ⚠️ FATURA FORMU ŞART: `startCheckout` `#billingProfileForm` arıyor ve o form
+      bu ekranda zaten basılıyor (`faturaAlanlariPanel`). Form yoksa fonksiyon
+      kendi hata cümlesini veriyor, sessiz kalmıyor.
+   ⚠️ FİYAT KATALOGTAN: buraya rakam yazma. Bu depoda prototip rakamları iki kez
+      canlıya çıktı. */
+function billKrediPaketleriniDoldur(screen, status){
+  const kap = screen.querySelector('#billKrediPaketleri');
+  if (!kap) return;
+  const paketler = (status && Array.isArray(status.krediPaketleri)) ? status.krediPaketleri : [];
+  if (!paketler.length){ kap.innerHTML = ''; return; }
+  const fmtTL = function(n){ return '₺' + Number(n || 0).toLocaleString('tr-TR'); };
+  kap.innerHTML = '<div class="note2" style="margin:0 0 8px">Kredi eklemek için paket yükseltmeniz gerekmiyor:</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px">'
+    + paketler.map(function(p){
+        return '<button type="button" class="btn" data-kredi-paket="' + esc(p.id) + '"'
+          + ' style="display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:10px 12px;'
+          + 'border:1px solid var(--rule);background:var(--card);color:var(--ink);text-align:left">'
+          + '<b style="font-size:14px">' + esc(p.name) + '</b>'
+          + '<span style="font-size:12px;color:var(--sub)">' + esc(fmtTL(p.priceTRY)) + ' · tek seferlik</span>'
+          + '</button>';
+      }).join('')
+    + '</div>';
+  kap.querySelectorAll('[data-kredi-paket]').forEach(function(b){
+    b.onclick = function(){ startCheckout(b.getAttribute('data-kredi-paket'), b); };
+  });
+}
+
 function billKrediKartiniDoldur(screen, status, statusHatasi){
   const krediEl = screen.querySelector('#billKredi');
   if (krediEl){
@@ -1568,6 +1604,7 @@ async function bindBilling(root, status, statusHatasi){
      "formu geri doldurmuyor" diye kırmızı verdi. Nöbetçiyi gevşetmek yerine
      fonksiyonu bölmek doğru olanı: blok zaten kendi başına bir iş. */
   billKrediKartiniDoldur(screen, status, statusHatasi);
+  billKrediPaketleriniDoldur(screen, status);
 
   // ── Ödeme geçmişi: `recentPayments` de zaten geliyordu, hiç basılmıyordu.
   const payEl = screen.querySelector('#billPayments');
