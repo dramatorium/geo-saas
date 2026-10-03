@@ -2253,7 +2253,11 @@
     padding:8px 10px; border-radius:10px; font-size:13.5px; font-weight:560;
     color:var(--sub); white-space:nowrap;
   }
-  .okp .sidebar .nav a .ic{ flex:none; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); }
+  /* ⚠️ İKON 16,5px = EKRANDA 20px (zoom 1,2). Önce 18px yazılmıştı ve ekranda
+     22px çıkıyordu; referansta ikon/öğe oranı 18/40 = 0,45, bizde 22/44 = 0,50
+     idi. 20/44 oranı geri getiriyor. Ölçü CSS pikseli değil EKRAN pikseli
+     üzerinden kıyaslanmalı; aynı tuzak panelde daha önce de yaşandı. */
+  .okp .sidebar .nav a .ic{ flex:none; width:16.5px; height:16.5px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); }
   .okp .sidebar .nav a .ic svg{ width:100%; height:100%; display:block; }
   /* ⚠️ Etiket KIRPILIYOR, TAŞMIYOR: çubuk sabit genişlikte ve uzun bir bölüm
      adı çubuğu genişletmek yerine üç noktaya inmeli (referans kuralı 10). */
@@ -2282,6 +2286,58 @@
      yazılmış; burada alt kenara sabitleniyor. */
   .okp .sb-foot .profile{ width:100%; }
   .okp .sb-foot .pmenu{ top:auto; bottom:calc(100% + 8px); right:auto; left:0; width:100%; }
+
+  /* ═══ DARALTMA DÜĞMESİ VE DARALMIŞ ÇUBUK (referans A1) ═══ */
+  .okp .sb-fold{
+    margin-left:auto; flex:none; width:30px; height:30px; border-radius:9px;
+    border:1px solid transparent; background:transparent; color:var(--sub);
+    display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .okp .sb-fold svg{ width:17px; height:17px; }
+  .okp .sb-fold:hover{ background:var(--inset); color:var(--ink); border-color:var(--rule); }
+  /* ⚠️⚠️ DOKUNMA HEDEFİ GÖRÜNEN KUTUDAN BÜYÜK. Düğme 30px (ekranda 36) ve
+     `--tap` eşiğinin altında; kutuyu büyütmek marka satırını şişirirdi.
+     Görünmez bir pay hedefi 44px'e çıkarıyor; aynı desen `.klv-ac`ta da var. */
+  .okp .sb-fold{ position:relative; }
+  .okp .sb-fold::after{ content:""; position:absolute; inset:calc((var(--tap) - 30px) / -2); }
+
+  /* ⚠️⚠️ DARALMIŞ HÂL: yalnız ikonlar. Etiketler, grup başlıkları ve güvenlik
+     kutusunun metni gizleniyor; kullanıcı kartında yalnız avatar kalıyor.
+     ⚠️ `display:none` DEĞİL, ÇÜNKÜ ETİKET METNİ EKRAN OKUYUCUYA LAZIM: gizli
+        bırakılsaydı daraltılmış çubuk ekran okuyucuya sekiz adsız bağlantı
+        olarak okunurdu. Metin görsel olarak kaldırılıyor, ağaçta kalıyor.
+     ⚠️ Her öğede ayrıca `title` var (markup'ta): fare kullanıcısı da ikonun
+        hangi bölüm olduğunu görebiliyor. */
+  .okp.cubuk-dar{ --yan:calc(72px / 1.2); }
+  .okp.cubuk-dar .sidebar .nav a .tx,
+  .okp.cubuk-dar .sb-acil span,
+  .okp.cubuk-dar .profile .who{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;
+  }
+  /* ⚠️⚠️ GRUP BAŞLIĞI DARALMIŞKEN İNCE ÇİZGİ OLUYOR, GİZLENMİYOR.
+     İLK YAZIM YANLIŞTI VE KARE ÖLÇÜMÜYLE YAKALANDI: başlık yukarıdaki
+     görsel-gizleme kalıbına dâhil edilmişti, `position:absolute` onu AKIŞTAN
+     da çıkarıyor ve verdiğimiz `margin` komşuları hiç itmiyordu. Sonuç:
+     sekiz ikon eşit aralıkla (ölçüldü: 43-48px) diziliyor ve gruplama
+     görsel olarak TAMAMEN kayboluyordu, yani daraltma gezinmeyi
+     düzleştiriyordu.
+     ⚠️ METİN ERİŞİLEBİLİR KALIYOR: `text-indent` + `overflow:hidden` metni
+        kutunun dışına itiyor ama erişilebilirlik ağacından çıkarmıyor;
+        `display:none` olsaydı ekran okuyucu da gruplamayı kaybederdi. */
+  .okp.cubuk-dar .nav-grp{
+    height:1px; padding:0; margin:11px 10px 10px; background:var(--rule);
+    overflow:hidden; text-indent:-9999px; white-space:nowrap;
+  }
+  .okp.cubuk-dar .sb-brand{ padding:0 12px; }
+  .okp.cubuk-dar .sb-brand .brand{ display:none; }
+  .okp.cubuk-dar .sb-fold{ margin:0 auto; }
+  .okp.cubuk-dar .sidebar .nav{ padding:12px 10px 16px; }
+  .okp.cubuk-dar .sidebar .nav a{ justify-content:center; padding:8px 0; }
+  .okp.cubuk-dar .sb-acil{ justify-content:center; padding:9px 0; }
+  .okp.cubuk-dar .sb-foot .profile{ justify-content:center; padding:5px; }
+  .okp.cubuk-dar .profile .cv{ display:none; }
+  .okp.cubuk-dar .sb-foot .pmenu{ width:calc(210px / 1.2); left:0; }
 
   /* ───────── ÜST NAVBAR (koyu, tam genişlik, sticky) ───────── */
   .okp .topbar{
@@ -2365,7 +2421,22 @@
   .okp .iconbtn{ position:relative; width:38px; height:38px; border-radius:11px; border:1px solid var(--rule); background:var(--card);
     color:var(--sub); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:.15s; }
   .okp .iconbtn:hover{ background:var(--inset); color:var(--ink); }
-  .okp .iconbtn .dot{ position:absolute; top:8px; right:9px; width:7px; height:7px; border-radius:50%; background:var(--accent-bright); box-shadow:0 0 0 2px var(--page); }
+  /* ⚠️⚠️ NOKTA SAYI ROZETİ OLDU (referans A1'deki "Approvals (7)"). Eski hâli
+     7px'lik bir noktaydı ve kodun kendi yorumu "görsel sayı istenirse rozetin
+     boyutu da değişmeli" diyordu. Rakam `loadNotifications` tarafından
+     yazılıyor, 9'dan sonrası "9+".
+     ⚠️ `min-width` + `padding` ÇİFTİ: tek haneli sayı daire kalıyor, iki
+        karakterlik "9+" kapsüle uzuyor. Sabit genişlik ikincisini kırpardı.
+     ⚠️ Zemin HALKASI duruyor (`box-shadow`): rozet zil ikonunun üzerine
+        biniyor ve halka olmadan iki şekil birbirine karışıyor. */
+  .okp .iconbtn .dot{
+    position:absolute; top:-5px; right:-5px;
+    min-width:17px; height:17px; padding:0 4px; border-radius:999px;
+    background:var(--accent-bright); color:#fff;
+    font-size:10.5px; font-weight:700; line-height:17px; text-align:center;
+    font-variant-numeric:tabular-nums;
+    box-shadow:0 0 0 2px var(--card);
+  }
   /* Profil — EN SAĞDA */
   .okp .profile{ display:flex; align-items:center; gap:9px; padding:5px 9px 5px 6px; border-radius:var(--r-pill);
     border:1px solid var(--rule); background:var(--card); cursor:pointer; transition:.15s; position:relative; }
@@ -3780,6 +3851,8 @@
           sorgu ara") üç noktaya iniyordu. */
     .okp{ display:block; }
     .okp .sidebar{ display:none; }
+    /* Çubuk gizliyken daraltma tercihi içerik sütununu daraltmasın. */
+    .okp.cubuk-dar{ --yan:0px; }
     .okp .search{ width:min(calc(360px / 1.2), 100%); }
     /* ⚠️⚠️ DURUM ROZETİ MASAÜSTÜNE ÖZEL (10-04, 700px'te ölçüldü). Sol çubuk
        gizlenince üst çubuk hamburger + marka + arama + tema + zil + rozet +

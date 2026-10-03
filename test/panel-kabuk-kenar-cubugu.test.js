@@ -132,3 +132,67 @@ test('⚠️ GÜVENLİK KUTUSU `.nav` DIŞINDA (sekme sayımını bozmuyor)', ()
   assert.ok(!/api\(\s*'\/api\/auth\/logout-all'/.test(GB),
     'kenar çubuğuna ikinci bir "tüm oturumları kapat" çağrısı yazılmış; gerçek düğme Ayarlar > Güvenlik\'te');
 });
+
+test('⚠️⚠️ DARALTMA GERÇEK: tercih hatırlanıyor ve okuma ÇÖKMÜYOR', () => {
+  /* Kabuk her ekran çiziminde yeniden kuruluyor (renderOverview innerHTML
+     yazıyor), yani durum DOM'da tutulamaz; tutulsaydı kullanıcı her
+     gezinmede çubuğu yeniden daraltırdı. */
+  assert.match(GB, /id="sbFoldBtn"/, 'daraltma düğmesi yok (referans A1, marka satırının sağ ucu)');
+  const b = GB.slice(GB.indexOf("const CUBUK_ANAHTARI"));
+  const govde = b.slice(0, b.indexOf("const paletKap"));
+  assert.match(govde, /localStorage\.getItem/, 'tercih hatırlanmıyor: her gezinmede çubuk açılır');
+  /* ⚠️ Gizli pencerede ve site verisi kapalıyken localStorage FIRLATIYOR;
+     sarmalanmazsa bu satır panelin tamamını kabuk çizilirken düşürür. */
+  assert.match(govde, /try \{ return localStorage\.getItem[\s\S]{0,80}catch/,
+    'localStorage okuması try/catch içinde değil: gizli pencerede panel hiç çizilmez');
+  assert.match(govde, /try \{ localStorage\.setItem[\s\S]{0,120}catch/,
+    'localStorage yazması try/catch içinde değil');
+  assert.match(govde, /aria-expanded/, 'düğme durumunu ekran okuyucuya söylemiyor');
+  /* Etiket DURUMU değil EYLEMİ söylemeli: "Daraltılmış" demek basmadan önce
+     sonucu bilmeyi engeller. */
+  assert.match(govde, /'Menüyü genişlet' : 'Menüyü daralt'/, 'düğme etiketi duruma göre değişmiyor');
+});
+
+test('⚠️⚠️ DARALMIŞ ÇUBUKTA ETİKETLER ERİŞİLEBİLİR KALIYOR', () => {
+  /* `display:none` olsaydı daraltılmış çubuk ekran okuyucuya sekiz ADSIZ
+     bağlantı olarak okunurdu. */
+  const i = CSS.indexOf('.okp.cubuk-dar .sidebar .nav a .tx,');
+  assert.notEqual(i, -1, 'daralmış hâl kuralı yok');
+  const blok = CSS.slice(i, CSS.indexOf('}', i));
+  assert.ok(!/display:none/.test(blok), 'etiketler display:none ile gizlenmiş: ekran okuyucu bölüm adlarını kaybeder');
+  assert.match(blok, /clip-path:inset\(50%\)/, 'görsel gizleme kalıbı kullanılmıyor');
+  /* Fare kullanıcısı için de ikonun hangi bölüm olduğu okunabilmeli. */
+  const nav = GB.slice(GB.indexOf('<nav class="nav"'), GB.indexOf('</nav>'));
+  const baglantilar = nav.match(/<a href="#"[^>]*>/g) || [];
+  assert.equal(baglantilar.length, 8, `nav ${baglantilar.length} bağlantı taşıyor`);
+  for (const a of baglantilar) {
+    assert.match(a, /title="/, `daralmış çubukta ipucusuz bir ikon kalıyor: ${a.slice(0, 70)}`);
+  }
+});
+
+test('⚠️⚠️ DARALMIŞ GRUP BAŞLIĞI AKIŞTA KALIYOR (gruplama düzleşmiyor)', () => {
+  /* ÖLÇÜLMÜŞ KUSUR: başlık görsel-gizleme kalıbına dâhil edilmişti,
+     `position:absolute` onu akıştan da çıkarıyor ve verilen `margin`
+     komşuları hiç itmiyordu. Sekiz ikon eşit aralıkla (43-48px) diziliyor,
+     gruplama görsel olarak tamamen kayboluyordu. */
+  const i = CSS.indexOf('.okp.cubuk-dar .nav-grp{');
+  assert.notEqual(i, -1, 'daralmış grup başlığı kuralı yok');
+  const blok = CSS.slice(i, CSS.indexOf('}', i));
+  assert.ok(!/position:absolute/.test(blok), 'grup başlığı akıştan çıkmış: daraltınca gruplama kayboluyor');
+  assert.match(blok, /margin:/, 'grup başlığı boşluk bırakmıyor');
+  assert.match(blok, /text-indent:-9999px/, 'metin erişilebilirlik ağacından da silinmiş');
+});
+
+test('⚠️⚠️ ZİL ROZETİ SAYI TAŞIYOR ve 9 üstü kırpılıyor', () => {
+  /* Referans A1'deki "Approvals (7)" rozetinin bizdeki karşılığı. Kodun kendi
+     yorumu bunu istiyordu: "Nokta 7px, içine rakam sığmıyor". */
+  const i = CSS.indexOf('.okp .iconbtn .dot{');
+  const blok = CSS.slice(i, CSS.indexOf('}', i));
+  assert.match(blok, /min-width:/, 'rozet sabit genişlikte: iki karakterlik "9+" kırpılır');
+  assert.match(blok, /font-size:/, 'rozette yazı ölçüsü yok: rakam basılamaz');
+  assert.match(GB, /dot\.textContent = sayi > 9 \? '9\+'/, 'rozete sayı yazılmıyor ya da 9 üstü kırpılmıyor');
+  /* ⚠️ Hata dalında noktaya DOKUNULMUYOR: gizlemek "okunmamış yok" demenin
+     sessiz hâli olurdu. Bu kural taşımada korunmalı. */
+  const b = GB.slice(GB.indexOf("const dot = document.querySelector('#bellBtn .dot')"));
+  assert.match(b.slice(0, 400), /if \(dot && !hataMi\)/, 'hata dalında rozet yine de yazılıyor: uç düşünce "uyarı yok" deniyor');
+});

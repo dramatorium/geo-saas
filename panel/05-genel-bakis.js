@@ -55,19 +55,32 @@ function renderOverview(){
   <aside class="sidebar" id="sidebar">
     <div class="sb-brand">
       <a href="/dashboard" class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></a>
+      <!-- ⚠️⚠️ DARALTMA DÜĞMESİ (referans A1, marka satırının sağ ucu).
+           Süs değil: çubuk ikon-only hâline iniyor ve tercih hatırlanıyor.
+           ⚠️ ETİKETLER GİZLENİNCE İKONLAR TEK BAŞINA KALIYOR, o yüzden her
+              öğeye "title" yazılıyor; ikon tek başına bir bölümün adını
+              söylemiyor ve çubuk daraltılmışken kullanıcı tahmin etmek
+              zorunda kalırdı.
+           ⚠️ TERCİH "localStorage"DA ve okuma try/catch içinde: gizli
+              pencerede ve site verisi kapalıyken erişim FIRLATIYOR, panelin
+              tamamını kabuk çizilirken düşürürdü.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <button type="button" class="sb-fold" id="sbFoldBtn" aria-label="Menüyü daralt" aria-expanded="true" title="Menüyü daralt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/></svg>
+      </button>
     </div>
     <nav class="nav" aria-label="Panel bölümleri">
-      <a href="#" class="active" data-screen="overview"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="tx">Genel Bakış</span></a>
+      <a href="#" class="active" data-screen="overview" title="Genel Bakış"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="tx">Genel Bakış</span></a>
       <div class="nav-grp">Ölçüm</div>
-      <a href="#" data-screen="visibility"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="tx">AI Görünürlük</span></a>
-      <a href="#" data-screen="competitors"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="tx">Rakipler</span></a>
-      <a href="#" data-screen="rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="tx">Rapor</span></a>
+      <a href="#" data-screen="visibility" title="AI Görünürlük"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="tx">AI Görünürlük</span></a>
+      <a href="#" data-screen="competitors" title="Rakipler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="tx">Rakipler</span></a>
+      <a href="#" data-screen="rapor" title="Rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="tx">Rapor</span></a>
       <div class="nav-grp">İyileştirme</div>
-      <a href="#" data-screen="seo"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="tx">SEO</span></a>
-      <a href="#" data-screen="content"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></span><span class="tx">İçerik</span></a>
-      <a href="#" data-screen="studio"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg></span><span class="tx">Studio</span></a>
+      <a href="#" data-screen="seo" title="SEO"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="tx">SEO</span></a>
+      <a href="#" data-screen="content" title="İçerik"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></span><span class="tx">İçerik</span></a>
+      <a href="#" data-screen="studio" title="Studio"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg></span><span class="tx">Studio</span></a>
       <div class="nav-grp">Kurulum</div>
-      <a href="#" data-screen="setup"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg></span><span class="tx">Kurulum</span></a>
+      <a href="#" data-screen="setup" title="Kurulum"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg></span><span class="tx">Kurulum</span></a>
       <!-- Komuta girisi yayindan kaldirildi; gerekce komuta-dortlusu notunda. -->
     </nav>
     <div class="sb-foot">
@@ -156,6 +169,20 @@ function renderOverview(){
              bindThemeControls + syncThemeControls yürütür; burada yalnız kancalar duruyor. -->
         <button class="iconbtn" data-theme-toggle title="Tema değiştir" aria-label="Tema değiştir"><span data-theme-icon data-theme-icon-svg></span></button>
         <div class="dd-wrap">
+          <!-- ⚠️⚠️ NOKTA DEĞİL SAYI (referans A1'deki "Approvals (7)" rozetinin
+               bizdeki karşılığı). Referans o rozeti bir GEZİNME ÖĞESİNE
+               koyuyor; bizde "seni bekleyen iş" sayısı bir ekranda değil
+               bildirim listesinde duruyor, yani rozetin doğru yeri zil.
+               ⚠️ BU DEĞİŞİKLİĞİ KODUN KENDİ YORUMU İSTİYORDU: loadNotifications
+                  içinde "Nokta 7px, içine rakam sığmıyor; görsel sayı
+                  istenirse rozetin boyutu da değişmeli" yazıyordu. Rozet
+                  büyütüldü, sayı artık görünür.
+               ⚠️ SINIF ADI ".dot" DEĞİŞMEDİ: loadNotifications onu bu adla
+                  buluyor ve hata dalında BİLEREK dokunmuyor (gizlemek
+                  "okunmamış yok" demenin sessiz hâli olurdu).
+               ⚠️ 9'DAN SONRASI "9+": iki haneli bir sayı 38px'lik düğmenin
+                  köşesinden taşıyor ve zil ikonunu örtüyor.
+               UYARI: bu yoruma TERS TIRNAK koyma. -->
           <button class="iconbtn" id="bellBtn" title="Bildirimler"><span class="dot" style="display:none"></span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           </button>
@@ -2140,9 +2167,15 @@ async function loadNotifications(){
   const sayi = okunmamis === null ? list.length : okunmamis;
   /* ⚠️ HATA DALINDA NOKTAYA DOKUNULMUYOR: gizlemek "okunmamış yok" demenin
      sessiz hâli olurdu. Önceki turdan kalan işaret neyse o kalıyor. */
-  const dot = document.querySelector('#bellBtn .dot'); if(dot && !hataMi) dot.style.display = sayi > 0 ? '' : 'none';
-  /* Nokta 7px, içine rakam sığmıyor; sayı ekran okuyucuya ve ipucuna yazılıyor.
-     Görsel sayı istenirse rozetin boyutu da değişmeli, o ayrı bir tasarım işi. */
+  const dot = document.querySelector('#bellBtn .dot');
+  if (dot && !hataMi){
+    dot.style.display = sayi > 0 ? '' : 'none';
+    /* ⚠️ 9'DAN SONRASI "9+": iki hane rozeti büyütüp zil ikonunu örtüyor
+       (rozet 38px'lik düğmenin köşesinde). Gerçek sayı ekran okuyucuya ve
+       ipucuna yazılmaya devam ediyor, yani bilgi kırpılmıyor yalnız gösterim
+       kısalıyor. */
+    dot.textContent = sayi > 9 ? '9+' : String(sayi);
+  }
   const bell = document.getElementById('bellBtn');
   if (bell){
     /* ⚠️ Ekran okuyucuya da yalan söylemiyoruz: sayı bilinmiyorsa "okunmamış
@@ -2497,6 +2530,50 @@ function wireOverview(){
     const elden = function(){ profilTasi(); };
     if (mq.addEventListener) mq.addEventListener('change', elden);
     else if (mq.addListener) mq.addListener(elden);
+  }
+
+  /* ═══════════ KENAR ÇUBUĞUNU DARALT (referans A1) ═══════════
+     ⚠️⚠️ TERCİH HATIRLANIYOR: her ekran çiziminde kabuk yeniden kuruluyor
+        (renderOverview innerHTML yazıyor), yani durum DOM'da tutulamaz;
+        tutulsaydı kullanıcı her gezinmede çubuğu yeniden daraltırdı.
+     ⚠️⚠️ `localStorage` ERİŞİMİ try/catch İÇİNDE. Gizli pencerede ve site
+        verisi kapalıyken `localStorage`a dokunmak FIRLATIYOR; sarmalanmazsa
+        bu satır kabuk çizilirken panelin tamamını düşürür.
+     ⚠️ KAPI 1176px: çubuk zaten gizliyken daraltmanın anlamı yok ve düğme de
+        gizli (CSS). Dar ekranda tercih OKUNUYOR ama uygulanmıyor, yoksa
+        kullanıcı masaüstünde daralttığında telefonda bir şey değişmiş gibi
+        görünürdü. */
+  const CUBUK_ANAHTARI = 'okami.panel.cubukDar';
+  const cubukTercihi = function(){
+    try { return localStorage.getItem(CUBUK_ANAHTARI) === '1'; } catch { return false; }
+  };
+  const cubukYaz = function(dar){
+    try { localStorage.setItem(CUBUK_ANAHTARI, dar ? '1' : '0'); } catch { /* yazılamıyorsa oturumluk kalsın */ }
+  };
+  const cubukUygula = function(dar){
+    const kok = view().querySelector('.okp');
+    const dugme = document.getElementById('sbFoldBtn');
+    if (kok) kok.classList.toggle('cubuk-dar', dar);
+    if (dugme){
+      dugme.setAttribute('aria-expanded', dar ? 'false' : 'true');
+      /* ⚠️ Etiket DURUMU değil EYLEMİ söylüyor: "Daraltılmış" demek düğmenin
+         ne yapacağını değil ne olduğunu anlatır ve ekran okuyucu kullanıcısı
+         basmadan önce sonucu bilemez. */
+      const etiket = dar ? 'Menüyü genişlet' : 'Menüyü daralt';
+      dugme.setAttribute('aria-label', etiket);
+      dugme.setAttribute('title', etiket);
+    }
+  };
+  cubukUygula(cubukTercihi());
+  const foldBtn = document.getElementById('sbFoldBtn');
+  if (foldBtn && !foldBtn.dataset.wired){
+    foldBtn.dataset.wired = '1';
+    foldBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      const dar = !cubukTercihi();
+      cubukYaz(dar);
+      cubukUygula(dar);
+    });
   }
 
   const paletKap = document.getElementById('kbar');

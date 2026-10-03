@@ -495,7 +495,8 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 
 | Referans bölümü | Durum |
 |---|---|
-| A1 · Sol kenar çubuğu | **yapıldı** (marka, gruplu gezinme, güvenlik kutusu, kullanıcı kartı) |
+| A1 · Sol kenar çubuğu | **yapıldı** (marka, daraltma düğmesi, gruplu gezinme, güvenlik kutusu, kullanıcı kartı) |
+| A1 · Sayı rozeti (`Approvals 7`) | **yapıldı ama YERİ FARKLI**: referans rozeti bir gezinme öğesine koyuyor, bizde "seni bekleyen iş" sayısı bir ekranda değil bildirim listesinde; rozet zilde |
 | A2 · Üst çubuk + arama + ⌘K | **yapıldı** (komut paleti gerçek, 12 bölüm + siteler) |
 | A2 · Sağ tarafın ekrana göre değişmesi | **kendiliğinden tutuyor**: sihirbaz ayrı adreste, bu kabuğu kullanmıyor |
 | A3 · Sayfa başlığı (breadcrumb + büyük başlık + rozet + düğmeler) | **yapılmadı** |
@@ -513,6 +514,23 @@ bulundu, bizim ürüne özgü):
 2. **Durum rozeti masaüstüne özel.** 700px'te üst çubuk 889px ediyordu.
 3. **Telefon başlığında arama yok** — referansın mobil ekranlarıyla aynı
    karar, ayrıca ölçülmüş bir taşma sebebi.
+4. **Daraltılmış çubuk referansta YOK.** Referans yalnız daraltma DÜĞMESİNİ
+   gösteriyor, basılmış hâlini göstermiyor; daralmış görünüm bizim kararımız:
+   72px, yalnız ikonlar, grup başlıkları ince ayraca iniyor, etiketler
+   erişilebilirlik ağacında kalıyor.
+
+**ÖLÇÜLEN SAPMA (10-04, headless Chrome, ekran pikseli):**
+
+| | Referans (oranlanmış tahmin) | Bizde |
+|---|---|---|
+| Çubuk genişliği | ~260 | 252 |
+| Arama genişliği | ~470 | 470 |
+| Nav öğesi yüksekliği | ~40 | **44** |
+| İkon | 18 | 20 |
+
+⚠️ Nav öğesi 44px ve öyle KALIYOR: `--tap` (44px dokunma hedefi) panelin kendi
+kuralı ve referansın 40px'i onun altında. Bilinçli sapma, ölçüm hatası değil.
+⚠️ Referans ölçüleri görselden ORANLANDI, ölçülmedi: orijinal dosyalar yok.
 
 ---
 
