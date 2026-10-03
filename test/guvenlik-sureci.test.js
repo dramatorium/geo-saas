@@ -49,6 +49,51 @@ test('⚠️⚠️ cheerio `fromURL` KULLANILMIYOR (undici kabul gerekçesinin d
     + 'Bulunan: ' + suclu.join(', '));
 });
 
+/* ═══════════ tailwind zinciri kabul gerekçesini AYAKTA TUTAN nöbetçi ═══════════ */
+
+test('⚠️⚠️ tailwind zinciri ÇALIŞMA ZAMANINDA import edilmiyor (kabul gerekçesinin dayanağı)', () => {
+  /* ⚠️⚠️ GHSA-vfj7-8cjw-p6xm (`braces` yığın tüketimi) için DÜZELTME SÜRÜMÜ
+     YOK (`npm audit`: `braces *`) ve npm'in önerdiği tek yol tailwindcss@4,
+     yani kırıcı bir major. Kabulün tamamı şuna dayanıyor: zincir
+     (tailwindcss -> fast-glob/chokidar -> micromatch -> braces) YALNIZ
+     `build:css` derleme adımında koşuyor ve açığın girdisi olan glob
+     desenlerini `tailwind.config.cjs` -> `content` veriyor, yani bizim
+     sabitlerimiz.
+     Çalışma zamanı kodu bu paketlerden birini import ederse gerekçe SESSİZCE
+     YALANA döner: o zaman desen kaynağı değişebilir ve açık ulaşılabilir hâle
+     gelir.
+     ⚠️ `scripts/` BİLEREK LİSTE DIŞI: derleme ve operatör betikleri orada ve
+        `build:css` zaten tailwind'i çağırıyor. Ölçülen şey İSTEK YOLU. */
+  const bakilan = ['services', 'controllers', 'workers', 'middleware', 'routes', 'config'];
+  const zincir = ['tailwindcss', 'fast-glob', 'chokidar', 'micromatch', 'braces'];
+  const desen = new RegExp(
+    `from\\s+['"](${zincir.join('|')})['"]|require\\(\\s*['"](${zincir.join('|')})['"]\\s*\\)`,
+  );
+  const suclu = [];
+  for (const dizin of bakilan) {
+    let varMi = true;
+    try { readdirSync(path.join(KOK, dizin)); } catch { varMi = false; }
+    if (!varMi) continue;
+    gez(path.join(KOK, dizin), (yol) => {
+      if (!/\.(js|mjs|cjs)$/.test(yol)) return;
+      if (desen.test(readFileSync(yol, 'utf8'))) suclu.push(path.relative(KOK, yol));
+    });
+  }
+  assert.deepEqual(suclu, [],
+    'tailwind zincirinden bir paket çalışma zamanına girmiş: `braces` açığı ARTIK ULAŞILABİLİR olabilir. '
+    + 'Ya importu kaldır, ya kabul gerekçesini yeniden ölç. Bulunan: ' + suclu.join(', '));
+});
+
+test('⚠️ tailwindcss DEVDEPENDENCY olarak kalıyor (kabul gerekçesinin ikinci ayağı)', () => {
+  /* `dependencies`e taşınırsa paket üretim kurulumunun parçası olur ve
+     "yalnız derleme zamanı" gerekçesi zayıflar. */
+  const pkg = JSON.parse(readFileSync(path.join(KOK, 'package.json'), 'utf8'));
+  assert.ok(!pkg.dependencies?.tailwindcss,
+    'tailwindcss `dependencies`e taşınmış: kabul gerekçesi "derleme zamanı aracı" demesine rağmen '
+    + 'paket üretim bağımlılığı olmuş.');
+  assert.ok(pkg.devDependencies?.tailwindcss, 'tailwindcss devDependencies\'de değil: zincir nereden geliyor?');
+});
+
 /* ═══════════ nodemailer kabul gerekçesini AYAKTA TUTAN nöbetçi ═══════════ */
 
 test('⚠️⚠️ nodemailer `raw` seçeneği KULLANILMIYOR (kabul gerekçesinin dayanağı)', () => {

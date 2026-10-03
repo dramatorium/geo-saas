@@ -62,6 +62,38 @@ export const KABUL_EDILEN_YUKSEK = Object.freeze({
   },
   '@prisma/config': { gerekce: 'Yukarıdaki `prisma` zincirinin ara halkası; aynı değerlendirme.', nobetci: 'Yok.', duzeltme: 'prisma ile birlikte.' },
   'deepmerge-ts': { gerekce: 'Yukarıdaki `prisma` zincirinin kök halkası; aynı değerlendirme.', nobetci: 'Yok.', duzeltme: 'prisma ile birlikte.' },
+
+  /* ─── TAILWIND ZİNCİRİ (2026-10-03'te eklendi) ───
+     GHSA-vfj7-8cjw-p6xm: `braces` derinlemesine iç içe desenlerde yığın
+     tüketimiyle hizmet dışı bırakılabiliyor. ⚠️ DÜZELTME SÜRÜMÜ YOK
+     (`npm audit` çıktısı `braces *`, yani tüm sürümler etkileniyor); npm'in
+     önerdiği tek yol `tailwindcss@4`, MAJOR ve kırıcı.
+
+     ÖLÇÜLDÜ (tahmin değil):
+       · Zincirin tamamı tek kökten geliyor: `npm ls fast-glob` ->
+         tailwindcss@3.4.19 -> fast-glob@3.3.3; chokidar/micromatch/braces de
+         aynı ağacın altında.
+       · `tailwindcss` **devDependencies** (package.json) ve tek kullanım yeri
+         `build:css` betiği, yani DERLEME ZAMANI.
+       · Açığın girdisi GLOB DESENİ. Bu kod tabanında desenleri
+         `tailwind.config.cjs` -> `content` veriyor ve hepsi bizim yazdığımız
+         sabitler (`./panel/*.js` gibi). Saldırgan kontrolünde DEĞİL.
+       · Çalışma zamanında hiçbir dosya tailwind/fast-glob/chokidar/micromatch/
+         braces import etmiyor; sunucu `node server.js` ile açılıyor.
+     Paketler üretim imajında DİSKTE duruyor (tek aşamalı Dockerfile,
+     devDependency'ler silinmiyor) ama hiçbir kod yolu onları ÇAĞIRMIYOR.
+     Yani açık ULAŞILAMAZ. */
+  tailwindcss: {
+    gerekce: 'devDependency, yalnız `build:css` derleme adımında koşuyor. Açık (GHSA-vfj7-8cjw-p6xm) '
+      + 'glob deseni işlemede; desenleri `tailwind.config.cjs` -> `content` veriyor ve hepsi bizim '
+      + 'sabitlerimiz, saldırgan kontrolünde değil. Çalışma zamanında hiçbir import yok.',
+    nobetci: 'test/guvenlik-sureci.test.js — çalışma zamanı kodu bu zincirden bir paketi import ederse kırmızıya döner.',
+    duzeltme: 'tailwindcss@4 MAJOR ve kırıcı (panel + landing stillerinin tamamını etkiler); ayrı ve planlı iş.',
+  },
+  'fast-glob': { gerekce: 'Yukarıdaki `tailwindcss` zincirinin halkası; aynı değerlendirme (derleme zamanı, girdi bizim sabit desenlerimiz).', nobetci: 'Aynı nöbetçi.', duzeltme: 'tailwindcss ile birlikte.' },
+  chokidar: { gerekce: 'Aynı zincir: tailwind dosya izleyicisi. Bu depoda izleme kipi hiç kullanılmıyor (`build:css` tek seferlik).', nobetci: 'Aynı nöbetçi.', duzeltme: 'tailwindcss ile birlikte.' },
+  micromatch: { gerekce: 'Aynı zincirin ara halkası (fast-glob -> micromatch -> braces).', nobetci: 'Aynı nöbetçi.', duzeltme: 'tailwindcss ile birlikte.' },
+  braces: { gerekce: 'Zincirin kök halkası ve açığın kendisi; değerlendirme `tailwindcss` satırında.', nobetci: 'Aynı nöbetçi.', duzeltme: 'Düzeltme sürümü YOK (`braces *`); tailwindcss@4 ile birlikte.' },
 });
 
 /* ─── Sır taraması ─── */
