@@ -31,6 +31,7 @@ import { ajaniKosur } from '../agents/kosum.js';
 import { refreshTenantSameAs } from '../boost/sameAs.js';
 import { suresiDolanPlanlariDusur } from '../billing/planExpiry.js';
 import { aylikKredileriYenile } from '../billing/krediYenileme.js';
+import { krediUyarilariniGonder } from '../billing/krediUyarisi.js';
 import { yenilemeHatirlatmalariniGonder } from '../billing/yenilemeHatirlatma.js';
 import { hosgeldinSupur } from '../email/hosgeldin.js';
 import { generateWeeklyReport } from '../notifications/reportGenerator.js';
@@ -541,6 +542,18 @@ export async function runDailyScans() {
     if (yuklenen) logger.info('[agent] aylık kredi yüklendi', { yuklenen });
   } catch (err) {
     logger.error('[agent] kredi yenileyici hata verdi, günlük tarama devam ediyor', { error: err && err.message });
+  }
+  /* ⚠️⚠️ KREDİ AZALDI UYARISI, YENİLEMEDEN SONRA. Sıra ters olsaydı dönemi
+     gelen müşteriye önce "krediniz bitti" e-postası gider, kredi birkaç
+     milisaniye sonra yüklenirdi; kardeş çağrılarda (plan düşürme ->
+     hatırlatma) aynı kural yazılı.
+     ⚠️ Kredi bitince işler sessizce duruyordu: müşteri sebebini ancak panele
+        girip bakarsa anlıyordu. Bu çağrı o sessizliği kapatıyor. */
+  try {
+    const { uyarilan } = await krediUyarilariniGonder();
+    if (uyarilan) logger.info('[agent] kredi uyarısı gönderildi', { uyarilan });
+  } catch (err) {
+    logger.error('[agent] kredi uyarıcı hata verdi, günlük tarama devam ediyor', { error: err && err.message });
   }
   return runDailyScanHeartbeat({ enqueueScan: enqueueCitationScan });
 }

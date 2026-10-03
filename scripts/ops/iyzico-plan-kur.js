@@ -10,14 +10,24 @@
  * ⚠️⚠️ İDEMPOTENT DEĞİL — İKİ KEZ ÇALIŞTIRIRSAN İKİ SET PLAN OLUŞUR.
  *    iyzico aynı adla ikinci bir ürünü reddetmiyor. Çalıştırmadan önce
  *    `--liste` ile mevcut ürünleri gör.
+ *    ⚠️ 2026-10-03'te KISMİ KORUMA EKLENDİ: `--kur` artık iyzico'daki mevcut
+ *       ürünleri önce okuyor ve adı eşleşen paketi ATLIYOR. Koruma AD
+ *       üzerinden, yani ürün adı değişirse çalışmaz; `--liste` yine de ilk
+ *       adım olmalı.
+ *
+ * ⚠️⚠️ TEK PAKET KURMAK İÇİN KİMLİK VER (2026-10-03). Katalogda yeni bir
+ *    paket açıldığında (`baslangic-paketi`) eskilerin planları ZATEN VAR;
+ *    argümansız `--kur` hepsini yeniden oluşturup ikinci set üretirdi.
+ *      node scripts/ops/iyzico-plan-kur.js --kur baslangic-paketi
  *
  * ⚠️ Referans kodlarını `.env`e KENDİ YAZMAZ, ekrana basar. Yazma işini
  *    bilerek insana bırakıyorum: `.env`i betikle düzenlemek, hata hâlinde
  *    üretim sırlarını bozma riski taşıyor.
  *
  * Kullanım (SUNUCUDA, /opt/geo-saas içinde):
- *   node scripts/ops/iyzico-plan-kur.js --liste     → mevcut ürünleri listeler
- *   node scripts/ops/iyzico-plan-kur.js --kur       → ürün + planları oluşturur
+ *   node scripts/ops/iyzico-plan-kur.js --liste              → mevcut ürünleri listeler
+ *   node scripts/ops/iyzico-plan-kur.js --kur <paketId>      → YALNIZ o paketi kurar
+ *   node scripts/ops/iyzico-plan-kur.js --kur                → kurulmamış TÜM paketleri kurar
  */
 
 import crypto from 'node:crypto';
@@ -78,9 +88,34 @@ async function listele() {
   }
 }
 
-async function kur() {
+/** iyzico'daki mevcut ürün adları (küçük harfe indirgenmiş). */
+async function mevcutUrunAdlari() {
+  const d = await istek('/v2/subscription/products', { method: 'GET' });
+  return new Set((d?.data?.items || []).map((u) => String(u.name || '').trim().toLocaleLowerCase('tr')));
+}
+
+async function kur(paketId) {
   const cikti = [];
-  for (const pkg of Object.values(BILLING_PACKAGES)) {
+
+  /* ⚠️ HEDEF SEÇİMİ: kimlik verildiyse YALNIZ o paket. Yanlış kimlik sessizce
+     "hiçbir şey yapmadım" demesin diye katalogda yoksa hata veriyor. */
+  const hepsi = Object.values(BILLING_PACKAGES);
+  const hedefler = paketId ? hepsi.filter((p) => p.id === paketId) : hepsi;
+  if (paketId && !hedefler.length) {
+    const adlar = hepsi.map((p) => p.id).join(', ');
+    throw new Error(`katalogda böyle bir paket yok: ${paketId}\n   katalogdakiler: ${adlar}`);
+  }
+
+  /* ⚠️ MEVCUTLARI ÖNCE OKU: aynı ürünü ikinci kez açmak iki set plan demek ve
+     hangi referansın canlı olduğu belirsizleşir. */
+  const mevcut = await mevcutUrunAdlari();
+
+  for (const pkg of hedefler) {
+    if (mevcut.has(String(pkg.name).trim().toLocaleLowerCase('tr'))) {
+      console.log(`\n── ${pkg.name}\n   ATLANDI: iyzico'da bu adla bir ürün zaten var.`);
+      console.log('   Referansları görmek için: --liste');
+      continue;
+    }
     console.log(`\n── ${pkg.name}`);
     const urun = await istek('/v2/subscription/products', {
       body: { name: pkg.name, description: `${pkg.name} — aylık abonelik` },
@@ -120,16 +155,22 @@ async function kur() {
     cikti.push(`${pkg.iyzicoListePlanRefEnv}=${liste.data.referenceCode}`);
   }
 
+  if (!cikti.length) {
+    console.log('\n\nHiçbir yeni plan oluşturulmadı (hepsi zaten vardı).');
+    return;
+  }
   console.log('\n\n════ .env İÇİNE YAZILACAK SATIRLAR ════\n');
   console.log(cikti.join('\n'));
   console.log('\n(bu değerler gizli değil — plan kimlikleri; anahtarlarla karıştırma)');
+  console.log('\n⚠️ Yazdıktan SONRA servisi yeniden başlat: katalog `available` bayrağını');
+  console.log('   bu değişkenlerden okuyor, yoksa paket panelde "satın alınamaz" görünür.');
 }
 
 const komut = process.argv[2];
 try {
   if (komut === '--liste') await listele();
-  else if (komut === '--kur') await kur();
-  else console.log('kullanım: --liste | --kur');
+  else if (komut === '--kur') await kur(process.argv[3]);
+  else console.log('kullanım: --liste | --kur [paketId]');
   process.exit(0);
 } catch (err) {
   console.error('\n✗ HATA:', err.message);
