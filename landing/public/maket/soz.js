@@ -69,6 +69,16 @@
     }).join(',') + ')';
   }
 
+  /* ⚠️ TANIM KULLANIMDAN ONCE: `uygula()` bu degiskeni okuyor ve `var`
+     hoisting'i sayesinde asagida tanimlansa da calisirdi, ama o zaman
+     `uygula`nin daha erken cagrildigi bir duzenlemede sessizce `undefined`
+     (yani "zayif degil") olurdu. Olcut `hero-ascii-kurt.js`teki ile AYNI;
+     esikler orada gerekcesiyle yazili. */
+  var cekirdek = navigator.hardwareConcurrency;
+  var bellek = navigator.deviceMemory;
+  var zayifCihaz = (typeof cekirdek === 'number' && cekirdek <= 4)
+    || (typeof bellek === 'number' && bellek <= 4);
+
   /* Gelistirici kancasi: ?soz=0.5 ilerlemeyi ELLE verir. Bassiz tarayici
      bu sayfayi kaydirilmis halde boyamadigi icin vuruslari boyle
      denetliyoruz. Parametre yoksa hicbir sey degismiyor. */
@@ -147,7 +157,17 @@
        kaybolmazsa bir sonraki bolumun ustune biniyor. */
     var c = oran(p, CIKIS, 1);
     ic.style.opacity = String(1 - c);
-    ic.style.filter = kisik ? 'none' : 'blur(' + (c * 8) + 'px)';
+    /* ⚠️⚠️ BULANIKLIK ZAYIF CIHAZDA KAPALI (2026-10-03, kullanici bildirimi:
+       "bazi cihazlarda donmalara sebep oluyormus"). `filter: blur()` her
+       kaydirma karesinde DEGISIYOR ve blur yariçapi degisince tarayici o
+       katmani bastan rasterlestirmek zorunda: bolum tam ekran oldugu icin
+       alan buyuk ve islem GPU'da degil cogu zaman CPU'da bitiyor.
+       ⚠️ CIKIS KAYBOLMUYOR: opaklik HER CIHAZDA aciik ve asil isi o yapiyor
+          (sahne cikarken kaybolmazsa bir sonraki bolumun ustune biniyor).
+          Kapanan sey yalniz suslemesi.
+       ⚠️ Olcut `prefers-reduced-motion` DEGIL: bu bir erisilebilirlik tercihi
+          degil guc sorunu. Iki kapi ayri ayri duruyor. */
+    ic.style.filter = (kisik || zayifCihaz) ? 'none' : 'blur(' + (c * 8) + 'px)';
     ic.style.transform = kisik ? 'none' : 'scale(' + (1 - c * 0.04) + ')';
   }
 
@@ -159,12 +179,30 @@
   }
 
   /* ⚠️ VIDEO OTONOM: reduce'ta duraklatiliyor ve poster karesi kaliyor.
-     CSS bir videoyu duraklatamaz, bunu JS yapmak zorunda. */
+     CSS bir videoyu duraklatamaz, bunu JS yapmak zorunda.
+
+     ⚠️⚠️ GORUNURLUK KAPISI EKLENDI (2026-10-03, donma arastirmasi). Video
+        `autoPlay` ile sayfa acilir acilmaz basliyordu ve EKRANDAN CIKINCA DA
+        OYNAMAYA DEVAM EDIYORDU: kullanici fiyatlara ya da SSS'e indiginde bile
+        kod cozme suruyor, yani surekli CPU/GPU yuku ve pil tuketimi. Kardes
+        video (`hero-bulut-video`, `sayfa.js`) bu kapiyi en bastan tasiyordu;
+        bu dosyada eksikti.
+     ⚠️ SEKME GIZLENINCE DE DURUYOR: arka plan sekmesinde kod cozmeye devam
+        etmek icin bir sebep yok. */
+  var gorunur = true;
   function videoyuAyarla() {
     if (!video) return;
-    if (KISIK.matches) { video.pause(); video.currentTime = 0; }
-    else video.play().catch(function () {});
+    if (KISIK.matches) { video.pause(); video.currentTime = 0; return; }
+    if (!gorunur || document.hidden) { video.pause(); return; }
+    video.play().catch(function () {});
   }
+  if (video && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (girdiler) {
+      gorunur = girdiler[0].isIntersecting;
+      videoyuAyarla();
+    }).observe(video);
+  }
+  document.addEventListener('visibilitychange', videoyuAyarla);
   videoyuAyarla();
   KISIK.addEventListener('change', videoyuAyarla);
 
