@@ -175,6 +175,25 @@ Virtual card ending 4417 · funded from the AgentPay operating account
 - Tutar ve bakiye **monospace ve sağa yaslı**; artı değerler yeşil
 - Altta: solda "5 / 184 gösteriliyor", sağda ileri bağlantısı
 
+### B3-ek · Tablo satırının tam anatomisi
+
+Referanstaki beş satır, beş farklı **tür rozeti** gösteriyor ve renk ayrımı
+anlamlı:
+
+| Tür | Rozet rengi | Tutar | Örnek |
+|---|---|---|---|
+| Payment | yeşil nokta | negatif, nötr | Meta Ads −$420.00 |
+| Hold | **sarı/amber nokta** | negatif, nötr | Canva Enterprise −$1,800.00 |
+| Top-up | yeşil nokta | **pozitif, yeşil** | Auto top-up +$2,000.00 |
+| Refund | yeşil nokta | **pozitif, yeşil** | Adobe +$118.00 |
+
+- "When" sütunu **iki parça**: üstte "Today" / "21 Sep", altında saat
+  (`14:32`), ikisi de monospace ve soluk
+- Açıklama hücresindeki ikon **marka logosu** (Meta, Canva, Google, Adobe),
+  bizim karşılığımız motor/sağlayıcı logosu olur
+- Bekleyen işlem satırında alt metin kesiliyor (`held for appro…`) — sütun
+  genişliği sabit, metin taşmıyor
+
 ## B4 · Sağ sütun
 
 Üç kart, alt alta:
@@ -185,6 +204,16 @@ Virtual card ending 4417 · funded from the AgentPay operating account
    toggle. Satırlar arası ayırıcı yok, boşlukla ayrılıyor.
 3. **Kaynak kartı** ("Funding source"): logo + ad + doğrulama rozeti, altında
    etiket-değer satırları, en altta **tam genişlik çerçeveli düğme**.
+
+### B4-ek · Gizli alan ve eylem ikonları
+
+- `Number` satırında değer maskeli (`···· ···· ···· 4417`) ve sağında
+  **kopyala ikonu**
+- `Security code` satırında değer gizli (`···`) ve sağında **göz ikonu**
+- Bu iki ikon yalnız o satırlarda; diğer satırlar düz etiket-değer
+- "Controls" kartında **üçüncü toggle KAPALI** (gri) ve alt açıklaması neden
+  kapalı olduğunu söylüyor: *"Off. The policy window already limits hours"* —
+  yani kapalı durum da gerekçeli yazılıyor
 
 ---
 
@@ -271,6 +300,20 @@ Approvals  ›  AP-2291
 - Sağ sütun: üç ayrı kart (Request / What failed / Past decisions)
 - "What failed" satırları **✕ ikonlu kırmızı**
 
+### D-ek · Sağ sütunun üç kartı
+
+1. **Request** — etiket listesi: Merchant, Category, Amount, Billing,
+   Requested by
+2. **What failed** — üstte politika adı (`Marketing Spend v3`), altında
+   **✕ ikonlu kırmızı satırlar** (`Over the $1,000 ce…`, `Merchant never pa…`),
+   sonra Risk ve Confidence satırları
+3. **Past decisions** — "Similar requests by this a…" alt başlığı, altında
+   **logolu satırlar**: Adobe $1,440 · LinkedIn $980 · Notion $3,200
+
+⚠️ Sağ sütun kartları **ekranın sağ kenarından taşıyor** (metinler kesik):
+referans dar bir görüntü alanında çekilmiş. Bizim uygulamamızda sütun tam
+genişlikte durmalı, kesilmemeli.
+
 ---
 
 # E · MOBİL (`04-mobil-uclu.png`, `05-mobil-uclu-yakin.png`)
@@ -306,6 +349,27 @@ Approvals  ›  AP-2291
 - Yandaki kartın kenarı görünerek kaydırılabilirliği söylüyor
 - Altında **nokta göstergesi** (● ○ ○)
 
+## E3-ek · Bildirim / onay şeridi
+
+```
+┌────────────────────────────────────────┐
+│ 🥕 Groceries          $50   ⟨✕⟩  ⟨✓⟩  │  açık pembe zemin
+│    Groceries by Steve B.  Cash         │  ✕ kırmızı daire, ✓ mor daire
+└────────────────────────────────────────┘
+```
+- Yatay kayan şeridin hemen altında, **tek satırlık eylem kartı**
+- Solda ikon + iki satır (başlık + kim)
+- Sağda tutar/tür + **iki yuvarlak düğme**: reddet (kırmızı) ve onayla (vurgu)
+- Zemin rengi içeriğe göre açık ton
+
+⚠️ Bu kalıp bizde **onay kuyruğu** için birebir kullanılabilir: bekleyen onayı
+listeye girmeden, akışın içinde tek dokunuşla çözme.
+
+## E3-ek2 · Katılımcı avatarları
+
+Renkli vurgu kartının sağ üstünde **üst üste binen yuvarlak avatarlar** ve
+sonuncusu `+` (kişi ekle). Bizde çalışma alanı kullanıcıları karşılığı.
+
 ## E4 · Kart içi liste
 
 ```
@@ -327,6 +391,23 @@ Approvals  ›  AP-2291
 │ ⟨ Categories ⟩   Nature     │  seçili olan dolgulu hap, kapsül içinde
 └─────────────────────────────┘
 ```
+
+## E5-ek · Grafik kartları
+
+**Çizgi grafik** (`Daily spending overview`):
+- Başlık + alt satırda **kırılım yolu**: `Trend of Spending › Feb 13`
+- Özet satırı: `$89 spent in 31 transaction` + sağında **değişim rozeti**
+  (`−$3 | 3.4% ↗`, yeşil, açık zeminli kapsül)
+- Altında karşılaştırma satırı, soluk: `$91 spent in 20 transaction in Nov 13`
+- Grafik: **gradyan çizgi** (mor → mavi), arkada soluk dikey çubuklar,
+  tepe noktasında işaretli daire
+- X ekseni: 4 etiket, **seçili olan dolgulu kapsül içinde** (`Feb 15`)
+
+**Donut grafik** (`Spending trends`):
+- Segmentler **ayrık** (aralarında boşluk), uçları yuvarlatılmış
+- Her segmentin **üstünde yüzde etiketi** (3% … 20%)
+- **Ortada toplam** (`$2 570`), büyük ve kalın
+- Altında `All categories` soluk etiketi, sonra liste
 
 ## E6 · İlerleme çubuklu liste
 
@@ -364,3 +445,29 @@ Spent $583 of $610
 7. **Tehlikeli eylem ayrı**: kırmızı ve diğerlerinden görsel olarak kopuk
 8. **Boş durum**: referanslarda yok; bizim kuralımız geçerli (sebebini yaz,
    sahte veri gösterme)
+9. **Kapalı/olumsuz durum gerekçeli**: referansta kapalı toggle'ın altında
+   *neden* kapalı olduğu yazıyor ("Off. The policy window already limits
+   hours"). Boş bir "Kapalı" yazmak yetmiyor.
+10. **Kesilen metin taşmıyor**: uzun alt metinler `…` ile kırpılıyor, satır
+    yüksekliği sabit kalıyor (tablo ve liste satırlarında)
+11. **Mobilde renkli vurgu alanı dekorlu**: düz renk değil, soluk organik
+    desen taşıyor; bizde karşılığı mevcut landing dokusundan gelebilir
+
+---
+
+# G · REFERANSTA OLUP BİZDE KARŞILIĞI OLMAYANLAR
+
+Bunları **uydurmadan** önce karşılığını bulmak gerekiyor:
+
+| Referans | Bizdeki karşılığı |
+|---|---|
+| Agents / Agent Network | yok — bizde "site" kavramı var |
+| Approvals (7) rozeti | komuta ekranındaki onay kuyruğu (parkta) |
+| Cards and Wallets | yok — bizde kredi cüzdanı |
+| Budgets | yok — kredi bakiyesi |
+| Policies / Risk | yok |
+| Merchants listesi | motor listesi ya da rakip listesi |
+| Katılımcı avatarları | çalışma alanı kullanıcıları |
+
+⚠️ Kenar çubuğu gruplaması referanstan KOPYALANAMAZ (ürün farklı); gruplama
+kararı kullanıcıya soruldu ve onun cevabıyla kesinleşecek.
