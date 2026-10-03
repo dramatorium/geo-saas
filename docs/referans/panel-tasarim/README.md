@@ -503,7 +503,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | B · Detay sayfası düzeni (vurgu kartı, ayar kartı, defter tablosu, sağ sütun) | **yapıldı** · Faturalandırma ekranındaki kredi cüzdanı; alanlar sunucuda zaten vardı |
 | C · Sihirbaz düzeni | **yapılmadı** |
 | D · Onay + sohbet düzeni | **yapılmadı** |
-| E · Mobil kalıpları | kısmen: alt çubuk zaten vardı, başlık alanı yapılmadı |
+| E · Mobil kalıpları | **E2 + E3 yapıldı**: skor telefonda renkli vurgu kartı olup yukarı taşınıyor, ölçü kartları yatay kayan şerit. E1 üst blok, E3-ek onay şeridi ve E5-ek grafik anatomileri yapılmadı |
 
 **REFERANSTA OLMAYAN, KULLANICININ İSTEDİĞİ (10-04):** ekran içindeki alt sekme
 şeridi (`.subnav`) kenar çubuğuna, bulunduğu bölümün ALTINA taşındı. Dört

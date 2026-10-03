@@ -333,3 +333,49 @@ test('⚠️⚠️ YOL VE BAŞLIK AYNI KUTUYA OTURUYOR', () => {
   assert.match(g, /align-items:flex-start/,
     'eylem düğmeleri başlık satırına hizalanmıyor: referansın "başlık satırının sağ ucu" kuralı bozuluyor');
 });
+
+/* ═══════════ E · MOBİL KALIPLARI ═══════════ */
+
+test('⚠️⚠️ TELEFONDA SKOR KARTI YUKARI TAŞINIYOR (tek düğüm, iki yuva)', () => {
+  /* Kart sağ kolonda, ölçü kartları solda; ikisi `.cols` ızgarasının AYRI
+     çocukları, yani CSS `order` taşıyamıyor. Telefonda tek sütuna inince skor
+     ölçü kartlarının çok altında kalıyordu: ekranın ilk görüntüsünde ürünün
+     ana sayısı yoktu. */
+  assert.match(GB, /id="skorKart"/, 'skor kartının kimliği yok: taşıyıcı onu bulamaz');
+  assert.match(GB, /id="skorYuvasiMobil"/, 'telefon yuvası yok');
+  assert.equal((GB.match(/id="skorKart"/g) || []).length, 1, 'skor kartı iki kez yazılmış: ikinci kopya kimlikleri ikizler');
+  const f = GB.slice(GB.indexOf('const skorYeriniAyarla = function()'));
+  const govde = f.slice(0, f.indexOf('\n  };'));
+  assert.match(govde, /matchMedia\('\(max-width: 672px\)'\)/, 'taşıma kırılma noktası CSS ile aynı yerden okunmuyor');
+  /* Geri taşırken kart kolonun BAŞINA konmalı: sağ kolonda skor en üstte. */
+  assert.match(govde, /insertBefore\(kart, hedef\.firstChild\)/, 'masaüstüne dönerken kart kolonun sonuna atılıyor');
+  assert.match(GB, /okpSkorYuva/, 'ekran dönüşü dinlenmiyor ya da dinleyici her çizimde yeniden bağlanıyor');
+});
+
+test('⚠️⚠️ YEŞİL KARTTA SKOR SAYISI GÖRÜNÜYOR (halkanın tamamı gizlenmiyor)', () => {
+  /* ÖLÇÜLMÜŞ KUSUR (iPhone 17 simülatöründe yakalandı): ilk yazım
+     `.halka{ display:none }` diyordu ama SKOR SAYISI (`.gv`) o kabın İÇİNDE.
+     Kart yeşil çiziliyor, başlık ve iki dönem satırı duruyor, ürünün ana
+     sayısı hiç görünmüyordu. */
+  const i = CSS.indexOf('.okp #skorKart .halka > svg,');
+  assert.notEqual(i, -1, 'halka grafiği ayrı gizlenmiyor');
+  assert.ok(!/\.okp #skorKart \.halka\{ display:none/.test(CSS),
+    'halkanın tamamı gizlenmiş: skor sayısı o kabın içinde, ekranda hiç görünmez');
+  /* Sayı gerçekten büyütülüyor mu. */
+  assert.match(CSS, /\.okp #skorKart \.gv b\{[^}]*font-size:44px/, 'skor sayısı büyütülmemiş');
+});
+
+test('⚠️⚠️ ÖLÇÜ KARTLARI TELEFONDA YATAY KAYIYOR (yandakinin kenarı görünüyor)', () => {
+  const i = CSS.indexOf('.okp .screen[data-screen="overview"] .kpis{');
+  assert.notEqual(i, -1, 'telefonda ölçü şeridi kuralı yok');
+  const kural = CSS.slice(i, CSS.indexOf('}', i));
+  assert.match(kural, /overflow-x:auto/, 'şerit kaymıyor');
+  assert.match(kural, /scroll-snap-type:x/, 'kartlar hizaya oturmuyor: serbest kaydırmada etiket kırpılıyor');
+  const oge = CSS.slice(CSS.indexOf('.okp .screen[data-screen="overview"] .kpis > .kpi{'));
+  const ogeKural = oge.slice(0, oge.indexOf('}'));
+  /* ⚠️ TAM GENİŞLİK OLSAYDI yandaki kartın kenarı görünmez ve şerit
+     kaydırılabilir olduğunu söylemezdi (referans E3). */
+  const m = ogeKural.match(/flex:0 0 (\d+)%/);
+  assert.ok(m, 'kart genişliği sabitlenmemiş');
+  assert.ok(Number(m[1]) < 95, `kart %${m[1]} genişlikte: yandakinin kenarı görünmüyor, şerit kaydırılabilirliğini söylemiyor`);
+});

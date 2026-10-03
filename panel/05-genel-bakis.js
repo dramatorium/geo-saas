@@ -385,6 +385,18 @@ function renderOverview(){
       <div class="col">
 
         <!-- KPI satırı -->
+        <!-- ⚠️⚠️ TELEFONDA SKOR KARTININ YUVASI (referans E2). Referansın mobil
+             düzeninde sıra: üst blok → RENKLİ VURGU KARTI (tek büyük sayı) →
+             yatay kayan ölçü şeridi. Bizde skor kartı SAĞ kolonda ve telefonda
+             tek sütuna inince ölçü kartlarının ÇOK altında kalıyordu: ekranın
+             ilk görüntüsünde ürünün ana sayısı yoktu.
+             ⚠️ İKİNCİ KART KOPYALANMADI: tek düğüm iki yuva arasında taşınıyor,
+                aynı desen kullanıcı kartında da var. İki kart iki ayrı durum
+                demek ve biri bayatlar; üstelik skoru yazan bağlayıcı kimlikle
+                buluyor (#gaugeArc / #tnScore / #gCur), ikinci bir kopya onları
+                ikizleyip ilkini bulunamaz hâle getirirdi.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div id="skorYuvasiMobil"></div>
         <div class="kpis">
           <div class="kpi">
             <div class="top">
@@ -528,8 +540,11 @@ function renderOverview(){
       <!-- SAĞ KOLON -->
       <div class="col">
 
-        <!-- Skor halkası (donut) -->
-        <div class="card">
+        <!-- Skor halkası (donut)
+             ⚠️ KİMLİK EKLENDİ: telefonda bu kart sol kolonun en üstüne
+                TAŞINIYOR (referans E2, gerekçesi skorYeriniAyarla'da) ve
+                taşıyıcı onu kimlikle buluyor. -->
+        <div class="card" id="skorKart">
           <div class="card-h"><div class="t">Görünürlük Skoru</div><span class="delta up" id="scoreDelta" style="display:none"></span></div>
           <div class="gauge">
             <div class="halka">
@@ -2541,6 +2556,39 @@ function wireOverview(){
         üretiyor ve "icerik" yazımıyla eşleşmiyor. Aksansız yazımı da kabul
         ediyoruz (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c): klavyesi Türkçe olmayan
         kullanıcı "gorunurluk" yazabiliyor. */
+  /* ═══════════ TELEFONDA SKOR KARTINI YUKARI AL (referans E2) ═══════════
+     ⚠️⚠️ CSS İLE YAPILAMIYOR, ÖLÇÜLDÜ. Kart sağ kolonun (`.col`) içinde, ölçü
+        kartları sol kolonun; ikisi `.cols` ızgarasının AYRI çocukları. CSS
+        `order` yalnız aynı kabın çocuklarını sıralıyor, farklı kapların
+        torunlarını taşıyamıyor. Sağ kolonun tamamını `order:-1` ile yukarı
+        almak ise skorla birlikte "Öncelikli Aksiyonlar"ı da ölçü kartlarının
+        üstüne çıkarırdı.
+     ⚠️ KIRILMA NOKTASI 672px: referansın mobil düzeni telefon içindi; tablette
+        iki kolon zaten yan yana ve kart sağda doğru yerde.
+     ⚠️ ASIL YERİ HATIRLANIYOR: geri taşırken kartı kolonun BAŞINA koymak
+        gerekiyor, sonuna değil; sağ kolonda skor en üstte. */
+  const skorYeriniAyarla = function(){
+    const kok = view().querySelector('.okp');
+    if (!kok) return;
+    const kart = kok.querySelector('#skorKart');
+    const yuva = kok.querySelector('#skorYuvasiMobil');
+    const sagKolon = kok.querySelector('.screen[data-screen="overview"] .cols > .col:last-child');
+    if (!kart || !yuva || !sagKolon) return;
+    const dar = window.matchMedia('(max-width: 672px)').matches;
+    const hedef = dar ? yuva : sagKolon;
+    if (kart.parentElement === hedef) return;
+    if (dar) hedef.appendChild(kart);
+    else hedef.insertBefore(kart, hedef.firstChild);
+  };
+  skorYeriniAyarla();
+  if (!document.body.dataset.okpSkorYuva){
+    document.body.dataset.okpSkorYuva = '1';
+    const mqS = window.matchMedia('(max-width: 672px)');
+    const el = function(){ skorYeriniAyarla(); };
+    if (mqS.addEventListener) mqS.addEventListener('change', el);
+    else if (mqS.addListener) mqS.addListener(el);
+  }
+
   /* ═══════════ KULLANICI KARTINI DOĞRU YUVAYA TAŞI ═══════════
      Masaüstünde sol çubuğun dibi (referans A1), dar ekranda üst çubuğun sağı.
      Gerekçe ve neden kopyalanmadığı, üst çubuktaki yuvanın yorumunda.
