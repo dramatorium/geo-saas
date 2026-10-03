@@ -135,7 +135,10 @@ body {
       degisir, yoksa turuncu bolumun kendi suresi kisaliyor. */
 .ustkat {
   position: relative; z-index: 2;
+  /* ⚠️ `svh` yedekli; gerekcesi `soz.css` pist tanimindaki notta. Ucu
+     (pist, yapisik sahne, bu ortu) BIRLIKTE degisir. */
   margin-top: -100vh;
+  margin-top: -100svh;
   background: var(--zemin);
   border-radius: 28px 28px 0 0;
 }

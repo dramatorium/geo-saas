@@ -22,11 +22,24 @@
 /* ⚠️ 420vh: bunun son 100vh'i bir sonraki bolum tarafindan ORTULUYOR
    (bkz. akis.css `margin-top: -100vh`). Pist uzatilmazsa turuncu bolumun
    kendi suresi kisaliyor. Ikisi BIRLIKTE degisir. */
-.soz { position: relative; height: 420vh; }
+  /* ⚠️⚠️ `svh` YEDEKLI (2026-10-03, mobil tarama). iOS Safari'de `vh` ADRES
+     CUBUGU GIZLIYKEN ki yuksekligi verir: sayfa yeni acildiginda cubuk
+     GORUNUR durumda ve 100vh ekrandan TASIYOR, yani yapisik sahnenin alti
+     kesiliyor. `svh` (small viewport height) her zaman en kucuk yuksekligi
+     verdigi icin sahne her durumda siğiyor.
+     ⚠️ `dvh` ELENDI: adres cubugu kaydirirken buyuyup kuculuyor ve `dvh` o
+        anda yuksekligi DEGISTIRIYOR; kaydirmaya bagli bir sahnede bu her
+        karede yeniden duzen demek (jank).
+     ⚠️ IKI BILDIRIM: `svh` bilmeyen tarayici ikinciyi yok sayar ve bugunku
+        davranista kalir. Geri almak icin ikinci satiri sil.
+     ⚠️⚠️ UCU BIRLIKTE DEGISIR: pist (`.soz` 420), yapisik sahne (100) ve
+        ortu (`.ustkat` -100). Birini cevirip otekini birakmak turuncu
+        bolumun suresini kaydirir; gerekce `taban.css` ortu katinda yazili. */
+.soz { position: relative; height: 420vh; height: 420svh; }
 
 .soz-sahne {
   position: sticky; top: 0;
-  height: 100vh; overflow: hidden;
+  height: 100vh; height: 100svh; overflow: hidden;
   /* ⚠️ Baslik ORTADAN BIRAZ YUKARIDA (kullanici karari): tam ortadayken
      altindaki paragraf ve ayrac blogu asagi tarafi agirlastirip yaziyi
      merkezden dusuk gosteriyordu. `center` + negatif dolgu, `flex-start`
@@ -151,7 +164,7 @@
       yazili, yani oran korunuyor; yalnizca sure kisaliyor.
    ⚠️ `akis.css` -100vh ortusu vh'ye bagli, o yuzden DEGISMIYOR. */
 @media (max-width: 900px) {
-  .soz { height: 320vh; }
+  .soz { height: 320vh; height: 320svh; }
 }
 @media (max-width: 600px) {
   .soz { height: 260vh; }

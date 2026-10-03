@@ -45,7 +45,15 @@
   flex: 1 1 auto; min-width: 0; width: 0;
   height: 100%; padding: 0; border: 0; background: none;
   color: #17171a; opacity: 0;
-  font-family: var(--f-govde); font-size: var(--g2); font-weight: 500;
+  /* ⚠️⚠️ `--g2` DEGIL SABIT 16px (2026-10-03, mobil tarama). Jeton
+     masaustunde 15,3px ve 600px altinda 16px'e cikiyor; arada kalan tablet
+     genisliklerinde 15,3px kaliyordu ve iOS Safari 16px ALTINDAKI girdiye
+     dokunuldugunda sayfayi ZORLA YAKINLASTIRIYOR. Hero'nun ana eylemi bu
+     girdi, yani ilk dokunusta sayfa buyuyor ve geri cikmanin yolu yok.
+     ⚠️ Govde puntosu degismedi, yalniz GIRDI sabitlendi: jetonu 16px yapmak
+        masaustu tipografisini de kaydirirdi. Ayni duzeltme
+        `iletisim.css` form alanlarinda da var. */
+  font-family: var(--f-govde); font-size: 16px; font-weight: 500;
   transition: padding .38s cubic-bezier(.22, 1, .36, 1), opacity .24s ease .1s;
 }
 .hero-cta-girdi::placeholder { color: #8b8880; }

@@ -101,13 +101,24 @@
 .iletisim-alan label { font-size: 14px; font-weight: 500; color: var(--i-t2); }
 .iletisim-alan label em { font-style: normal; font-weight: 400; color: var(--i-t3); }
 
+/* ⚠️⚠️ GIRDI PUNTOSU 16px'TEN KUCUK OLAMAZ (2026-10-03, mobil tarama).
+   15px yaziliydi ve iOS Safari 16px ALTINDAKI bir girdiye dokunuldugunda
+   sayfayi ZORLA YAKINLASTIRIYOR: kullanici alana dokunuyor, sayfa buyuyor ve
+   geri cikmanin yolu yok (iki parmakla uzaklastirmak gerekiyor). Formun
+   tamami o anda ekrandan tasiyor.
+   ⚠️ COZUM `user-scalable=no` DEGIL: o, yakinlastirmayi herkese kapatir ve
+      goremeyen kullaniciyi disarida birakir (erisilebilirlik gerilemesi).
+      Dogru cozum puntoyu esige cikarmak.
+   ⚠️ 16px MASAUSTUNDE DE DURUYOR: iki ayri deger tutmak bu dosyada bir kez
+      ayrisirdi; govde puntosu (`--g2`) zaten telefonda 16px'e cikiyor
+      (`taban.css`, 600px alti), yani form onunla ayni olcude. */
 .iletisim-form input,
 .iletisim-form select,
 .iletisim-form textarea {
   width: 100%; min-height: 44px;
   border: 0; border-bottom: 1px solid var(--i-alan); border-radius: 0;
   background: transparent; padding: 10px 0;
-  font-family: var(--f-govde); font-size: 15px; color: var(--i-t1);
+  font-family: var(--f-govde); font-size: 16px; color: var(--i-t1);
   transition: border-color .2s ease;
 }
 .iletisim-form textarea { resize: vertical; min-height: 112px; }
