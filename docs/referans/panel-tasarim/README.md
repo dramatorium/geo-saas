@@ -1,0 +1,366 @@
+# Panel tasarım referansı
+
+> **Bu dosya tek doğru kaynak.** Panel ekranlarında bir düzen kararı verirken
+> önce buraya bak. Burada yazmayan bir şeyi "uydurma": referansta ne varsa o.
+>
+> ⚠️ Kullanıcının isteği birebir: *"tüm tasarımlar referanslara sadık kalınarak
+> hazırlanmalı"* ve *"renkler değil layout falan diğerleri hepsi"*. Yani
+> **düzen, boşluk, hiyerarşi, bileşen anatomisi** kopyalanıyor; **renk paleti
+> bizim** kalıyor (panel yeşili `--accent: #2b6a3a`).
+
+## Görseller
+
+| Dosya | Ne gösteriyor |
+|---|---|
+| `01-cuzdan-detay.png` | Masaüstü · detay sayfası kalıbı (AgentPay "Marketing wallet") |
+| `02-sihirbaz.png` | Masaüstü · adımlı kurulum kalıbı ("New agent", adım 5/6) |
+| `03-onay-sohbet.png` | Masaüstü · onay detayı + sohbet kalıbı ("AP-2291") |
+| `04-mobil-uclu.png` | Mobil · üç ekran (bütçe uygulaması) |
+| `05-mobil-uclu-yakin.png` | Aynı üçlünün yakın çekimi |
+
+⚠️ **GÖRSELLER HENÜZ EKLENMEDİ.** Kullanıcının paylaştığı dosyalar macOS'un
+geçici klasöründeydi (`TemporaryItems`) ve ekran görüntüsü aracı kapanınca
+silindi. Aşağıdaki spesifikasyon o görseller ekrandayken yazıldı ve çalışmanın
+dayanağı odur; görseller eklenince bu tablo onları işaret edecek.
+
+---
+
+# A · MASAÜSTÜ KABUK
+
+Üç referans ekranın üçünde de aynı. Değişen yalnız içerik alanı.
+
+## A1 · Sol kenar çubuğu
+
+```
+┌──────────────────────┐
+│ ▣ AgentPay        ⊟  │  marka + daraltma düğmesi (sağ üst)
+│                      │
+│ ⊞ Overview           │  grupsuz ilk öğe
+│                      │
+│ AGENTS               │  grup başlığı: küçük, versal, soluk, harf aralığı açık
+│ ⚇ Agents             │
+│ ⚉ Agent Network      │
+│                      │
+│ MONEY                │
+│ ▤ Transactions       │
+│ ⚌ Approvals      (7) │  sağda sayı rozeti (dolu daire)
+│ ▭ Cards and Wallets  │  ← SEÇİLİ: dolgulu kapsül, hafif çerçeve
+│ ⛁ Budgets            │
+│                      │
+│ RULES                │
+│ ▧ Policies           │
+│ ⛉ Risk               │
+│                      │
+│ RECORD               │
+│ ⊟ Analytics          │
+│ ⊡ Audit Log          │
+│                      │
+│        (boşluk)      │
+│                      │
+│ ┌──────────────────┐ │
+│ │ ⚠ Emergency      │ │  AYRI KUTU: kırmızı çerçeve + kırmızı metin
+│ │   controls       │ │  çubuğun geri kalanından görsel olarak kopuk
+│ └──────────────────┘ │
+│ ⬤ Alex Reyes      ⌄  │  avatar + ad + rol, sağda açılır oku
+│   Head of AI Ops     │
+└──────────────────────┘
+```
+
+**Ölçüler (referanstan oranlayarak):**
+- Genişlik ~260px, sabit (içerik kaymaz)
+- Öğe yüksekliği ~40px, ikon 18px, ikon-metin arası ~12px
+- Grup başlığı ile ilk öğe arası ~8px; gruplar arası ~20px
+- Seçili öğe: dolgulu kapsül, köşe ~10px, metin tam beyaz; diğerleri soluk
+
+**Kurallar:**
+- Gezinme **gruplu**, grup başlıkları tıklanamaz etiket
+- Sayı rozeti yalnız eylem bekleyen öğede (Approvals 7)
+- Tehlikeli eylem (Emergency controls) **çubuğun içinde değil, altında ayrı
+  kutuda** ve tek kırmızı öğe
+- Kullanıcı kartı en altta, çubuğun parçası
+
+## A2 · Üst çubuk
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🔍 Search agents, merchants, transactions      ⌘K   │  ● 18 agents active   🔔 │
+└─────────────────────────────────────────────────────────────┘
+```
+
+- Arama kutusu **solda ve geniş** (~470px), ortalanmış değil
+- İçinde sağa yaslı `⌘K` rozeti
+- Sağda: durum rozeti (yeşil nokta + metin) ve bildirim zili (okunmamışsa nokta)
+- Çubuk içerik alanının üstünde, kenar çubuğunun sağında başlar
+
+## A3 · Sayfa başlığı bloğu
+
+```
+Cards and Wallets  ›  Marketing Agent  ›  Wallet        ← breadcrumb, soluk
+Marketing wallet  ● Active          [🔒 Freeze] [⏱ Statement] [+ Top up]
+Virtual card ending 4417 · funded from the AgentPay operating account
+```
+
+- Breadcrumb en üstte, `›` ayraçlı, son öğe biraz daha açık
+- Başlık **çok büyük ve kalın**, hemen sağında **durum rozeti** (nokta + metin,
+  yuvarlak kapsül)
+- Aynı satırın **sağ ucunda eylem düğmeleri**: ikonlu, çerçeveli; **sonuncusu
+  dolu birincil** (referansta mavi, bizde panel yeşili)
+- Altında tek satır açıklama, soluk
+
+---
+
+# B · SAYFA KALIBI 1 — DETAY (`01-cuzdan-detay.png`)
+
+İki sütun: **geniş sol içerik + dar sağ sütun** (yaklaşık 2.4 : 1).
+
+## B1 · Üç KPI kartı (satır)
+
+```
+┌─────────────────┐ ┌─────────────┐ ┌─────────────┐
+│ ▣ AgentPay  ⟨Virtual⟩ │ Reserved for  │ Spent this   │
+│                 │ │ holds       │ │ month        │
+│ Available       │ │             │ │              │
+│ $3,580.00       │ │ $420.00     │ │ $6,420.00    │
+│                 │ │             │ │              │
+│ MARKETING   EXP │ │ 1 payment   │ │ ⌃8.2% vs     │
+│ AGENT  4417 09/29│ │ awaiting... │ │ last month   │
+└─────────────────┘ └─────────────┘ └─────────────┘
+   RENKLİ VURGU        düz kart        düz kart
+```
+
+- **İlk kart farklı**: dolu renkli zemin, kredi kartı gibi (marka + "Virtual"
+  rozeti üstte, büyük tutar ortada, altta sahip/numara/son kullanma)
+- Diğer ikisi düz koyu kart: küçük soluk etiket → büyük rakam → tek satır alt not
+- Alt notta değişim göstergesi: ok + yüzde, renkli (artış kırmızı çünkü harcama)
+- Üçü eşit yükseklikte, ilk kart biraz daha geniş
+
+## B2 · Ayar kartı (toggle + parametreler)
+
+```
+┌──────────────────────────────────────────────────────┐
+│ ⚇  Auto top-up                                 ◉──  │  toggle sağ üstte
+│    Keeps the agent working without waiting for a human│
+│ ─────────────────────────────────────────────────────│  ince ayırıcı
+│ Trigger below    Top-up amount   Cap per month   Last │  4 sütun
+│ $500.00          $2,000.00       $4,000.00    21 Sep │  mono rakamlar
+└──────────────────────────────────────────────────────┘
+```
+
+- Üstte: yuvarlak ikon kutusu + başlık + alt açıklama, **sağda toggle**
+- Altında ince ayırıcı, sonra **4 sütunlu parametre satırı**
+- Parametre: küçük soluk etiket üstte, **monospace** değer altta
+- Son sütun sağa yaslı
+
+## B3 · Tablo kartı
+
+```
+┌──────────────────────────────────────────────────────┐
+│ Wallet ledger                   [⚙ Type All ⌄] Export›│
+│ Every movement in and out of this wallet              │
+│ ┌───────────────────────────────────────────────────┐ │
+│ │ When      Description      Type    Amount  Balance│ │  başlık satırı: soluk
+│ ├───────────────────────────────────────────────────┤ │
+│ │ Today     ◍ Meta Ads      ⟨●Payment⟩ -$420  $3,580│ │
+│ │ 14:32     TXN-90412 · auto approved               │ │  iki satırlı hücre
+│ └───────────────────────────────────────────────────┘ │
+│ Showing 5 of 184 movements        Open transactions › │  alt çubuk
+└──────────────────────────────────────────────────────┘
+```
+
+- Kart başlığı solda (başlık + alt açıklama), **sağda filtre + Export**
+- Tablo başlık satırı: soluk, küçük
+- **Açıklama hücresi iki satırlı**: marka ikonu + ad (üst), kimlik + durum (alt,
+  monospace ve soluk)
+- Tür sütunu: **renkli nokta + metin rozeti** (Payment / Hold / Top-up / Refund)
+- Tutar ve bakiye **monospace ve sağa yaslı**; artı değerler yeşil
+- Altta: solda "5 / 184 gösteriliyor", sağda ileri bağlantısı
+
+## B4 · Sağ sütun
+
+Üç kart, alt alta:
+
+1. **Etiket-değer listesi** ("Card details"): her satır `etiket .......... değer`,
+   değer sağa yaslı. Gizli alanlarda kopyala/göz ikonu.
+2. **Toggle listesi** ("Controls"): her satır başlık + alt açıklama + sağda
+   toggle. Satırlar arası ayırıcı yok, boşlukla ayrılıyor.
+3. **Kaynak kartı** ("Funding source"): logo + ad + doğrulama rozeti, altında
+   etiket-değer satırları, en altta **tam genişlik çerçeveli düğme**.
+
+---
+
+# C · SAYFA KALIBI 2 — SİHİRBAZ (`02-sihirbaz.png`)
+
+Üç sütun: **adım listesi · içerik · önizleme**.
+
+```
+┌─────────────┐ ┌────────────────────────┐ ┌──────────┐
+│ SETUP       │ │ Choose where it can    │ │ Preview  │
+│             │ │ spend                  │ │          │
+│ ✓ Purpose   │ │ Approved merchants...  │ │ Where... │
+│ │ Marketing │ │                        │ │          │
+│ ✓ Connect   │ │ [🔍 Search] [Category⌄]│ │ Runs...  │
+│ │ SDK·Python│ │                        │ │ ◍ G in C │
+│ ✓ Wallet    │ │ ☑ ◍ Meta Ads  Approved │ │          │
+│ │ New·USD   │ │ ☑ G Google Ads Approved│ │ Asks...  │
+│ ✓ Spending  │ │ ☐ ◭ Adobe  Asks each   │ │          │
+│ │ $1k·$3k   │ │                        │ │ Never... │
+│ ⑤ Merchants │ │ ───────────────────────│ │ ✕ Travel │
+│ │ Who it may│ │ Ask before paying  ◉── │ │ ✕ Cash   │
+│ ⑥ Approval  │ │ Blocked categories  🔒 │ │          │
+└─────────────┘ └────────────────────────┘ └──────────┘
+```
+
+- **Başlık bloğu sade**: "New agent" + "Step 5 of 6 · Marketing Agent"
+  (breadcrumb ve eylem düğmesi YOK)
+- Adım listesi: `SETUP` grup başlığı; her adım **daire + başlık + alt değer**
+- Tamamlanan: **dolu daire + ✓**; aktif: **numaralı daire**; bekleyen: soluk
+- Daireler **dikey çizgiyle bağlı**
+- Orta sütun: büyük başlık + iki satır açıklama → arama + kategori filtresi →
+  **onay kutulu liste** (kutu + logo + ad/alt satır + sağda durum metni)
+- Liste altında ayırıcı, sonra **toggle satırları**; kilitli olanda toggle
+  yerine **kilit ikonu**
+- Sağda önizleme paneli, ekran kenarından taşıyor (kaydırılabilir), üstünde
+  yuvarlak **›** düğmesi
+
+---
+
+# D · SAYFA KALIBI 3 — ONAY + SOHBET (`03-onay-sohbet.png`)
+
+```
+Approvals  ›  AP-2291
+◍  $1,800.00  Canva Enterprise   ⟨● Needs approval⟩              ✕
+   AP-2291 · Marketing Agent · waiting 42 minutes
+┌────────────────────────────────────────┐ ┌─────────────┐
+│ Ask the agent      ⟨● Transcript saved⟩│ │ Request     │
+│ The agent answers from its own task... │ │ Merchant    │
+│ ──────────────────────────────────────│ │ Category    │
+│      ⟨Marketing Agent raised at 13:52⟩ │ │ Amount      │
+│                                        │ └─────────────┘
+│ ⚇ Marketing Agent 13:52                │ ┌─────────────┐
+│   ┌──────────────────────────────────┐ │ │ What failed │
+│   │ I need Canva Enterprise to...    │ │ │ ✕ Over cap  │
+│   └──────────────────────────────────┘ │ │ ✕ Never paid│
+│                                        │ └─────────────┘
+│              14:28  Alex Reyes  ⬤      │ ┌─────────────┐
+│   ┌──────────────────────────────────┐ │ │ Past        │
+│   │ Why not use the Adobe licence?   │ │ │ ◭ Adobe     │
+│   └──────────────────────────────────┘ │ │ in LinkedIn │
+│                                        │ └─────────────┘
+│ ⚇ Marketing Agent 14:29                │
+│   ┌──────────────────────────────────┐ │
+│   │ Adobe covers design but not...   │ │
+│   │ ┌────────┐┌────────┐┌─────────┐  │ │  mesaj içinde 3 mini kart
+│   │ │Expected││Estimated││Alternative│ │ │
+│   │ │34 camp.││$1,800/mo││Adobe $2.3k│ │ │
+│   │ └────────┘└────────┘└─────────┘  │ │
+│   │ 🔗 Sources: brief CB-114, ...    │ │  kaynak satırı
+│   └──────────────────────────────────┘ │
+└────────────────────────────────────────┘
+```
+
+- Başlık satırı: **marka logosu (yuvarlak) + büyük tutar + marka adı + durum
+  rozeti**, sağ üstte kapatma ✕
+- Alt satır: kimlik · ajan · bekleme süresi
+- Sohbet kartı: başlık + açıklama, **sağda durum rozeti**
+- Ortada **ortalanmış sistem etiketi** (kapsül, monospace)
+- **Ajan mesajı solda** (avatar + ad + saat, altında gri balon)
+- **İnsan mesajı sağda** (saat + ad + avatar üstte, altında **mavi/vurgulu
+  balon**)
+- Ajan balonu içinde **üç mini kart** (etiket + değer) ve altında **kaynak
+  satırı** (🔗 + kaynak adları)
+- Sağ sütun: üç ayrı kart (Request / What failed / Past decisions)
+- "What failed" satırları **✕ ikonlu kırmızı**
+
+---
+
+# E · MOBİL (`04-mobil-uclu.png`, `05-mobil-uclu-yakin.png`)
+
+## E1 · Üst blok
+
+```
+⬤ My Budget            ⟨ ‹ Aug 2023 › ⟩
+  Current budget
+```
+- Solda avatar + iki satır (başlık + alt etiket)
+- Sağda **dönem seçici**: kapsül içinde `‹ metin ›`
+
+## E2 · Renkli vurgu kartı (tam genişlik)
+
+```
+┌────────────────────────────────┐
+│ $450                   ⬤⬤⬤+   │  dolu renk, sağda katılımcı avatarları
+│ Funds available to budget      │
+└────────────────────────────────┘
+```
+
+## E3 · Yatay kayan kart şeridi
+
+```
+ ┌──────┐┌──────┐┌──────┐
+ │ se   ││Saving││Debts │   ← kartlar ekrandan taşıyor, yandakinin kenarı görünür
+ │ 70   ││$565  ││$597  │
+ │ Jul22││+10%  ││-0,2% │
+ └──────┘└──────┘└──────┘
+```
+- Kartlar **vurgu kartının üstüne biniyor** (negatif üst pay)
+- Yandaki kartın kenarı görünerek kaydırılabilirliği söylüyor
+- Altında **nokta göstergesi** (● ○ ○)
+
+## E4 · Kart içi liste
+
+```
+┌────────────────────────────────┐
+│ Latest transactions  Show all ›│
+│ ◍ Fruits & Vegetables   -$100  │
+│   Groceries            Account │
+│ ◍ From Bank to Cash      $700  │
+│   Transfer                     │
+└────────────────────────────────┘
+```
+- Başlık satırında sağda "Show all ›"
+- Satır: yuvarlak ikon + iki satır metin (sol) + iki satır değer (sağ)
+
+## E5 · Segmented control
+
+```
+┌─────────────────────────────┐
+│ ⟨ Categories ⟩   Nature     │  seçili olan dolgulu hap, kapsül içinde
+└─────────────────────────────┘
+```
+
+## E6 · İlerleme çubuklu liste
+
+```
+20% Groceries                ↗
+████████████░░░░░░░░░░░░░░░░░
+Spent $583 of $610
+```
+- Üstte yüzde + ad, sağda trend ikonu
+- Altında **kalın ilerleme çubuğu** (kategori rengiyle)
+- Altında "harcanan / toplam"
+
+## E7 · Alt tab bar + FAB
+
+```
+┌────────────────────────────────┐
+│  ⌁      ⛁    ⟨＋⟩   ▤      ▭   │
+│Activity Budget      Trans. Acc.│
+└────────────────────────────────┘
+```
+- **4 sekme + ortada yuvarlak FAB** (koyu dolu daire, çubuğun üstüne taşıyor)
+- Seçili sekme ikonu dolu ve renkli, etiketi koyu; diğerleri soluk
+- Sekme ikonunda bildirim noktası olabilir
+
+---
+
+# F · ORTAK KURALLAR
+
+1. **Kart**: koyu zemin, ince çerçeve, köşe ~14-18px, iç dolgu ~20-24px
+2. **Rozet**: yuvarlak kapsül, **önünde renkli nokta**, küçük punto
+3. **Rakamlar monospace** (tutar, kimlik, tarih-saat); başlık ve açıklama normal
+4. **Etiket-değer**: etiket küçük + soluk, değer normal + açık, değer sağa yaslı
+5. **Kart başlığı iki katmanlı**: başlık (açık) + alt açıklama (soluk, küçük)
+6. **Birincil düğme tek**: bir ekranda yalnız bir dolu düğme, gerisi çerçeveli
+7. **Tehlikeli eylem ayrı**: kırmızı ve diğerlerinden görsel olarak kopuk
+8. **Boş durum**: referanslarda yok; bizim kuralımız geçerli (sebebini yaz,
+   sahte veri gösterme)
