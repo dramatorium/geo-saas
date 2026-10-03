@@ -1,0 +1,134 @@
+/**
+ * PANEL KABUĞU: sol kenar çubuğu, üst çubuk ve komut paleti.
+ *
+ * ⚠️⚠️ NEDEN VAR. Gezinme 10-04'te yatay şeritten sol kenar çubuğuna taşındı
+ *    (tasarım referansı A1/A2, docs/referans/panel-tasarim/README.md). Taşıma
+ *    sırasında ÜÇ sessiz kırılma sınıfı ortaya çıktı ve üçü de tarayıcıda
+ *    ölçülerek bulundu; hiçbiri birim testiyle görünmüyordu:
+ *
+ *    1. KULLANICI KARTI KAYBOLUYOR. Kart sol çubuğun dibine taşındı, çubuk
+ *       1176px altında gizli ve telefonda çekmece de gizli. Kart orada
+ *       KALSAYDI dar ekranda Profil / Ayarlar / Faturalandırma / Çıkış'a
+ *       ulaşan hiçbir yol kalmıyordu. Çözüm: tek düğüm iki yuva arasında
+ *       taşınıyor.
+ *    2. ÜST ÇUBUK TAŞIYOR. 700px'te hamburger + marka + arama + tema + zil +
+ *       durum rozeti + kart birlikte 889px ediyordu (ölçüldü): 189px yatay
+ *       taşma. Rozet masaüstüne özel hâle geldi.
+ *    3. `hidden` ÖZNİTELİĞİ İŞLEMİYOR. Kendi `display` kuralımız tarayıcının
+ *       `[hidden]` varsayılanını eziyor; rozet markup'ta gizli olmasına rağmen
+ *       içi boş çiziliyordu.
+ *
+ * ⚠️ Bu dosya markup'ı ve CSS'i KAYNAKTAN okuyor; düzen ölçümü değil sözleşme
+ *    denetimi yapıyor. Gerçek ölçüm headless Chrome ve iPhone 17 simülatörüyle
+ *    yapıldı, sonuçları yukarıdaki gerekçelerde.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const oku = (p) => readFileSync(path.join(KOK, p), 'utf8');
+const GB = oku('panel/05-genel-bakis.js');
+const VERI = oku('panel/06-veri.js');
+const CSS = oku('public/app.html');
+
+test('⚠️⚠️ KULLANICI KARTI TEK, iki yuva arasında TAŞINIYOR', () => {
+  /* İki ayrı #profileBtn yazılsaydı ikisi de bindAccount'un yazdığı adı
+     gösterir ama biri bayatlardı; aynı gerekçe site seçicisinde de yazılı. */
+  const kartSayisi = (GB.match(/id="profileBtn"/g) || []).length;
+  assert.equal(kartSayisi, 1, `panelde ${kartSayisi} kullanıcı kartı var; iki kart iki ayrı durum demek`);
+  assert.match(GB, /id="profilYuvasi"/, 'dar ekran yuvası yok: kart gizli çubuğun içinde kalır');
+  assert.match(GB, /class="sb-foot"/, 'kenar çubuğunun dip bloğu yok');
+  const tasima = GB.slice(GB.indexOf('const profilTasi = function()'));
+  assert.ok(tasima.length > 0, 'profilTasi tanımı yok');
+  const govde = tasima.slice(0, tasima.indexOf('\n  };'));
+  assert.match(govde, /matchMedia\('\(min-width: 1177px\)'\)/,
+    'taşıma kırılma noktası CSS ile aynı yerden okunmuyor');
+  assert.match(govde, /\.sb-foot/, 'geniş ekranda hedef kenar çubuğunun dibi değil');
+  assert.match(govde, /profilYuvasi/, 'dar ekranda hedef üst çubuğun yuvası değil');
+});
+
+test('⚠️⚠️ TAŞIMA EKRAN DÖNÜNCE DE KOŞUYOR (dinleyici bir kez bağlanıyor)', () => {
+  /* iPhone 17 yatayda 874px: kırılma noktasının altında ama geçiş `change`
+     tetikliyor. Dinleyici olmazsa kart gizli çubukta kalıp kayboluyor. */
+  const g = GB.slice(GB.indexOf('const profilTasi = function()'), GB.indexOf("const paletKap"));
+  assert.match(g, /okpProfilYuva/, 'dinleyici tekilleştirme bayrağı yok: her çizimde bir dinleyici daha eklenir');
+  assert.match(g, /addEventListener\('change'/, 'ekran dönüşü dinlenmiyor');
+});
+
+test('⚠️⚠️ DURUM ROZETİ `hidden` İKEN GERÇEKTEN GİZLİ', () => {
+  /* Ölçülmüş kusur: `display:inline-flex` tarayıcının `[hidden]` varsayılanını
+     eziyor ve rozet içi boş çiziliyordu. */
+  assert.match(CSS, /\.okp \.livepill\[hidden\]\{ display:none/,
+    'rozetin hidden kuralı yok: markup gizli derken ekranda duruyor');
+  assert.match(GB, /id="livePill" hidden/, 'rozet gizli başlamıyor: veri gelmeden boş çiziliyor');
+  assert.ok(!/livePillTx[^<]*>\s*\d/.test(GB), 'markup rozete rakam yazmış; sayı yalnız bağlayıcıdan gelir');
+});
+
+test('⚠️ ROZET SAYIYI GERÇEK LİSTEDEN ALIYOR ve boş listede GİZLİ kalıyor', () => {
+  const b = VERI.slice(VERI.indexOf("const rozet = byId('livePill')"));
+  const govde = b.slice(0, b.indexOf('\n  }') + 4);
+  assert.match(govde, /tenants\.length/, 'rozet gerçek site sayısını okumuyor');
+  assert.match(govde, /rozet\.hidden = n === 0/, 'sitesi olmayan hesapta rozet gizlenmiyor');
+  assert.ok(!/aktif/i.test(govde), 'rozet "aktif" diyor; panelde öyle bir durum yok, bu uydurma olur');
+});
+
+test('⚠️⚠️ ÜST ÇUBUK DAR EKRANDA TAŞMIYOR (rozet masaüstüne özel)', () => {
+  const i = CSS.indexOf('.okp .livepill{ display:none; }');
+  assert.notEqual(i, -1, 'rozet dar ekranda gizlenmiyor: 700px\'te üst çubuk 889px ediyordu');
+  const once = CSS.slice(0, i);
+  const son = once.lastIndexOf('@media');
+  assert.match(once.slice(son, son + 40), /max-width:1176px/,
+    'rozetin gizlenmesi yanlış kırılma noktasında');
+});
+
+test('⚠️⚠️ ARAMA DÜĞMESİ SIFIRA ÇÖKMÜYOR', () => {
+  /* Yalnız `width` verilince 500px'lik görüntüde düğme yok oluyordu; taşma da
+     olmadığı için kutu ölçümü "yolunda" diyordu. */
+  const k = CSS.slice(CSS.indexOf('.okp button.search{'), CSS.indexOf('.okp button.search svg'));
+  assert.match(k, /min-width:/, 'arama düğmesinin alt sınırı yok: dar ekranda içeriğiyle birlikte kırpılıyor');
+  assert.match(k, /flex:0 1 auto/, 'arama düğmesi esnek değil');
+});
+
+test('⚠️⚠️ MARKA HER GENİŞLİKTE GÖRÜNÜYOR (biri gizliyken öbürü açık)', () => {
+  assert.match(GB, /class="brand brand-dar"/, 'dar ekranda logo yok: panel markasız kalıyor');
+  assert.match(CSS, /\.okp \.brand-dar\{ display:none; \}/, 'dar ekran markası masaüstünde de görünüyor: logo iki kez çıkar');
+  assert.match(CSS, /@media \(max-width:1176px\)\{ \.okp \.brand-dar\{ display:flex/, 'dar ekran markası hiç açılmıyor');
+});
+
+test('⚠️⚠️ KOMUT PALETİ GERÇEKTEN GEZİNDİRİYOR (ölü düğme değil)', () => {
+  assert.match(GB, /id="kbar"/, 'palet markup\'ı yok ama arama düğmesi onu açmaya çalışıyor');
+  assert.match(GB, /id="aramaAc"/, 'arama düğmesi yok');
+  const p = GB.slice(GB.indexOf("const paletKap = document.getElementById('kbar')"));
+  const govde = p.slice(0, p.indexOf("\n  }\n") + 4);
+  assert.match(govde, /ovSwitch\(ekran\)/, 'palet satırı ekran değiştirmiyor: tıklanabilir ama ölü');
+  assert.match(govde, /gizliEkranlar/, 'palet plan kilidini uygulamıyor: olmayan bir ekranı vaat eder');
+  assert.match(govde, /e\.metaKey \|\| e\.ctrlKey/, 'kısayol yok ama rozette ⌘K yazıyor');
+  assert.match(govde, /okpPalet/, 'kısayol dinleyicisi her çizimde yeniden bağlanıyor');
+  /* Türkçe küçültme: `'İçerik'.toLowerCase()` aksanlı bir i üretiyor ve
+     "icerik" yazımıyla eşleşmiyor. */
+  assert.match(govde, /toLocaleLowerCase\('tr'\)/, 'süzgeç Türkçe küçültme kullanmıyor: İçerik aranamıyor');
+});
+
+test('⚠️ PALETİN SİTE SATIRLARINI BAĞLAYICI YAZIYOR (markup\'ta site adı yok)', () => {
+  assert.match(GB, /id="kSiteler"/, 'palet site kabı yok');
+  assert.ok(!/kSiteler"[^>]*>\s*<div class="kitem" data-tid/.test(GB),
+    'markup\'a site satırı yazılmış; bu depoda prototip verisi iki kez canlıya çıktı');
+  assert.match(VERI, /paletSiteler\.innerHTML = tenants\.map/, 'site satırları gerçek listeden gelmiyor');
+});
+
+test('⚠️ GÜVENLİK KUTUSU `.nav` DIŞINDA (sekme sayımını bozmuyor)', () => {
+  const nav = GB.slice(GB.indexOf('<nav class="nav"'), GB.indexOf('</nav>'));
+  assert.ok(!nav.includes('sb-acil'), 'güvenlik kutusu nav içinde: sekme sayısı dokuza çıkar ve plan kilidi nöbetçisi düşer');
+  assert.match(GB, /class="sb-acil" data-screen="settings" data-sub="guvenlik"/,
+    'güvenlik kutusu Ayarlar > Güvenlik\'e gitmiyor');
+  /* İkinci bir logout-all çağrısı YAZILMADI: gerçek düğme o ekranda duruyor
+     (#oturumlariKapat) ve iki yüzey iki durum demek. */
+  /* ⚠️ ARAMA ÇAĞRIYI ARIYOR, KELİMEYİ DEĞİL: bu dosyada "logout-all" geçen bir
+     YORUM var (Aktif Oturumlar kartı, sunucunun hangi uçları sunduğunu
+     anlatıyor) ve ham metin araması onu kod sanıyordu. */
+  assert.ok(!/api\(\s*'\/api\/auth\/logout-all'/.test(GB),
+    'kenar çubuğuna ikinci bir "tüm oturumları kapat" çağrısı yazılmış; gerçek düğme Ayarlar > Güvenlik\'te');
+});

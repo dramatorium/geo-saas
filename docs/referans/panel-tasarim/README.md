@@ -491,6 +491,31 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 
 ---
 
+# F3 · UYGULAMA DURUMU (10-04)
+
+| Referans bölümü | Durum |
+|---|---|
+| A1 · Sol kenar çubuğu | **yapıldı** (marka, gruplu gezinme, güvenlik kutusu, kullanıcı kartı) |
+| A2 · Üst çubuk + arama + ⌘K | **yapıldı** (komut paleti gerçek, 12 bölüm + siteler) |
+| A2 · Sağ tarafın ekrana göre değişmesi | **kendiliğinden tutuyor**: sihirbaz ayrı adreste, bu kabuğu kullanmıyor |
+| A3 · Sayfa başlığı (breadcrumb + büyük başlık + rozet + düğmeler) | **yapılmadı** |
+| B · Detay sayfası düzeni (vurgu kartı, ölçü kartları, defter tablosu, sağ sütun) | **yapılmadı** |
+| C · Sihirbaz düzeni | **yapılmadı** |
+| D · Onay + sohbet düzeni | **yapılmadı** |
+| E · Mobil kalıpları | kısmen: alt çubuk zaten vardı, başlık alanı yapılmadı |
+
+Kabuk turunda ortaya çıkan ve referansta yazılı OLMAYAN üç kural (ölçümle
+bulundu, bizim ürüne özgü):
+
+1. **Kullanıcı kartı tek düğüm, iki yuva.** Çubuk dar ekranda gizli ve
+   telefonda çekmece de gizli; kart çubukta kalsaydı çıkış dâhil hesap
+   ekranlarına hiçbir yol kalmıyordu.
+2. **Durum rozeti masaüstüne özel.** 700px'te üst çubuk 889px ediyordu.
+3. **Telefon başlığında arama yok** — referansın mobil ekranlarıyla aynı
+   karar, ayrıca ölçülmüş bir taşma sebebi.
+
+---
+
 # F2 · ÜÇÜNCÜ TURDA ÇIKAN İNCE DETAYLAR
 
 Bunlar ilk iki turda gözden kaçtı; uygulamada atlanırsa referansa benzemeyen

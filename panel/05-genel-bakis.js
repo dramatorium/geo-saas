@@ -35,97 +35,120 @@ function renderOverview(){
   // görünür (farklı --page yüzünden dikiş olarak). Ayrıntı: app.html `#view.view-bleed`.
   view().classList.add('view-bleed');
   view().innerHTML = `<div class="okp">
-  <!-- ÜST NAVBAR (koyu) — profil EN SAĞDA -->
+  <!-- ═══════════ SOL KENAR ÇUBUĞU (tasarım referansı A1) ═══════════
+       ⚠️⚠️ GEZİNME YATAY ŞERİTTEN SOL ÇUBUĞA TAŞINDI. Referans dizisinin
+          tamamı sol çubuklu ve gerekçesi ölçülmüştü: sekiz sekme yatay şeritte
+          1400px altında kayıyordu ve son sekme görüntü dışında kalıyordu
+          (09-06 ölçümü, eski gerekçe bu dosyada duruyordu). Dikey çubukta
+          sekme sayısı genişlik sorunu değil.
+       ⚠️ SINIF ADI ".nav" DEĞİŞMEDİ, BİLEREK: plan kilidi
+          (navKilidiniUygula) ve aktif-sekme senkronu (ovSwitch) bu seçiciyle
+          çalışıyor, nöbetçi de sekme sayısını ".nav" üzerinden sayıyor.
+          Taşınan şey konum ve görünüm; sözleşme aynı.
+       ⚠️ GRUP BAŞLIKLARI "<div>", "<a>" DEĞİL: ".nav a[data-screen]" sayımına
+          karışmamaları gerekiyor.
+       ⚠️ Gruplama referanstan KOPYALANAMADI (referansın Agents/Money/Rules/
+          Record başlıklarının bizde karşılığı yok, docs/referans/
+          panel-tasarim/README.md bölüm G). Bizim ekseni: önce ölçüm, sonra
+          iyileştirme, sonra kurulum.
+       UYARI: bu yoruma TERS TIRNAK koyma; şablon dizesi erken kapanır. -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <a href="/dashboard" class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></a>
+    </div>
+    <nav class="nav" aria-label="Panel bölümleri">
+      <a href="#" class="active" data-screen="overview"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="tx">Genel Bakış</span></a>
+      <div class="nav-grp">Ölçüm</div>
+      <a href="#" data-screen="visibility"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="tx">AI Görünürlük</span></a>
+      <a href="#" data-screen="competitors"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="tx">Rakipler</span></a>
+      <a href="#" data-screen="rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="tx">Rapor</span></a>
+      <div class="nav-grp">İyileştirme</div>
+      <a href="#" data-screen="seo"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="tx">SEO</span></a>
+      <a href="#" data-screen="content"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></span><span class="tx">İçerik</span></a>
+      <a href="#" data-screen="studio"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg></span><span class="tx">Studio</span></a>
+      <div class="nav-grp">Kurulum</div>
+      <a href="#" data-screen="setup"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg></span><span class="tx">Kurulum</span></a>
+      <!-- Komuta girisi yayindan kaldirildi; gerekce komuta-dortlusu notunda. -->
+    </nav>
+    <div class="sb-foot">
+      <!-- ⚠️ REFERANSTAKİ KIRMIZI ÇERÇEVELİ KUTUNUN KARŞILIĞI (Emergency
+           controls). Referansta bu bir NAV ÖĞESİ, anahtarın kendisi değil;
+           burada da öyle: Ayarlar > Güvenlik'e gidiyor, oradaki
+           #oturumlariKapat düğmesi gerçek işi yapıyor. İkinci bir yüzeye
+           ikinci bir çağrı yazılmadı; iki yüzey iki durum demek.
+           ⚠️ ".nav" DIŞINDA: içinde olsaydı sekme sayısı dokuza çıkar ve
+              nöbetçi (test/panel-free-nav-kilidi.test.js) düşerdi.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <button type="button" class="sb-acil" data-screen="settings" data-sub="guvenlik">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 9v4"/><path d="M12 16.5h.01"/><path d="M10.3 3.9 2.6 17.4A1.6 1.6 0 0 0 4 19.8h16a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a1.6 1.6 0 0 0-2.8 0z"/></svg>
+        <span>Güvenlik ve oturumlar</span>
+      </button>
+      <!-- ⚠️⚠️ KULLANICI KARTI ÜST ÇUBUKTAN ÇUBUĞUN DİBİNE TAŞINDI (referans A1
+           en alt bloğu). İki ölçülmüş kazanç: (1) üst sağdaki ".who" kutusunun
+           genişlik sınırı yoktu ve uzun bir şirket adı yatay sekme şeridinden
+           100px'e kadar yer alıyordu (09-06 ölçümü, gerekçe eski nav yorumunda
+           yazılıydı); şerit gidince o baskı da gitti. (2) Referansta hesap
+           kimliği her zaman çubuğun dibinde.
+           ⚠️ KİMLİKLER DEĞİŞMEDİ (#profileBtn / .av / #topWho / #pmenu):
+              bindAccount bunları kimlikle buluyor, açılır yazıcı da
+              ("acilirAcKapa") #pmenu'yu adıyla tanıyor.
+           ⚠️ MENÜ YUKARI AÇILIYOR: çubuğun dibinde aşağı açılan bir menü
+              görüntünün dışında kalır. Kural app.html'de ".sb-foot .pmenu".
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+          <div class="profile" id="profileBtn">
+            <span class="av">?</span>
+            <span class="who" id="topWho"><b>—</b><span></span></span>
+            <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            <div class="pmenu" id="pmenu">
+              <a href="#" data-screen="profile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profil</a>
+              <a href="#" data-screen="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> Ayarlar</a>
+              <a href="#" data-screen="billing"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> Faturalandırma</a>
+              <a href="#" data-screen="rehber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Rehber</a>
+              <div class="sep"></div>
+              <a href="#" class="danger" id="logoutLink"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Çıkış yap</a>
+            </div>
+          </div>
+    </div>
+  </aside>
+
+  <div class="kabuk">
+  <!-- ÜST ÇUBUK: arama solda ve geniş, sağ taraf durum alanı (referans A2) -->
   <header class="topbar">
     <div class="topbar-inner">
       <button class="hamb" id="hambBtn" aria-label="Menü"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
-      <!-- ⚠️⚠️ ÜST ŞERİT: SIĞMAYINCA YATAY KAYIYOR, SAYFAYI TAŞIRMIYOR
-           (09-06, tarayıcıda ölçüldü; harness app.html stil blokları + bu
-           markup ile kuruldu, kareler alındı).
-           ÖNCEKİ DURUM (10 sekme, üst sağdaki ad kutusu gerçek uzunlukta bir
-           ad/şirket taşırken): panel HER masaüstü genişliğinde yatay taşıyordu.
-           Ölçüm (11 karakterlik ad + 7 karakterlik şirket):
-             1512 -> belge 1525 · 1400 -> belge 1525 · 1280 -> belge 1525
-           Bu taşma benim eklediğim sekmeden ÖNCE de vardı; sebebi üst sağdaki
-           ad kutusunun genişlik sınırının olmaması (aşağıda not var).
-           11. SEKME EKLENİNCE: taşma büyüdü ve yer tutucu adla bile 1400px
-           taşmaya başladı (belge 1472).
-           BU SATIRDAN SONRA: 1512 · 1440 · 1400 · 1280 · 1177 · 1024 · 390,
-           yedisinde de yatay taşma YOK. Sığmayan sekme şeridin içinde kayıyor.
-           ⚠️ BU YORUMA TERS TIRNAK KOYMA (şablon dizgisi erken kapanır).
-           ⚠️ min-width sıfırlaması ŞART, tek başına kaydırmanın faydası yok:
-              esnek bir öğe varsayılan olarak içeriğinin altına inemiyor
-              (min-width:auto), yani şerit daralmıyor ve çubuğu genişletmeye
-              devam ediyordu. Denendi ve ölçüldü.
-           ⚠️ KAYDIRMA ÇUBUĞU GİZLİ ama kaydırma AÇIK: 64px yüksekliğindeki üst
-              çubuğun içinde gri bir çubuk tasarımı bozar. İşaret, kenarda
-              yarım kalan sekme; alt gezinme şeridinde de aynı karar verilmişti.
-           ⚠️ TEK BAŞINA YETMEZ: aktif sekme görüntünün dışında kalabilir ve o
-              zaman şerit nerede olduğunu söylemek yerine YANLIŞ söyler. Aktif
-              sekmeyi görüntüye getiren çağrı ovSwitch içinde. -->
-      <style>
-        /* ONBIR SEKME ICIN DAR ARALIK (09-06, tarayicida olculdu).
-           Sekmelerin toplam genisligi 14px yatay ic bosluk ve 4px araliklayken
-           1076px; serite kalan yer gercek bir kullanici adiyla 1034px, yani
-           "Kurulum" goruntunun disinda kaliyordu. Bunu KUTU OLCUMU DEGIL EKRAN
-           GORUNTUSU gosterdi: olcum "kayiyor" der ve dogrudur, ama kaydigi
-           kadarinin TAM BIR SEKME oldugunu soylemez.
-           Ic bosluk 14 -> 9, aralik 4 -> 2: 11 x 10 + 10 x 2 = 130px kazanc,
-           toplam 946px. Olcum sonrasi (gercek adla): 1512 ve 1440'ta on birin
-           on biri de goruntude.
-           ⚠️ MEDIA QUERY YOK, HER GENISLIKTE DAR. Once "1460px altinda daralt"
-              diye yazildi ve 1512'de "Kurulum" gizli kaldi (genis ekranda kural
-              hic calismiyordu). Sekme yogunlugu tek olmali; iki farkli aralik,
-              iki farkli olcum demek.
-           ⚠️ KALAN SINIR, DURUSTCE: 1400px ve altinda gercek bir kullanici
-              adiyla son sekme(ler) hala serit icinde kaliyor. Kok sebep bu
-              dosyada DEGIL: ust sagdaki ad kutusunun (.profile .who) genislik
-              siniri yok ve icerigi kullanicidan geliyor; uzun bir sirket adi
-              seritten 100px'e kadar yer aliyor. Sinir + uc nokta kurali burada
-              DENENDI ve GERI ALINDI: bu stil govdeye enjekte edildigi icin
-              app.html'in 672px blogundaki "telefonda gizle" kuralini eziyor ve
-              390px'te sayfayi 451px'e tasiriyordu (olculdu). Dogru yeri
-              app.html ve orasi bu turun kapsami disinda.
-           STIL BURADA CUNKU public/app.html BU TURUN KAPSAMI DISINDA; kural
-           app.html'deki panel stillerine tasinmali. Satir ici stile izin var
-           (style-src unsafe-inline, middleware/securityHeaders.js). */
-        .okp .nav{ gap:2px; min-width:0; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
-        .okp .nav a{ padding-left:9px; padding-right:9px; }
-      </style>
-      <nav class="nav">
-        <a href="#" class="active" data-screen="overview">Genel Bakış</a>
-        <a href="#" data-screen="visibility">AI Görünürlük</a>
-        <a href="#" data-screen="rapor">Rapor</a>
-        <a href="#" data-screen="seo">SEO</a>
-        <a href="#" data-screen="content">İçerik</a>
-        <a href="#" data-screen="studio">Studio</a>
-        <a href="#" data-screen="competitors">Rakipler</a>
-        <!-- KOMUTA GIRISI YAYINDAN KALDIRILDI (2026-09-07, kullanici karari:
-             "bunlar daha hazir degil"). Komuta, Strateji, Dagitim ve Sohbet
-             ekranlari DURUYOR; kaldirilan sey uc nav yuzeyindeki baglanti.
-             Gerekce olculdu: Strateji hafizasini urunde HICBIR SEY okumuyor
-             (icerik uretimi, onay ureten ajanlar ve disa acilan besleme
-             okumuyor), Dagitim hicbir yere yayin yapmiyor. Yani ucu de bugun
-             calisiyor gorunup ise yaramiyordu.
-             UYARI: EKRANLAR SILINMEDI, sekme seridi ve testler duruyor;
-             hazir olduklarinda geri acilacak sey bu uc baglanti.
-             UYARI 2: ADRES HALA CALISIYOR (hicbir yerden baglanti verilmiyor).
-             Tamamen kapatmak uc kapisi ister, o ayri bir karar.
-             UYARI 3: bu yoruma TERS TIRNAK koyma. -->
-        <a href="#" data-screen="setup">Kurulum</a>
-      </nav>
-      <!-- ⚠️⚠️ 08-14: TENANT SEÇİCİ HERO'DAN ÜST ÇUBUĞA TAŞINDI.
-           Seçici YALNIZ Genel Bakış hero'sunun içindeydi;
-           Görünürlük/SEO/İçerik/Rakipler/Kurulum ekranlarında alt başlık
-           "· siteniz" diyor ama site DEĞİŞTİRİLEMİYORDU: kullanıcı önce Genel
-           Bakış'a dönmek, oradan siteyi seçmek ve tekrar o ekrana gitmek
-           zorundaydı. Üst çubuk her ekranda duruyor.
-           ⚠️ Kimlikler (#tenantBtn / #tenantDD / #tnPill) DEĞİŞMEDİ:
-              wireOverviewData bunları kimlikle buluyor.
-           ⚠️ Ikinci bir açılır liste KOPYALANMADI: iki liste iki ayrı durum
-              demek ve biri bayatlar.
+      <!-- ⚠️⚠️ MARKA DAR EKRANDA ÜST ÇUBUKTA. Masaüstünde logo sol kenar
+           çubuğunun tepesinde (referans A1) ama çubuk 1176px altında gizli;
+           bu satır olmasaydı telefonda ve tablette panelin HİÇBİR yerinde
+           logo kalmıyordu (ölçüldü: hamburger, tema, zil ve kullanıcı kartı
+           dışında üst çubuk boş).
+           ⚠️ İKİ LOGO AMA TEK DURUM: logo durağan bir görsel, site seçici ya
+              da kullanıcı kartı gibi bayatlayacak bir verisi yok. Aynı karar
+              mobil çekmecede de verilmişti (.dbrand).
            UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <a href="/dashboard" class="brand brand-dar"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></a>
+      <!-- ═══════════ ARAMA (referans A2) ═══════════
+           ⚠️⚠️ İKİ ÖLÜ CSS BLOĞU CANLANDI, YENİ STİL YAZILMADI. app.html'de
+              ".okp .search" (odak halkası, kbd rozeti, 1176px altında 150px'e
+              inme) ve ".okp .kbar / .kpanel / .kfield / .klist / .kcat /
+              .kitem" (komut paleti, 11 kural) duruyordu ama HİÇBİRİNİN
+              markup'ı yoktu: panel prototipten porte edilirken stiller
+              geldi, yüzeyler gelmedi. Ölçüldü (10-04): panel kaynağında
+              "kbar", "kfield", "kitem" ve "search" sınıfları sıfır kez
+              kullanılıyordu. Referansın üst çubuğundaki geniş arama tam bu
+              kuralların tarif ettiği şey.
+           ⚠️⚠️ DÜĞME ÖLÜ DEĞİL: paleti açıyor ve palet gerçekten gezindiriyor
+              (sekiz bölüm + hesabın siteleri). Kısayol da gerçek: ⌘K / Ctrl+K.
+              Dead-control nöbetçisi (test/panel-olu-kontroller.test.js) tam bu
+              yüzden var; tıklanabilir ama hiçbir şey yapmayan bir alan
+              eklenmedi.
+           ⚠️ ALAN DEĞİL DÜĞME: ikinci bir metin kutusu ikinci bir arama durumu
+              demek ve biri bayatlar. Yazma işi paletin kendi alanında.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <button type="button" class="search" id="aramaAc" aria-label="Panelde ara (Command K)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="ph">Ekran, site ya da sorgu ara</span>
+        <kbd>⌘K</kbd>
+      </button>
       <div class="top-right">
         <!-- Tema anahtarı. Panelde HİÇ yoktu: tek data-theme-toggle düğmesi eski kabuktaydı
              (<header id="topbar">) ve panel chrome(false) ile onu gizliyor → kullanıcı işletim
@@ -149,19 +172,28 @@ function renderOverview(){
             <div class="dd-h"><b>Bildirimler</b><span title="Uyarıları okundu işaretler; çözülmemiş uyarılar portföyde görünmeye devam eder.">Tümünü okundu işaretle</span></div>
           </div>
         </div>
-        <div class="profile" id="profileBtn">
-          <span class="av">?</span>
-          <span class="who" id="topWho"><b>—</b><span></span></span>
-          <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-          <div class="pmenu" id="pmenu">
-            <a href="#" data-screen="profile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> Profil</a>
-            <a href="#" data-screen="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> Ayarlar</a>
-            <a href="#" data-screen="billing"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg> Faturalandırma</a>
-            <a href="#" data-screen="rehber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Rehber</a>
-            <div class="sep"></div>
-            <a href="#" class="danger" id="logoutLink"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg> Çıkış yap</a>
-          </div>
-        </div>
+        <!-- ═══════════ CANLI DURUM ROZETİ (referans A2 sağ taraf) ═══════════
+             ⚠️⚠️ SAĞ TARAF HER EKRANDA YOK: referansın cüzdan detayında bu rozet
+                ve zil var, sihirbazında ve onay detayında İKİSİ DE yok
+                (docs/referans/panel-tasarim/README.md, A2 tablosu). Panelde
+                sihirbaz ayrı bir adreste (SIHIRBAZ_ADRESI) ve bu kabuğu hiç
+                kullanmıyor, yani kural kendiliğinden tutuyor.
+             ⚠️ İÇİ MARKUP'TA BOŞ ve rozet GİZLİ başlıyor: sayıyı
+                bindTenantPicker yazıyor (panel/06-veri.js). Buraya rakam yazma;
+                bu depoda prototip rakamı iki kez canlıya çıktı.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <span class="livepill" id="livePill" hidden><span class="pt"></span><span id="livePillTx"></span></span>
+        <!-- ⚠️⚠️ KULLANICI KARTININ DAR EKRANDAKİ YERİ. Kart masaüstünde sol
+             çubuğun dibinde (referans A1), ama çubuk 1176px altında gizli ve
+             TELEFONDA çekmece de gizli (08-29 kullanıcı kararı): kart orada
+             kalsaydı dar ekranda Profil, Ayarlar, Faturalandırma ve ÇIKIŞ'a
+             ulaşan hiçbir yol kalmazdı. Ölçülmüş kafes, kenar durum değil.
+             ⚠️ İKİNCİ BİR KART KOPYALANMADI: tek #profileBtn düğümü iki yuva
+                arasında TAŞINIYOR (profilYeriniAyarla). İki kart iki ayrı
+                durum demek ve biri bayatlar; aynı gerekçe site seçicisinde de
+                yazılı.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <span class="profil-yuva" id="profilYuvasi"></span>
       </div>
     </div>
   </header>
@@ -1658,7 +1690,7 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div class="t">Sık Sorulan Sorular</div></div>
         <details class="faq"><summary>GEO nedir, SEO'dan farkı ne? <span class="fqx">+</span></summary><div class="fqa">SEO Google'da sıralama için; GEO (Generative Engine Optimization) ChatGPT/Gemini/Perplexity gibi AI motorlarının cevaplarında <b>alıntılanmak</b> için. GEO yapısal sinyal + otorite + dürüst ölçüm gerektirir.</div></details>
-        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? `: <b>${esc(aktifMotorlar().join(', '))}</b>` : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Bir motorun kotası biterse o tur sayılmaz; motor kırılımı kartında hangilerinin gerçekten koştuğunu görürsün.</div></details>
+        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? ": <b>${esc(aktifMotorlar().join(', '))}</b>" : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Bir motorun kotası biterse o tur sayılmaz; motor kırılımı kartında hangilerinin gerçekten koştuğunu görürsün.</div></details>
         <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak; bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
         <details class="faq"><summary>Yayınlama sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
         <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir iyileştirme öncesi ve sonrası aynı soru setiyle tarama yapılır; artış yalnızca <b>doğrulanan</b> fark olarak (Doğrulandı) gösterilir; şişirme yok.</div></details>
@@ -1754,6 +1786,50 @@ function renderOverview(){
       <div class="foot-legal-links"><a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a></div>
     </div>
   </footer>
+  </div><!-- /.kabuk -->
+
+  <!-- ═══════════ KOMUT PALETİ (⌘K) ═══════════
+       ⚠️⚠️ STİLLER HAZIRDI, YÜZEY YOKTU (10-04). app.html'deki 11 kural
+          (kbar / kpanel / kfield / klist / kcat / kitem / ki / kk / kitem.hide)
+          hiçbir markup tarafından kullanılmıyordu. Markup bu kuralların
+          beklediği şekli birebir izliyor; yeni sınıf uydurulmadı.
+       ⚠️ FİLTRE "kitem.hide" İLE: kural zaten o adla yazılmıştı, yani liste
+          bir kez basılıp gizlenerek süzülüyor. Yeniden çizim yok, bu yüzden
+          klavye seçimi de kaymıyor.
+       ⚠️ SİTE SATIRLARI MARKUP'TA YOK: onları bindTenantPicker yazıyor
+          (panel/06-veri.js). Buraya site adı yazma.
+       ⚠️ GİZLİ EKRANLARA GİRİŞ VERMİYOR: tıklama ovSwitch'ten geçiyor, o da
+          plan kilidini (gizliEkranlar) uyguluyor. Yine de palet kilitli
+          ekranı LİSTELEMEMELİ, yoksa olmayan bir şeyi vaat eder; süzgeç
+          navKilidiniUygula ile aynı listeyi kullanıyor.
+       UYARI: bu yoruma TERS TIRNAK koyma. -->
+  <div class="kbar" id="kbar" role="dialog" aria-modal="true" aria-label="Panelde ara">
+    <div class="kpanel">
+      <div class="kfield">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="kInput" type="text" autocomplete="off" spellcheck="false" placeholder="Ekran ya da site ara" aria-label="Ara" />
+        <kbd class="kk">esc</kbd>
+      </div>
+      <div class="klist" id="kList" role="listbox" aria-label="Sonuçlar">
+        <div class="kcat" data-kcat="ekran">Bölümler</div>
+        <div class="kitem" data-screen="overview" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="kt">Genel Bakış</span></div>
+        <div class="kitem" data-screen="visibility" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="kt">AI Görünürlük</span></div>
+        <div class="kitem" data-screen="competitors" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="kt">Rakipler</span></div>
+        <div class="kitem" data-screen="rapor" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="kt">Rapor</span></div>
+        <div class="kitem" data-screen="seo" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="kt">SEO</span></div>
+        <div class="kitem" data-screen="content" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></span><span class="kt">İçerik</span></div>
+        <div class="kitem" data-screen="studio" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg></span><span class="kt">Studio</span></div>
+        <div class="kitem" data-screen="setup" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg></span><span class="kt">Kurulum</span></div>
+        <div class="kitem" data-screen="billing" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><span class="kt">Faturalandırma</span></div>
+        <div class="kitem" data-screen="profile" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="kt">Profil</span></div>
+        <div class="kitem" data-screen="settings" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 7l2.6 1.5M17.2 15.5 19.8 17M4.2 17l2.6-1.5M17.2 8.5 19.8 7"/></svg></span><span class="kt">Ayarlar</span></div>
+        <div class="kitem" data-screen="rehber" role="option" tabindex="-1"><span class="ki"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="kt">Rehber</span></div>
+        <div class="kcat" data-kcat="site" hidden>Siteler</div>
+        <div id="kSiteler"></div>
+        <div class="kcat" id="kBos" hidden>Sonuç yok</div>
+      </div>
+    </div>
+  </div>
 </div>`;
   wireOverview();
   wireOverviewData();
@@ -2373,6 +2449,192 @@ function wireOverview(){
     t.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); cekmeceAcKapa(); });
   });
   if(drwBd&&drw&&!drwBd.dataset.wired){ drwBd.dataset.wired='1'; drwBd.addEventListener('click',function(){ cekmeceAcKapa(false); }); }
+
+  /* ═══════════ KOMUT PALETİ (⌘K) ═══════════
+     Referansın üst çubuğundaki arama + kısayol rozeti bu yüzeye bağlanıyor;
+     stil kuralları app.html'de ZATEN vardı ve hiçbir markup kullanmıyordu
+     (gerekçe paletin markup'ında).
+
+     ⚠️⚠️ TIKLAMA ovSwitch'TEN GEÇİYOR, navigate'ten DEĞİL. `navigate('/queries')`
+        gibi bir adres kullanılsaydı `route()` baştan `renderOverview()` çağırır,
+        kabuk yeniden çizilir ve TÜM veri bağlayıcıları yeniden koşardı; palet
+        bir ekran değiştirme yüzeyi, sayfa yenileyici değil.
+     ⚠️ KİLİTLİ EKRAN LİSTELENMİYOR: `gizliEkranlar()` plan kilidini söylüyor ve
+        palet onu `navKilidiniUygula` ile aynı kaynaktan okuyor. Kilitli bir
+        satır bırakılsaydı palet olmayan bir şeyi vaat ederdi (ovSwitch onu
+        sessizce Genel Bakış'a çevirir, yani kullanıcı YANLIŞ yere düşer).
+     ⚠️ SÜZGEÇ TÜRKÇE KÜÇÜLTMEYLE: `toLocaleLowerCase('tr')` olmadan "İçerik"
+        aramak için "İ" yazmak gerekiyordu; `'İçerik'.toLowerCase()` "i̇çerik"
+        üretiyor ve "icerik" yazımıyla eşleşmiyor. Aksansız yazımı da kabul
+        ediyoruz (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c): klavyesi Türkçe olmayan
+        kullanıcı "gorunurluk" yazabiliyor. */
+  /* ═══════════ KULLANICI KARTINI DOĞRU YUVAYA TAŞI ═══════════
+     Masaüstünde sol çubuğun dibi (referans A1), dar ekranda üst çubuğun sağı.
+     Gerekçe ve neden kopyalanmadığı, üst çubuktaki yuvanın yorumunda.
+
+     ⚠️⚠️ ÖLÇÜ CSS İLE AYNI YERDEN: 1176px, çubuğun gizlendiği kırılma noktası
+        (app.html, `.okp .sidebar{ display:none }`). İki sayı ayrışırsa kart
+        ya iki yerde birden görünür ya hiçbir yerde.
+     ⚠️ DİNLEYİCİ BİR KEZ: `wireOverview` her ekran çiziminde koşuyor. Taşımanın
+        KENDİSİ her koşuda yapılıyor (kabuk yeniden çizilince düğüm yenidir),
+        ama `change` dinleyicisi gövdeye bir kez bağlanıyor.
+     ⚠️ TELEFONU ÇEVİRMEK DE BU DALA GİRİYOR: iPhone 17 yatayda 874px, yani
+        kırılma noktasının altında kalıyor ama dikeyden yataya geçiş `change`
+        tetikliyor; kart taşınmazsa gizli çubuğun içinde kalıp kaybolur. */
+  const profilTasi = function(){
+    const kart = document.getElementById('profileBtn');
+    const yuva = document.getElementById('profilYuvasi');
+    const dip = document.querySelector('.okp .sb-foot');
+    if (!kart || !yuva || !dip) return;
+    const genis = window.matchMedia('(min-width: 1177px)').matches;
+    const hedef = genis ? dip : yuva;
+    if (kart.parentElement !== hedef) hedef.appendChild(kart);
+  };
+  profilTasi();
+  if (!document.body.dataset.okpProfilYuva){
+    document.body.dataset.okpProfilYuva = '1';
+    const mq = window.matchMedia('(min-width: 1177px)');
+    const elden = function(){ profilTasi(); };
+    if (mq.addEventListener) mq.addEventListener('change', elden);
+    else if (mq.addListener) mq.addListener(elden);
+  }
+
+  const paletKap = document.getElementById('kbar');
+  const paletAlan = document.getElementById('kInput');
+  if (paletKap && paletAlan && !paletKap.dataset.wired){
+    paletKap.dataset.wired = '1';
+    /* Aksanı düşür + Türkçe küçült: iki yazımı tek anahtarda buluşturuyor. */
+    const anahtar = function(t){
+      return String(t == null ? '' : t).toLocaleLowerCase('tr')
+        .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g')
+        .replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c');
+    };
+    const satirlar = function(){ return Array.prototype.slice.call(paletKap.querySelectorAll('.kitem')); };
+    const suz = function(){
+      const q = anahtar(paletAlan.value).trim();
+      let gorunen = 0;
+      satirlar().forEach(function(it){
+        const ad = anahtar(it.textContent);
+        const uygun = !q || ad.indexOf(q) !== -1;
+        it.classList.toggle('hide', !uygun);
+        if (uygun) gorunen++;
+      });
+      /* Kategori başlığı, altında görünen satır kalmadıysa gizleniyor: boş bir
+         "Siteler" başlığı "site yok" demek değil, "aramanla eşleşen site yok"
+         demek ve ikisi aynı şey değil. */
+      paletKap.querySelectorAll('.kcat[data-kcat]').forEach(function(c){
+        let n = c.nextElementSibling, say = 0;
+        while (n && !(n.classList && n.classList.contains('kcat'))){
+          if (n.classList && n.classList.contains('kitem') && !n.classList.contains('hide')) say++;
+          else if (n.querySelectorAll) say += n.querySelectorAll('.kitem:not(.hide)').length;
+          n = n.nextElementSibling;
+        }
+        c.hidden = say === 0;
+      });
+      const bos = document.getElementById('kBos'); if (bos) bos.hidden = gorunen !== 0;
+    };
+    let acanOge = null;
+    const paletAc = function(ac){
+      const acik = ac === undefined ? !paletKap.classList.contains('open') : Boolean(ac);
+      if (acik){
+        /* Kilitli ekranları HER AÇILIŞTA yeniden eliyoruz: plan verisi
+           palet basıldıktan SONRA gelebilir (bindYetki ayrı bir turda). */
+        const kilitli = (typeof gizliEkranlar === 'function') ? gizliEkranlar() : [];
+        satirlar().forEach(function(it){
+          const ek = it.getAttribute('data-screen');
+          if (ek && kilitli.indexOf(ek) !== -1) it.remove();
+        });
+        acanOge = document.activeElement;
+        paletKap.classList.add('open');
+        paletAlan.value = '';
+        suz();
+        paletAlan.focus();
+      } else {
+        paletKap.classList.remove('open');
+        /* Odak açan düğmeye geri: palet `display:none` olunca odaklı alan
+           ekrandan kalkıyor ve odak body'ye düşüyor (aynı gerekçe Escape
+           bloğunda yazılı). */
+        const geri = (acanOge && acanOge.focus) ? acanOge : document.getElementById('aramaAc');
+        if (geri && geri.focus) geri.focus();
+        acanOge = null;
+      }
+    };
+    window.paletAcKapa = paletAc;
+    paletAlan.addEventListener('input', suz);
+    /* Perdeye tıklama kapatıyor, panelin içine tıklama KAPATMIYOR. */
+    paletKap.addEventListener('click', function(e){ if (e.target === paletKap) paletAc(false); });
+    paletAlan.addEventListener('keydown', function(e){
+      if (e.key === 'Escape'){ e.preventDefault(); paletAc(false); return; }
+      if (e.key === 'Enter'){
+        const ilk = paletKap.querySelector('.kitem:not(.hide)');
+        if (ilk){ e.preventDefault(); ilk.click(); }
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        const acik = Array.prototype.slice.call(paletKap.querySelectorAll('.kitem:not(.hide)'));
+        if (!acik.length) return;
+        e.preventDefault();
+        (e.key === 'ArrowDown' ? acik[0] : acik[acik.length-1]).focus();
+      }
+    });
+    /* Satırlar arası ok gezinmesi: `tabindex="-1"` taşıyorlar, yani odak
+       alabiliyor ama Tab sırasına girmiyorlar (palet kapalıyken on iki
+       durak eklemek gezinmeyi bozar). */
+    paletKap.addEventListener('keydown', function(e){
+      const hedef = e.target;
+      if (!hedef || !hedef.classList || !hedef.classList.contains('kitem')) return;
+      if (e.key === 'Escape'){ e.preventDefault(); paletAc(false); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      const acik = Array.prototype.slice.call(paletKap.querySelectorAll('.kitem:not(.hide)'));
+      const i = acik.indexOf(hedef);
+      if (i === -1) return;
+      const sonraki = e.key === 'ArrowDown' ? acik[i+1] : acik[i-1];
+      if (sonraki) sonraki.focus(); else paletAlan.focus();
+    });
+    /* Satır tıklaması: paleti kapat, SONRA ekranı değiştir. Sıra önemli,
+       aksi hâlde kapanış odağı yeni ekrandan geri çalıyor. */
+    paletKap.addEventListener('click', function(e){
+      const it = e.target && e.target.closest ? e.target.closest('.kitem') : null;
+      if (!it) return;
+      const ekran = it.getAttribute('data-screen');
+      const tid = it.getAttribute('data-tid');
+      paletAc(false);
+      if (tid){
+        /* Site satırı: aktif tenant'ı değiştir ve paneli o site için tazele.
+           Bitişiklik (`selectedTenantId = ...; wireOverviewData()`) bilerek
+           korunuyor; bir nöbetçi onu kilitliyor (test/panel-olu-kontroller). */
+        if (tid !== selectedTenantId){
+          /* ⚠️⚠️ İKİ HABER VERME AYNI SATIRDA, BİLEREK. Bir nöbetçi
+             (test/rakip-seo-yuzeyi.test.js) `studioTenantDegisti` geçen HER
+             SATIRDA `rakipSeoTenantDegisti` de arıyor; iki çağrıyı ayrı
+             satırlara bölmek o kapıyı deliyor. Kural satır biçimi için değil:
+             Studio aynı sınıf hatayı 08-17'de yaşadı ve iki tenant değiştirme
+             yolu ayrı ayrı düzeltilmek zorunda kaldı. */
+          selectedTenantId = tid; wireOverviewData();
+          if (typeof studioTenantDegisti === 'function') studioTenantDegisti(tid); if (typeof rakipSeoTenantDegisti === 'function') rakipSeoTenantDegisti(tid);
+        }
+        ovSwitch('overview');
+        return;
+      }
+      if (ekran) ovSwitch(ekran);
+    });
+    const ac = document.getElementById('aramaAc');
+    if (ac && !ac.dataset.wired){ ac.dataset.wired='1'; ac.addEventListener('click', function(e){ e.preventDefault(); paletAc(true); }); }
+    /* ⚠️ KISAYOL BELGEYE BİR KEZ: `wireOverview` her ekran çiziminde koşuyor,
+       koşulsuz bağlanırsa her turda bir dinleyici daha eklenir. */
+    if (!document.body.dataset.okpPalet){
+      document.body.dataset.okpPalet = '1';
+      document.addEventListener('keydown', function(e){
+        if (e.key !== 'k' && e.key !== 'K') return;
+        if (!(e.metaKey || e.ctrlKey)) return;
+        /* Panel ekranda değilken (giriş, sihirbaz) kısayol çalışmamalı. */
+        if (!document.getElementById('kbar')) return;
+        e.preventDefault();
+        if (typeof window.paletAcKapa === 'function') window.paletAcKapa();
+      });
+    }
+  }
   /* ─── ESCAPE: AÇIK ÇEKMECE/AÇILIR MENÜLERİ KAPAT ───
      ⚠️⚠️ ODAĞI GERİ VER (08-14 denetim bulgusu). Kapatma ve odak tuzağının
         olmaması zaten doğruydu, ama menü klavyeyle açıldığında odak MENÜNÜN
@@ -2395,6 +2657,10 @@ function wireOverview(){
     if (icindeMi('notifDD')) geriVer.push('bellBtn');
     if (icindeMi('tenantDD')) geriVer.push('tenantBtn');
     cekmeceAcKapa(false);
+    /* ⚠️ PALET DE KAPANIYOR: kendi keydown'u var ama odak paletin DIŞINDAYKEN
+       (perdeye tıklanmış, sonra Escape) o dinleyiciye hiç ulaşmıyordu. */
+    if (document.getElementById('kbar') && document.getElementById('kbar').classList.contains('open')
+        && typeof window.paletAcKapa === 'function') window.paletAcKapa(false);
     ['pmenu','notifDD','tenantDD'].forEach(function(id){ const el=document.getElementById(id); if(el) el.classList.remove('open'); });
     const pb2=document.getElementById('profileBtn'); if(pb2) pb2.setAttribute('aria-expanded','false');
     const bl2=document.getElementById('bellBtn'); if(bl2) bl2.setAttribute('aria-expanded','false');

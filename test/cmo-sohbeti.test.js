@@ -646,29 +646,65 @@ test('⚠️⚠️ PANEL ÖLÇÜLEMEYEN TUTARI "0" DİYE BASMIYOR (davranışsal
   );
 });
 
-test('⚠️⚠️ 11. SEKME SAYFAYI YATAY TAŞIRMIYOR (şerit kayıyor)', () => {
-  /* ⚠️⚠️ TARAYICIDA ÖLÇÜLDÜ (09-06). Sekme sayısı 10'dan 11'e çıkınca üst
-     çubuk 1400px'te taştı: belge genişliği 1400 iken 1472 oldu. Üç parça
-     birlikte çözüyor ve üçü de gerekli; biri silinirse taşma geri gelir:
-       1. şerit daralabilsin  (min-width sıfırlaması)
-       2. sığmayan kaysın     (overflow-x)
-       3. aktif sekme görünsün (ovSwitch içindeki çağrı)
-     Üçüncüsü olmadan şerit "nerede olduğunu" yanlış söyler. */
+test('⚠️⚠️ GEZİNME SAYFAYI YATAY TAŞIRMIYOR (sol çubuk + daralabilen içerik)', () => {
+  /* ⚠️⚠️ BU NÖBETÇİ 10-04'TE YENİDEN YAZILDI, KORUDUĞU ŞEY DEĞİŞMEDİ.
+     ESKİ GERÇEK (09-06, tarayıcıda ölçülmüştü): gezinme YATAY bir şeritti ve
+     sekme sayısı 10'dan 11'e çıkınca üst çubuk 1400px'te taştı (belge 1400
+     iken 1472). Çözüm üç parçaydı: şeridin daralabilmesi (min-width
+     sıfırlaması), sığmayanın kayması (overflow-x) ve aktif sekmenin görüntüye
+     getirilmesi.
+     YENİ GERÇEK: gezinme sol kenar çubuğuna taşındı (tasarım referansı A1),
+     yani sekme sayısı artık bir GENİŞLİK sorunu değil, dikey bir listede
+     uzunluk sorunu. Şeridin kendi stil bloğu da markup'tan kalktı.
+     ⚠️⚠️ TAŞMA RİSKİ YİNE DE DURUYOR, SADECE YER DEĞİŞTİRDİ: kabuk artık
+        esnek bir satır (çubuk + içerik sütunu) ve bir esnek öğe varsayılan
+        olarak içeriğinin altına inemiyor (min-width:auto). İçerik sütununda
+        min-width sıfırlanmazsa geniş bir tablo sütunu genişletip sayfayı
+        yatay taşıtıyor. Yani kollanan HATA SINIFI aynı, kolladığımız SATIR
+        farklı.
+     ⚠️ KURALLAR ARTIK app.html'DE: markup'a enjekte edilen stil bloğu
+        kaldırıldı (gerekçesi o blokta yazılıydı: satır içi stil app.html'in
+        telefon kuralını eziyordu). */
   const gb = readFileSync(path.join(KOK, 'panel/05-genel-bakis.js'), 'utf8');
-  /* ⚠️ KURALLAR SATIR İÇİ ÖZNİTELİKTE DEĞİL, ŞERİDİN KENDİ STİL BLOĞUNDA.
-     İlk yazımda `<nav class="nav" style="...">` denendi ve BAŞKA BİR NÖBETÇİYİ
-     kırdı: `test/panel-free-nav-kilidi.test.js` markup'ı `<nav class="nav">`
-     dizesiyle çıkarıyor ve öznitelik eklenince hiçbir şey bulamıyordu. */
-  const stil = gb.slice(gb.indexOf('.okp .nav{'), gb.indexOf('</style>'));
-  assert.match(stil, /min-width:0/, 'şerit daralamıyor: esnek öğe içeriğinin altına inemez, çubuk genişler');
-  assert.match(stil, /overflow-x:auto/, 'sığmayan sekme kaymıyor, sayfayı taşırıyor');
+  const css = readFileSync(path.join(KOK, 'public/app.html'), 'utf8');
+
+  assert.match(css, /\.okp \.kabuk\{[^}]*min-width:0/,
+    'içerik sütunu daralamıyor: esnek öğe içeriğinin altına inemez, geniş bir tablo sayfayı yatay taşırır');
+  assert.match(css, /\.okp \.sidebar \.nav\{[\s\S]{0,200}flex-direction:column/,
+    'kenar çubuğunun gezinmesi dikey değil: yatay olursa 09-06 taşması geri gelir');
+  assert.match(css, /\.okp \.sidebar \.nav a \.tx\{[^}]*text-overflow:ellipsis/,
+    'uzun bölüm adı kırpılmıyor: sabit genişlikli çubuğu genişletir (referans kuralı 10)');
+  /* Çubuk uzun bir listede kendi içinde kaymak zorunda: sekiz bölüm bugün
+     sığıyor ama alt gruplar ve başlıklarla birlikte kısa bir ekranda
+     (900px yükseklik, zoom 1,2) dip bloğu görüntü dışına çıkabilir. */
+  assert.match(css, /\.okp \.sidebar \.nav\{[\s\S]{0,200}overflow-y:auto/,
+    'kenar çubuğu gezinmesi kaymıyor: kısa ekranda kullanıcı kartı ve güvenlik kutusu ulaşılamaz kalır');
+  /* Çubuk dar ekranda GİZLENİYOR ve kabuk tek sütuna iniyor; ikisi birden
+     olmazsa ya boş bir dikey şerit kalır ya içerik yarım genişlikte çizilir. */
+  /* ⚠️ "İLK 1176 BLOĞU" DİYE ARAMA: dosyada birden fazla var (hamburger'i
+     açan blok daha yukarıda). Kuralın yerini, ONDAN ÖNCE gelen en yakın
+     `@media` satırına bakarak doğruluyoruz. */
+  for (const [kural, sikayet] of [
+    ['.okp .sidebar{ display:none', 'dar ekranda sol çubuk gizlenmiyor'],
+    ['.okp{ display:block', 'dar ekranda kabuk tek sütuna inmiyor'],
+  ]) {
+    const i = css.indexOf(kural);
+    assert.notEqual(i, -1, sikayet);
+    const once = css.slice(0, i);
+    const son = once.lastIndexOf('@media');
+    assert.match(once.slice(son, son + 40), /max-width:1176px/,
+      `${sikayet}: kural yanlış kırılma noktasında (${once.slice(son, son + 40).trim()})`);
+  }
 
   const ov = yorumsuz(gb.slice(gb.indexOf('function ovSwitch(key, sub){')));
   assert.match(ov.slice(0, ov.indexOf('\n  }')), /tabbarAktifiGoster\(navAktif, '\.nav'\)/,
-    'üst şeridin aktif sekmesi görüntüye getirilmiyor; derin bağlantıyla açılan ekranın sekmesi görünmez kalır');
+    'aktif bölüm görüntüye getirilmiyor; derin bağlantıyla açılan ekranın satırı görünmez kalır');
 
-  /* Daraltma kuralı: 11 sekme varsayılan iç boşlukla 1512px'te bile sığmıyor. */
-  assert.match(gb, /\.okp \.nav a\{ padding-left:9px/, 'sekme aralığı daraltılmamış; 11 sekme sığmıyor');
+  /* ⚠️ ESKİ `.okp .nav a{ padding-left:9px` KURALI GERİ GELMEMELİ: o daraltma
+     11 sekmeyi yatay şeride sığdırmak içindi ve dikey çubukta sekme
+     etiketlerini gereksiz yere sıkıştırır. */
+  assert.ok(!/\.okp \.nav a\{ padding-left:9px/.test(gb),
+    'yatay şeridin daraltma kuralı geri gelmiş; gezinme artık dikey');
 });
 
 test('⚠️ EKRAN KILAVUZLU', () => {

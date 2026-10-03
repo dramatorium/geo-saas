@@ -400,6 +400,42 @@ async function wireOverviewData(){
     const addRow = dd.querySelector('.tadd');
     if (addRow) addRow.addEventListener('click', function(e){ e.stopPropagation(); dd.classList.remove('open'); renderAddTenant(); });
   }
+  /* ═══════════ KOMUT PALETİNİN SİTE SATIRLARI + CANLI DURUM ROZETİ ═══════════
+     İkisi de AYNI listeden (`tenants`) besleniyor ve bilerek burada duruyorlar:
+     site listesini zaten bu bağlayıcı çekiyor, ikinci bir istek atmak aynı
+     veriyi iki kez getirip iki ayrı bayatlama noktası üretirdi.
+
+     ⚠️⚠️ ROZET SAYI UYDURMUYOR. Rozet markup'ta GİZLİ başlıyor ve içi boş;
+        sayı yalnız burada, gerçek liste uzunluğundan yazılıyor. Liste boşsa
+        (yeni hesap, hiç site eklenmemiş) rozet gizli KALIYOR: "0 site
+        izleniyor" cümlesi doğru ama işe yaramaz, referansın o alandaki işi
+        "sistem çalışıyor" demek.
+     ⚠️ Metin "izlenen site", "aktif" DEĞİL: bir sitenin izlemede olması onun
+        o an taranıyor olması demek değil ve panelin başka hiçbir yerinde
+        "aktif site" diye bir durum yok. Referansın "18 agents active"
+        cümlesini birebir çevirmek burada yalan olurdu.
+     ⚠️ ADRES SATIRINDAKİ `data-tid` SLUG (ya da id) OLMAK ZORUNDA: palet
+        tıklaması bu değeri `selectedTenantId`e yazıyor ve uçlar onu
+        bekliyor; seçicideki `.trow` ile aynı anahtar kullanılıyor. */
+  const paletSiteler = byId('kSiteler');
+  if (paletSiteler){
+    const curId2 = primary.slug || primary.id;
+    paletSiteler.innerHTML = tenants.map(function(t){
+      const d = domainLabel(t.url) || t.name || '?';
+      const ini = String(t.name || d).slice(0, 2).toUpperCase();
+      return '<div class="kitem" data-tid="' + esc(t.slug || t.id) + '" role="option" tabindex="-1">'
+        + '<span class="ki">' + esc(ini) + '</span><span class="kt">' + esc(d) + '</span>'
+        + ((t.slug || t.id) === curId2 ? '<span class="kk">açık</span>' : '') + '</div>';
+    }).join('');
+    const bas = document.querySelector('.kcat[data-kcat="site"]');
+    if (bas) bas.hidden = tenants.length === 0;
+  }
+  const rozet = byId('livePill');
+  if (rozet){
+    const n = tenants.length;
+    setTxt('livePillTx', n === 1 ? '1 site izleniyor' : n + ' site izleniyor');
+    rozet.hidden = n === 0;
+  }
   const tb = byId('tenantBtn');
   // bir kez bağla (tenant-switch wireOverviewData'yı yeniden çalıştırır → listener birikmesin)
   /* ⚠️⚠️ ÜST ÇUBUK AÇILIRLARININ ORTAK YAZICISI KULLANILIYOR (08-31).

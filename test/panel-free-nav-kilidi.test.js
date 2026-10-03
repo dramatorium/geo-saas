@@ -52,7 +52,14 @@ function parcaCikar(baslangicDeseni, bitis) {
   return KAYNAK.slice(bas, son + bitis.length);
 }
 
-const NAV = parcaCikar(/<nav class="nav">/, '</nav>');
+/* ⚠️⚠️ DESEN KAPANIŞ `>` İÇERMİYOR (10-04). Gezinme yatay şeritten sol kenar
+   çubuğuna taşındı ve `<nav class="nav">` artık `aria-label` taşıyor
+   (`<nav class="nav" aria-label="Panel bölümleri">`): tam eşleşme arayan eski
+   desen HİÇBİR ŞEY bulamıyor ve bu dosya ilk satırda patlıyordu.
+   ⚠️ Bu tuzak bir kez daha yaşandı ve kaydı `test/cmo-sohbeti.test.js`te
+      duruyor: oraya `style` özniteliği eklenmesi aynı sebeple bu nöbetçiyi
+      kırmıştı. Desen o günden beri öznitelik kabul etmiyordu; artık ediyor. */
+const NAV = parcaCikar(/<nav class="nav"[ >]/, '</nav>');
 const DRAWER = parcaCikar(/<aside class="drawer"/, '</aside>');
 /* ⚠️ TUTAMAK `data-foot="urun"` (08-30). Footer sütunlarına ad verildi çünkü
    telefonda "Ürün" ve "Hesap" sütunları GİZLENİYOR: ikisi alt gezinme
