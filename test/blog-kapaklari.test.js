@@ -30,24 +30,52 @@ function kapakliDilimler() {
   return [...blok.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
 }
 
+/** Kaynaktaki sürüm ekini okur (`const SURUM = '-p2';`). */
+function surumEki() {
+  const m = oku(KAYNAK).match(/const SURUM = '([^']*)';/);
+  assert.ok(m, 'SURUM sabiti yok: kapak adresleri sürümsüz, önbellek eskiyi servis eder');
+  return m[1];
+}
+
+test('⚠️⚠️ kapak adresleri SÜRÜM EKİ taşıyor (önbellek eskiyi vermesin)', () => {
+  /* ÖLÇÜLMÜŞ KUSUR (2026-10-03): kapaklar değiştirildi ve AYNI dosya adlarına
+     yazıldı. Dağıtım gitti ama canlı eski görselleri servis etmeye devam etti:
+     `cache-control: max-age=2592000` (30 gün) ve `last-modified` hâlâ eski
+     dosyanın tarihiydi. İçerik değişince ADRES de değişmek zorunda. */
+  const s = oku(KAYNAK);
+  assert.match(surumEki(), /^-\w+$/, 'sürüm eki boş ya da biçimsiz');
+  for (const fn of ['kapakKaynagi', 'kapakSeti']) {
+    const i = s.indexOf('export function ' + fn);
+    assert.notEqual(i, -1, `${fn} yok`);
+    const govde = s.slice(i, s.indexOf('\n}', i));
+    assert.match(govde, /\$\{SURUM\}/, `${fn} sürüm ekini kullanmıyor: o yol önbellekte eski kalır`);
+  }
+});
+
 test('eşleşmedeki her dilimin iki genişlikte dosyası var', () => {
   const dilimler = kapakliDilimler();
+  const ek = surumEki();
   assert.ok(dilimler.length >= 13, `KAPAKLI beklenenden kısa: ${dilimler.length}`);
   for (const d of dilimler) {
     for (const g of [760, 1200]) {
-      const yol = path.join(root, KLASOR, `${d}-${g}.webp`);
-      assert.ok(existsSync(yol), `kapak dosyası yok: ${d}-${g}.webp`);
+      const yol = path.join(root, KLASOR, `${d}-${g}${ek}.webp`);
+      assert.ok(existsSync(yol), `kapak dosyası yok: ${d}-${g}${ek}.webp`);
     }
   }
 });
 
 test('klasörde eşleşmesi olmayan dosya yok', () => {
   /* Artık kullanılmayan bir kapak imajda yer kaplamaya devam eder ve
-     hangisinin canlı olduğu belirsizleşir. */
+     hangisinin canlı olduğu belirsizleşir.
+     ⚠️ ESKİ SÜRÜM DE SAHİPSİZ SAYILIYOR: sürüm ekiyle birlikte eski dosyalar
+        silinmeli, yoksa her sürümde klasör iki katına çıkar. */
   const dilimler = new Set(kapakliDilimler());
+  const ek = surumEki();
+  const desen = new RegExp(`-(760|1200)${ek}\\.webp$`);
   for (const dosya of readdirSync(path.join(root, KLASOR))) {
     if (!dosya.endsWith('.webp')) continue;
-    const taban = dosya.replace(/-(760|1200)\.webp$/, '');
+    assert.match(dosya, desen, `klasörde eski sürüm kapak var: ${dosya} (sürüm eki "${ek}" değil)`);
+    const taban = dosya.replace(desen, '');
     assert.ok(dilimler.has(taban), `klasörde sahipsiz kapak var: ${dosya}`);
   }
 });

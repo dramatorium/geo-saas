@@ -26,6 +26,25 @@ Kaynak JPEG'ler `w=1600` ile çekildi, sonra:
   Hedef bant 15-40; ölçüm `sharp().stats()` ile yapıldı.
 - İki genişlik (760 / 1200), WebP q84
 
+## ⚠️ Dosya adındaki sürüm eki
+
+Dosyalar `<dilim>-<genişlik>-p2.webp` biçiminde. Ek bir süs değil:
+2026-10-03'te kapaklar değiştirildi ve **aynı adlara yazıldı**; dağıtım gitti
+ama canlı eski görselleri servis etmeye devam etti.
+
+```
+cache-control: public, max-age=2592000, stale-while-revalidate=86400
+last-modified: 30 Sep 2026        <- yeni dosya 3 Ekim'de üretilmişti
+```
+
+30 günlük önbellek hem aracılarda hem tarayıcıda eskiyi veriyordu. **İçerik
+değişince adres de değişmek zorunda.**
+
+Kapaklar bir daha değişirse ek de değişir (`-p3`...): hem buradaki dosyaları
+yeniden adlandır hem `landing/src/lib/blogKapaklari.ts` → `SURUM` sabitini
+güncelle. Nöbetçi ikisinin birlikte değişmesini kolluyor ve klasörde eski
+sürüm kalmasını da yakalıyor.
+
 ⚠️ **ÖNCEKİ KAPAKLAR AI ÜRETİMİYDİ** (recraft_v4_1, commit `27459b2`).
 2026-10-02'de kullanıcı kararıyla telifsiz fotoğraflara geçildi.
 

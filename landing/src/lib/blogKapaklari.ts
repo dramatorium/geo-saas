@@ -71,12 +71,28 @@ export function kapakTabani(dilim: string): string {
 }
 
 /** `<img src>` icin 1200'luk dosya. */
+/* ⚠️⚠️ SURUM EKI: AYNI YOLA YAZMAK ONBELLEGI GECERSIZ KILMIYOR (2026-10-03,
+   canlida olculdu). Kapaklar Pexels fotograflariyla degistirildi ve AYNI dosya
+   adlarina yazildi; dagitim gitti (fiyat degisiklikleri canlida gorundu) ama
+   gorseller ESKI kaldi:
+     cache-control: public, max-age=2592000, stale-while-revalidate=86400
+     last-modified: 30 Sep 2026          <- yeni dosya 3 Ekim'de uretilmisti
+   Yani 30 gunluk onbellek hem aracilarda hem tarayicida eskiyi servis
+   ediyordu. Icerik degisince ADRES de degismek zorunda.
+   ⚠️ EK TEK YERDE: dosyalar `<dilim>-<genislik>-p2.webp`. Kapaklar bir daha
+      degisirse ek de degisir (`-p3`...); ekle birlikte `public/img/blog/`
+      altindaki dosyalari da yeniden adlandir, yoksa nobetci (dosya varligi)
+      kirilir.
+   ⚠️ `_next/image` BU YOLU ISLEMIYOR (bilesen duz `<img>` kullaniyor), yani
+      sorun Next onbellegi degil HTTP onbellegi; cozum yine ayni. */
+const SURUM = '-p2';
+
 export function kapakKaynagi(dilim: string): string {
-  return `/img/blog/${kapakTabani(dilim)}-1200.webp`;
+  return `/img/blog/${kapakTabani(dilim)}-1200${SURUM}.webp`;
 }
 
 /** `<img srcSet>`: iki genislik. */
 export function kapakSeti(dilim: string): string {
   const t = kapakTabani(dilim);
-  return `/img/blog/${t}-760.webp 760w, /img/blog/${t}-1200.webp 1200w`;
+  return `/img/blog/${t}-760${SURUM}.webp 760w, /img/blog/${t}-1200${SURUM}.webp 1200w`;
 }
