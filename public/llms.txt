@@ -42,7 +42,7 @@ ChatGPT (OpenAI) · Gemini (Google) · Perplexity · Claude (Anthropic) · Grok 
 
 Ölçüm, içerik üretimi ve iyileştirme çalışmaları tek bir kredi bakiyesinden harcanır: bir görünürlük ölçümü 10, bir içerik taslağı üretimi 5, bir iyileştirme çalışması 3 kredi. Her pakette 8 AI motoru ölçülür.
 
-- **Test et**: hesapsız teknik tarama; ücretsiz hesapla 1 site, ömür boyu 1 manuel tarama, 1 rakip. Ömür boyu 15 kredi. Yapısal sinyal deploy'u yoktur.
+- **Test et**: hesapsız teknik tarama; ücretsiz hesapla 1 site, ayda 1 manuel tarama, 1 rakip. Ayda 15 kredi. Yapısal sinyal deploy'u yoktur.
 - **Başlangıç Paketi**: tek siteli işletmeler için ölçüm ve içerik; 1 site, ayda 30 manuel tarama hakkı, haftalık otomatik tarama, site başına 5 rakip. Aylık 150 kredi. Yapısal sinyal yayınlama yoktur.
 - **SEO + AI SEO Paketi**: GEO çalışması ve yapısal sinyal deploy'u dâhil; 3 site, ayda 30 manuel tarama hakkı, haftalık otomatik tarama, site başına 25 rakip. Aylık 550 kredi.
 - **SEO + AI SEO Paketi Pro**: SEO + AI SEO Paketi kapsamının günlük otomatik taramalı sürümü; 3 site, ayda 30 manuel tarama hakkı, site başına 25 rakip. Aylık 1.100 kredi.

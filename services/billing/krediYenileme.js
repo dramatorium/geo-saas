@@ -7,10 +7,13 @@
  *    2. `paketKredisiVer` — ödeme alındığında (abonelik ya da tek çekim).
  *    3. `aylikKredileriYenile` — günlük nöbet, dönemi gelen abonelikler için.
  *
- * ⚠️⚠️ ÜCRETSİZ KADEME YENİLENMEZ. `omurBoyuKredi` taşıyan kademede
- *    `krediYenilemeAt` YAZILMIYOR ve yenileyici o satırları hiç görmüyor.
- *    Yenileseydi ücretsiz hesap her ay yeni ölçüm hakkı kazanır ve mıknatıs
- *    bir aboneliğe dönerdi; ürün kararı "ömür boyu 1 ölçüm" (`config/plans.js`).
+ * ⚠️⚠️ ÜCRETSİZ KADEME DE YENİLENİYOR (2026-10-03 kullanıcı kararı:
+ *    "ücretsizde ayda 1 yenilensin"). Önce `omurBoyuKredi` taşıyordu ve
+ *    yenileyici o satırları hiç görmüyordu. Karar bilerek değiştirildi;
+ *    bedelinin ölçümü `config/plans.js` FREE bloğunda (ücretsiz hesap başına
+ *    ayda ~160 sağlayıcı çağrısı, eskiden ömür boyu bir kez).
+ *    ⚠️ `omurBoyuKredi` DALI SİLİNMEDİ: bir kademe yine ömür boyu krediye
+ *       çevrilmek istenirse tek alan değişikliğiyle geri geliyor.
  *
  * ⚠️⚠️ KREDİ DEVRETMİYOR, SIFIRLANMIYOR DA. Yenileme bakiyeyi EKLİYOR, yerine
  *    yazmıyor. İki seçenek de tartıldı:
@@ -129,8 +132,10 @@ export async function paketKredisiVer(workspaceId, {
 /**
  * Günlük nöbet: dönemi gelmiş abonelikleri yeniler.
  *
- * ⚠️⚠️ YALNIZ `krediYenilemeAt` DOLU OLANLAR. Ücretsiz kademede o alan boş,
- *    yani bu yenileyici ücretsiz hesapları HİÇ görmüyor.
+ * ⚠️⚠️ YALNIZ `krediYenilemeAt` DOLU OLANLAR. Alan kayıt anında (`krediBasla`)
+ *    ya da ödeme onayında yazılıyor; `omurBoyuKredi` taşıyan bir kademede boş
+ *    kalır ve o satırlar hiç görünmez. 2026-10-03'ten beri ücretsiz kademe de
+ *    aylık, yani bu yenileyici ücretsiz hesapları DA yeniliyor.
  * ⚠️ BİRİKME TAVANI: bakiyesi zaten iki aylık krediden fazlaysa yükleme
  *    yapılmıyor ama tarih yine ileri atılıyor (yoksa her gün yeniden denenir).
  *    Deftere not düşmüyoruz çünkü bakiye DEĞİŞMİYOR; defterin kuralı "bakiyeyi
@@ -150,8 +155,10 @@ export async function aylikKredileriYenile({ simdi = new Date(), limit = 500, db
       : getPlanLimits(ws.plan);
     const aylik = Number.isInteger(limitler.aylikKredi) ? limitler.aylikKredi : 0;
     if (aylik <= 0) {
-      /* Kredisi olmayan kademeye düşmüş (ör. plan FREE'ye indi): yenilemeyi
-         kapat, yoksa her gün yeniden denenir. */
+      /* Aylık kredisi olmayan bir kademeye düşmüş (ör. `omurBoyuKredi` taşıyan
+         bir kademeye): yenilemeyi kapat, yoksa her gün yeniden denenir.
+         ⚠️ FREE ARTIK BU DALA DÜŞMÜYOR (2026-10-03): ücretsiz kademe de aylık
+            kredi taşıyor, yani plan düşen müşteri de yenilenmeye devam ediyor. */
       // eslint-disable-next-line no-await-in-loop
       await db.workspace.update({ where: { id: ws.id }, data: { krediYenilemeAt: null } });
       atlanan += 1;

@@ -110,11 +110,13 @@ export const PAKETLER = [
        Ayrım artık KREDİDE.
        Sayı `config/plans.js` -> `motorTavani` ile birebir olmak zorunda;
        `test/landing-motor-sayisi.test.js` bunu kolluyor. */
-    /* ⚠️⚠️ "Ömür boyu 1 ölçüm" MADDESİ "15 kredi (ömür boyu)" OLDU. Kota kovaları
-       kapı olmaktan çıktı; ücretsiz kademeyi sınırlayan şey kredi bakiyesi ve
-       15 kredi tam olarak 1 ölçüm (10) + 1 rakip karşılaştırması (4) demek.
-       Sayıyı değiştirirsen `config/plans.js` -> FREE `omurBoyuKredi` de
-       değişmeli. */
+    /* ⚠️⚠️ MADDE İKİ KEZ DEĞİŞTİ: "Ömür boyu 1 ölçüm" -> "15 kredi (ömür boyu)"
+       (kota kovaları kapı olmaktan çıktı) -> "Ayda 15 kredi" (2026-10-03
+       kullanıcı kararı: "ücretsizde ayda 1 yenilensin").
+       15 kredi tam olarak 1 ölçüm (10) + 1 rakip karşılaştırması (4) demek ve
+       artık her ay yenileniyor.
+       Sayıyı değiştirirsen `config/plans.js` -> FREE `aylikKredi` de
+       değişmeli; nöbetçi ikisini karşılaştırıyor. */
     /* "1 rakip takibi" İDİ; "(kurulumda bir kez)" EKİ 2026-09-14'te geldi
        (ziyaretçi değerlendirmesi). Madde sürekli takip gibi okunuyordu.
        Gerçek: ücretsiz kademede haftalık nöbet kapalı ve tek ölçüm hakkı ömür
@@ -134,7 +136,7 @@ export const PAKETLER = [
       "AI görünürlük skoru",
       "1 site",
       "1 rakip takibi (kurulumda bir kez)",
-      "15 kredi (ömür boyu)",
+      "Ayda 15 kredi",
     ],
     /* ⚠️ İKİ MADDE, ÇÜNKÜ İKİ AYRI ŞEY EKSİK. Rakip KEŞFİ (adayları bizim
        bulmamız) ücretli: istek başına arama-destekli bir LLM çağrısı yakıyor

@@ -30,7 +30,10 @@ test('ücretsiz kademe: kredi bir ölçüme yetiyor, ikincisine yetmiyor', async
   await prisma.workspace.update({ where: { id: WS }, data: { krediBakiyesi: 15 } });
   const reservation = await reserveUsage({ workspaceId: WS, operation: USAGE_OPERATIONS.MANUAL_SCAN });
   assert.ok(reservation);
-  assert.equal(reservation.periodKey, 'lifetime');
+  /* ⚠️ DÖNEM ANAHTARI 'lifetime' DEĞİL AYLIK (2026-10-03): ücretsiz kredi ayda
+     bir yenileniyor ve kullanım dökümü de aynı dönemden konuşmak zorunda
+     (`manualScanPeriod: 'MONTHLY'`). Site slotu HÂLÂ ömür boyu, o ayrı. */
+  assert.match(reservation.periodKey, /^\d{4}-\d{2}$/);
   assert.equal(reservation.amount, 10, 'Rezervasyon kredi fiyatını taşımalı (config/krediler.js).');
   await consumeUsageReservation(reservation.id);
 

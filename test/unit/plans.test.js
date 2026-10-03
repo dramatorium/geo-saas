@@ -49,7 +49,11 @@ test('plan limits match the subscription-only product model', () => {
     motorTavani: 8,
     sites: 1,
     manualScans: 1,
-    manualScanPeriod: 'LIFETIME',
+    /* ⚠️ 2026-10-03: 'LIFETIME' -> 'MONTHLY'. Alan artık kapı değil (kapı
+       kredide), yalnız kullanım dökümünün dönem anahtarını belirliyor ve
+       ücretsiz kredi ayda bir yenilendiği için ikisi aynı dönemden konuşmalı.
+       ⚠️ Site slotu HÂLÂ ömür boyu (`onboardingOmurBoyuMu`), o ayrı bir sayaç. */
+    manualScanPeriod: 'MONTHLY',
     scheduledScans: false,
     /* 08-14 ürün kararı: "free pakette sadece ilk 1 rakip görünmeli". Eskiden 0
        ve kapılar falsy kontrolüyle 403 veriyordu. Rakip takibi (sayı) ile rakip
@@ -60,10 +64,11 @@ test('plan limits match the subscription-only product model', () => {
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
-    /* ⚠️ ÖMÜR BOYU, AYLIK DEĞİL: ücretsiz kademede kredi ay başında
-       yenilenmiyor (`krediYenilemeAt` yazılmıyor). 15 = 1 ölçüm (10) +
-       1 rakip karşılaştırması (4); fiyatlar `config/krediler.js`. */
-    omurBoyuKredi: 15,
+    /* ⚠️⚠️ AYLIK (2026-10-03 kullanıcı kararı: "ücretsizde ayda 1 yenilensin").
+       Önce `omurBoyuKredi: 15` idi ve ay başında yenilenmiyordu. 15 = 1 ölçüm
+       (10) + 1 rakip karşılaştırması (4); fiyatlar `config/krediler.js`.
+       Bedelinin ölçümü `config/plans.js` FREE bloğunda. */
+    aylikKredi: 15,
     /* 08-14 ürün kararı: FREE'de AI ölçümü AÇIK. Ömür boyu 1 tarama + haftalık
        nöbet kapalı olduğu için üst sınır TEK SEFER (ölçüm: 5 sorgu × 3 tekrar ×
        etkin motor + rakip başına 5 × 1 × motor). FREE'nin işlevi "AI'da

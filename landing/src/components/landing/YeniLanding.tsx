@@ -674,7 +674,7 @@ export function YeniLanding() {
           <li>AI görünürlük skoru</li>
           <li>1 site</li>
           <li>1 rakip takibi (kurulumda bir kez)</li>
-          <li>15 kredi (ömür boyu)</li>
+          <li>Ayda 15 kredi</li>
           <li className="yok">Otomatik tarama yok</li>
           <li className="yok">Tanıtım kodlarını siteye yayınlama yok</li>
           <li className="yok">Rakipleri sizin yerinize bulma yok</li>
@@ -842,7 +842,7 @@ export function YeniLanding() {
                  ("Ayda 30") artık yanlış olurdu: ölçüm, içerik ve iyileştirme
                  tek bir kredi bakiyesinden yanıyor ve müşteri krediyi istediği
                  işe bölüyor. Fiyatlar `config/krediler.js`. */}
-            <tr><th scope="row">Aylık kredi</th><td>15 (ömür boyu)</td><td>150</td><td>550</td><td>1.100</td><td>5.500</td></tr>
+            <tr><th scope="row">Aylık kredi</th><td>15</td><td>150</td><td>550</td><td>1.100</td><td>5.500</td></tr>
             <tr><th scope="row">Bir görünürlük ölçümünün bedeli</th><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td><td>10 kredi</td></tr>
             <tr><th scope="row">Ölçümde kullanılan AI motoru</th><td>8</td><td>8</td><td>8</td><td>8</td><td>8</td></tr>
             <tr><th scope="row">Otomatik AI taraması</th><td className="yok" aria-label="yok">✕</td><td>Haftalık</td><td>Haftalık</td><td>Günlük</td><td>Haftalık</td></tr>

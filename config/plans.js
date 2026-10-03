@@ -218,11 +218,32 @@ export const PLAN_LIMITS = Object.freeze({
        alan DURUYOR çünkü panel geçmiş dökümünde hâlâ okunuyor ve bir gün kredi
        dışında bir sınır gerekirse yeri burası; ama işi durduran şey KREDİ
        BAKİYESİ (`services/billing/krediCuzdani.js`, fiyatlar `config/krediler.js`).
-       ⚠️ Ücretsiz kademenin kredisi ÖMÜR BOYU: `aylikKredi` değil `omurBoyuKredi`
-          yazılıyor, yani ay başında yenilenmiyor. Yenileme yazılsaydı ücretsiz
-          hesap her ay yeni ölçüm hakkı kazanırdı ve mıknatıs bir abonelik olurdu. */
+       ⚠️⚠️ ÜCRETSİZ KREDİ AYDA BİR YENİLENİYOR (2026-10-03 kullanıcı kararı:
+          "ücretsizde ayda 1 yenilensin"). Önce `omurBoyuKredi` idi ve yenileme
+          YOKTU; gerekçesi "her ay yeni ölçüm hakkı kazanan ücretsiz hesap
+          mıknatıs olmaktan çıkıp bir aboneliğe döner" idi. Karar bilerek
+          değiştirildi.
+          ⚠️ BEDELİ ÖLÇÜLDÜ VE TEKRAR EDİYOR: 15 kredi = 1 tam ölçüm
+             (8 motor × 5 sorgu × 3 tekrar = 120 sağlayıcı çağrısı) + 1 rakip
+             karşılaştırması (40 çağrı). Yani ücretsiz hesap başına AYDA ~160
+             çağrı; eskiden bu ömür boyu bir kezdi. 1.000 ücretsiz hesap =
+             ayda ~160.000 çağrı. Sayıyı büyütmeden önce bu çarpımı yeniden yap.
+          ⚠️ `ai_mode` ve `ai_overview` SerpApi üzerinden çalışıyor ve o hesap
+             ücretli müşterilerle PAYLAŞILIYOR; tekrar eden ücretsiz yük artık
+             o kotayı her ay yiyor. `saglayiciFreni.js` bu sağlayıcı için
+             zaten yazılmıştı.
+          ⚠️ Geri almak için: `aylikKredi` yerine `omurBoyuKredi` yaz;
+             `krediBasla` ve `aylikKredileriYenile` ikisini de tanıyor. */
     manualScans: 1,
-    manualScanPeriod: 'LIFETIME',
+    /* ⚠️⚠️ DÖNEM AYLIK OLDU (2026-10-03, kredi yenilemesiyle BİRLİKTE). Bu alan
+       artık KAPI DEĞİL (kapı kredide, `operationQuota`), yalnız kullanım
+       dökümünün dönem anahtarını belirliyor. 'LIFETIME' kalsaydı kredi her ay
+       yenilenirken panel "toplam 12 ölçüm" derdi: iki yüzey iki ayrı dönemden
+       konuşurdu.
+       ⚠️ SİTE SLOTU HÂLÂ ÖMÜR BOYU ve o AYRI bir şey (`onboardingOmurBoyuMu`):
+          1 site hakkı ayda bir yenilenseydi ücretsiz hesap her ay yeni bir site
+          kurup ömür boyu sayacı sıfırlardı. */
+    manualScanPeriod: 'MONTHLY',
     scheduledScans: false,
     competitorsPerSite: 1,
     competitorDiscovery: false,
@@ -237,7 +258,7 @@ export const PLAN_LIMITS = Object.freeze({
        ⚠️ `ai_mode` ve `ai_overview` SerpApi üzerinden çalışıyor ve o hesap
           ücretli müşterilerle PAYLAŞILIYOR. Kayıt dalgasında önce o kota
           biter; `saglayiciFreni.js` zaten bu sağlayıcı için yazılmıştı. */
-    omurBoyuKredi: 15,
+    aylikKredi: 15,
     /* Ömür boyu TEK tarama, haftalık nöbet kapalı → mıknatıs açık, tekrar yok. */
     aiVisibility: true,
     /* FREE'de zaten `scheduledScans:false`, yani otonom döngü yok. Bayrak yine de

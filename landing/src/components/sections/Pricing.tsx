@@ -186,7 +186,7 @@ const MATRIS: { ad: string; d: Hucre[] }[] = [
      taslağı 5, iyileştirme koşusu 3). Sabit sayı yazmak artık YANLIŞ olurdu:
      müşteri kredisini istediği işe harcıyor.
      Kaynak: `config/plans.js` -> `aylikKredi` / `omurBoyuKredi`. */
-  { ad: "Aylık kredi", d: ["15 (ömür boyu)", "150", "550", "1.100", "5.500"] },
+  { ad: "Aylık kredi", d: ["15", "150", "550", "1.100", "5.500"] },
   { ad: "Bir görünürlük ölçümünün bedeli", d: ["10 kredi", "10 kredi", "10 kredi", "10 kredi", "10 kredi"] },
   /* ⚠️⚠️ KATALOGLA BİREBİR (`config/plans.js` -> `motorTavani`). Ayrışırsa site
      satmadığı kapsamı vaat eder; `test/landing-motor-sayisi.test.js` kolluyor.

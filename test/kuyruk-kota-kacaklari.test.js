@@ -396,7 +396,10 @@ test('FREE kurulumun ilk taraması ölçüm hakkından düşüyor', async () => 
 
   const rez = await prisma.usageReservation.findUnique({ where: { id: karar.rezervasyonId } });
   assert.equal(rez.operation, USAGE_OPERATIONS.MANUAL_SCAN);
-  assert.equal(rez.periodKey, 'lifetime', 'FREE ömür boyu: aylık yenilenmemeli');
+  /* ⚠️ 2026-10-03: ücretsiz kredi AYDA BİR yenileniyor, dönem anahtarı da
+     aylık. Ölçülen şey değişmedi: kurulumun ilk taraması ölçüm kovasından
+     düşüyor mu. Site slotu hâlâ ömür boyu (ayrı sayaç). */
+  assert.match(rez.periodKey, /^\d{4}-\d{2}$/, 'FREE ölçüm dönemi aylık olmalı');
 });
 
 test('FREE: SİL + YENİDEN EKLE ikinci ilk-taramayı AÇMIYOR (asıl kaçak)', async () => {

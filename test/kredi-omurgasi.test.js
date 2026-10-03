@@ -167,20 +167,41 @@ test('⚠️ fiyatı 0 olan iş deftere satır YAZMIYOR (döküm şişmesin)', a
 
 /* ───────── yükleme ve yenileme ───────── */
 
-test('⚠️⚠️ ÜCRETSİZ KADEME ÖMÜR BOYU kredi alıyor, ay başında yenilenmiyor', async () => {
+/* ⚠️⚠️ KARAR DEĞİŞTİ (2026-10-03 kullanıcı: "ücretsizde ayda 1 yenilensin").
+   Bu test önce TERSİNİ ölçüyordu: ücretsiz kademe ömür boyu kredi alıyor ve
+   `krediYenilemeAt` YAZILMIYOR. Gerekçe "her ay yeni ölçüm hakkı kazanan
+   ücretsiz hesap mıknatıs olmaktan çıkıp bir aboneliğe döner" idi; karar
+   bilerek değiştirildi, bedelinin ölçümü `config/plans.js` FREE bloğunda. */
+test('⚠️⚠️ ÜCRETSİZ KADEME AYLIK kredi alıyor ve yenileme tarihi kuruluyor', async () => {
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
   await krediBasla(WS, { plan: 'FREE' });
   const ws = await prisma.workspace.findUnique({ where: { id: WS } });
-  assert.equal(ws.krediBakiyesi, getPlanLimits('FREE').omurBoyuKredi);
-  assert.equal(ws.krediYenilemeAt, null,
-    'ücretsiz kademeye yenileme tarihi yazılmış: her ay yeni ölçüm hakkı kazanırdı');
+  assert.equal(ws.krediBakiyesi, getPlanLimits('FREE').aylikKredi);
+  assert.ok(ws.krediYenilemeAt instanceof Date,
+    'ücretsiz kademeye yenileme tarihi yazılmadı: kredi ay başında gelmez');
 });
 
-test('⚠️ açılış kredisi İKİNCİ KEZ yüklenmiyor (tekrar güvenli)', async () => {
+test('⚠️ açılış kredisi AYNI DÖNEMDE İKİNCİ KEZ yüklenmiyor (tekrar güvenli)', async () => {
   await prisma.workspace.update({ where: { id: WS }, data: { plan: 'FREE' } });
   await krediBasla(WS, { plan: 'FREE' });
   await krediBasla(WS, { plan: 'FREE' });
-  assert.equal(await bakiye(), getPlanLimits('FREE').omurBoyuKredi, 'ikinci çağrı kredi bastı');
+  assert.equal(await bakiye(), getPlanLimits('FREE').aylikKredi, 'ikinci çağrı kredi bastı');
+});
+
+test('⚠️⚠️ ÜCRETSİZ HESAP AYLIK YENİLEMEDE GÖRÜNÜYOR', async () => {
+  /* Yenileyici önce ücretsiz hesapları HİÇ görmüyordu (`krediYenilemeAt` boş
+     kalıyordu). Karar değişince bu satır o yolu kolluyor: ücretsiz hesap
+     dönemi gelince gerçekten yeniden yükleniyor mu. */
+  const dun = new Date(Date.now() - 86_400_000);
+  prisma.__seed('workspace', [
+    { id: 'ws-ucretsiz', name: 'Ücretsiz', plan: 'FREE', krediBakiyesi: 2, krediYenilemeAt: dun },
+  ]);
+  const sonuc = await aylikKredileriYenile();
+  assert.equal(sonuc.yuklenen, 1, 'ücretsiz hesap yenilenmedi');
+  assert.equal(
+    (await prisma.workspace.findUnique({ where: { id: 'ws-ucretsiz' } })).krediBakiyesi,
+    2 + getPlanLimits('FREE').aylikKredi,
+  );
 });
 
 test('ödeme alınınca paketin kredisi yükleniyor ve yenileme kuruluyor', async () => {
@@ -199,18 +220,21 @@ test('⚠️ TEK ÇEKİMDE kredi PEŞİN veriliyor, yenileme kurulmuyor', async 
   assert.equal(ws.krediYenilemeAt, null, 'tek çekime aylık yenileme kurulmuş: kredi iki kez verilir');
 });
 
-test('⚠️⚠️ AYLIK YENİLEME: dönemi gelen abonelik yükleniyor, ücretsiz görünmüyor', async () => {
+test('⚠️⚠️ AYLIK YENİLEME: dönemi gelen yükleniyor, TARİHSİZ satır görünmüyor', async () => {
   const dun = new Date(Date.now() - 86_400_000);
   prisma.__seed('workspace', [
     { id: 'ws-abone', name: 'Abone', plan: 'PRO', planPackageId: 'baslangic-paketi', krediBakiyesi: 10, krediYenilemeAt: dun },
-    { id: 'ws-free', name: 'Ücretsiz', plan: 'FREE', krediBakiyesi: 3, krediYenilemeAt: null },
+    /* ⚠️ TARİHİ OLMAYAN hesap: yenileyici yalnız `krediYenilemeAt` dolu
+       satırları görüyor. Ücretsiz kademe artık aylık (2026-10-03) ama tarih
+       YAZILMAMIŞSA yine dokunulmuyor; bu satır o kapıyı ölçüyor. */
+    { id: 'ws-tarihsiz', name: 'Tarihsiz', plan: 'FREE', krediBakiyesi: 3, krediYenilemeAt: null },
   ]);
   const sonuc = await aylikKredileriYenile();
   assert.equal(sonuc.yuklenen, 1);
   assert.equal((await prisma.workspace.findUnique({ where: { id: 'ws-abone' } })).krediBakiyesi, 160);
   assert.equal(
-    (await prisma.workspace.findUnique({ where: { id: 'ws-free' } })).krediBakiyesi, 3,
-    'ücretsiz hesaba aylık kredi yüklendi: mıknatıs bir aboneliğe döner',
+    (await prisma.workspace.findUnique({ where: { id: 'ws-tarihsiz' } })).krediBakiyesi, 3,
+    'yenileme tarihi olmayan satıra dokunuldu: yenileyicinin kapısı delinmiş',
   );
 });
 
