@@ -455,42 +455,57 @@ test('⚠️⚠️ FAB YALNIZ GENEL BAKIŞ\'TA ve yalnız telefonda', () => {
     'telefonda hem FAB hem hero düğmesi görünüyor');
 });
 
-test('⚠️⚠️ EYLEM ŞERİDİ TELEFONDA TEK SIRA (sarmıyor, kayıyor)', () => {
-  /* ÖLÇÜLDÜ (iPhone 17): sarma düzeninde dört öğe İKİ SIRA oluyordu, şerit
-     112px; selamlama bloğuyla birlikte ekranın ilk 200 pikseli düğmeye
-     gidiyor ve veri görünmeden kaydırmak gerekiyordu. Kayma düzeninde 58px.
-     ⚠️ Düğmeleri GİZLEMEK çözüm değil: ulaşılabilirliği kaldırırdı. */
-  const i = CSS.indexOf('.okp .greet-actions{\n      flex-wrap:nowrap');
-  assert.notEqual(i, -1, 'eylem şeridi hâlâ sarıyor');
-  const kural = CSS.slice(i, CSS.indexOf('}', i));
-  assert.match(kural, /overflow-x:auto/, 'şerit kaymıyor');
-  /* ⚠️ KURALIN YERİ ANLAMLI: aynı seçici için ÖNCE yazılan bir kural, sonraki
-     bloktaki `wrap` tarafından eziliyordu (10-04'te bir kez yaşandı). Bu
-     yüzden tek kural ve telefon bloğunun İÇİNDE. */
-  assert.equal((CSS.match(/\.okp \.greet-actions\{[^}]*flex-wrap/g) || []).length, 1,
-    '.greet-actions için birden fazla flex-wrap kuralı var: sonra gelen öbürünü eziyor');
+test('⚠️⚠️ EKRAN EYLEMLERİ TELEFONDA GİZLİ AMA ULAŞILABİLİR', () => {
+  /* ⚠️⚠️ BU İDDİA 10-04 AKŞAMI YENİDEN YAZILDI, KOLLADIĞI ŞEY DEĞİŞMEDİ.
+     ESKİ GERÇEK: eylem şeridi sarıyordu (112px), yatay kaymaya çevrilip 58px
+     olmuştu ve iddia o çözümü kilitliyordu.
+     YENİ GERÇEK: kullanıcı üst çubuğun tamamen kalkmasını istedi ve
+     referansın mobil ekranlarında sayfa düzeyinde eylem düğmesi YOK. Şerit
+     tamamen gizlendi; düğmeler avatarın çekmecesinden ulaşılabiliyor.
+     ⚠️ KOLLANAN ŞEY AYNI: "ekran eylemi telefonda ULAŞILAMAZ olmasın".
+        Gizlemek tek başına yetmez, çekmecenin onları OKUYOR olması şart. */
+  const i = CSS.indexOf('.okp .greet-actions{ display:none; }');
+  assert.notEqual(i, -1, 'eylem şeridi telefonda gizlenmiyor');
+  /* Kural, ezdiği tanımdan SONRA gelmeli; 10-04'te tam bu hata yapıldı. */
+  const tanim = CSS.indexOf('.okp .greet-actions{ display:flex');
+  assert.notEqual(tanim, -1, 'ön koşul: temel kural bulunamadı');
+  assert.ok(i > tanim, 'gizleme kuralı temel tanımdan ÖNCE: sonra gelen onu eziyor ve kural hiç çalışmıyor');
+  const once = CSS.slice(0, i);
+  const son2 = once.lastIndexOf('@media');
+  assert.match(once.slice(son2, son2 + 40), /max-width:672px/, 'gizleme yanlış kırılma noktasında');
+
+  /* ⚠️ ULAŞILABİLİRLİK: çekmece düğmeleri hero'dan okuyor ve tıklamayı asıl
+     düğmeye iletiyor. Bu olmadan gizleme bir özelliği yok ederdi. */
+  const h = GB.slice(GB.indexOf("const mbHesap = document.getElementById('mbHesap')"));
+  const govde = h.slice(0, h.indexOf("\n  const mbSite"));
+  assert.match(govde, /\.greet-actions \.btn/, 'çekmece ekran eylemlerini okumuyor: düğmeler telefonda ulaşılamaz kalır');
+  assert.match(govde, /data-cek-is="tikla"/, 'çekmece satırı asıl düğmeye tıklamıyor');
+  assert.match(govde, /Bu ekran/, 'çekmecede ekran eylemleri bölümü yok');
 });
 
-test('⚠️⚠️ E1 · DÖNEM SEÇİCİ TELEFONDA KİMLİK SATIRINDA (tek düğüm)', () => {
-  /* Referansın mobil üst bloğu tek satır: solda kimlik, sağda dönem seçici.
-     Bizde seçici eylem şeridinin içindeydi ve telefonda başlıktan üç satır
-     aşağıda kalıyordu. */
-  assert.match(GB, /class="hero-kimlik"/, 'kimlik satırı yok');
-  assert.match(GB, /id="donemYuvasi"/, 'dönem yuvası yok');
-  assert.equal((GB.match(/id="ovSeg"/g) || []).length, 1,
-    'dönem seçici iki kez yazılmış: iki seçici iki ayrı "hangi dönem" durumu demek');
-  const f = GB.slice(GB.indexOf('const donemYeriniAyarla = function()'));
+
+test('⚠️⚠️ E1 · DÖNEM ÇİPİ BAŞLIK SATIRINDA ve KENDİ DURUMUNU TUTMUYOR', () => {
+  /* ⚠️⚠️ BU İDDİA 10-04 AKŞAMI YENİDEN YAZILDI. ESKİ GERÇEK: üç parçalı hap
+     Genel Bakış hero'sunun kimlik satırına TAŞINIYORDU ve iddia o taşımayı
+     kilitliyordu. YENİ GERÇEK: üst çubuk kalktı, telefon başlık satırı geldi
+     ve hap yerini TEK ÇİPE bıraktı; hap 180px ve başlık satırını 79px'e
+     çıkarıyordu (ölçüldü), referansın başlığında sağda tek kapsül var.
+     ⚠️ KOLLANAN ŞEY AYNI: ikinci bir "hangi dönem" durumu tutulmasın. */
+  assert.match(GB, /id="mbDonem"/, 'dönem çipi yok');
+  assert.match(GB, /id="mbDonem" aria-haspopup="dialog" hidden/, 'çip gizli başlamıyor: dönem seçicisi olmayan ekranda boş kapsül kalır');
+  assert.equal((GB.match(/id="mbDonem"/g) || []).length, 1, 'dönem çipi iki kez yazılmış');
+  const f = GB.slice(GB.indexOf('const mbDonemYaz = function()'));
   const govde = f.slice(0, f.indexOf('\n  };'));
-  assert.match(govde, /matchMedia\('\(max-width: 672px\)'\)/, 'taşıma kırılma noktası CSS ile aynı yerden okunmuyor');
-  /* Eylem şeridinde seçici ilk sırada; sonuna atmak masaüstü düzenini
-     sessizce değiştirirdi. */
-  assert.match(govde, /insertBefore\(seg, hedef\.firstChild\)/, 'masaüstüne dönerken seçici şeridin sonuna atılıyor');
-  assert.match(GB, /okpDonemYuva/, 'ekran dönüşü dinlenmiyor ya da dinleyici her çizimde yeniden bağlanıyor');
-  /* Masaüstünde sarmalayıcı düzeni oynatmamalı: yalnız telefonda iki uca
-     yaslanıyor. */
-  const k = CSS.slice(CSS.indexOf('.okp .hero-kimlik{'), CSS.indexOf('.okp .hero-donem-yuva{'));
-  assert.ok(!/justify-content/.test(k), 'kimlik satırı masaüstünde de iki uca yaslanıyor: site seçici sağa kayar');
+  /* Metin açık ekranın KENDİ hap düğmesinden okunuyor. */
+  assert.match(govde, /querySelector\('button\.on'\)/, 'çip aktif dönemi ekranın kendi seçicisinden okumuyor');
+  assert.match(govde, /mbDonem\.hidden = !aktif/, 'dönem seçicisi olmayan ekranda çip gizlenmiyor');
+  /* Seçim de o düğmeye tıklayarak yapılıyor: mantık tek yerde. */
+  const c = GB.slice(GB.indexOf("mbDonem.addEventListener('click'"));
+  assert.match(c.slice(0, 1200), /data-cek-is="tikla"/, 'çekmece seçimi asıl düğmeye iletmiyor');
+  /* Ekran değişince çip yeniden yazılıyor. */
+  assert.match(GB, /window\.mbDonemYaz\(\);/, 'ekran değişince çip tazelenmiyor: önceki ekranın dönemi kalır');
 });
+
 
 test('⚠️⚠️ E5-ek · KIYAS SATIRI SERİDEN, HESAPLAMADAN DEĞİL', () => {
   /* Rozet DEĞİŞİMİ söylüyor, kıyas satırı NEYE GÖRE değiştiğini. */

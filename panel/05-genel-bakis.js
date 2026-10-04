@@ -150,6 +150,47 @@ function renderOverview(){
     </div>
   </aside>
 
+  <!-- ═══════════ TELEFON BAŞLIK SATIRI (tasarım referansı, mobil) ═══════════
+       Kullanıcı kararı (10-04): "üst çubuk olmayacak, her şey tamamen bu
+       olacak." Referansın üç mobil ekranında da tek bir başlık satırı var ve
+       her ekranda aynı: solda avatar + iki satır, sağda dönem kapsülü. Başka
+       çubuk yok.
+
+       ⚠️⚠️ ÜST ÇUBUK SİLİNMİYOR, TELEFONDA GİZLENİYOR. Tablet ve masaüstü
+          onu kullanmaya devam ediyor; bu satır yalnız 672px altında onun
+          yerine geçiyor. İkisi aynı anda GÖRÜNMÜYOR.
+       ⚠️⚠️ ÜST ÇUBUĞUN TAŞIDIĞI HİÇBİR ŞEY KAYBOLMUYOR. Tema, bildirim,
+          profil menüsü ve çıkış avatarın çekmecesine giriyor; okunmamış
+          bildirim sayısı avatarın rozetinde. Marka telefonda gösterilmiyor,
+          referansta da yok.
+       ⚠️ ÜÇ AYRI DOKUNMA HEDEFİ: avatar (hesap), ad bloğu (site değiştirici),
+          dönem kapsülü (dönem). Üçü de 44px dokunma hedefi taşıyor; avatarın
+          görünen dairesi 36px, hedefi görünmez payla büyütülüyor.
+       ⚠️ İÇİ MARKUP'TA BOŞ: ad, alt satır ve rozet bağlayıcılardan geliyor.
+          Buraya site adı ya da rakam yazma.
+       UYARI: bu yoruma TERS TIRNAK koyma. -->
+  <header class="mbas" id="mobilBaslik">
+    <button type="button" class="mb-av" id="mbHesap" aria-label="Hesap ve ekran eylemleri" aria-haspopup="dialog">
+      <span class="av" id="mbAvatar">?</span>
+      <span class="mb-rozet" id="mbRozet" hidden></span>
+    </button>
+    <button type="button" class="mb-kimlik" id="mbSite" aria-label="Siteyi değiştir" aria-haspopup="dialog">
+      <b id="mbSiteAd">—</b><span>izlenen site</span>
+    </button>
+    <!-- ⚠️⚠️ DÖNEM ÇİPİ, ÜÇ PARÇALI HAP DEĞİL. Hap (Günlük|Haftalık|Aylık)
+         telefonda 180px ve başlık satırını 79px'e çıkarıyordu (ölçüldü);
+         referansın başlığında sağda TEK kapsül var. Çip aktif dönemi yazıyor,
+         dokununca çekmece üçünü listeliyor.
+         ⚠️ KENDİ DURUMU YOK: metni açık ekranın kendi hap düğmelerinden
+            okuyor, seçim de o düğmeye tıklayarak yapılıyor. İkinci bir
+            "hangi dönem" durumu tutulsaydı biri bayatlardı.
+         UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <button type="button" class="mb-donem" id="mbDonem" aria-haspopup="dialog" hidden>
+      <span id="mbDonemAd">—</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+  </header>
+
   <div class="kabuk">
   <!-- ÜST ÇUBUK: arama solda ve geniş, sağ taraf durum alanı (referans A2) -->
   <header class="topbar">
@@ -1957,6 +1998,28 @@ function renderOverview(){
   </button>
   </div><!-- /.kabuk -->
 
+  <!-- ═══════════ ALTTAN ÇEKMECE (ortak bileşen) ═══════════
+       Dört yerde aynı bileşen: hesap · site · dönem · alt sekmeler. Tek kural
+       seti, tek erişilebilirlik işi.
+       ⚠️⚠️ TEK DÜĞÜM, DÖRT İÇERİK. Her yüzey için ayrı bir çekmece yazmak
+          dört ayrı odak tuzağı, dört ayrı Escape ve dört ayrı perde demekti;
+          biri eksik kalırdı. Gövdeyi açan taraf dolduruyor.
+       ⚠️ "aria-modal" ve "role="dialog"" ŞART: çekmece açıkken arkadaki
+          içerik ekran okuyucuya kapanmalı.
+       ⚠️ BAŞLIK BOŞ BAŞLIYOR ve "aria-labelledby" onu gösteriyor; açan taraf
+          yazıyor, yoksa çekmece adsız bir diyalog olurdu.
+       UYARI: bu yoruma TERS TIRNAK koyma. -->
+  <div class="cek-perde" id="cekPerde" hidden></div>
+  <div class="cek" id="cek" role="dialog" aria-modal="true" aria-labelledby="cekBaslik" hidden>
+    <div class="cek-tut" aria-hidden="true"></div>
+    <div class="cek-bas"><b id="cekBaslik"></b>
+      <button type="button" class="cek-kapat" id="cekKapat" aria-label="Kapat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="cek-govde" id="cekGovde"></div>
+  </div>
+
   <!-- ═══════════ KOMUT PALETİ (⌘K) ═══════════
        ⚠️⚠️ STİLLER HAZIRDI, YÜZEY YOKTU (10-04). app.html'deki 11 kural
           (kbar / kpanel / kfield / klist / kcat / kitem / ki / kk / kitem.hide)
@@ -2332,6 +2395,15 @@ async function loadNotifications(){
        kısalıyor. */
     dot.textContent = sayi > 9 ? '9+' : String(sayi);
   }
+  /* ⚠️ TELEFON BAŞLIĞININ AVATAR ROZETİ AYNI SAYIYI TAŞIYOR: zil telefonda
+     yok (üst çubuk gizli) ve okunmamış bildirim sayısının tek görünür yeri
+     avatarın köşesi. Hata dalında DOKUNULMUYOR, zille aynı gerekçe:
+     gizlemek "okunmamış yok" demenin sessiz hâli olurdu. */
+  const mbRozet = document.getElementById('mbRozet');
+  if (mbRozet && !hataMi){
+    mbRozet.hidden = !(sayi > 0);
+    mbRozet.textContent = sayi > 9 ? '9+' : String(sayi);
+  }
   const bell = document.getElementById('bellBtn');
   if (bell){
     /* ⚠️ Ekran okuyucuya da yalan söylemiyoruz: sayı bilinmiyorsa "okunmamış
@@ -2657,37 +2729,6 @@ function wireOverview(){
         üretiyor ve "icerik" yazımıyla eşleşmiyor. Aksansız yazımı da kabul
         ediyoruz (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c): klavyesi Türkçe olmayan
         kullanıcı "gorunurluk" yazabiliyor. */
-  /* ═══════════ TELEFONDA DÖNEM SEÇİCİYİ KİMLİK SATIRINA AL (referans E1) ═══
-     Referansın mobil üst bloğu tek satır: solda kimlik, sağda dönem seçici.
-     Bizde seçici eylem şeridinin içinde ve telefonda başlıktan üç satır
-     aşağıda kalıyordu.
-     ⚠️ İKİNCİ SEÇİCİ KOPYALANMADI: iki seçici iki ayrı "hangi dönem" durumu
-        demek ve biri bayatlar. Tek düğüm iki yuva arasında taşınıyor; aynı
-        desen kullanıcı kartında ve skor kartında da kullanıldı.
-     ⚠️ GERİ TAŞIRKEN ŞERİDİN BAŞINA: eylem şeridinde seçici ilk sırada
-        duruyor, sonuna atmak masaüstü düzenini sessizce değiştirirdi. */
-  const donemYeriniAyarla = function(){
-    const kok = view().querySelector('.okp');
-    if (!kok) return;
-    const seg = kok.querySelector('#ovSeg');
-    const yuva = kok.querySelector('#donemYuvasi');
-    const serit = kok.querySelector('.screen[data-screen="overview"] .greet-actions');
-    if (!seg || !yuva || !serit) return;
-    const dar = window.matchMedia('(max-width: 672px)').matches;
-    const hedef = dar ? yuva : serit;
-    if (seg.parentElement === hedef) return;
-    if (dar) hedef.appendChild(seg);
-    else hedef.insertBefore(seg, hedef.firstChild);
-  };
-  donemYeriniAyarla();
-  if (!document.body.dataset.okpDonemYuva){
-    document.body.dataset.okpDonemYuva = '1';
-    const mqD = window.matchMedia('(max-width: 672px)');
-    const elD = function(){ donemYeriniAyarla(); };
-    if (mqD.addEventListener) mqD.addEventListener('change', elD);
-    else if (mqD.addListener) mqD.addListener(elD);
-  }
-
   /* ═══════════ TELEFONDA SKOR KARTINI YUKARI AL (referans E2) ═══════════
      ⚠️⚠️ CSS İLE YAPILAMIYOR, ÖLÇÜLDÜ. Kart sağ kolonun (`.col`) içinde, ölçü
         kartları sol kolonun; ikisi `.cols` ızgarasının AYRI çocukları. CSS
@@ -2806,6 +2847,222 @@ function wireOverview(){
       e.preventDefault();
       const asil = view().querySelector('.screen[data-screen="overview"] [data-panel-action="scan"]');
       if (asil) asil.click();
+    });
+  }
+
+  /* ═══════════ ALTTAN ÇEKMECE MOTORU ═══════════
+     Dört yüzeyin ortak bileşeni: hesap · site · dönem · alt sekmeler.
+
+     ⚠️⚠️ ODAK TUZAĞI VAR, BİLEREK. Panelin öbür açılırları (profil menüsü,
+        bildirim, site seçici) tuzak KULLANMIYOR ve o doğruydu: onlar küçük
+        menüler, arkadaki içerik hâlâ görünür. Çekmece farklı, `aria-modal`
+        ve tam genişlik perde ile arkayı KAPATIYOR; tuzaksız bir modal
+        klavye kullanıcısını perdenin arkasındaki görünmez bağlantılarda
+        dolaştırır.
+     ⚠️ ODAK AÇAN ÖĞEYE GERİ VERİLİYOR: kap gizlenince odaklı düğme ekrandan
+        kalkıyor ve odak body'ye düşüyor. Aynı kural Escape bloğunda ve komut
+        paletinde de yazılı.
+     ⚠️ GÖVDE HER AÇILIŞTA YENİDEN YAZILIYOR: içerik (site listesi, okunmamış
+        sayısı, aktif dönem) bağlayıcılardan geliyor ve bayatlamamalı. Bu
+        yüzden tıklama dinleyicisi GÖVDEYE DEĞİL kabın kendisine bağlı,
+        delegasyonla; yoksa her açılışta bir dinleyici daha eklenirdi. */
+  /* ═══════════ BAŞLIK SATIRININ ÜÇ GİRİŞİ ═══════════
+     Avatar → hesap çekmecesi (Bu ekran + Hesap) · Ad bloğu → site çekmecesi ·
+     Dönem kapsülü → dönem çekmecesi.
+
+     ⚠️⚠️ ÇEKMECE GÖVDELERİ VAR OLAN YÜZEYLERDEN TÜRETİLİYOR, YENİDEN
+        YAZILMIYOR. Hesap satırları profil menüsünün (#pmenu) kendi
+        bağlantılarından, site listesi site seçicinin (#tenantDD) satırlarından,
+        ekran eylemleri açık ekranın `.greet-actions` düğmelerinden okunuyor.
+        İkinci bir liste yazmak ikinci bir bakım noktası demekti ve plan kilidi
+        (navKilidiniUygula) yalnız ilkini biliyor olurdu.
+     ⚠️ TIKLAMA VEKİL: çekmecedeki satır asıl düğmeye tıklıyor. Mantık tek
+        yerde kalıyor; aynı desen telefon birincil eylem düğmesinde de var. */
+  const cekSatir = function(ikonHtml, metin, veri){
+    return '<button type="button" class="cek-satir" ' + veri + '>'
+      + (ikonHtml ? '<span class="cs-ik">' + ikonHtml + '</span>' : '')
+      + '<span class="cs-tx">' + metin + '</span></button>';
+  };
+  window.cekIsleriYurut = function(is, deger, satir){
+    if (is === 'tikla'){
+      const hedef = document.querySelector(deger);
+      if (hedef) hedef.click();
+      return;
+    }
+    if (is === 'ekran'){ ovSwitch(deger, satir.getAttribute('data-cek-sub') || null); return; }
+    if (is === 'site'){
+      const tid = deger;
+      if (tid && tid !== selectedTenantId){
+        selectedTenantId = tid; wireOverviewData(); if (typeof studioTenantDegisti === 'function') studioTenantDegisti(tid); if (typeof rakipSeoTenantDegisti === 'function') rakipSeoTenantDegisti(tid);
+      }
+      return;
+    }
+    if (is === 'alt-sekme'){
+      const ekran = view().querySelector('.screen[data-screen="' + _acikEkran + '"]');
+      const dugme = ekran && ekran.querySelector('.subnav-item[data-sub="' + deger + '"]');
+      const duzen = dugme && dugme.closest('.vis-layout');
+      if (duzen) altSekmeyeGec(duzen, deger);
+      return;
+    }
+  };
+
+  const mbHesap = document.getElementById('mbHesap');
+  if (mbHesap && !mbHesap.dataset.wired){
+    mbHesap.dataset.wired = '1';
+    mbHesap.addEventListener('click', function(){
+      if (typeof window.cekAcKapa !== 'function' && !(window.cekAcKapa && window.cekAcKapa.ac)) return;
+      const kok = view();
+      let html = '';
+      /* ── Bu ekran: açık ekranın kendi eylem düğmeleri ── */
+      const eylemler = Array.prototype.slice.call(
+        kok.querySelectorAll('.screen[data-screen="' + _acikEkran + '"] .greet-actions .btn'),
+      );
+      if (eylemler.length){
+        html += '<div class="cek-grp">Bu ekran</div>';
+        eylemler.forEach(function(b, i){
+          const ad = (b.textContent || '').trim();
+          if (!ad) return;
+          if (!b.id) b.id = 'mbEylem' + i + '-' + _acikEkran;
+          html += cekSatir(b.querySelector('svg') ? b.querySelector('svg').outerHTML : '', esc(ad),
+            'data-cek-is="tikla" data-cek-deger="#' + b.id + '"');
+        });
+      }
+      /* ── Hesap: profil menüsünün kendi bağlantıları ── */
+      const pmenu = document.getElementById('pmenu');
+      if (pmenu){
+        html += '<div class="cek-grp">Hesap</div>';
+        /* ⚠️ SEÇİCİ `.pmenu` İLE KAPSANMIŞ (nöbetçi bunu kolluyor): kapsamsız
+           bir `a[data-screen]` ekran bölümü yerine NAV BAĞLANTISINI döndürür.
+           Burada kök zaten profil menüsü ama seçici tek başına okunduğunda da
+           kapsamlı görünmeli, yoksa kural kopyalanırken tuzak taşınır. */
+        Array.prototype.slice.call(pmenu.querySelectorAll('.pmenu a[data-screen], .pmenu a#logoutLink')).forEach(function(a){
+          const ekran = a.getAttribute('data-screen');
+          const ad = (a.textContent || '').trim();
+          const ik = a.querySelector('svg') ? a.querySelector('svg').outerHTML : '';
+          if (ekran) html += cekSatir(ik, esc(ad), 'data-cek-is="ekran" data-cek-deger="' + ekran + '"');
+          else html += cekSatir(ik, esc(ad), 'data-cek-is="tikla" data-cek-deger="#logoutLink"');
+        });
+      }
+      /* ── Bildirimler ve tema: üst çubuktan gelen iki kontrol ── */
+      const nokta = document.querySelector('#bellBtn .dot');
+      const okunmamis = (nokta && nokta.style.display !== 'none') ? (nokta.textContent || '') : '';
+      html += cekSatir('', 'Bildirimler' + (okunmamis ? ' <span class="cs-sy">' + esc(okunmamis) + '</span>' : ''),
+        'data-cek-is="tikla" data-cek-deger="#bellBtn"');
+      html += cekSatir('', 'Temayı değiştir', 'data-cek-is="tikla" data-cek-deger="[data-theme-toggle]"');
+      window.cekAcKapa.ac('Hesap', html, mbHesap);
+    });
+  }
+
+  /* ═══════════ DÖNEM ÇİPİ ═══════════
+     ⚠️⚠️ ÇİP AÇIK EKRANIN KENDİ HAP DÜĞMELERİNİ OKUYOR. Her ekranın kendi
+        dönem seçicisi var (`#ovSeg`, `#visSeg`…) ve hepsi `.seg` kalıbında;
+        çip aktif düğmenin metnini gösteriyor, seçim de o düğmeye tıklayarak
+        yapılıyor. Kendi durumunu tutsaydı ekran değişince bayatlardı.
+     ⚠️ DÖNEM SEÇİCİSİ OLMAYAN EKRANDA ÇİP GİZLİ: boş bir kapsül "burada bir
+        seçim var" der ve yoktur. */
+  const mbDonem = document.getElementById('mbDonem');
+  const donemSerit = function(){
+    return view().querySelector('.screen[data-screen="' + _acikEkran + '"] .seg[data-seg]');
+  };
+  const mbDonemYaz = function(){
+    if (!mbDonem) return;
+    const serit = donemSerit();
+    const aktif = serit && serit.querySelector('button.on');
+    mbDonem.hidden = !aktif;
+    const ad = document.getElementById('mbDonemAd');
+    if (ad && aktif) ad.textContent = (aktif.textContent || '').trim();
+  };
+  window.mbDonemYaz = mbDonemYaz;
+  if (mbDonem && !mbDonem.dataset.wired){
+    mbDonem.dataset.wired = '1';
+    mbDonem.addEventListener('click', function(){
+      const serit = donemSerit();
+      if (!serit) return;
+      let html = '';
+      Array.prototype.slice.call(serit.querySelectorAll('button')).forEach(function(b, i){
+        if (!b.id) b.id = 'mbDon' + i + '-' + _acikEkran;
+        const sec = b.classList.contains('on');
+        html += '<button type="button" class="cek-satir' + (sec ? ' on' : '') + '"'
+          + ' data-cek-is="tikla" data-cek-deger="#' + b.id + '">'
+          + '<span class="cs-tx">' + esc((b.textContent || '').trim()) + '</span>'
+          + (sec ? '<span class="cs-tik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5 9-11"/></svg></span>' : '')
+          + '</button>';
+      });
+      window.cekAcKapa.ac('Dönem', html, mbDonem);
+    });
+  }
+
+  const mbSite = document.getElementById('mbSite');
+  if (mbSite && !mbSite.dataset.wired){
+    mbSite.dataset.wired = '1';
+    mbSite.addEventListener('click', function(){
+      const dd = document.getElementById('tenantDD');
+      let html = '';
+      if (dd){
+        Array.prototype.slice.call(dd.querySelectorAll('.trow[data-tid]')).forEach(function(r){
+          const ad = r.querySelector('.tn b');
+          const alt = r.querySelector('.tn span');
+          html += cekSatir('', '<b>' + esc(ad ? ad.textContent : '—') + '</b>'
+            + (alt && alt.textContent ? '<span class="cs-alt">' + esc(alt.textContent) + '</span>' : ''),
+            'data-cek-is="site" data-cek-deger="' + esc(r.getAttribute('data-tid')) + '"');
+        });
+      }
+      if (!html) html = '<div class="cek-bos">Henüz site yok.</div>';
+      window.cekAcKapa.ac('Siteler', html, mbSite);
+    });
+  }
+
+  const cek = document.getElementById('cek');
+  const cekPerde = document.getElementById('cekPerde');
+  if (cek && cekPerde && !cek.dataset.wired){
+    cek.dataset.wired = '1';
+    let cekAcan = null;
+    const odaklanabilir = function(){
+      return Array.prototype.slice.call(cek.querySelectorAll(
+        'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )).filter(function(e){ return e.offsetParent !== null; });
+    };
+    const cekKapat = function(){
+      if (cek.hidden) return;
+      cek.hidden = true; cekPerde.hidden = true;
+      document.body.classList.remove('cek-acik');
+      const geri = cekAcan;
+      cekAcan = null;
+      if (geri && geri.focus) geri.focus();
+    };
+    const cekAc = function(baslik, govdeHtml, acan){
+      cekAcan = acan || document.activeElement;
+      const b = document.getElementById('cekBaslik'); if (b) b.textContent = baslik;
+      const g = document.getElementById('cekGovde'); if (g) g.innerHTML = govdeHtml;
+      cek.hidden = false; cekPerde.hidden = false;
+      /* ⚠️ Gövde kaydırması çekmecenin içinde kalsın: arkadaki sayfa
+         kaymasın (iOS'ta "scroll chaining"). */
+      document.body.classList.add('cek-acik');
+      const ilk = odaklanabilir()[0];
+      if (ilk) ilk.focus();
+    };
+    window.cekAcKapa = { ac: cekAc, kapat: cekKapat };
+    cekPerde.addEventListener('click', cekKapat);
+    const kapatBtn = document.getElementById('cekKapat');
+    if (kapatBtn) kapatBtn.addEventListener('click', cekKapat);
+    cek.addEventListener('keydown', function(e){
+      if (e.key === 'Escape'){ e.preventDefault(); cekKapat(); return; }
+      if (e.key !== 'Tab') return;
+      const liste = odaklanabilir();
+      if (!liste.length) return;
+      const ilk = liste[0], son = liste[liste.length - 1];
+      if (e.shiftKey && document.activeElement === ilk){ e.preventDefault(); son.focus(); }
+      else if (!e.shiftKey && document.activeElement === son){ e.preventDefault(); ilk.focus(); }
+    });
+    /* Satır tıklaması: önce çekmeceyi kapat, sonra işi yap. Sıra önemli,
+       aksi hâlde kapanış odağı yeni ekrandan geri çalıyor. */
+    cek.addEventListener('click', function(e){
+      const satir = e.target && e.target.closest ? e.target.closest('[data-cek-is]') : null;
+      if (!satir) return;
+      const is = satir.getAttribute('data-cek-is');
+      const deger = satir.getAttribute('data-cek-deger') || '';
+      cekKapat();
+      if (typeof window.cekIsleriYurut === 'function') window.cekIsleriYurut(is, deger, satir);
     });
   }
 
@@ -3143,6 +3400,68 @@ function wireOverview(){
     rozet.innerHTML = '<span class="pt"></span>' + esc(d.metin);
   }
 
+  /* ═══════════ TELEFONDA ALT SEKME ÇİPİ (4+ sekmeli ekranlarda) ═══════════
+     ⚠️⚠️ ÖLÇÜLDÜ: sekiz sekmelik şerit telefonda 146px, yani başlık satırının
+        iki katından fazla. Çip 44px; Görünürlük'te ilk veri 295'ten ~193'e
+        iniyor.
+     ⚠️⚠️ KAYDIRMA DEĞİL ÇEKMECE, ve bu ayrım önemli: 08-29'da yatay kaydırma
+        ölçülüp ELENMİŞTİ (sekiz sekmeden ikisi görünüyor, kalanının var
+        olduğu belli olmuyordu). Çipte aktif sekmenin ADI her zaman yazılı,
+        sayaç kaçının olduğunu söylüyor, ok listeyi vaat ediyor. Hiçbir şey
+        görünmez olmuyor; yalnız bir dokunuş uzakta.
+     ⚠️ ÜÇ VE ALTI SEKMEDE ÇİP YOK: ızgara zaten tek sıra ve 44px, bir dokunuş
+        daha istemek bedava olmazdı. Kapı `data-cok` özniteliğinde; CSS
+        çocuk sayısını kendi başına sayamıyor.
+     ⚠️ ÇİP HER EKRAN GEÇİŞİNDE YENİDEN YAZILIYOR: ekranlar markup'ta duruyor
+        ve alt sekme seçimi ekran başına ayrı. */
+  function altSekmeCipiYaz(ekranAnahtari){
+    const r = view();
+    const ekran = r.querySelector('.screen[data-screen="' + ekranAnahtari + '"]');
+    if (!ekran) return;
+    const duzen = ekran.querySelector('.vis-layout');
+    const serit = duzen && duzen.querySelector('.subnav');
+    if (!duzen || !serit) return;
+    const sekmeler = Array.prototype.slice.call(serit.querySelectorAll('.subnav-item[data-sub]'));
+    duzen.setAttribute('data-cok', sekmeler.length >= 4 ? '1' : '0');
+    if (sekmeler.length < 4){
+      const eski = duzen.querySelector('.alt-cip');
+      if (eski) eski.remove();
+      return;
+    }
+    let cip = duzen.querySelector('.alt-cip');
+    if (!cip){
+      cip = document.createElement('button');
+      cip.type = 'button';
+      cip.className = 'alt-cip';
+      cip.setAttribute('aria-haspopup', 'dialog');
+      duzen.insertBefore(cip, serit);
+    }
+    const aktif = serit.querySelector('.subnav-item.active[data-sub]');
+    const sira = aktif ? sekmeler.indexOf(aktif) + 1 : 1;
+    cip.innerHTML = '<span class="ac-ad">' + esc(aktif ? (aktif.textContent || '').trim() : '—') + '</span>'
+      + '<span class="ac-sy">' + sira + ' / ' + sekmeler.length + '</span>'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    cip.setAttribute('aria-label', 'Alt bölüm: ' + (aktif ? (aktif.textContent || '').trim() : ''));
+    if (!cip.dataset.wired){
+      cip.dataset.wired = '1';
+      cip.addEventListener('click', function(){
+        const liste = Array.prototype.slice.call(serit.querySelectorAll('.subnav-item[data-sub]'));
+        let html = '';
+        liste.forEach(function(b){
+          const sec = b.classList.contains('active');
+          const ik = b.querySelector('.sni') ? b.querySelector('.sni').innerHTML : '';
+          html += '<button type="button" class="cek-satir' + (sec ? ' on' : '') + '"'
+            + ' data-cek-is="alt-sekme" data-cek-deger="' + esc(b.getAttribute('data-sub')) + '">'
+            + (ik ? '<span class="cs-ik">' + ik + '</span>' : '')
+            + '<span class="cs-tx">' + esc((b.textContent || '').trim()) + '</span>'
+            + (sec ? '<span class="cs-tik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5 9-11"/></svg></span>' : '')
+            + '</button>';
+        });
+        window.cekAcKapa.ac('Alt bölümler', html, cip);
+      });
+    }
+  }
+
   function kenarAltSenkron(ekranAnahtari){
     const r = view();
     const ekran = r.querySelector('.screen[data-screen="' + ekranAnahtari + '"]');
@@ -3175,6 +3494,7 @@ function wireOverview(){
     if (sahipEkran){
       const ad = sahipEkran.getAttribute('data-screen');
       kenarAltSenkron(ad);
+      altSekmeCipiYaz(ad);
       /* Kırıntı yolunun son parçası alt başlık: sekme değişince yol da
          değişmeli, yoksa "Motorlar"dayken yol "Sorgular" der. */
       sayfaBasligiYaz(ad);
@@ -3350,6 +3670,10 @@ function wireOverview(){
     const kok = r.querySelector('.okp');
     if (kok) kok.setAttribute('data-ekran', _acikEkran);
     kenarAltSenkron(navKey);
+    /* Çip açık ekranın kendi dönem seçicisinden okuyor; ekran değişince
+       yeniden yazılmak zorunda. */
+    if (typeof window.mbDonemYaz === 'function') window.mbDonemYaz();
+    altSekmeCipiYaz(navKey);
     /* ⚠️ KENAR ALT SENKRONUNDAN SONRA: kırıntı yolunun son parçası aktif alt
        başlıktan okunuyor, yani o vurgu önce yerine oturmak zorunda. */
     sayfaBasligiYaz(key);

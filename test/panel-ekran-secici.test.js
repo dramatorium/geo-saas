@@ -183,7 +183,13 @@ test('⚠️⚠️ HİÇBİR PANEL DOSYASI KAPSAMSIZ `[data-screen]` SEÇİCİS�
            zaten menü bağlantısını arıyor ve bulduğu şey doğru. Kural "ekran
            bölümünü ararken kapsam ver" diyor, "bu öznitelik hiç kullanılamaz"
            demiyor. */
-        || /^\s*\.(nav|drawer|tabbar|foot|subnav)\b/.test(secici)
+        /* ⚠️ `pmenu` 10-04'te EKLENDİ ve kuralın kendi gerekçesine uyuyor:
+           profil menüsü de bir gezinme yüzeyi, içindeki `a[data-screen]`
+           bağlantıları ekran bölümünü değil MENÜ ÖĞESİNİ arıyor ve bulduğu
+           şey doğru. Telefon başlık satırının hesap çekmecesi bu menünün
+           kendi bağlantılarından türetiliyor (ikinci bir liste yazmamak
+           için), o yüzden seçici gerekti. */
+        || /^\s*\.(nav|drawer|tabbar|foot|subnav|pmenu)\b/.test(secici)
         || /\[data-screen[^\]]*\]\s+\S/.test(secici)
         || /(?:^|[^.\w])(?:_kscr|_scr|pm)\.querySelector/.test(kod.slice(Math.max(0, m.index - 60), m.index + 20));
       if (!kapsamli) ihlaller.push(`${f}: ${secici}`);

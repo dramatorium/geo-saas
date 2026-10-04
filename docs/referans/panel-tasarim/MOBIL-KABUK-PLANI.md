@@ -1,6 +1,6 @@
 # MOBİL KABUK · YENİDEN TASARIM PLANI
 
-Tarih: 2026-10-04 · Durum: **PLAN, henüz uygulanmadı**
+Tarih: 2026-10-04 · Durum: **UYGULANDI** (1-5. maddeler). Ölçüm: ilk veri 378 → **192**, görünen içerik 273 → **434**.
 Kaynak: `gorseller/06-mobil-uclu.png`, `gorseller/05-mobil-formlar.png` + iPhone 17
 simülatöründe alınan ölçümler.
 
@@ -51,85 +51,93 @@ hesap) referansın mobilinde hiç yok.
 
 ## 2 · NE OLACAK
 
-### 2.1 · Tek satırlık sayfa başlığı (üst çubuğun yerine)
+> **Kullanıcı kararı (10-04): "üst çubuk olmayacak, her şey tamamen bu olacak."**
+> Üst çubuk telefonda TAMAMEN gidiyor. Referansın üç ekranında da tek bir
+> başlık satırı var ve o satır her ekranda aynı: solda avatar + iki satır,
+> sağda dönem kapsülü. Başka hiçbir çubuk yok.
+
+### 2.1 · Başlık satırı — referansın birebir karşılığı
 
 ```
 ┌──────────────────────────────┐
-│ ⬤ lagantyapi.com ▾   Haftalık ▾  ⋯●│  52px
+│ ⬤  lagantyapi.com    ‹ Haftalık ›│  52px
+│    izlenen site                 │
 └──────────────────────────────┘
 ```
 
-- **Sol:** site çipi (kimlik + değiştirici) — bugünkü `#tenantBtn`
-- **Orta/sağ:** dönem çipi — üç parçalı hap yerine **tek çip + açılır**
-- **Sağ uç:** `⋯` taşma menüsü; rozet okunmamış bildirim sayısını taşıyor
+Üç dokunma hedefi, hepsi ≥44px:
 
-`⋯` çekmecesinin içi: ekranın eylemleri (Dışa Aktar, Rapor paylaş) ·
-Bildirimler · Tema · Profil · Ayarlar · Faturalandırma · Çıkış
+| Hedef | Açılan | İçinde |
+|---|---|---|
+| **Avatar** (sol, yuvarlak) | hesap çekmecesi | **Bu ekran:** ekranın eylemleri (Dışa Aktar, Rapor paylaş…) · **Hesap:** Profil, Ayarlar, Faturalandırma, Rehber, Bildirimler, Tema, Çıkış |
+| **Ad + alt satır** | site çekmecesi | site listesi + "Yeni site ekle" |
+| **Dönem kapsülü** (sağ) | dönem çekmecesi | Günlük / Haftalık / Aylık |
 
-⚠️ **ÜST ÇUBUK SİLİNMİYOR, TELEFONDA GİZLENİYOR.** Tablet ve masaüstü
-olduğu gibi kalıyor; bu satır yalnız ≤672px'te onun yerine geçiyor.
-⚠️ **ÇIKIŞ KAYBOLMUYOR:** bugün telefondaki tek yolu üst çubuktaki profil
-menüsü; o menü `⋯` çekmecesine taşınıyor, ikinci kopya açılmıyor.
+⚠️⚠️ **ÜST ÇUBUĞUN TAŞIDIĞI HİÇBİR ŞEY KAYBOLMUYOR**, hepsi avatarın
+çekmecesine giriyor: marka (telefonda gereksiz, referansta da yok), tema,
+bildirim (okunmamış sayısı **avatarın rozetinde**), profil menüsü ve çıkış.
+⚠️⚠️ **EKRAN EYLEMLERİ DE ORAYA.** Referansın mobil ekranlarında sayfa
+düzeyinde eylem düğmesi YOK; tek eylem yuvarlak düğme ve kart içindeki
+"Show all ›" bağlantıları. Bizdeki "Dışa Aktar" ve "Rapor paylaş" gerçek
+özellikler, silinemez; çekmecenin "Bu ekran" bölümüne giriyorlar. Böylece
+hero'daki 58px'lik eylem şeridi telefonda tamamen kalkıyor.
+⚠️ Alt satır ekranın adını değil **"izlenen site"** gibi sabit bir
+niteleyiciyi taşıyor (referansta "Current budget"). Ekranın adını alt çubuk
+söylüyor.
 
-### 2.2 · Alt sekmeler: ızgara yerine çip + çekmece
+### 2.2 · Alt sekmeler
 
-```
-┌──────────────────────────────┐
-│ Motorlar ▾           1 / 8    │  44px
-└──────────────────────────────┘
-```
-
-Dokununca alttan çekmece: sekiz sekme tam liste, aktif olan işaretli.
+- **4 ve üstü sekme** (Görünürlük 8, Studio 4, Rehber 5, Yönetim 4):
+  tek satır çip + çekmece → `Motorlar ▾   1 / 8`, 44px
+- **3 ve altı** (SEO, İçerik, Ayarlar): referanstaki gibi **kart içi
+  segmented control** (`Categories | Nature`), sayfa düzeyinde şerit yok
 
 ⚠️ **KAYDIRMA DEĞİL, ÇEKMECE.** 08-29'da yatay kaydırma ölçülüp elenmişti:
 sekiz sekmeden ikisi görünüyor, kalanının VAR OLDUĞU hiç belli olmuyordu.
-Çip farklı: aktif sekmenin adı her zaman yazılı, sayaç kaçının olduğunu
-söylüyor ve açılır oku listeyi vaat ediyor. Hiçbir şey görünmez olmuyor.
-⚠️ Üç ya da daha az sekmesi olan ekranlarda (SEO, İçerik, Ayarlar) çip
-yerine bugünkü ızgara kalıyor; tek sıra zaten 44px ve bir dokunuş daha
-istemek gereksiz olurdu.
+Çipte aktif sekmenin adı her zaman yazılı, sayaç kaçının olduğunu söylüyor.
 
-### 2.3 · Genel Bakış: renkli başlık bloğu (zaten yapıldı, korunuyor)
+### 2.3 · Genel Bakış: renkli blok (yapıldı, başlık satırına uyarlanacak)
+
+Renkli blok artık üst çubukla değil, **başlık satırıyla** birleşiyor:
 
 ```
 ┌──────────────────────────────┐
-│ ⬤ lagantyapi.com ▾  Haftalık ▾ ⋯│
+│ ⬤ lagantyapi.com  ‹ Haftalık ›│
+│   izlenen site                │   renkli blok
 │                               │
-│ 38%                           │  renkli blok
+│ 38%                           │
 │ görünürlük                    │
-│ Bu dönem 38%   Geçen dönem 31%│
 ├───┬──────────────────────────┤
-│   │ onay şeridi (alt kenara binen)│
+│   │ ölçü şeridi (alt kenara binen)│
 └───┴──────────────────────────┘
 ```
 
 ### 2.4 · Ortak bileşen: alttan çekmece (`.cek`)
 
-Dört yerde aynı bileşen: site değiştirici · dönem · alt sekmeler · `⋯` menüsü.
-Tek kural seti, tek erişilebilirlik işi (odak tuzağı, Escape, `aria-modal`),
+Dört yerde aynı bileşen: hesap · site · dönem · alt sekmeler. Tek kural
+seti, tek erişilebilirlik işi (odak tuzağı, Escape, `aria-modal`, perde),
 hareket azaltmada animasyonsuz.
 
 ---
 
-## 3 · ÖLÇÜ BÜTÇESİ (hedef)
+## 3 · ÖLÇÜ BÜTÇESİ
 
 ```
 ┌──────────────────────────────┐ 0
-│ SAYFA BAŞLIĞI  çip · çip · ⋯ │ 52
+│ BAŞLIK SATIRI  avatar·ad·dönem│ 52
 ├──────────────────────────────┤ 52
-│ ALT SEKME ÇİPİ               │ 44
+│ ALT SEKME ÇİPİ (4+ sekmede)  │ 44
 ├──────────────────────────────┤ 96
 │  (aralık 14)                 │
 ├──────────────────────────────┤ 110  ← İLK VERİ
-│                              │
 │  içerik                      │ 516 görünen
-│                              │
 ├──────────────────────────────┤ 626
 │ ALT ÇUBUK + güvenli alan     │ 88
 └──────────────────────────────┘ 714
 ```
 
-**353 → 110.** Görünen içerik 273 → 516, yani **%89 artış**.
+**353 → 110.** Görünen içerik 273 → 516, **%89 artış**.
+Üç ve altı sekmeli ekranlarda çip de yok: **ilk veri 66px'de**.
 
 ---
 
@@ -142,25 +150,39 @@ hareket azaltmada animasyonsuz.
 4. **Plan kilidi** (`navKilidiniUygula`) yeni yüzeyleri de kapsamalı: alt
    sekme çekmecesi **beşinci** yüzey olacak.
 5. **Hiçbir yol kapanmıyor:** bugün telefondan ulaşılabilen her ekran yarın da
-   ulaşılabilir olacak; `⋯` çekmecesi bunun kasası.
+   ulaşılabilir olacak; avatarın çekmecesi bunun kasası.
+
+### ⚠️ Referansla kalan TEK fark: alt çubuktaki öğe sayısı
+
+Referansın alt çubuğunda **dört öğe + ortada yuvarlak düğme** var; bizimkinde
+**sekiz bölüm yatay kayıyor** ve bu 08-29'da kullanıcının açık kararı ("menü
+kısmı olmasın, tüm kısımlar alttaki şeylerde olsun"). Dörde indirmek dört
+bölümü başka bir yere taşımak demek, yani o kararı geri almak.
+**Karar sende:** sekizi koruyalım (bugünkü hâli) ya da dörde indirip kalan
+dördü avatarın çekmecesine alalım. Sormadan değiştirilmiyor.
 
 ---
 
 ## 5 · SIRA
 
-1. Alttan çekmece bileşeni (`.cek`) + erişilebilirlik
-2. Sayfa başlığı satırı; üst çubuk telefonda gizleniyor
-3. `⋯` çekmecesi: ekran eylemleri + hesap menüsü + bildirimler + tema
-4. Dönem çipi
-5. Alt sekme çipi (yalnız 4+ sekmeli ekranlarda)
-6. Genel Bakış renkli bloğunun yeni başlık satırına uyarlanması
-7. Nöbetçiler: ulaşılabilirlik (her ekran telefondan açılabiliyor mu),
-   plan kilidinin beşinci yüzeyi, ölçü bütçesi
+1. ✅ Alttan çekmece bileşeni (`.cek`) + odak tuzağı, Escape, perde
+2. ✅ Başlık satırı; üst çubuk telefonda gizlendi
+3. ✅ Avatar çekmecesi: "Bu ekran" (ekran eylemleri) + "Hesap" (profil menüsü,
+   bildirimler, tema, çıkış). Okunmamış sayısı avatarın rozetinde.
+4. ✅ Dönem çipi (ekranın kendi hap düğmelerinden okuyor)
+5. ✅ Alt sekme çipi (yalnız 4+ sekmeli ekranlarda; 3 ve altında ızgara kalıyor)
+6. ⬜ Genel Bakış renkli bloğunun yeni başlık satırına uyarlanması
+7. ⬜ Nöbetçiler: plan kilidinin beşinci yüzeyi (alt sekme çekmecesi),
+   ölçü bütçesi nöbetçisi
 
-## 6 · AÇIK SORU (tek)
+**Yapılan nöbetçiler** (`test/panel-mobil-kabuk.test.js`, 6 iddia): üst çubuk
+gizli ama silinmemiş · üst çubuğun taşıdığı dört şeyin dördü de çekmecede ·
+başlık satırının üç hedefi de 44px · çekmece tek düğüm ve odak tuzaklı ·
+çip eşiği dörtte · çekmece satırları asıl düğmeye vekil.
 
-`⋯` çekmecesi hem **ekran eylemlerini** (Dışa Aktar, Rapor paylaş) hem
-**hesap menüsünü** (Profil, Ayarlar, Çıkış) taşıyacak. İkisi farklı cins;
-tek çekmecede iki bölüm hâlinde mi dursun, yoksa hesap menüsü sağdaki
-avatara mı bağlansın (iki ayrı giriş)? Birincisi bir yüzey daha az,
-ikincisi daha tanıdık.
+## 6 · ÇÖZÜLEN SORU
+
+Önceki planda "ekran eylemleri ve hesap menüsü ayrı mı dursun" diye sorulmuştu.
+Üst çubuk kalkınca cevap kendiliğinden geldi: **tek giriş, avatar**. Çekmece iki
+bölümlü — üstte "Bu ekran", altta "Hesap". Referansta da mobil başlıkta
+avatardan başka giriş yok.

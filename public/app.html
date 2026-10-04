@@ -2532,6 +2532,142 @@
   .okp .onay-kayit .btn.onay-ok{ font-size:12px; padding:7px 13px; border:1px solid var(--rule); background:var(--card); color:var(--ink); }
   .okp .onay-bos{ color:var(--sub); font-size:13px; padding:14px 2px; }
 
+  /* ═══════════ TELEFON BAŞLIK SATIRI + ALTTAN ÇEKMECE ═══════════
+     Kullanıcı kararı (10-04): "üst çubuk olmayacak, her şey tamamen bu
+     olacak." Referansın üç mobil ekranında da tek başlık satırı var: solda
+     avatar + iki satır, sağda dönem kapsülü.
+     ⚠️ MASAÜSTÜNDE HİÇ ÇİZİLMİYOR; kurallar 672px bloğunda. */
+  .okp .mbas{ display:none; }
+  .okp .cek, .okp .cek-perde{ display:none; }
+
+  @media (max-width:672px){
+    /* ⚠️⚠️ ÜST ÇUBUK TELEFONDA YOK. Silinmiyor, gizleniyor: tablet ve
+       masaüstü onu kullanmaya devam ediyor. Taşıdığı her şey (tema, zil,
+       profil menüsü, çıkış) avatarın çekmecesine taşındı; marka telefonda
+       gösterilmiyor, referansta da yok. */
+    .okp .topbar{ display:none; }
+
+    .okp .mbas{
+      display:flex; align-items:center; gap:11px;
+      max-width:var(--maxw); margin:0 auto; padding:10px 20px 8px;
+    }
+    /* Avatar: görünen daire 36px, dokunma hedefi görünmez payla 44px. */
+    .okp .mbas .mb-av{
+      position:relative; flex:none; width:36px; height:36px; padding:0;
+      border:0; background:transparent; cursor:pointer; border-radius:50%;
+    }
+    .okp .mbas .mb-av::after{ content:""; position:absolute; inset:calc((var(--tap) - 36px) / -2); }
+    .okp .mbas .mb-av .av{
+      width:36px; height:36px; border-radius:50%; display:inline-flex;
+      align-items:center; justify-content:center; font-weight:700; font-size:13px;
+      background:linear-gradient(140deg,#3f9d5a,#1f6f3a); color:#fff;
+      background-size:cover; background-position:center;
+    }
+    /* Okunmamış bildirim sayısı avatarın rozetinde: zil telefonda yok. */
+    .okp .mbas .mb-rozet{
+      position:absolute; top:-3px; right:-3px; min-width:17px; height:17px;
+      padding:0 4px; border-radius:999px; background:var(--accent-bright); color:#fff;
+      font-size:10.5px; font-weight:700; line-height:17px; text-align:center;
+      box-shadow:0 0 0 2px var(--page);
+    }
+    .okp .mbas .mb-rozet[hidden]{ display:none; }
+    .okp .mbas .mb-kimlik{
+      flex:1 1 auto; min-width:0; min-height:var(--tap);
+      display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:1px;
+      border:0; background:transparent; padding:0; cursor:pointer; font:inherit; text-align:left;
+    }
+    .okp .mbas .mb-kimlik b{ font-size:15px; font-weight:700; letter-spacing:-.01em; color:var(--ink); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .okp .mbas .mb-kimlik span{ font-size:11.5px; color:var(--sub); }
+    /* Dönem çipi: referansın sağdaki kapsülü. Üç parçalı hap telefonda 180px
+       ve başlık satırını 79px'e çıkarıyordu (ölçüldü). */
+    .okp .mbas .mb-donem{
+      flex:none; display:inline-flex; align-items:center; gap:5px;
+      min-height:var(--tap); padding:7px 12px; border-radius:var(--r-pill);
+      border:1px solid var(--rule); background:var(--card); color:var(--ink);
+      font:inherit; font-size:12.5px; font-weight:650; cursor:pointer; white-space:nowrap;
+    }
+    .okp .mbas .mb-donem[hidden]{ display:none; }
+    .okp .mbas .mb-donem svg{ width:14px; height:14px; color:var(--sub); }
+    .okp[data-ekran="overview"] .mbas .mb-donem{
+      background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.26); color:#fff;
+    }
+    .okp[data-ekran="overview"] .mbas .mb-donem svg{ color:rgba(255,255,255,.8); }
+
+
+    /* Başlık satırı renkli blokta: metin ve avatar rozeti renge göre. */
+    .okp[data-ekran="overview"] .mbas .mb-kimlik b{ color:#fff; }
+    .okp[data-ekran="overview"] .mbas .mb-kimlik span{ color:rgba(255,255,255,.72); }
+    .okp[data-ekran="overview"] .mbas .mb-av .av{ box-shadow:0 0 0 2px rgba(255,255,255,.35); }
+    .okp[data-ekran="overview"] .mbas .mb-rozet{ box-shadow:0 0 0 2px var(--accent); }
+  }
+
+  /* ── çekmece ── */
+  .okp .cek-perde{ position:fixed; inset:0; z-index:140; background:rgba(8,12,22,.5); }
+  .okp .cek-perde[hidden]{ display:none; }
+  .okp .cek{
+    position:fixed; left:0; right:0; bottom:0; z-index:141;
+    max-height:78svh; display:flex; flex-direction:column;
+    background:var(--card); color:var(--ink);
+    border-radius:20px 20px 0 0; box-shadow:0 -10px 40px rgba(0,0,0,.28);
+    padding-bottom:env(safe-area-inset-bottom);
+    animation:cekGir .22s ease;
+  }
+  .okp .cek[hidden]{ display:none; }
+  @keyframes cekGir{ from{ transform:translateY(14px); opacity:.6; } to{ transform:none; opacity:1; } }
+  /* ⚠️ Hareket azaltma: panelin genel kuralı `.okp *{animation:none}` zaten
+     bunu kapsıyor; çekmece yine de AÇILIYOR, yalnız kayarak değil. */
+  .okp .cek-tut{ width:38px; height:4px; border-radius:999px; background:var(--rule); margin:9px auto 2px; }
+  .okp .cek-bas{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 18px 10px; }
+  .okp .cek-bas b{ font-size:15px; font-weight:700; }
+  .okp .cek-kapat{
+    flex:none; width:var(--tap); height:var(--tap); border-radius:50%;
+    border:0; background:var(--inset); color:var(--sub); cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .okp .cek-kapat svg{ width:17px; height:17px; }
+  /* ⚠️ Gövde KENDİ İÇİNDE kayıyor: uzun site listesi çekmeceyi ekranın
+     dışına taşırmasın ve arkadaki sayfa kaymasın. */
+  .okp .cek-govde{ overflow-y:auto; padding:0 10px 14px; -webkit-overflow-scrolling:touch; }
+  .okp .cek-grp{ font-size:10.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--sub); padding:12px 10px 5px; }
+  .okp .cek-satir{
+    display:flex; align-items:center; gap:12px; width:100%; min-height:var(--tap);
+    padding:10px 10px; border:0; border-radius:12px; background:transparent;
+    color:var(--ink); font:inherit; font-size:14px; cursor:pointer; text-align:left;
+  }
+  .okp .cek-satir:hover{ background:var(--inset); }
+  .okp .cek-satir:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .okp .cek-satir .cs-ik{ flex:none; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); }
+  .okp .cek-satir .cs-ik svg{ width:17px; height:17px; }
+  .okp .cek-satir .cs-tx{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; overflow:hidden; }
+  .okp .cek-satir .cs-tx b{ font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .cek-satir .cs-alt{ font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .cek-satir .cs-sy{ margin-left:auto; font-size:11.5px; font-weight:700; color:var(--accent); }
+  .okp .cek-bos{ color:var(--sub); font-size:13px; padding:14px 12px; }
+  .okp .cek-satir .cs-tik{ margin-left:auto; color:var(--accent); display:inline-flex; }
+  .okp .cek-satir .cs-tik svg{ width:17px; height:17px; }
+  .okp .cek-satir.on .cs-tx{ color:var(--accent); font-weight:650; }
+
+  /* ── telefonda alt sekme çipi ── */
+  .okp .alt-cip{ display:none; }
+  @media (max-width:672px){
+    /* ⚠️ Kapı `data-cok`: CSS çocuk sayısını kendi başına sayamıyor,
+       `altSekmeCipiYaz` sayıp özniteliği yazıyor. Üç ve altı sekmede ızgara
+       kalıyor (zaten tek sıra ve 44px). */
+    .okp .vis-layout[data-cok="1"] .subnav{ display:none; }
+    .okp .vis-layout[data-cok="1"] .alt-cip{
+      display:flex; align-items:center; gap:9px; width:100%;
+      min-height:var(--tap); padding:9px 14px; border-radius:var(--r-pill);
+      border:1px solid var(--rule); background:var(--card); color:var(--ink);
+      font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-align:left;
+    }
+    .okp .alt-cip .ac-ad{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .okp .alt-cip .ac-sy{ flex:none; font-size:12px; font-weight:600; color:var(--sub); font-variant-numeric:tabular-nums; }
+    .okp .alt-cip svg{ flex:none; width:15px; height:15px; color:var(--sub); }
+    .okp .alt-cip:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  }
+  /* Çekmece açıkken arkadaki sayfa kaymasın. */
+  body.cek-acik{ overflow:hidden; }
+
   /* ═══════════ E3-ek · ONAY ŞERİDİ (Genel Bakış) ═══════════
      Referansın mobil düzeninde yatay kart şeridinin altında tek satırlık bir
      eylem kartı var: solda ikon + iki satır, sağda eylem düğmeleri.
@@ -4523,13 +4659,23 @@
        ⚠️ KURAL BURADA, YUKARIDA DEĞİL: aynı seçici için yazılan kural bu
           bloktan ÖNCE konursa buradaki `wrap` onu eziyordu (10-04'te bir kez
           yaşandı; panelde bu sıra tuzağının dördüncü tekrarı). */
-    .okp .greet-actions{
-      flex-wrap:nowrap; gap:8px; overflow-x:auto; scrollbar-width:none;
-      -webkit-overflow-scrolling:touch;
-      margin-left:-20px; margin-right:-20px; padding:2px 20px;
-    }
-    .okp .greet-actions::-webkit-scrollbar{ display:none; }
-    .okp .greet-actions > *{ flex:0 0 auto; }
+    /* ⚠️⚠️ EKRAN EYLEMLERİ TELEFONDA GİZLİ, ÇEKMECEDE (10-04 kullanıcı kararı:
+       "üst çubuk olmayacak, her şey tamamen bu olacak"). Referansın mobil
+       ekranlarında sayfa düzeyinde eylem düğmesi YOK; tek eylem yuvarlak
+       düğme ve kart içindeki bağlantılar.
+       ⚠️⚠️ DÜĞMELER SİLİNMİYOR, GİZLENİYOR: avatarın çekmecesindeki "Bu ekran"
+          bölümü onları BURADAN okuyor ve tıklamayı asıl düğmeye iletiyor.
+          `display:none` bir düğümün `click()` almasını engellemiyor; mantık
+          tek yerde kalıyor.
+       ⚠️⚠️ ÖNCEKİ ÇÖZÜM (yatay kayan tek sıra) BURADAYDI VE ARTIK GEÇERSİZ.
+          O tur şeridi 112px'ten 58px'e indirmişti; bu tur şerit tamamen
+          kalkıyor ve 58px de gidiyor. Kaydırma kuralları kaldırıldı, yoksa
+          gizli bir öğe için ölü kural kalırdı.
+       ⚠️ KURALIN YERİ ANLAMLI: `.okp .greet-actions{ display:flex }` tanımı
+          bu bloktan ÖNCE geliyor; kural oraya yazılsaydı tanım onu ezerdi.
+          10-04'te tam bu hata yapıldı ve karede yakalandı (şerit hâlâ
+          görünüyordu). Panelde bu sıra tuzağının altıncı tekrarı. */
+    .okp .greet-actions{ display:none; }
     /* ⚠️⚠️ 08-11: KPI KARTLARI MOBİLDE ÇOK YER YİYORDU. ÖLÇÜLDÜ (375×812):
        her kart 182px ve içinde YALNIZCA bir etiket + bir rakam var; üç kart
        546px + 40px boşluk ≈ tam bir ekran, sadece üç sayı için. Sayfanın
