@@ -3181,6 +3181,21 @@
   .okp button.search:hover{ background:var(--card); border-color:var(--rule); }
   .okp .tenant{ position:relative; }
 
+  /* ═══════════ E1 · KİMLİK SATIRI (tasarım referansı, mobil üst blok) ═══════
+     Referansta üst blok tek satır: solda kimlik, sağda dönem seçici.
+     ⚠️ MASAÜSTÜNDE DAVRANIŞ DEĞİŞMİYOR: yuva boş kalıyor, satırda yalnız
+        site seçici var ve `justify-content` varsayılanıyla solda duruyor;
+        yani sarmalayıcı eklenmesi masaüstü düzenini oynatmıyor. */
+  .okp .hero-kimlik{ display:flex; align-items:center; gap:12px; }
+  .okp .hero-donem-yuva{ display:inline-flex; }
+  @media (max-width:672px){
+    /* Kimlik solda, dönem sağda; aradaki boşluk esniyor. */
+    .okp .hero-kimlik{ justify-content:space-between; }
+    /* ⚠️ Seçici kimlik satırına çıkınca üstündeki pay ÇİFTLENİYORDU: hem
+       `.tenant` hem seçici `margin-top:10px` taşıyor. Satır tek pay alıyor. */
+    .okp .hero-kimlik .seg{ margin-top:10px; flex:none; }
+  }
+
   /* Dropdown (bell + tenant) */
   .okp .dd-wrap{ position:relative; }
   .okp .dd{ position:absolute; top:48px; right:0; width:300px; background:var(--card); color:var(--ink); border:1px solid var(--rule); border-radius:14px; box-shadow:var(--shadow); padding:8px; display:none; z-index:75; text-align:left; }

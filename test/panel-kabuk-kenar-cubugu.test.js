@@ -467,3 +467,24 @@ test('⚠️⚠️ EYLEM ŞERİDİ TELEFONDA TEK SIRA (sarmıyor, kayıyor)', ()
   assert.equal((CSS.match(/\.okp \.greet-actions\{[^}]*flex-wrap/g) || []).length, 1,
     '.greet-actions için birden fazla flex-wrap kuralı var: sonra gelen öbürünü eziyor');
 });
+
+test('⚠️⚠️ E1 · DÖNEM SEÇİCİ TELEFONDA KİMLİK SATIRINDA (tek düğüm)', () => {
+  /* Referansın mobil üst bloğu tek satır: solda kimlik, sağda dönem seçici.
+     Bizde seçici eylem şeridinin içindeydi ve telefonda başlıktan üç satır
+     aşağıda kalıyordu. */
+  assert.match(GB, /class="hero-kimlik"/, 'kimlik satırı yok');
+  assert.match(GB, /id="donemYuvasi"/, 'dönem yuvası yok');
+  assert.equal((GB.match(/id="ovSeg"/g) || []).length, 1,
+    'dönem seçici iki kez yazılmış: iki seçici iki ayrı "hangi dönem" durumu demek');
+  const f = GB.slice(GB.indexOf('const donemYeriniAyarla = function()'));
+  const govde = f.slice(0, f.indexOf('\n  };'));
+  assert.match(govde, /matchMedia\('\(max-width: 672px\)'\)/, 'taşıma kırılma noktası CSS ile aynı yerden okunmuyor');
+  /* Eylem şeridinde seçici ilk sırada; sonuna atmak masaüstü düzenini
+     sessizce değiştirirdi. */
+  assert.match(govde, /insertBefore\(seg, hedef\.firstChild\)/, 'masaüstüne dönerken seçici şeridin sonuna atılıyor');
+  assert.match(GB, /okpDonemYuva/, 'ekran dönüşü dinlenmiyor ya da dinleyici her çizimde yeniden bağlanıyor');
+  /* Masaüstünde sarmalayıcı düzeni oynatmamalı: yalnız telefonda iki uca
+     yaslanıyor. */
+  const k = CSS.slice(CSS.indexOf('.okp .hero-kimlik{'), CSS.indexOf('.okp .hero-donem-yuva{'));
+  assert.ok(!/justify-content/.test(k), 'kimlik satırı masaüstünde de iki uca yaslanıyor: site seçici sağa kayar');
+});

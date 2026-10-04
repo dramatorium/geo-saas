@@ -342,12 +342,25 @@ function renderOverview(){
              UYARI 3: alt yazidaki site adi CIKARILDI, yoksa ad iki kez
                yaziliyordu (olculdu: ekranda 2 kez). Adin yeri artik secici.
              UYARI 4: bu yoruma TERS TIRNAK koyma. -->
+        <!-- ⚠️⚠️ KİMLİK SATIRI (tasarım referansı E1). Referansın mobil üst
+             bloğu TEK SATIR: solda kimlik, sağda dönem seçici. Bizde seçici
+             eylem şeridinin içindeydi ve telefonda başlıktan ÜÇ satır
+             aşağıdaydı.
+             ⚠️ YUVA BOŞ BAŞLIYOR: seçiciyi buraya "donemYeriniAyarla"
+                taşıyor, yalnız telefonda. İkinci bir seçici kopyalanmadı;
+                iki seçici iki ayrı "hangi dönem" durumu demek ve biri
+                bayatlar. Aynı desen kullanıcı kartında ve skor kartında da
+                kullanıldı.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div class="hero-kimlik">
         <div class="tenant" id="tenantBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false" aria-label="Aktif siteyi değiştir"><span id="tnPill">—</span> <svg class="cv" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
         <div class="dd tenant-dd" id="tenantDD">
           <div class="dd-h"><b>Sitelerim</b><span data-screen="portfolio">Tümü →</span></div>
           <div class="tadd"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Yeni site ekle</div>
         </div>
       </div>
+        <span class="hero-donem-yuva" id="donemYuvasi"></span>
+        </div>
         <h1>Tekrar hoş geldin 👋</h1>
         <div class="sub"><span id="ovSubFull">Son 30 günde AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok. İlk taramayı başlat, skorun ~2 dakikada hazır</span></div>
       </div>
@@ -2592,6 +2605,37 @@ function wireOverview(){
         üretiyor ve "icerik" yazımıyla eşleşmiyor. Aksansız yazımı da kabul
         ediyoruz (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c): klavyesi Türkçe olmayan
         kullanıcı "gorunurluk" yazabiliyor. */
+  /* ═══════════ TELEFONDA DÖNEM SEÇİCİYİ KİMLİK SATIRINA AL (referans E1) ═══
+     Referansın mobil üst bloğu tek satır: solda kimlik, sağda dönem seçici.
+     Bizde seçici eylem şeridinin içinde ve telefonda başlıktan üç satır
+     aşağıda kalıyordu.
+     ⚠️ İKİNCİ SEÇİCİ KOPYALANMADI: iki seçici iki ayrı "hangi dönem" durumu
+        demek ve biri bayatlar. Tek düğüm iki yuva arasında taşınıyor; aynı
+        desen kullanıcı kartında ve skor kartında da kullanıldı.
+     ⚠️ GERİ TAŞIRKEN ŞERİDİN BAŞINA: eylem şeridinde seçici ilk sırada
+        duruyor, sonuna atmak masaüstü düzenini sessizce değiştirirdi. */
+  const donemYeriniAyarla = function(){
+    const kok = view().querySelector('.okp');
+    if (!kok) return;
+    const seg = kok.querySelector('#ovSeg');
+    const yuva = kok.querySelector('#donemYuvasi');
+    const serit = kok.querySelector('.screen[data-screen="overview"] .greet-actions');
+    if (!seg || !yuva || !serit) return;
+    const dar = window.matchMedia('(max-width: 672px)').matches;
+    const hedef = dar ? yuva : serit;
+    if (seg.parentElement === hedef) return;
+    if (dar) hedef.appendChild(seg);
+    else hedef.insertBefore(seg, hedef.firstChild);
+  };
+  donemYeriniAyarla();
+  if (!document.body.dataset.okpDonemYuva){
+    document.body.dataset.okpDonemYuva = '1';
+    const mqD = window.matchMedia('(max-width: 672px)');
+    const elD = function(){ donemYeriniAyarla(); };
+    if (mqD.addEventListener) mqD.addEventListener('change', elD);
+    else if (mqD.addListener) mqD.addListener(elD);
+  }
+
   /* ═══════════ TELEFONDA SKOR KARTINI YUKARI AL (referans E2) ═══════════
      ⚠️⚠️ CSS İLE YAPILAMIYOR, ÖLÇÜLDÜ. Kart sağ kolonun (`.col`) içinde, ölçü
         kartları sol kolonun; ikisi `.cols` ızgarasının AYRI çocukları. CSS
