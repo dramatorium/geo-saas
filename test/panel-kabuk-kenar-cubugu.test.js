@@ -519,14 +519,20 @@ test('⚠️⚠️ E5-ek · KIYAS SATIRI SERİDEN, HESAPLAMADAN DEĞİL', () => 
   assert.match(GB, /id="actKiyas"/, 'kıyas satırı yok');
   assert.match(GB, /id="actKiyas" hidden/, 'kıyas satırı gizli başlamıyor: veri gelmeden boş satır durur');
   assert.match(CSS, /\.okp \.chart-kiyas\[hidden\]\{ display:none/, '[hidden] karşılığı yok: satır gizliyken de çizilir');
-  const b = VERI.slice(VERI.indexOf("const kiyas = byId('actKiyas')"));
-  const govde = b.slice(0, b.indexOf('\n      }') + 8);
+  /* ⚠️ YAZICI TAŞINDI (10-05): kıyas satırını artık `grafikSecimiYaz` yazıyor,
+     çünkü grafikte bir nokta seçilince satır o haftaya göre yeniden kuruluyor.
+     İddia aynı, baktığı yer değişti; eski pencereye bakmaya devam etseydi
+     nöbetçi kendi kendine boşa düşerdi. */
+  const b = VERI.slice(VERI.indexOf('function grafikSecimiYaz('));
+  const govde = b.slice(0, b.indexOf('\n}\n') + 3);
   /* ⚠️ Sayı serinin KENDİ değeri; "şimdiki eksi fark" diye hesaplanırsa seri
      bir gün yuvarlanınca sessizce kayar. */
-  assert.match(govde, /Math\.round\(pts\[0\]\)/, 'kıyas değeri seriden okunmuyor');
-  assert.ok(!/pts\[pts\.length-1\]\s*-\s*dv/.test(govde), 'kıyas değeri farktan türetiliyor');
-  /* Aradaki ARALIK sayısı, nokta sayısı değil. */
-  assert.match(govde, /pts\.length - 1/, 'hafta sayısı nokta sayısından alınıyor: iki noktalı seride bir fazla çıkar');
+  assert.match(govde, /Math\.round\(g\.seri\[0\]\.deger\)/, 'kıyas değeri seriden okunmuyor');
+  assert.ok(!/deger\s*-\s*dv/.test(govde), 'kıyas değeri farktan türetiliyor');
+  /* Aradaki ARALIK sayısı, nokta sayısı değil: seçili indeks zaten aralık. */
+  assert.match(govde, /const aralik = i;/, 'hafta sayısı seçili indeksten alınmıyor');
+  assert.match(govde, /aralik < 1/,
+    'ilk nokta seçiliyken kıyas gizlenmiyor: "0 hafta önce" bilgi taşımaz');
   /* Trend yokken kıyas da gizleniyor. */
   assert.match(VERI, /const kiyas0=byId\('actKiyas'\); if\(kiyas0\) kiyas0\.hidden=true;/,
     'trend yokken kıyas satırı açık kalıyor');

@@ -610,16 +610,36 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 |---|---|
 | Değişim rozeti (`−$3 \| 3.4% ↗`, açık zeminli kapsül) | **zaten vardı** (`.delta.up/.down`) |
 | Büyük sayının altında soluk kıyas satırı | **yapıldı** (`#actKiyas`) |
-| Başlıkta kırılım yolu (`Trend of Spending › Feb 13`) | **yapılmadı** |
-| X ekseninde seçili etiket dolgulu kapsülde | **yapılmadı** |
+| Başlıkta kırılım yolu (`Trend of Spending › Feb 13`) | **yapıldı (10-05)** |
+| X ekseninde seçili etiket dolgulu kapsülde | **yapıldı (10-05)** |
 | Çizginin arkasında soluk dikey çubuklar | **yapılmayacak** |
 | Donut: ayrık segmentler, üstünde yüzde, ortada toplam | **yapılmayacak** |
 
 **Gerekçeler, ikisi veriyle ilgili:**
 
-- **Kırılım yolu ve seçili X etiketi** bir NOKTA SEÇİMİ gerektiriyor; bizim
-  grafikte üzerine gelince çıkan bir ipucu var ama kalıcı seçim yok. Seçim
-  eklemek grafiğin etkileşim modelini değiştirmek demek, ayrı bir iş.
+- **Kırılım yolu ve seçili X etiketi YAPILDI (10-05)** ve bu satır o güne
+  kadar YANLIŞ BİR ÖN KABUL taşıyordu: "bizim grafikte üzerine gelince çıkan
+  bir ipucu var" deniyordu, oysa **hiç yoktu**. Markup'ta vuruş dikdörtgeni
+  (`#chartHit`, `cursor:crosshair`), kesik çizgi (`#chartCross`), işaret
+  noktası (`#chartHot`) ve ipucu kutusu (`#chartTip`) duruyordu ama hiçbirini
+  bağlayan tek satır kod yoktu: kullanıcı artı imleci görüp tıklıyor, hiçbir
+  şey olmuyordu. Önce etkileşim kuruldu (`grafigiKur` / `grafikSecimiYaz` /
+  `grafikEkseniYaz`, `panel/06-veri.js`), sonra referansın iki maddesi onun
+  üstüne oturdu.
+  - **Seçim kartın TAMAMINI değiştiriyor:** büyük sayı, değişim rozeti ve kıyas
+    satırı seçili haftaya göre yeniden yazılıyor. Yalnız bir ipucu gösterilse
+    başlıktaki yol bir şey anlatmayan süs olurdu.
+  - **Rozetin anlamı korundu:** "seçili hafta eksi İLK hafta". Seçim gelince
+    "bir önceki haftaya göre"ye çevirmek, aynı rozetin iki farklı şey söylemesi
+    olurdu.
+  - **İlk nokta seçiliyken kıyas gizleniyor:** "0 hafta önce %31 ölçülmüştü"
+    bilgi taşımaz.
+  - **Etiketler sunucudan** (`timeline.weeks[].label`); etiketi olmayan hafta
+    için etiket üretilmiyor.
+  - **X etiketleri HTML, SVG değil:** svg `preserveAspectRatio="none"` ile
+    çiziliyor ve metin yatayda esnerdi.
+  - Fare (hover önizler, tık kilitler), dokunma ve **klavye** (ok tuşları,
+    Home/End, Escape) üçü de çalışıyor; vuruş dikdörtgeni `role="slider"`.
 - **Arkadaki soluk çubuklar** referansta İKİNCİ BİR SERİ (işlem sayısı).
   Bizde o seri yok; sırf doku olsun diye çubuk çizmek, veri taşımayan bir
   grafik öğesi koymak olurdu.
@@ -645,7 +665,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | B · Detay sayfası düzeni (vurgu kartı, ayar kartı, defter tablosu, sağ sütun) | **yapıldı** · Faturalandırma ekranındaki kredi cüzdanı; alanlar sunucuda zaten vardı |
 | C · Sihirbaz düzeni | **yapıldı** (dikey adım rayı + alt değerler); **önizleme sütunu yapılmadı**, karşılığı yok |
 | D · Onay + sohbet düzeni | **yapılmayacak**: bizde ajanla pazarlık edilen bir onay yok (bölüm G) |
-| E · Mobil kalıpları | **E1 + E2 + E3 + E3-ek + E7 yapıldı**; E5-ek kısmen (kıyas satırı yapıldı, donut bilerek yapılmadı) |
+| E · Mobil kalıpları | **E1 + E2 + E3 + E3-ek + E4 + E6 + E7 yapıldı** (10-04/05 mobil içerik turu, `MOBIL-ICERIK-PLANI.md`); **E5 (segmented) gerekçeli yapılmadı** (telefonda `.seg` hiç çizilmiyor, dönem çipe + alt sayfaya taşındı); **E5-ek yapıldı** (kıyas satırı + nokta seçimi + kırılım yolu + dolgulu X kapsülü), donut bilerek yapılmadı |
 
 **REFERANSTA OLMAYAN, KULLANICININ İSTEDİĞİ (10-04):** ekran içindeki alt sekme
 şeridi (`.subnav`) kenar çubuğuna, bulunduğu bölümün ALTINA taşındı. Dört

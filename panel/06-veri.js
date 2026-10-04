@@ -518,7 +518,15 @@ async function wireOverviewData(){
     // Overview "Haftalık/Aylık" toggle'ı (ovSeg) bu pencereyi değiştirir.
     loadKpis(tid, 7);
     const weeks = ins.timeline && Array.isArray(ins.timeline.weeks) ? ins.timeline.weeks : [];
-    const pts = weeks.map(function(w){ return typeof w.clientScore==='number'?w.clientScore:null; }).filter(function(v){ return v!=null; });
+    /* ⚠️⚠️ SERİ TEK PARÇADA SÜZÜLÜYOR, DEĞER VE ETİKET BİRLİKTE. Eski kod
+       yalnız sayıları süzüyordu (`pts`) ve haftaların kendisi (`weeks`)
+       süzülmemiş hâlde kalıyordu; ölçümü olmayan tek bir hafta, etiketlerle
+       değerleri BİR İNDEKS KAYDIRIRDI. Bugün etiket kullanılmadığı için
+       belirti vermiyordu, X ekseni eklenince verecekti. */
+    const seri = weeks
+      .filter(function(w){ return typeof w.clientScore === 'number'; })
+      .map(function(w){ return { deger: w.clientScore, etiket: String((w && w.label) || '') }; });
+    const pts = seri.map(function(x){ return x.deger; });
     if (pts.length>=2){
       kartVeriDurumu(root.querySelector('.areawrap')); // veri-fakiri tenant'tan geçişte gövdeyi geri getir
       const X0=40,X1=720,Y0=40,Y1=230;
@@ -529,38 +537,12 @@ async function wireOverviewData(){
       const paths=root.querySelectorAll('.areawrap svg path');
       if(paths[0]) paths[0].setAttribute('d', area);
       if(paths[1]) paths[1].setAttribute('d', line);
-      setTxt('actBig', '%'+Math.round(pts[pts.length-1]));
-      const adEl=byId('actDelta');
-      if(adEl){ const dv=Math.round((pts[pts.length-1]-pts[0])*10)/10; const upd=dv>=0; adEl.hidden=false; adEl.className='delta '+(upd?'up':'down'); adEl.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="'+(upd?'m6 15 6-6 6 6':'m6 9 6 6 6-6')+'"/></svg>'+Math.abs(dv)+'%'; }
-      /* ⚠️⚠️ KIYAS SATIRI: rozet DEĞİŞİMİ söylüyor, bu satır NEYE GÖRE
-         değiştiğini. Referansın grafik kartında da büyük sayının altında soluk
-         bir karşılaştırma satırı var (E5-ek).
-         ⚠️ SAYI SERİDEN, TÜRETME DEĞİL: ilk ölçülen haftanın kendi değeri
-            yazılıyor (`pts[0]`), "şimdiki eksi fark" diye hesaplanmıyor.
-            İkisi aynı sonucu verir ama hesaplanan sayı, seri bir gün
-            yuvarlanırsa sessizce kayar.
-         ⚠️ HAFTA SAYISI `pts.length-1`: aradaki ARALIK sayısı, nokta sayısı
-            değil. İki noktalı bir seride "1 hafta önce" doğru, "2 hafta" değil. */
-      const kiyas = byId('actKiyas');
-      if (kiyas){
-        const ilk = Math.round(pts[0]);
-        const aralik = pts.length - 1;
-        kiyas.hidden = false;
-        /* ⚠️ SAYILAR CÜMLENİN İÇİNDE VURGULU (M7 referansı): satırın tamamı
-           soluk olunca okuyan göz sayıyı aramak zorunda kalıyordu; referansta
-           da kıyas cümlesindeki sayılar renkli.
-           ⚠️ `innerHTML` AMA KAÇIŞSIZ DEĞİL: iki değer de `Math.round` ve
-              `pts.length - 1` çıktısı, yani SAYI. Dışarıdan gelen bir dize
-              buraya girerse `esc()` ile girmek zorunda; bu satıra metin
-              eklerken o kuralı hatırla. */
-        const yuzde = '<b class="ck-sayi">%' + Number(ilk) + '</b>';
-        kiyas.innerHTML = aralik === 1
-          ? 'Bir hafta önce ' + yuzde + ' ölçülmüştü'
-          : '<b class="ck-sayi">' + Number(aralik) + '</b> hafta önce ' + yuzde + ' ölçülmüştü';
-      }
-      root.querySelectorAll('.areawrap svg circle').forEach(function(c){ c.style.display='none'; });
-      root.querySelectorAll('.areawrap svg line[stroke-dasharray]').forEach(function(l){ l.style.display='none'; });
-      const tip=byId('chartTip'); if(tip) tip.style.display='none';
+      /* Eski işaret noktası ve kesik çizgisi (markup'ta sabit duran çift)
+         gizleniyor; seçim katmanı kendi `#chartCross` / `#chartHot` çiftini
+         kullanıyor. */
+      root.querySelectorAll('.areawrap svg circle:not(#chartHot)').forEach(function(c){ c.style.display='none'; });
+      root.querySelectorAll('.areawrap svg line[stroke-dasharray]:not(#chartCross)').forEach(function(l){ l.style.display='none'; });
+      grafigiKur(root, seri, { X0: X0, X1: X1, Y0: Y0, Y1: Y1 });
     } else {
       /* ⚠️ İki ayrı sebep, iki ayrı cümle: hiç tarama yok mu, yoksa taramalar
          tek haftaya mı sıkışmış? İkincisi kafa karıştırıcı olan: kullanıcı üç
@@ -570,6 +552,7 @@ async function wireOverviewData(){
       /* Trend yokken kıyas da yok: "şuna göre değişti" diyecek ikinci bir
          ölçüm yok ve boş bir satır bırakmak kart boşluğunu açıklamazdı. */
       const kiyas0=byId('actKiyas'); if(kiyas0) kiyas0.hidden=true;
+      grafigiKur(root, [], null);
       kartBosDurum(root.querySelector('.areawrap'), weeks.length
         ? 'Trend çizgisi için en az iki FARKLI hafta gerekiyor; şu ana kadar tek hafta ölçüldü. Aynı hafta içinde tekrar taramak yeni nokta üretmiyor, ikinci nokta gelecek haftanın taramasıyla geliyor.'
         : 'İlk tarama tamamlanınca görünürlük trendi burada çizilmeye başlıyor.');
@@ -873,6 +856,250 @@ function engineBrand(id, label){
   /* Bilinmeyen motor: logo YOK, baş harf var — sahte logo basmaktansa harf. */
   return { c:'var(--rule)', a:(String(label||'?').trim()[0]||'?').toUpperCase() };
 }
+/* ═══════════ GRAFİK: NOKTA SEÇİMİ, X EKSENİ, KIRILIM YOLU ═══════════
+   ⚠️⚠️ NEDEN VAR. Markup'ta vuruş dikdörtgeni (`#chartHit`, `cursor:crosshair`),
+      kesik çizgi (`#chartCross`), işaret noktası (`#chartHot`) ve ipucu kutusu
+      (`#chartTip`) VARDI ama hiçbirini bağlayan TEK SATIR KOD YOKTU: kullanıcı
+      grafiğin üstünde artı imleci görüyor, tıklıyor, hiçbir şey olmuyordu.
+      Tasarım referansının ertelenen iki maddesi (başlıkta kırılım yolu, X
+      ekseninde dolgulu seçili etiket) de bu etkileşimin üstüne oturuyor.
+
+   ⚠️⚠️ SEÇİM KARTIN TAMAMINI DEĞİŞTİRİYOR, yalnız bir ipucu göstermiyor.
+      Büyük sayı, değişim rozeti ve kıyas satırı seçili haftaya göre yeniden
+      yazılıyor; yoksa başlıktaki yol bir şey anlatmayan süs olurdu. Seçim
+      temizlenince hepsi SON haftaya dönüyor.
+
+   ⚠️ DEĞİŞİM ROZETİNİN ANLAMI KORUNDU: "seçili hafta eksi İLK hafta". Seçim
+      gelince "bir önceki haftaya göre"ye çevirmek, aynı rozetin iki farklı
+      şey söylemesi olurdu.
+
+   ⚠️ UYDURMA YOK: etiketler sunucunun `timeline.weeks[].label` alanından
+      (`weekLabel`, "13 Şub"); etiketi olmayan hafta için etiket üretilmiyor,
+      o konuma hiçbir şey yazılmıyor. */
+let _grafik = null;
+
+/** Seçili noktayı (ya da seçim yoksa son noktayı) karta yazar. */
+function grafikSecimiYaz(secili){
+  const g = _grafik;
+  if (!g || !g.seri.length) return;
+  const n = g.seri.length;
+  const i = (secili === null || secili === undefined) ? n - 1 : Math.max(0, Math.min(n - 1, secili));
+  const deger = Math.round(g.seri[i].deger);
+  const ilk = Math.round(g.seri[0].deger);
+
+  setTxt('actBig', '%' + deger);
+
+  const adEl = byId('actDelta');
+  if (adEl){
+    const dv = Math.round((g.seri[i].deger - g.seri[0].deger) * 10) / 10;
+    const yukari = dv >= 0;
+    adEl.hidden = false;
+    adEl.className = 'delta ' + (yukari ? 'up' : 'down');
+    adEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="'
+      + (yukari ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg>' + Math.abs(dv) + '%';
+  }
+
+  /* ⚠️⚠️ KIYAS SATIRI: rozet DEĞİŞİMİ söylüyor, bu satır NEYE GÖRE
+     değiştiğini. Referansın grafik kartında da büyük sayının altında soluk bir
+     karşılaştırma satırı var (E5-ek).
+     ⚠️ SAYI SERİDEN, TÜRETME DEĞİL: ilk ölçülen haftanın kendi değeri
+        yazılıyor, "şimdiki eksi fark" diye hesaplanmıyor. İkisi aynı sonucu
+        verir ama hesaplanan sayı, seri bir gün yuvarlanırsa sessizce kayar.
+     ⚠️ HAFTA SAYISI ARALIK sayısı, nokta sayısı değil: iki noktalı bir seride
+        "1 hafta önce" doğru, "2 hafta" değil.
+     ⚠️ İLK NOKTA SEÇİLİYSE KIYAS YOK: kendisiyle kıyaslanan bir satır
+        ("0 hafta önce %48 ölçülmüştü") bilgi taşımaz. */
+  const kiyas = byId('actKiyas');
+  if (kiyas){
+    const aralik = i;
+    if (aralik < 1){ kiyas.hidden = true; kiyas.textContent = ''; }
+    else {
+      kiyas.hidden = false;
+      /* ⚠️ `innerHTML` AMA KAÇIŞSIZ DEĞİL: iki değer de sayı ve `Number()` ile
+         zorlanıyor. Buraya dize eklenirse `esc()` şart. */
+      const yuzde = '<b class="ck-sayi">%' + Number(ilk) + '</b>';
+      kiyas.innerHTML = aralik === 1
+        ? 'Bir hafta önce ' + yuzde + ' ölçülmüştü'
+        : '<b class="ck-sayi">' + Number(aralik) + '</b> hafta önce ' + yuzde + ' ölçülmüştü';
+    }
+  }
+
+  const yol = byId('actYol');
+  if (yol){
+    const etiket = secili === null || secili === undefined ? '' : g.seri[i].etiket;
+    yol.hidden = !etiket;
+    yol.textContent = etiket ? ' › ' + etiket : '';
+  }
+
+  const kesik = byId('chartCross');
+  const nokta = byId('chartHot');
+  const ipucu = byId('chartTip');
+  const gorunur = secili !== null && secili !== undefined;
+  const x = g.X0 + (n === 1 ? 0 : (i / (n - 1)) * (g.X1 - g.X0));
+  const y = g.Y1 - (Math.max(0, Math.min(100, g.seri[i].deger)) / 100) * (g.Y1 - g.Y0);
+  if (kesik){
+    kesik.style.display = '';
+    kesik.setAttribute('x1', x); kesik.setAttribute('x2', x);
+    kesik.setAttribute('opacity', gorunur ? '1' : '0');
+  }
+  if (nokta){
+    nokta.style.display = '';
+    nokta.setAttribute('cx', x); nokta.setAttribute('cy', y);
+    nokta.setAttribute('opacity', gorunur ? '1' : '0');
+  }
+  if (ipucu){
+    if (!gorunur){ ipucu.style.display = 'none'; }
+    else {
+      ipucu.style.display = '';
+      /* ⚠️ Kutu noktanın ÜSTÜNDE ve yüzdeyle hizalı; `left` oran olarak
+         veriliyor çünkü svg esniyor, piksel değeri kayardı. */
+      ipucu.style.left = (x / 760 * 100) + '%';
+      ipucu.style.top = 'calc(' + (y / 280 * 100) + '% - 52px)';
+      ipucu.style.transform = 'translateX(-50%)';
+      ipucu.innerHTML = (g.seri[i].etiket
+        ? '<span class="t-tarih">' + esc(g.seri[i].etiket) + '</span>' : '')
+        + '%' + Number(Math.round(g.seri[i].deger));
+    }
+  }
+
+  const eksen = byId('chartX');
+  if (eksen){
+    /* ⚠️⚠️ ETİKET LİSTEDEKİ SIRASIYLA DEĞİL, KENDİ SERİ İNDEKSİYLE eşleşiyor.
+       İlk yazım `forEach(function(sp, j){ j === i })` idi ve YANLIŞTI:
+       etiketler seyreltildiği için listedeki sıra (0,1,2…) seri indeksine
+       (0,2,4…) eşit değil. Simülatörde ölçüldü: "03 Şub" seçiliyken dolgulu
+       kapsül "24 Şub"un üstündeydi, yani seçim yanlış haftayı gösteriyordu. */
+    eksen.querySelectorAll('span').forEach(function(sp){
+      sp.classList.toggle('secili', gorunur && Number(sp.dataset.i) === i);
+    });
+  }
+  const vurus = byId('chartHit');
+  if (vurus){
+    vurus.setAttribute('aria-valuenow', String(i));
+    vurus.setAttribute('aria-valuetext', (g.seri[i].etiket ? g.seri[i].etiket + ', ' : '') + '%' + deger);
+  }
+  g.secili = secili === null || secili === undefined ? null : i;
+}
+
+/** X ekseni etiketlerini basar. */
+function grafikEkseniYaz(){
+  const g = _grafik;
+  const eksen = byId('chartX');
+  if (!eksen) return;
+  if (!g || g.seri.length < 2){ eksen.innerHTML = ''; return; }
+  const n = g.seri.length;
+  /* ⚠️⚠️ ETİKET SEYRELTİLİYOR, HEPSİ BASILMIYOR. 12 haftalık bir seride on iki
+     etiket 402px'lik telefonda üst üste biner ve okunmaz. En fazla altı etiket
+     gösteriliyor; ARALARI EŞİT seçiliyor ve İLK ile SON her zaman içeride,
+     yoksa eksenin uçları anlamsız kalırdı.
+     ⚠️ SEÇİLİ NOKTA ETİKETSİZ KALABİLİR ve bu sorun değil: tarih ipucu
+        kutusunda ve başlıktaki yolda yazıyor. */
+  const enFazla = 6;
+  const adim = Math.max(1, Math.ceil((n - 1) / (enFazla - 1)));
+  const indeksler = [];
+  for (let i = 0; i < n; i += adim) indeksler.push(i);
+  /* ⚠️⚠️ SON ETİKET İÇERİDE AMA KOMŞUSUNU EZEREK. İlk yazım sonuncuyu koşulsuz
+     ekliyordu ve sekiz noktalı seride 6 ile 7 YAN YANA düşüyordu: simülatörde
+     "17 Şub" ile "24 Şub" üst üste bindi. Sonuncu, bir öncekine `adim`dan
+     yakınsa onun YERİNE geçiyor. */
+  if (indeksler[indeksler.length - 1] !== n - 1){
+    if (n - 1 - indeksler[indeksler.length - 1] < adim) indeksler.pop();
+    indeksler.push(n - 1);
+  }
+  let h = '';
+  indeksler.forEach(function(i){
+    const et = g.seri[i].etiket;
+    if (!et) return;
+    const x = g.X0 + (i / (n - 1)) * (g.X1 - g.X0);
+    /* ⚠️ UÇLAR ORTALANMIYOR: ilk etiket sola, son etiket sağa yaslanıyor.
+       Ortalanmış hâlde ikisinin yarısı kartın dışına taşıyordu (ölçüldü).
+       Aradakiler noktanın tam altında kalıyor. */
+    const kaydir = i === 0 ? 'translateX(0)' : (i === n - 1 ? 'translateX(-100%)' : 'translateX(-50%)');
+    h += '<span data-i="' + i + '" style="left:' + (x / 760 * 100).toFixed(2) + '%;transform:' + kaydir + '">'
+      + esc(et) + '</span>';
+  });
+  eksen.innerHTML = h;
+}
+
+/**
+ * Grafiği seriye bağlar: ekseni basar, seçimi sıfırlar, etkileşimi BİR KEZ kurar.
+ * ⚠️ `olcu` null ise seri yok demek; eksen temizleniyor ve seçim kapanıyor.
+ */
+function grafigiKur(root, seri, olcu){
+  if (!olcu || !Array.isArray(seri) || seri.length < 2){
+    _grafik = null;
+    const eksen = byId('chartX'); if (eksen) eksen.innerHTML = '';
+    const yol = byId('actYol'); if (yol){ yol.hidden = true; yol.textContent = ''; }
+    const ipucu = byId('chartTip'); if (ipucu) ipucu.style.display = 'none';
+    const kesik = byId('chartCross'); if (kesik) kesik.setAttribute('opacity', '0');
+    const nokta = byId('chartHot'); if (nokta) nokta.setAttribute('opacity', '0');
+    return;
+  }
+  _grafik = { seri: seri, X0: olcu.X0, X1: olcu.X1, Y0: olcu.Y0, Y1: olcu.Y1, secili: null };
+  grafikEkseniYaz();
+  grafikSecimiYaz(null);
+
+  const vurus = byId('chartHit');
+  if (!vurus) return;
+  /* ⚠️ SINIRLAR HER TURDA YAZILIYOR, bağlamayla birlikte DEĞİL: seri uzunluğu
+     siteye ve döneme göre değişiyor ve `aria-valuemax` ilk turun uzunluğunda
+     donup kalırdı. */
+  vurus.setAttribute('aria-valuemin', '0');
+  vurus.setAttribute('aria-valuemax', String(seri.length - 1));
+  if (vurus.dataset.wired) return;
+  vurus.dataset.wired = '1';
+
+  /* Olay konumunu en yakın nokta indeksine çeviriyor. */
+  const indeksBul = function(ev){
+    const g = _grafik;
+    if (!g) return null;
+    const svg = vurus.ownerSVGElement;
+    const r = svg.getBoundingClientRect();
+    if (!r.width) return null;
+    const oran = (ev.clientX - r.left) / r.width;          // 0..1, esnemeden bağımsız
+    const vb = oran * 760;                                  // viewBox birimi
+    const t = (vb - g.X0) / (g.X1 - g.X0);
+    return Math.max(0, Math.min(g.seri.length - 1, Math.round(t * (g.seri.length - 1))));
+  };
+
+  /* ⚠️⚠️ ÜZERİNE GELME GEÇİCİ, TIKLAMA KALICI. Yalnız hover olsaydı telefonda
+     hiç çalışmazdı (dokunmatikte hover yok); yalnız tıklama olsaydı fareyle
+     gezerken grafik ölü dururdu. İkisi bir arada: hover önizliyor, tıklama
+     kilitliyor, ikinci tıklama ya da Escape bırakıyor. */
+  let kilit = null;
+  vurus.addEventListener('pointermove', function(ev){
+    if (ev.pointerType === 'touch') return;                 // dokunuşta sürükleme seçim değil
+    if (kilit !== null) return;
+    grafikSecimiYaz(indeksBul(ev));
+  });
+  vurus.addEventListener('pointerleave', function(){
+    if (kilit === null) grafikSecimiYaz(null);
+  });
+  vurus.addEventListener('click', function(ev){
+    const i = indeksBul(ev);
+    kilit = (kilit === i) ? null : i;                       // aynı noktaya ikinci tık bırakıyor
+    grafikSecimiYaz(kilit);
+  });
+  /* ⚠️ Klavye: vuruş dikdörtgeni `tabindex="0"` ve `role="slider"`; ok tuşları
+     noktalar arasında geziyor, Escape seçimi bırakıyor. Fare gerektiren bir
+     grafik, klavyeyle gezen kullanıcıya kapalı bir veri demekti. */
+  vurus.addEventListener('keydown', function(ev){
+    const g = _grafik;
+    if (!g) return;
+    const son = g.seri.length - 1;
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp'){
+      kilit = kilit === null ? son : Math.min(son, kilit + 1);
+    } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown'){
+      kilit = kilit === null ? son : Math.max(0, kilit - 1);
+    } else if (ev.key === 'Home'){ kilit = 0; }
+    else if (ev.key === 'End'){ kilit = son; }
+    else if (ev.key === 'Escape'){ kilit = null; }
+    else return;
+    ev.preventDefault();
+    grafikSecimiYaz(kilit);
+  });
+}
+
 /* ═══════════ M5 · PAY SATIRI: TEK YAZICI ═══════════
    ⚠️⚠️ AYNI DİZE DÖRT YERDE YAZILIYDI (`sovBody`, `visMotorSov`, `compSov`,
       `engBarHtml`) ve telefon düzeni için "▲ önde" `.sv`nin İÇİNDEN çıkıp

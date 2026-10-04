@@ -598,7 +598,13 @@ function renderOverview(){
                    "2 / 8 motor olculdu"ye cevirir; olcum yoksa sabit metin
                    urunun kendisini anlatir ve dogru kalir.
                    UYARI: bu yoruma TERS TIRNAK koyma. -->
-              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik anılma oranı · ${motorSayisiMetni()}</div></div></div>
+              <!-- ⚠️ KIRILIM YOLU (tasarım referansı E5-ek): grafikte bir nokta
+                   SEÇİLİNCE başlık "AI Görünürlük Aktivitesi > 13 Şub" oluyor.
+                   ⚠️ GİZLİ BAŞLIYOR ve içi BOŞ: seçim yokken yol diye bir şey
+                      yok, yazılsaydı olmayan bir durumu ilan ederdi. İçini
+                      grafikSecimiYaz yazıyor (panel/06-veri.js).
+                   UYARI: bu yoruma TERS TIRNAK koyma. -->
+              <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi<span class="ch-yol" id="actYol" hidden></span></div><div class="s" id="ovEngKapsam">Haftalık birleşik anılma oranı · ${motorSayisiMetni()}</div></div></div>
               <div class="chart-figures"><span class="big" id="actBig">—</span><span class="delta up" id="actDelta" hidden></span></div>
               <!-- ⚠️⚠️ KIYAS SATIRI (tasarım referansı E5-ek). Referansın grafik
                    kartında büyük sayının ve değişim rozetinin ALTINDA soluk bir
@@ -639,8 +645,17 @@ function renderOverview(){
               <circle cx="344" cy="96" r="5.5" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3" opacity="0"/>
               <line id="chartCross" x1="344" y1="40" x2="344" y2="230" stroke="var(--accent-line)" stroke-width="1" stroke-dasharray="4 4" opacity="0"/>
               <circle id="chartHot" cx="344" cy="96" r="5.5" fill="var(--card)" stroke="var(--accent-line)" stroke-width="3" opacity="0"/>
-              <rect id="chartHit" x="40" y="40" width="680" height="190" fill="transparent" style="cursor:crosshair"/>
+              <rect id="chartHit" x="40" y="40" width="680" height="190" fill="transparent" style="cursor:crosshair" tabindex="0" role="slider" aria-label="Grafikte hafta seç"/>
             </svg>
+            <!-- ⚠️⚠️ X ETİKETLERİ HTML, SVG DEĞİL. svg "preserveAspectRatio=none"
+                 ile çiziliyor, yani yatayda ve dikeyde FARKLI oranda esniyor;
+                 içine konan metin eğilip genişlerdi. Etiketler kabın üstünde
+                 mutlak konumlu HTML olarak duruyor ve esnemiyor.
+                 ⚠️ İçi BOŞ: etiketleri seriden bindOverview yazıyor. Buraya ay
+                    adı yazma; bu grafikte bir kez uydurma etiketler vardı ve
+                    08-14'te silindi.
+                 UYARI: bu yoruma TERS TIRNAK koyma. -->
+            <div class="chart-x" id="chartX"></div>
           </div>
         </div>
 

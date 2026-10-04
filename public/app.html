@@ -3486,6 +3486,32 @@
   .okp .tip{ position:absolute; left:42%; top:6%; background:var(--ink-btn); color:var(--card); border-radius:10px; padding:7px 11px; font-size:12px; font-weight:600; box-shadow:0 8px 20px rgba(0,0,0,.25); }
   .okp .tip .d{ color:var(--pos); font-weight:700; }
   .okp .tip::after{ content:""; position:absolute; left:18px; bottom:-5px; width:9px; height:9px; background:var(--ink-btn); transform:rotate(45deg); }
+  .okp .tip .t-tarih{ display:block; font-size:10.5px; font-weight:600; color:rgba(255,255,255,.66); margin-bottom:1px; }
+
+  /* ═══════════ GRAFİK: KIRILIM YOLU + X EKSENİ ═══════════
+     Tasarım referansı E5-ek: bir nokta seçilince başlıkta yol
+     ("AI Görünürlük Aktivitesi > 13 Şub") ve X ekseninde seçili etiket
+     DOLGULU kapsülde duruyor.
+     ⚠️⚠️ ETİKETLER HTML VE MUTLAK KONUMLU, SVG DEĞİL: svg
+        `preserveAspectRatio="none"` ile çiziliyor ve metin yatayda esnerdi.
+        Her etiket noktanın X oranına göre `left` alıyor, `translateX(-50%)`
+        ile ortalanıyor.
+     ⚠️ ŞERİT `pointer-events:none`: tıklama hedefi grafiğin kendi vuruş
+        dikdörtgeni (`#chartHit`); etiketler onun üstünü örtseydi grafiğin
+        sağ ve sol uçlarında seçim ölü bölgeye düşerdi.
+     ⚠️ Seçili kapsül dolgulu, diğerleri soluk: referansta da ayrım dolgu,
+        renk değil (renk burada bir yön iddiası olurdu). */
+  .okp .card-h .t .ch-yol{ color:var(--sub); font-weight:600; }
+  .okp .card-h .t .ch-yol[hidden]{ display:none; }
+  .okp .chart-x{ position:relative; height:19px; margin-top:2px; pointer-events:none; }
+  .okp .chart-x > span{
+    position:absolute; top:0; transform:translateX(-50%);
+    font-size:11px; font-weight:600; color:var(--sub);
+    padding:2px 7px; border-radius:var(--r-pill); white-space:nowrap;
+  }
+  .okp .chart-x > span.secili{ background:var(--ink-btn); color:var(--card); }
+  /* Vuruş dikdörtgeni klavyeyle de seçilebiliyor; odak halkası görünmeli. */
+  .okp .areawrap svg #chartHit:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
 
   /* Hızlı tarama */
   .okp .engines{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
