@@ -1911,7 +1911,7 @@ function renderOverview(){
         <p class="gp">Kurulum'dan schema/llms.txt/meta sinyallerini üret, WordPress eklentisi ya da snippet ile <b>sunucu-tarafı yayınla</b>. Onaylamadan hiçbir şey canlıya gitmez.</p>
         <div class="ghd">5 · Doğrula (Prove → Earn)</div>
         <p class="gp">İçerik → <b>İyileştirme Geçmişi</b>'nden önce/sonra taramayı doğrula. Artış yalnızca gerçekse <b>Doğrulandı</b> rozeti alır; sonra daha fazla alıntı = daha fazla trafik.</p>
-        <div class="gtip warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Skor "düştü" gibi görünürse önce <b>motor seti</b> aynı mı ve <b>kota</b> bitmiş mi bak; çoğu sahte düşüş kotadandır.</div>
+        <div class="gtip warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Skor "düştü" gibi görünürse önce <b>hedef sorgu seti</b> değişti mi bak; sonra kaybedilen sorgulara ve rakip içeriğine in.</div>
       </div>
 
        </div>
@@ -1919,12 +1919,12 @@ function renderOverview(){
       <div class="card">
         <div class="card-h"><div class="t">Sık Sorulan Sorular</div></div>
         <details class="faq"><summary>GEO nedir, SEO'dan farkı ne? <span class="fqx">+</span></summary><div class="fqa">SEO Google'da sıralama için; GEO (Generative Engine Optimization) ChatGPT/Gemini/Perplexity gibi AI motorlarının cevaplarında <b>alıntılanmak</b> için. GEO yapısal sinyal + otorite + dürüst ölçüm gerektirir.</div></details>
-        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? ": <b>${esc(aktifMotorlar().join(', '))}</b>" : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Bir motorun kotası biterse o tur sayılmaz; motor kırılımı kartında hangilerinin gerçekten koştuğunu görürsün.</div></details>
-        <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>motor seti</b> değişti mi ve <b>kota</b> bitti mi bak; bir motorun kotası biterse o motor sayılmaz ve skor sahte düşebilir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
+        <details class="faq"><summary>Kaç AI motorunda ölçüyorsunuz? <span class="fqx">+</span></summary><div class="fqa">Şu anda ${motorSayisiMetni()}${aktifMotorlar().length ? ": <b>${esc(aktifMotorlar().join(', '))}</b>" : ''}. Her birinde hedef sorgularında alıntılanıp alıntılanmadığını tarar. Motor kırılımı kartında hangi motorda ne skor aldığını tek tek görürsün.</div></details>
+        <details class="faq"><summary>Skorum neden düştü? <span class="fqx">+</span></summary><div class="fqa">Önce <b>hedef sorgu setin</b> değişti mi bak: soru listesi değişince skor da değişir. Gerçek düşüş ise kaybedilen sorgular ve rakip içeriğinde görünür.</div></details>
         <details class="faq"><summary>Yayınlama sitemi otomatik mi değiştirir? <span class="fqx">+</span></summary><div class="fqa">Hayır. Taslaklar ve sinyaller <b>panel onayın olmadan</b> yayınlanmaz; sen onayladıktan sonra WordPress eklentisi/snippet ile uygulanır. Her zaman önceki sürüme dönebilirsin.</div></details>
         <details class="faq"><summary>Before/after ölçümü nasıl çalışır? <span class="fqx">+</span></summary><div class="fqa">Bir iyileştirme öncesi ve sonrası aynı soru setiyle tarama yapılır; artış yalnızca <b>doğrulanan</b> fark olarak (Doğrulandı) gösterilir; şişirme yok.</div></details>
         <details class="faq"><summary>Hangi siteler/CMS destekleniyor? <span class="fqx">+</span></summary><div class="fqa">WordPress için tek-tık eklenti var; diğer sistemlerde (özel/headless) küçük bir hazır kod ya da sunucu tarafında otomatik ekleme kullanılır.</div></details>
-        <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her paketin bir tarama hakkı var; hakkın, DÖNEMİ ve kalanı Kullanım kartında yazılı (ücretsiz kademede dönem AYLIK DEĞİL, ömür boyu 1 ölçüm). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz; bir motorun kotası biterse o motor o turda sayılmaz (skoru sahte düşürmemek için).</div></details>
+        <details class="faq"><summary>Tarama kotası nasıl işliyor? <span class="fqx">+</span></summary><div class="fqa">Her paketin bir tarama hakkı var; hakkın, DÖNEMİ ve kalanı Kullanım kartında yazılı (ücretsiz kademede dönem AYLIK DEĞİL, ömür boyu 1 ölçüm). Bir tarama = tüm hedef sorgular × motorlar. Kota bitince yeni tarama yapılmaz.</div></details>
         <!-- ⚠️ 08-14: "AGENCY planında çok-tenant" DENİYORDU ama panelden AGENCY
              SATIN ALINAMIYOR: self-servis üç paketin üçü de PRO kademesi veriyor
              (config/plans.js), Ajans Ortaklığı teklif usulü. Var olmayan bir
@@ -2940,6 +2940,8 @@ function wireOverview(){
         yazılsaydı kilidin bir yüzeyi daha olurdu ve biri geride kalırdı.
      ⚠️ ÇEKMECE BOŞ KALIRSA DÜĞME GİZLİ: ücretsiz kademede beş ikincil bölümün
         hepsi kilitli ve tıklanınca hiçbir şey açmayan bir düğme kalırdı. */
+  tabloListeleriniKur();
+
   const tbDaha = document.getElementById('tbDaha');
   const tbIkincilListe = function(){
     return Array.prototype.slice.call(view().querySelectorAll('.tabbar a.tb-ikincil[data-screen]'));
@@ -3528,6 +3530,98 @@ function wireOverview(){
         window.cekAcKapa.ac('Alt bölümler', html, cip);
       });
     }
+  }
+
+  /* ═══════════ M4 · TABLODAN LİSTE SATIRINA (telefon) ═══════════
+     Tasarım referansının mobil ekranlarında TABLO YOK; bilgi satır olarak
+     duruyor: solda ad + alt satır, sağda değer + alt satır.
+     (`gorseller/06-mobil-uclu.png`, "Latest transactions" kartı.)
+
+     ⚠️⚠️ İKİNCİ BİR VERİ YOLU AÇILMIYOR. Yedi tabloyu yazan yedi bağlayıcıya
+        dokunulmadı; bu yardımcı var olan `<table>`ı OKUYUP satırları
+        üretiyor. Bağlayıcılar tabloyu yeniden yazdığında satırlar da
+        yeniden üretilsin diye her tablo bir `MutationObserver` ile
+        izleniyor. Alternatif (her bağlayıcıda hem tablo hem satır yazmak)
+        yedi ayrı bakım noktası ve yedi ayrı bayatlama ihtimali demekti.
+     ⚠️⚠️ HİÇBİR SÜTUN KAYBOLMUYOR. Eşleme: ilk sütun sol üst, son veri
+        sütunu sağ üst, sonraki ikisi sol alt ve sağ alt; ARTAN sütunlar
+        üçüncü satıra BAŞLIĞIYLA birlikte iniyor. Portföy tablosu yedi
+        sütunlu ve üçü üçüncü satırda; sessizce düşen sütun yok.
+     ⚠️ EYLEM SÜTUNU AYRI: içinde düğme ya da bağlantı olan son sütun değer
+        değil EYLEM; satırın sağ ucuna, kendi yuvasına gidiyor.
+     ⚠️ UYDURMA İKON YOK: yuvarlak ikon kutusu ancak ilk hücrede gerçek bir
+        görsel (logo/svg) varsa çiziliyor. Referansta ikon var diye boş bir
+        daire koymak, veri taşımayan bir öğe koymak olurdu.
+     ⚠️ MASAÜSTÜ DEĞİŞMİYOR: tablo duruyor, satır listesi CSS ile yalnız
+        telefonda görünüyor. */
+  function tabloSatirlari(tablo){
+    const basliklar = Array.prototype.slice.call(tablo.querySelectorAll('thead th'))
+      .map(function(th){ return (th.textContent || '').trim(); });
+    const govdeSatirlari = Array.prototype.slice.call(tablo.querySelectorAll('tbody tr'));
+    return govdeSatirlari.map(function(tr){
+      const hucreler = Array.prototype.slice.call(tr.children);
+      /* Boş-durum satırı (tek hücre, colspan): olduğu gibi aktarılıyor. */
+      if (hucreler.length <= 1){
+        return '<div class="m-bos">' + (hucreler[0] ? hucreler[0].innerHTML : '') + '</div>';
+      }
+      let veri = hucreler.slice();
+      let eylem = '';
+      const son = veri[veri.length - 1];
+      if (son && son.querySelector('button, a')){
+        eylem = son.innerHTML;
+        veri = veri.slice(0, -1);
+      }
+      if (!veri.length) return '';
+      const ilk = veri[0];
+      const gorsel = ilk.querySelector('img, svg');
+      const solUst = ilk.innerHTML;
+      const sagUst = veri.length > 1 ? veri[veri.length - 1].innerHTML : '';
+      const orta = veri.slice(1, Math.max(1, veri.length - 1));
+      const solAlt = orta[0] ? orta[0].innerHTML : '';
+      const sagAlt = orta[1] ? orta[1].innerHTML : '';
+      const artan = orta.slice(2).map(function(td, i){
+        const bas = basliklar[3 + i] || '';
+        const deg = (td.textContent || '').trim();
+        if (!deg || deg === '—') return '';
+        return (bas ? esc(bas) + ' ' : '') + deg;
+      }).filter(Boolean);
+      return '<div class="m-satir' + (eylem ? ' m-satir-eylem' : '') + '">'
+        + (gorsel ? '<span class="ms-ik">' + gorsel.outerHTML + '</span>' : '')
+        + '<span class="ms-sol"><b>' + solUst + '</b>'
+          + (solAlt ? '<span>' + solAlt + '</span>' : '') + '</span>'
+        + '<span class="ms-sag"><b>' + sagUst + '</b>'
+          + (sagAlt ? '<span>' + sagAlt + '</span>' : '') + '</span>'
+        + (artan.length ? '<span class="ms-ek">' + artan.join(' · ') + '</span>' : '')
+        + (eylem ? '<span class="ms-eylem">' + eylem + '</span>' : '')
+        + '</div>';
+    }).join('');
+  }
+
+  function tabloyuSatirlaraCevir(kap){
+    const tablo = kap.querySelector('table');
+    if (!tablo) return;
+    let liste = kap.parentElement && kap.parentElement.querySelector(':scope > .m-liste');
+    if (!liste){
+      liste = document.createElement('div');
+      liste.className = 'm-liste';
+      kap.parentElement.insertBefore(liste, kap.nextSibling);
+    }
+    liste.innerHTML = tabloSatirlari(tablo);
+  }
+
+  /* ⚠️ GÖZLEMCİ BİR KEZ: `wireOverview` her ekran çiziminde koşuyor ve
+     kabuk yeniden kurulduğunda düğümler yeni, ama aynı turda ikinci bir
+     gözlemci bağlamamak için kap işaretleniyor. */
+  function tabloListeleriniKur(){
+    view().querySelectorAll('.tblwrap').forEach(function(kap){
+      tabloyuSatirlaraCevir(kap);
+      if (kap.dataset.mliste) return;
+      kap.dataset.mliste = '1';
+      const govde = kap.querySelector('tbody');
+      if (!govde || typeof MutationObserver !== 'function') return;
+      new MutationObserver(function(){ tabloyuSatirlaraCevir(kap); })
+        .observe(govde, { childList: true, subtree: true, characterData: true });
+    });
   }
 
   function kenarAltSenkron(ekranAnahtari){

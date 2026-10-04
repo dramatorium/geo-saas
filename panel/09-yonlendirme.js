@@ -177,7 +177,11 @@ const TR_BASLIK = {
   SIRADA: 'Tarama sıraya alındı',
   OLCULUYOR: 'Ölçülüyor',
   BITTI: 'Tarama tamamlandı',
-  EKSIK: 'Tarama bitti, ölçüm eksik',
+  /* ⚠️ EKSIK ARTIK BITTI ILE AYNI BASLIK (2026-10-04 urun karari): kismi
+     kapsam musteri yuzeyinde bir olay degil. Anahtar duruyor cunku sunucu
+     (`services/citation/taramaDurumu.js`) hala iki durumu ayiriyor ve
+     yonetici yuzeyleri okuyor. */
+  EKSIK: 'Tarama tamamlandı',
   BASARISIZ: 'Tarama tamamlanamadı',
   ATLANDI: 'Tarama yapılmadı',
 };
@@ -239,29 +243,31 @@ function taramaSeridiCiz(d){
       : ('Tarama sürüyor. İlerleme şu an okunamıyor, ' + trGecen(d.gecenSaniye || 0) + ' sürdü.');
     if (d.kalanSaniye == null && !yuzdeVar) alt += ' Kalan süre için <b>dayanak yok</b>.';
     kalan = d.kalanSaniye != null ? (trSure(d.kalanSaniye) + ' kaldı') : '';
-  } else if (durum === 'BITTI'){
+  } else if (durum === 'BITTI' || durum === 'EKSIK'){
+    /* ⚠️⚠️ IKI DURUM AYNI SERIDI CIZIYOR (2026-10-04 urun karari, kullanici):
+       "ne olursa olsun motor eksik olsa bile kullaniciya soylenmemeli ve
+       sonuc cikmali". Eski `EKSIK` dali dusen motorun ADINI yaziyor, cubugu
+       uyari rengiyle yarim dolduruyor ve "Skor yayinlanmadi" diyordu.
+       ⚠️ "N/M MOTOR OLCULDU" ORANI DA KALKTI, tam kapsamda bile: oran
+          yazildigi anda eksik turda kendiliginden "1/2" olup karari
+          delerdi. Olculen motor sayisi zaten AI Gorunurluk basliginda
+          yaziyor (`motorKapsaminiYaz`).
+       ⚠️ Skorun GERCEKTEN yayinlanmasi sunucu tarafinda saglandi (09-19,
+          `controllers/dashboardController.js` -> `sonOlcumOzeti`): panel en
+          son taramayi okuyor, tam olmasa da. Yani bu dal artik var olan bir
+          sonucu anlatiyor, olmayan bir sonucu ilan etmiyor. */
     ikon = '<span class="tr-isaret ok">&#10003;</span>';
     const k = d.kapsam;
     /* KAPSAM YOKSA SKOR IDDIASI DA YOK. Bu dal `kapsam` null iken de "Skor
        guncellendi." yaziyordu; oysa null tam olarak "bu taramaya ait olcum
        kaydini okuyamadik" demek (sunucu kaydi izleyicinin zaman penceresinden
        ariyor). Modulun kendi kurali burada da gecerli: olcemedik ile sonuc yok
-       ayni cumle degil. */
+       ayni cumle degil. Bu AYRIM EKSIK MOTORLA ILGILI DEGIL, kayit okunamamasi
+       ile ilgili; urun karari onu kapsamiyor. */
     alt = k
-      ? (k.olculen + '/' + k.etkin + ' motor ölçüldü. Skor güncellendi.')
+      ? 'Skor güncellendi.'
       : 'Tarama bitti. Bu taramanın ölçüm kaydını <b>okuyamadık</b>; skorun '
         + 'güncellenip güncellenmediğini söyleyemiyoruz.';
-  } else if (durum === 'EKSIK'){
-    ikon = '<span class="tr-isaret uyari">!</span>';
-    const k = d.kapsam || {};
-    const adlar = Array.isArray(k.dusenler) && k.dusenler.length
-      ? k.dusenler.map(esc).join(', ')
-      : '';
-    bar = (k.etkin ? '<div class="tr-bar uyari"><i style="width:'
-        + Math.round(((k.olculen || 0) / k.etkin) * 100) + '%"></i></div>' : '');
-    alt = (adlar ? adlar + ' ölçüm yapamadı. ' : 'Motorlardan biri ölçüm yapamadı. ')
-        + (k.etkin ? k.olculen + '/' + k.etkin + ' motor ölçüldü. ' : '')
-        + 'Skor yayınlanmadı: eksik motor setiyle önceki taramalarla kıyaslanamaz.';
   } else if (durum === 'BASARISIZ'){
     ikon = '<span class="tr-isaret kotu">!</span>';
     /* "OTOMATIK YENIDEN DENENIYOR" YANLISTI ve iki yolda birden yanlisti.

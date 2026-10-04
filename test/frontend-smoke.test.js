@@ -247,15 +247,18 @@ test('technical readiness and real AI visibility are presented as separate metri
      Kullanıcının site geneli kuralı "tüm yazılarda — bu olmasın" (08-08);
      `app.js` buna uyduruldu, test eski noktalamayı arıyordu ve kırmızı yandı.
      Uzun tireyi buraya geri yazma — kaynaktaki dizeyi de geri getirmiş olursun. */
-  /* ⚠️ İKİ İDDİANIN METNİ 08-19'DA GÜNCELLENDİ, ikisi de ölü tenant ekranındaki
-     eski dizeleri arıyordu. KURALLAR AYNI:
-       · eksik motor kapsamı SAKLANMAZ (canlı karşılık `kapsamNotunuYaz`),
-       · hazırlık denetimi sektör bilgisini taşır (canlı karşılık
-         `ins.tenant.businessType` -> `sectorLabelTR`). */
-  assert.match(app, /Bu tarama eksik: '\+kapsam\.toplam\+' motorun '\+kapsam\.olculen\+' tanesi ölçüldü/,
-    'eksik motor kapsamı ekranda belirtilmiyor: yüzde olduğundan iyi görünür');
-  assert.match(app, /motor seti değiştiği için önceki taramalarla kıyaslanabilir değil/,
-    'motor seti değişiminin kıyaslanabilirliği bozduğu söylenmiyor');
+  /* ⚠️⚠️ ESKİ İDDİA TERSİNE ÇEVRİLDİ (2026-10-04 ÜRÜN KARARI, kullanıcı):
+     "ne olursa olsun motor eksik olsa bile kullanıcıya söylenmemeli ve sonuç
+     çıkmalı". Burada 08-19'dan beri TAM TERSİ kilitliydi: "Bu tarama eksik:
+     N motorun M tanesi ölçüldü" dizesi panelde ARANIYORDU.
+     Karar değişti, nöbetçi de değişti; iddia silinmedi, YÖNÜ çevrildi, yoksa
+     o cümle bir gün geri gelir ve kimse görmez.
+     ⚠️ Yasak olan MÜŞTERİYE SÖYLEMEK; ÖLÇMEK değil. Kapsam sunucuda
+        (`coverage`) ve yönetici teşhisinde duruyor, orada aranıyor. */
+  assert.ok(!/Bu tarama eksik:/.test(app),
+    'eksik kapsam notu panele geri gelmiş: ürün kararı bunu müşteriye söylemiyor');
+  assert.ok(!/motor seti değiştiği için önceki taramalarla kıyaslanabilir değil/.test(app),
+    'motor seti uyarısı panele geri gelmiş: ürün kararı bunu müşteriye söylemiyor');
   assert.match(app, /tenant\.businessType/, 'sektör bilgisi panelde hiç okunmuyor');
 });
 

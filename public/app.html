@@ -2656,6 +2656,84 @@
   .okp .cek-satir .cs-alt{ font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .okp .cek-satir .cs-sy{ margin-left:auto; font-size:11.5px; font-weight:700; color:var(--accent); }
   .okp .cek-bos{ color:var(--sub); font-size:13px; padding:14px 12px; }
+
+  /* ═══════════ M1 + M4 · MOBİL İÇERİK DİLİ ═══════════
+     Plan: `docs/referans/panel-tasarim/MOBIL-ICERIK-PLANI.md`
+     ⚠️ MASAÜSTÜ DEĞİŞMİYOR: bütün kurallar telefon bloğunda; tablolar
+        masaüstünde tablo kalıyor. */
+  .okp .m-liste{ display:none; }
+
+  @media (max-width:672px){
+    /* ── M1 · kart ──
+       ⚠️ Telefonda ÇERÇEVE yerine GÖLGE: referansın mobil kartları çerçevesiz
+          ve gölgeli, masaüstündekiler ise ince çerçeveli. Aynı kart iki
+          ortamda farklı okunuyor; bu ayrım referansın kendi ayrımı. */
+    .okp .card{
+      border:0; border-radius:18px; padding:16px;
+      box-shadow:0 1px 2px rgba(16,19,26,.05), 0 8px 22px rgba(16,19,26,.08);
+    }
+    .okp .card-h{ margin-bottom:12px; }
+    .okp .card-h .t{ font-size:15px; font-weight:700; }
+    /* ⚠️ Kart alt başlığı telefonda GİZLİ: referansın mobil kartlarında başlık
+       tek satır. Masaüstünde duruyor, orada yer var ve bağlamı o taşıyor. */
+    .okp .card-h .s{ display:none; }
+    /* "Tümü →" bağlantısı yuvarlak gidiş düğmesine dönüyor (referans:
+       "Budget overview ⟨›⟩"). Metin ekran okuyucuda kalıyor. */
+    .okp .card-h .seeall{
+      flex:none; width:var(--tap); height:var(--tap); border-radius:50%;
+      background:var(--inset); color:var(--sub);
+      display:inline-flex; align-items:center; justify-content:center;
+      font-size:0; position:relative;
+    }
+    .okp .card-h .seeall::after{
+      content:"›"; font-size:19px; font-weight:700; line-height:1; color:var(--sub);
+    }
+
+    /* ── M4 · liste satırı (tablonun yerine) ──
+       ⚠️⚠️ TABLO SİLİNMİYOR, GİZLENİYOR: satırlar onun İÇİNDEN üretiliyor
+          (tabloyuSatirlaraCevir). Tablo kaldırılsaydı veri kaynağı da
+          kalmazdı. */
+    .okp .tblwrap{ display:none; }
+    .okp .m-liste{ display:flex; flex-direction:column; }
+    .okp .m-satir{
+      display:grid; grid-template-columns:auto 1fr auto; align-items:center;
+      column-gap:11px; row-gap:3px; padding:11px 0;
+      border-bottom:1px solid var(--hair); font-size:13.5px;
+    }
+    .okp .m-liste .m-satir:last-child{ border-bottom:0; }
+    /* Yuvarlak ikon kutusu YALNIZ gerçek görsel varsa; iki satırı da kapsıyor. */
+    .okp .m-satir .ms-ik{
+      grid-row:1 / span 2; flex:none; width:36px; height:36px; border-radius:11px;
+      background:var(--inset); display:inline-flex; align-items:center; justify-content:center;
+      overflow:hidden;
+    }
+    .okp .m-satir .ms-ik img, .okp .m-satir .ms-ik svg{ width:20px; height:20px; object-fit:contain; }
+    .okp .m-satir .ms-sol{ grid-column:2; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .okp .m-satir .ms-sol b{ font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .okp .m-satir .ms-sol > span{ font-size:11.5px; color:var(--sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .okp .m-satir .ms-sag{ grid-column:3; justify-self:end; text-align:right; display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .okp .m-satir .ms-sag b{ font-weight:700; white-space:nowrap; }
+    .okp .m-satir .ms-sag > span{ font-size:11.5px; color:var(--sub); white-space:nowrap; }
+    /* ⚠️ ARTAN SÜTUNLAR ÜÇÜNCÜ SATIRDA, sessizce düşmüyor (plan kuralı 3). */
+    .okp .m-satir .ms-ek{
+      grid-column:2 / -1; font-size:11.5px; color:var(--sub-strong);
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    /* ⚠️ EYLEM AYRI SÜTUNDA, ALT SATIRDA DEĞİL: ilk çizimde eylem
+       "grid-column:2 / -1" ile üçüncü satıra düşüyordu ve her satır üç
+       satır yüksekliğine çıkıyordu (simülatörde ölçüldü: üç rakip ekranı
+       dolduruyordu). Dördüncü sütun YALNIZ eylemi olan satırda açılıyor;
+       dört sütunu herkese vermek, eylemsiz satırlarda sağda 11px boş
+       sütun arası bırakırdı. */
+    .okp .m-satir.m-satir-eylem{ grid-template-columns:auto 1fr auto auto; }
+    .okp .m-satir .ms-eylem{ grid-column:4; grid-row:1; justify-self:end; white-space:nowrap; }
+    .okp .m-satir .ms-eylem .btn{ font-size:12px; padding:7px 12px; }
+    .okp .m-bos{ color:var(--sub); font-size:13px; padding:12px 0; }
+
+    /* ── M3 · ilerleme çubuğu kalınlaşıyor ──
+       Referansın mobil kartlarında çubuk 8px ve tamamen yuvarlak. */
+    .okp .bar, .okp .track{ height:8px; border-radius:999px; }
+  }
   .okp .cek-satir .cs-tik{ margin-left:auto; color:var(--accent); display:inline-flex; }
   .okp .cek-satir .cs-tik svg{ width:17px; height:17px; }
   .okp .cek-satir.on .cs-tx{ color:var(--accent); font-weight:650; }

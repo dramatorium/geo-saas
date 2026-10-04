@@ -151,8 +151,22 @@ $91 spent in 20 transaction in Nov 13
 
 ## 5 · SIRA
 
-1. **M1 kart + M4 liste satırı** (CSS dili + ortak yazıcı yardımcısı)
-2. Yedi tablonun telefonda M4'e geçişi
+1. ✅ **M1 kart + M4 liste satırı** (CSS dili + ortak yazıcı yardımcısı) — 10-04.
+   `tabloSatirlari` / `tabloyuSatirlaraCevir` / `tabloListeleriniKur`
+   (`panel/05-genel-bakis.js`) + `@media (max-width:672px)` blokları
+   (`public/app.html`). Her `.tblwrap` kardeşine bir `.m-liste` yazılıyor,
+   `tbody` üzerinde `MutationObserver` var (bağlayıcı yeniden yazınca
+   satırlar da tazeleniyor).
+   **Simülatörde ölçüldü (iPhone 17, Rakipler):** eylem ayrı sütuna
+   alınınca liste yüksekliği **394px → 237px**, üç satır ekrana sığdı,
+   `doc == vp == 402` (yatay taşma yok).
+   ⚠️ İlk yazımda eylem `grid-column:2 / -1` ile ÜÇÜNCÜ satıra düşüyordu ve
+   her satır üç satır yüksekliğindeydi; dört sütunlu şebeke yalnız eylemi
+   olan satırda (`.m-satir-eylem`) açılıyor, yoksa eylemsiz satırların
+   sağında 11px boş sütun arası kalırdı.
+2. Yedi tablonun telefonda M4'e geçişi (sıradaki adım: her tablonun sütun
+   eşlemesi tek tek gözden geçirilecek, genel eşleme anlamsız satır üretirse
+   o tabloya özel sıra verilecek)
 3. **M5** pay listeleri
 4. **M2 + M3** Faturalandırma ve kota yüzeyleri
 5. **M6** segmented control

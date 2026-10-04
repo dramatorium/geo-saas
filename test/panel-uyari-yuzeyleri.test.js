@@ -428,7 +428,20 @@ function olcum({ dusenler = [], tam = true } = {}) {
   };
 }
 
-test('motor kotası bittiğinde panel "6 motor" İDDİASINI SÜRDÜRMÜYOR', () => {
+test('⚠️⚠️ motor düştüğünde başlık ÖLÇÜLEN sayıyı yazıyor, eksiklik SÖYLENMİYOR', () => {
+  /* ⚠️⚠️ BU TESTİN YÖNÜ 2026-10-04'TE DEĞİŞTİ (ürün kararı, kullanıcı):
+     "ne olursa olsun motor eksik olsa bile kullanıcıya söylenmemeli ve sonuç
+     çıkmalı". Eski hâli tam tersini kilitliyordu: "2 / 6 motor ölçüldü"
+     başlığı + düşen motorları adıyla ve sebebiyle sayan bir kapsam notu.
+     İddia SİLİNMEDİ, çevrildi: silinseydi o not bir gün geri gelir ve
+     kimse görmezdi.
+
+     ⚠️ KARARIN SINIRI: yasak olan SÖYLEMEK, UYDURMAK değil. 6 motorun 2'si
+        koştuysa başlık "2 motor" diyor, "6 motor" DEMİYOR; ölçmediğimiz dört
+        motoru ölçmüş gibi göstermek kararın istediği şey değil ve zaten
+        2026-06-17'deki sahte "skor düştü" olayının kaynağı o olurdu.
+     ⚠️ Sebep KAYBOLMADI: `coverage` sunucuda duruyor, `services/observability/
+        teshis.js` eksik kapsamı saymaya devam ediyor. Müşteri görmüyor. */
   const { root, dugumler, bindEngineMotors } = kapsamOrtami();
   bindEngineMotors(
     root,
@@ -436,19 +449,17 @@ test('motor kotası bittiğinde panel "6 motor" İDDİASINI SÜRDÜRMÜYOR', () 
     olcum({ dusenler: ['openai', 'perplexity', 'grok', 'copilot'], tam: false }),
   );
 
-  assert.match(dugumler['#ovEngKapsam'].textContent, /2 \/ 6 motor/,
-    'Genel Bakış başlığı hâlâ "6 motor" diyor: 4 motor ölçülemediği hâlde ölçülmüş gibi sayılıyor.\n'
-    + 'Bu, kullanıcının 2026-06-17\'de yaşadığı yanlış "skor düştü" sonucunun kaynağı.');
-  assert.match(dugumler['#visEngKapsam'].textContent, /2 \/ 6/,
+  assert.match(dugumler['#ovEngKapsam'].textContent, /2 motor/,
+    'başlık ölçülen motor sayısını yazmıyor.');
+  assert.ok(!/6 motor/.test(dugumler['#ovEngKapsam'].textContent),
+    'başlık "6 motor" diyor: ölçülemeyen dört motor ölçülmüş gibi sayılıyor.');
+  assert.ok(!/ \/ /.test(dugumler['#ovEngKapsam'].textContent),
+    '"2 / 6" oranı geri gelmiş: oran, eksikliği söylemenin başka bir biçimi.');
+  assert.match(dugumler['#visEngKapsam'].textContent, /2 motorda/,
     'AI Görünürlük başlığı ölçülen motor sayısını yazmıyor.');
 
-  const not = dugumler['#ovEngBars'].nextElementSibling;
-  assert.ok(not, 'kapsam notu hiç basılmıyor: kullanıcı hangi motorun neden ölçülemediğini göremiyor.');
-  assert.match(not.innerHTML, /ChatGPT|openai/i, 'ölçülemeyen motorlar listelenmiyor.');
-  assert.match(not.innerHTML, /kota/i, 'sebep (`engines[].error`) kullanıcı diline çevrilmiyor.');
-  assert.match(not.innerHTML, /kıyaslanabilir değil/i,
-    'yüzdenin önceki taramalarla kıyaslanabilir OLMADIĞI söylenmiyor; motor seti değişince skor kıyası anlamsız.');
-  assert.ok(!/var\(--neg\)/.test(not.innerHTML), 'kapsam notu arıza tonunda basılmış.');
+  assert.equal(dugumler['#ovEngBars'].nextElementSibling, null,
+    'kapsam notu geri gelmiş: ürün kararı düşen motoru müşteriye söylemiyor.');
 });
 
 test('ölçüm tamken hiçbir iddia değişmiyor, not da basılmıyor', () => {
@@ -489,13 +500,18 @@ test('HİÇ TARAMA YOKKEN "6 motorda görünürlük" denmiyor', () => {
     'motor kartı açık bırakılmış: gösterilecek motor da açıklanacak düşen motor da yok.');
 });
 
-test('TÜM motorlar düştüğünde kart gizlenmiyor (sebep kaybolmasın)', () => {
+test('⚠️ TÜM motorlar düştüğünde kart GİZLENİYOR (içine koyacak bir şey yok)', () => {
+  /* ⚠️⚠️ BU TESTİN DE YÖNÜ 2026-10-04'TE DEĞİŞTİ. Kart eskiden AÇIK
+     bırakılıyordu çünkü içine düşen motorların sebebi (kota / hız sınırı)
+     basılıyordu; o not ürün kararıyla kalktı. Notu kaldırıp kartı açık
+     bırakmak, içinde hiçbir şey olmayan bir kutu göstermek olurdu. */
   const { root, dugumler, bindEngineMotors } = kapsamOrtami();
   bindEngineMotors(root, [], olcum({ dusenler: MOTORLAR_6, tam: false }));
-  assert.notEqual(dugumler['#ovEngBars']._kart.style.display, 'none',
-    'hiçbir motor ölçülemediğinde kart gizleniyor; sebep (kota) kullanıcıya hiç ulaşmıyor.');
-  assert.ok(dugumler['#ovEngBars'].nextElementSibling, 'kapsam notu yok.');
-  assert.match(dugumler['#ovEngKapsam'].textContent, /0 \/ 6/, 'sıfır ölçüm "0 / 6" olarak yazılmıyor.');
+  assert.equal(dugumler['#ovEngBars']._kart.style.display, 'none',
+    'hiç motor ölçülemediğinde boş kart açık bırakılmış.');
+  assert.equal(dugumler['#ovEngBars'].nextElementSibling, null, 'kapsam notu geri gelmiş.');
+  assert.ok(!/6 motor/.test(dugumler['#ovEngKapsam'].textContent),
+    'hiç ölçüm yokken altı motor iddiası sürüyor.');
 });
 
 /* ═════ 6. Son İşlemler: atlandı ≠ tamamlandı, atlandı ≠ hata ═════ */

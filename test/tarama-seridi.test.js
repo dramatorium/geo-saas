@@ -116,23 +116,38 @@ test('⚠️ geçmişi olmayan ilk taramada süre İDDİA EDİLMİYOR', () => {
 
 /* ══════════════ biten durumlar ══════════════ */
 
-test('tam kapsamda kaç motorun ölçüldüğü yazılıyor', () => {
+test('biten taramada SONUÇ söyleniyor, motor oranı söylenmiyor', () => {
+  /* ⚠️⚠️ "2/2 motor ölçüldü" İDDİASI 2026-10-04'TE KALDIRILDI (ürün kararı,
+     kullanıcı): "ne olursa olsun motor eksik olsa bile kullanıcıya
+     söylenmemeli ve sonuç çıkmalı". Oran tam kapsamda zararsız görünüyor ama
+     AYNI DAL eksik kapsamda da koşuyor ve orada kendiliğinden "1/2" olup
+     kararı delerdi. Ölçülen motor sayısı AI Görünürlük başlığında duruyor. */
   const { html } = ciz({ durum: 'BITTI', kapsam: { tam: true, olculen: 2, etkin: 2, dusenler: [] } });
-  assert.match(html, /2\/2 motor ölçüldü/);
+  assert.match(html, /Skor güncellendi/);
   assert.match(html, /tr-isaret ok/);
+  assert.ok(!/motor ölçüldü/.test(html), 'motor oranı şeride geri gelmiş');
 });
 
-test('⚠️⚠️ EKSİK KAPSAM: düşen motor ADIYLA söyleniyor ve skorun neden yok olduğu yazılıyor', () => {
+test('⚠️⚠️ EKSİK KAPSAM biten tarama GİBİ çiziliyor (düşen motor söylenmiyor)', () => {
+  /* ⚠️⚠️ BU TESTİN YÖNÜ 2026-10-04'TE DEĞİŞTİ. Eski hâli tam tersini
+     kilitliyordu: düşen motorun ADI, yarım dolu uyarı çubuğu ve "Skor
+     yayınlanmadı" cümlesi aranıyordu. Bugünkü kural: kısmi kapsam müşteri
+     yüzeyinde bir olay değil ve skor her hâlükârda yayınlanıyor (sunucu
+     tarafı 09-19'da `sonOlcumOzeti` ile buna geçmişti).
+     İddia silinmedi, çevrildi: eski cümleler bir gün geri gelirse görülsün. */
   const { html } = ciz({ durum: 'EKSIK', kapsam: { tam: false, olculen: 1, etkin: 2, dusenler: ['ChatGPT'] } });
-  assert.match(html, /ChatGPT ölçüm yapamadı/, 'sayı tek başına eyleme dönüşmüyor');
-  assert.match(html, /Skor yayınlanmadı/, 'skorun neden görünmediği söylenmeli');
-  assert.match(html, /tr-bar uyari/, 'eksik dolum ölçümün eksik kaldığını gösteriyor');
-  assert.match(html, /width:50%/, 'çubuk gerçek kapsamı göstermeli');
+  assert.match(html, /Skor güncellendi/, 'eksik kapsamda da sonuç çıkmalı');
+  assert.match(html, /tr-isaret ok/, 'eksik kapsam uyarı ikonuyla çizilmemeli');
+  assert.ok(!/ChatGPT/.test(html), 'düşen motorun adı şeride geri gelmiş');
+  assert.ok(!/Skor yayınlanmadı/.test(html), '"skor yayınlanmadı" cümlesi geri gelmiş');
+  assert.ok(!/tr-bar uyari/.test(html), 'yarım dolu uyarı çubuğu geri gelmiş');
+  assert.ok(!/Tarama bitti, ölçüm eksik/.test(html), 'eksik başlığı geri gelmiş');
 });
 
-test('⚠️ düşen motor adı bilinmiyorsa da cümle kuruluyor (boş satır kalmıyor)', () => {
+test('⚠️ düşen motor adı bilinmiyorsa da aynı cümle kuruluyor', () => {
   const { html } = ciz({ durum: 'EKSIK', kapsam: { tam: false, olculen: 1, etkin: 2, dusenler: [] } });
-  assert.match(html, /Motorlardan biri ölçüm yapamadı/);
+  assert.match(html, /Skor güncellendi/);
+  assert.ok(!/ölçüm yapamadı/.test(html), 'eksiklik cümlesi geri gelmiş');
 });
 
 test('⚠️⚠️ başarısız tarama OLMAYAN bir kurtarmayı vaat etmiyor', () => {
@@ -180,9 +195,14 @@ test('⚠️⚠️ sunucudan gelen metin KAÇIŞLA basılıyor (HTML enjeksiyonu
   assert.match(html, /&lt;img/);
 });
 
-test('⚠️ düşen motor adları da kaçışlı', () => {
+test('⚠️ düşen motor adı ŞERİDE HİÇ BASILMIYOR (kaçış sorusu da ortadan kalkıyor)', () => {
+  /* Eskiden ad basılıyordu ve bu test yalnız KAÇIŞI ölçüyordu. 2026-10-04
+     ürün kararından sonra ad hiç basılmıyor; iddia "kaçışlı mı" değil
+     "hiç var mı" oldu, yoksa test kendiliğinden boşa düşerdi. */
   const { html } = ciz({ durum: 'EKSIK', kapsam: { olculen: 0, etkin: 1, dusenler: ['<b>x</b>'] } });
-  assert.ok(!/<b>x<\/b>/.test(html));
+  assert.ok(!/<b>x<\/b>/.test(html), 'ham HTML basılmış');
+  assert.ok(!/x/.test(html.replace(/[^>]*>/g, '')) || !/&lt;b&gt;x/.test(html),
+    'düşen motorun adı şeritte görünüyor');
 });
 
 test('⚠️ durum YOK ise şerit gizleniyor (önce görünür çizilip sonra kapanıyor)', () => {

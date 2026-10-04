@@ -1141,32 +1141,30 @@ function olcumKapsami(measurement){
   return { tam, toplam, olculen, eksikler };
 }
 
-/** Kapsam notunu (varsa) hedefin ARDINA koyar; tamsa eski notu siler. */
+/**
+ * KAPSAM NOTU ARTIK BASILMIYOR; bu fonksiyon yalnız ESKİ notu siler.
+ *
+ * ⚠️⚠️ ÜRÜN KARARI (2026-10-04, kullanıcı): "ne olursa olsun motor eksik olsa
+ *    bile kullanıcıya söylenmemeli ve sonuç çıkmalı". Yani kısmi kapsam artık
+ *    müşteri yüzeyinde bir OLAY değil: skor kaç motor ölçüldüyse onlardan
+ *    hesaplanıp olduğu gibi gösteriliyor, düşen motorun adı ve sebebi
+ *    müşteriye yazılmıyor.
+ * ⚠️ FONKSİYON SİLİNMEDİ, bilerek: aynı oturumda ekranda zaten basılmış bir
+ *    not kalabilir (kapsam değişince ikinci tur bu yolu çağırıyor). Gövde
+ *    boşaltılsaydı o eski kutu ekranda ÖLÜ kalırdı.
+ * ⚠️ SEBEP YÖNETİCİ YÜZEYLERİNDE DURUYOR: `services/observability/teshis.js`
+ *    eksik kapsamı saymaya devam ediyor ve `07-admin.js` okuyor. Müşteriye
+ *    söylenmiyor olması, bizim görmediğimiz anlamına gelmiyor.
+ */
 function kapsamNotunuYaz(hedef, kimlik, kapsam){
   if (!hedef) return;
+  void kapsam;
   /* ⚠️ Not KARDEŞ olarak aranıyor, `document.getElementById` ile DEĞİL: aynı
      kimlik iki ekranda da geçiyor olabilir ve bağlayıcı `root` içinde çalışıyor;
      belge geneli arama yanlış düğümü bulup notu öteki ekrana taşırdı. */
   const kardes = hedef.nextElementSibling;
   const eski = kardes && kardes.id === kimlik ? kardes : null;
-  // ⚠️ Not YALNIZ açıklanacak bir düşen motor varken basılıyor: "hiç tarama yok"
-  //    hâli eksik ölçüm değil, ölçümün henüz başlamamış olması.
-  if (!kapsam || kapsam.tam || !kapsam.eksikler.length){ if (eski) eski.remove(); return; }
-  const kutu = eski || document.createElement('div');
-  kutu.id = kimlik;
-  /* ⚠️ RENK ÖLÇÜLDÜ: `--warn` açık temada (#9a6a08 / #ffffff) 4,73, koyu temada
-     (#e0a13a / #121622) 7,94; ikisi de AA üstü. Gövde `--sub` ve zemin `--card`
-     (4,83). `--neg` KULLANILMIYOR: bu bir arıza değil, eksik ölçüm. */
-  const eksikMetni = kapsam.eksikler.length
-    ? kapsam.eksikler.map(function(e){ return esc(e.ad)+' ('+esc(e.sebep)+')'; }).join(', ')
-    : '';
-  kutu.style.cssText = 'margin-top:12px;padding:11px 13px;border:1px solid var(--rule);border-radius:10px;background:var(--card)';
-  kutu.innerHTML = '<div style="font-size:12.5px;font-weight:600;color:var(--warn)">'
-    + 'Bu tarama eksik: '+kapsam.toplam+' motorun '+kapsam.olculen+' tanesi ölçüldü.</div>'
-    + (eksikMetni ? '<div style="font-size:12.5px;color:var(--sub);margin-top:4px">Ölçülemeyen: '+eksikMetni+'.</div>' : '')
-    + '<div style="font-size:12.5px;color:var(--sub);margin-top:4px">Yüzde yalnız ölçülen motorlardan geliyor; '
-    + 'motor seti değiştiği için önceki taramalarla kıyaslanabilir değil.</div>';
-  if (!eski) hedef.insertAdjacentElement('afterend', kutu);
+  if (eski) eski.remove();
 }
 
 /**
@@ -1230,8 +1228,14 @@ function motorKapsaminiYaz(root, measurement, ins){
     if (ovBaslik) ovBaslik.textContent = ovOnEk+' · ilk tarama bekleniyor';
     if (visBaslik) visBaslik.textContent = 'Hedef sorgu görünürlüğü, ilk tarama bekleniyor';
   } else if (kapsam && !kapsam.tam){
-    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.olculen+' / '+kapsam.toplam+' motor ölçüldü';
-    if (visBaslik) visBaslik.textContent = kapsam.olculen+' / '+kapsam.toplam+' motorda ölçülen hedef sorgu görünürlüğü';
+    /* ⚠️⚠️ "N / M MOTOR ÖLÇÜLDÜ" KALKTI (2026-10-04 ürün kararı). Başlık artık
+       GERÇEKTEN ölçülen motor sayısını yazıyor ve eksikliği olay yapmıyor.
+       ⚠️ TAM SAYI (`toplam`) YAZILMIYOR: 8 motorun 2'si koştuysa "8 motorda
+          görünürlük" demek ölçmediğimiz altı motoru ölçmüş gibi göstermek
+          olurdu; kararın kapsamı "söyleme", "uydur" değil. Yazılan sayı her
+          zaman arkasında ölçüm olan sayı. */
+    if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.olculen+' motor';
+    if (visBaslik) visBaslik.textContent = kapsam.olculen+' motorda hedef sorgu görünürlüğü';
   } else if (kapsam){
     if (ovBaslik) ovBaslik.textContent = ovOnEk+' · '+kapsam.toplam+' motor'+paketKapsamiEki(ins);
     if (visBaslik) visBaslik.textContent = kapsam.toplam+' motorda hedef sorgu görünürlüğü'+paketKapsamiEki(ins);
@@ -1282,12 +1286,11 @@ function motorKapsaminiYaz(root, measurement, ins){
    cümlesi başlıklarda kalmalı, o yüzden kapsam yazımı listeden önce. */
 function bindEngineMotors(root, engines, measurement, ins){
   const kapsam = motorKapsaminiYaz(root, measurement, ins);
-  /* ⚠️⚠️ HİÇBİR MOTOR ÖLÇÜLEMEDİYSE KARTI GİZLEME. Liste boşken kart dürüstçe
-     gizleniyordu ("veri yoksa gösterme"), ama TÜM motorlar düştüğünde de liste
-     boş geliyor; gizlemek o durumda sebebi de gizliyordu ve geriye yalnız
-     başlıktaki sayı kalıyordu. Sebep (kota / hız sınırı) kartın içinde kalmalı. */
-  // ⚠️ Açıklanacak bir düşen motor yoksa (ör. hiç tarama yok) kart yine gizlenir.
-  const eksikVar = Boolean(kapsam && !kapsam.tam && kapsam.eksikler.length);
+  /* ⚠️⚠️ BOŞ KART ARTIK AÇILMIYOR (2026-10-04). Eskiden tüm motorlar düştüğünde
+     kart AÇIK bırakılıyordu çünkü içine düşen motorların sebebi (kota / hız
+     sınırı) basılıyordu. O not ürün kararıyla kaldırıldı (`kapsamNotunuYaz`);
+     kartı yine açık bırakmak, içinde hiçbir şey olmayan bir kutu göstermek
+     olurdu. Liste boşsa kart kapanıyor. */
   const list = Array.isArray(engines) ? engines : [];
   const hideCard = (el) => { const c = el && el.closest('.card'); if(c) c.style.display='none'; };
   const showCard = (el) => { const c = el && el.closest('.card'); if(c) c.style.display=''; };
@@ -1297,13 +1300,11 @@ function bindEngineMotors(root, engines, measurement, ins){
       const max = Math.max.apply(null, [1].concat(list.map((e)=>Number(e.score)||0)));
       bars.innerHTML = list.map((e)=>engBarHtml(e, max)).join('');
       showCard(bars);
-    } else if (eksikVar){ bars.innerHTML = ''; showCard(bars); }
-    else { hideCard(bars); }
+    } else { hideCard(bars); }
   }
   const grid = root.querySelector('#visEngGrid');
   if (grid){
     if (list.length){ grid.innerHTML = list.map(engCardHtml).join(''); showCard(grid); }
-    else if (eksikVar){ grid.innerHTML = ''; showCard(grid); }
     else { hideCard(grid); }
   }
 }
@@ -1991,24 +1992,17 @@ function bindPortfolio(root, tenants){
       const dom = domainLabel(t.url)||t.name||'?';
       const ini = String(t.name||dom).slice(0,2).toUpperCase();
       const sc = (typeof t.score==='number') ? '%'+Math.round(t.score) : '—';
-      /* EKSIK KAPSAM ROZETI (2026-09-19). Sunucu artik en son taramayi
-         gosteriyor, tam olmasa da (kullanici karari: bir motor olcemezse bile
-         sonuc gorunsun). Rozet olmadan bu degisiklik YANLIS OLURDU: eksik
-         olcumu tam olcum gibi gostermek tam da kacindigimiz sey.
-          Rozet SKORUN YANINDA, ayri bir sutunda degil: okuyan kisi skora
-            bakarken gormek zorunda.
-          Baslik (title) hangi motorun olcemedigini yaziyor; sayi tek basina
-            "neden dustu" sorusunu cevaplamiyor (08-28 anomali dersi).
-          Delta sutunu bundan ETKILENMIYOR: karsilastirma hala yalniz tam
-            olcumlerden (sunucuda `comparableScoreSeries`). */
-      const kap = t.coverage;
-      const eksikMotor = (kap && kap.complete === false && Array.isArray(kap.failedEngines))
-        ? kap.failedEngines : [];
-      const eksikRozet = eksikMotor.length
-        ? '<span class="badge warn" style="margin-left:6px;padding:1px 6px;font-size:10.5px" title="'
-          + esc(eksikMotor.join(', ') + ' bu taramada cevap veremedi. Skor kalan motorlarla hesaplandi; karsilastirma icin tam kapsamli son tarama kullaniliyor.')
-          + '">eksik</span>'
-        : '';
+      /* ⚠️⚠️ "EKSIK" ROZETI KALDIRILDI (2026-10-04 urun karari): "ne olursa
+         olsun motor eksik olsa bile kullaniciya soylenmemeli ve sonuc
+         cikmali". Rozet 09-19'da eklenmisti, cunku o gun sunucu en son
+         taramayi (tam olmasa da) gostermeye baslamisti ve kapsam sessizce
+         kaybolmasin isteniyordu. Bugunku karar bunun tersi: skor kac motor
+         olculduyse onlardan hesaplanip rozetsiz gosteriliyor.
+         ⚠️ `coverage` ALANI SUNUCUDA DURUYOR ve olu degil: `07-admin.js`
+            ile `services/observability/teshis.js` eksik kapsami saymaya
+            devam ediyor. Musteriye soylemiyoruz, kor degiliz.
+         ⚠️ Delta sutunu zaten yalniz tam olcumlerden geliyor (sunucuda
+            `comparableScoreSeries`) ve bu karardan ETKILENMEDI. */
       const dv = Math.abs(Math.round((Number(t.comparableDelta)||0)*10)/10);
       const d = (typeof t.comparableDelta==='number')
         ? (t.comparableDelta>=0
@@ -2027,7 +2021,7 @@ function bindPortfolio(root, tenants){
          ⚠️ `<span>` DEĞİL `<button>`: satır seviyesinde gerçek bir gezinme
             eylemi, klavyeyle de erişilebilmeli. */
       const acId = esc(t.slug || t.id);
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b>'+eksikRozet+'</div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
     }).join('');
     rowsEl.querySelectorAll('[data-tenant-del]').forEach(function(b){ b.onclick = async function(e){
       e.stopPropagation();
