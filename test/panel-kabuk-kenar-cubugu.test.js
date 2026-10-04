@@ -357,12 +357,15 @@ test('⚠️⚠️ YEŞİL KARTTA SKOR SAYISI GÖRÜNÜYOR (halkanın tamamı gi
      `.halka{ display:none }` diyordu ama SKOR SAYISI (`.gv`) o kabın İÇİNDE.
      Kart yeşil çiziliyor, başlık ve iki dönem satırı duruyor, ürünün ana
      sayısı hiç görünmüyordu. */
-  const i = CSS.indexOf('.okp #skorKart .halka > svg,');
+  /* ⚠️ SEÇİCİ `[data-ekran="overview"]` ÖN EKİ ALDI (10-04 akşamı): renkli
+     alan artık bir kart değil, Genel Bakış'ın TAM GENİŞLİK başlık bloğu, o
+     yüzden bütün mobil kuralları ekran kapısının arkasında. */
+  const i = CSS.indexOf('.okp[data-ekran="overview"] #skorKart .halka > svg,');
   assert.notEqual(i, -1, 'halka grafiği ayrı gizlenmiyor');
-  assert.ok(!/\.okp #skorKart \.halka\{ display:none/.test(CSS),
+  assert.ok(!/#skorKart \.halka\{ display:none/.test(CSS),
     'halkanın tamamı gizlenmiş: skor sayısı o kabın içinde, ekranda hiç görünmez');
   /* Sayı gerçekten büyütülüyor mu. */
-  assert.match(CSS, /\.okp #skorKart \.gv b\{[^}]*font-size:44px/, 'skor sayısı büyütülmemiş');
+  assert.match(CSS, /#skorKart \.gv b\{[^}]*font-size:4\dpx/, 'skor sayısı büyütülmemiş');
 });
 
 test('⚠️⚠️ ÖLÇÜ KARTLARI TELEFONDA YATAY KAYIYOR (yandakinin kenarı görünüyor)', () => {
@@ -574,4 +577,54 @@ test('⚠️ İKİ YUVARLAK DÜĞME RENKLE AYRILIYOR', () => {
   const j = CSS.indexOf('.okp[data-ekran="overview"] .fab{');
   const fabKural = CSS.slice(j, CSS.indexOf('}', j));
   assert.match(fabKural, /background:var\(--ink-btn\)/, 'birincil eylem düğmesi koyu değil: ikisi aynı renge düşer');
+});
+
+/* ═══════════ MOBİL BAŞLIK BLOĞU (kullanıcı: "mobil hiç benzemiyor") ═══════ */
+
+test('⚠️⚠️ RENKLİ ALAN KART DEĞİL, SAYFANIN BAŞI', () => {
+  /* ÖLÇÜLMÜŞ KUSUR: E2 "renkli KART" diye okunup skor kartı yeşile
+     boyanmıştı; sonuç, beyaz bir üst çubuğun altında, gri zeminde, iki yanı
+     paylı bir yeşil kutuydu. Referansta renkli alan ekranın en üstünden
+     başlıyor, iki yanda pay yok ve kart şeridi onun üstüne biniyor. */
+  const i = CSS.indexOf('.okp[data-ekran="overview"] .topbar{');
+  assert.notEqual(i, -1, 'üst çubuk renkli bloğun parçası değil: tepede dikiş kalır');
+  const tb = CSS.slice(i, CSS.indexOf('}', i));
+  assert.match(tb, /background:var\(--accent\)/, 'üst çubuk blokla aynı rengi almıyor');
+  assert.match(tb, /border-bottom:0/, 'üst çubuğun alt çizgisi duruyor: blok ikiye bölünmüş görünür');
+  /* Hero de aynı düz renk; gradyan iki elemanda ayrı hesaplanıp ortada
+     basamak yapardı. */
+  const j = CSS.indexOf('.okp[data-ekran="overview"] .hero{');
+  const hero = CSS.slice(j, CSS.indexOf('}', j));
+  assert.match(hero, /background:var\(--accent\)/, 'hero renkli blok değil');
+  assert.ok(!/gradient/.test(hero), 'hero gradyanlı: üst çubukla arasında basamak oluşur');
+  /* Skor kartı blok içinde kart olmaktan çıkıyor. */
+  const k = CSS.indexOf('.okp[data-ekran="overview"] #skorKart{');
+  const sk = CSS.slice(k, CSS.indexOf('}', k));
+  assert.match(sk, /background:transparent/, 'skor hâlâ kart: blok içinde kart içinde kart olur');
+  assert.match(sk, /border:0/, 'skor kartının çerçevesi duruyor');
+  /* Sonraki blok renkli alanın alt kenarına biniyor (referans E3). */
+  assert.match(CSS, /\.okp\[data-ekran="overview"\] main\{ margin-top:calc\(-\d+px \/ 1\.2\)/,
+    'sonraki blok renkli alana binmiyor: referansta kartlar sınırın üstünde duruyor');
+});
+
+test('⚠️⚠️ BÜYÜK SAYI KİMLİK SATIRININ HEMEN ALTINDA', () => {
+  /* Referansın sırası: kimlik satırı → BÜYÜK SAYI → gerisi. İlk yazımda yuva
+     `.greet`in dışındaydı ve sıra kimlik → alt yazı → düğmeler → sayı
+     oluyordu. */
+  const g = GB.slice(GB.indexOf('<div class="greet">'), GB.indexOf('</section>', GB.indexOf('<div class="greet">')));
+  const yuva = g.indexOf('id="skorYuvasiMobil"');
+  const eylem = g.indexOf('class="greet-actions"');
+  const kimlik = g.indexOf('class="hero-kimlik"');
+  assert.ok(yuva !== -1, 'skor yuvası hero başlığının içinde değil');
+  assert.ok(kimlik !== -1 && kimlik < yuva, 'skor yuvası kimlik satırından önce');
+  assert.ok(eylem !== -1 && yuva < eylem, 'skor yuvası eylem şeridinden sonra: büyük sayı düğmelerin altına düşer');
+});
+
+test('⚠️ RENKLİ BLOK YALNIZ GENEL BAKIŞ\'TA', () => {
+  /* Diğer ekranların hero\'sunda büyük bir sayı yok; renkli blok orada boş bir
+     renk alanı olurdu. */
+  const kurallar = CSS.match(/\.okp\[data-ekran="overview"\] \.(topbar|hero)\{/g) || [];
+  assert.ok(kurallar.length >= 2, 'renkli blok kuralları ekran kapısı taşımıyor');
+  assert.ok(!/\.okp \.hero\{[^}]*background:var\(--accent\)/.test(CSS),
+    'hero kapısız boyanmış: bütün ekranların başlığı yeşil olur');
 });

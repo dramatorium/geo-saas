@@ -364,6 +364,15 @@ function renderOverview(){
         <h1>Tekrar hoş geldin 👋</h1>
         <div class="sub"><span id="ovSubFull">Son 30 günde AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok. İlk taramayı başlat, skorun ~2 dakikada hazır</span></div>
       </div>
+      <!-- ⚠️⚠️ YUVA METİN BLOĞU İLE EYLEM ŞERİDİ ARASINDA, BİLEREK. Referansın
+           mobil başlık bloğunda sıra: kimlik satırı → BÜYÜK SAYI → (gerisi).
+           İlk yazımda yuva ".greet"in DIŞINDAYDI ve sıra kimlik → alt yazı →
+           düğmeler → sayı oluyordu; sayı, referansta hemen kimliğin altında
+           olması gereken yerde değildi.
+           ⚠️ MASAÜSTÜNDE ETKİSİZ: ".greet" iki uca yaslanmış bir satır ve yuva
+              orada BOŞ, yani genişliği sıfır bir esnek öğe olarak duruyor.
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div id="skorYuvasiMobil"></div>
       <div class="greet-actions">
         <div class="seg" data-seg id="ovSeg">
           <button class="on">Haftalık</button><button>Aylık</button>
@@ -385,6 +394,19 @@ function renderOverview(){
     <!-- Rapor uretilince buraya adres kutusu basiliyor (raporPaylas). Bos
          kalirsa gizli; hero'nun altinda, dugmenin hemen yaninda gorunsun diye
          burada. UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <!-- ⚠️⚠️ TELEFONDA SKORUN YUVASI, HERO'NUN İÇİNDE (tasarım referansı, mobil
+         üst blok). Referansın mobilinde renkli alan bir KART değil, sayfanın
+         TAM GENİŞLİK başlık bloğu: kimlik satırı, büyük sayı ve etiket hepsi
+         onun içinde, ölçü şeridi de alt kenarına biniyor.
+         ⚠️⚠️ İLK YAZIMDA YUVA SOL KOLONDAYDI ve sonuç referansa benzemiyordu:
+            renkli alan sayfanın ortasında, iki yanı paylı bir kutu olarak
+            duruyordu; üstünde beyaz bir üst çubuk, altında gri zemin vardı.
+            Kullanıcı bunu "mobil hiç benzemiyor" diye bildirdi. Yuva hero'ya
+            taşındı, böylece renkli blok üst çubuktan başlayıp ölçü şeridine
+            kadar TEK parça oluyor.
+         ⚠️ Kart yine TEK DÜĞÜM, iki yuva arasında taşınıyor; gerekçesi
+            skorYeriniAyarla'da.
+         UYARI: bu yoruma TERS TIRNAK koyma. -->
     <div id="ovShareResult" class="hero-serit" hidden style="margin-top:16px"></div>
     <!-- Calisan taramanin durumu. Panel her acildiginda sunucudan yeniden
          kuruluyor (wirePanelActions), yani sekmeyi kapatmak takibi oldurmuyor.
@@ -409,7 +431,6 @@ function renderOverview(){
                 buluyor (#gaugeArc / #tnScore / #gCur), ikinci bir kopya onları
                 ikizleyip ilkini bulunamaz hâle getirirdi.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
-        <div id="skorYuvasiMobil"></div>
         <!-- ═══════════ E3-ek · ONAY ŞERİDİ (tasarım referansı) ═══════════
              Referansın mobil düzeninde yatay kart şeridinin hemen altında tek
              satırlık bir eylem kartı var: solda ikon + iki satır, sağda tutar

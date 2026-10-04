@@ -445,6 +445,16 @@ genişlikte durmalı, kesilmemeli.
 - Solda avatar + iki satır (başlık + alt etiket)
 - Sağda **dönem seçici**: kapsül içinde `‹ metin ›`
 
+⚠️⚠️ **E1 + E2 BİR BÜTÜN, İKİ AYRI PARÇA DEĞİL (10-04 akşamı düzeltmesi).**
+İlk okumada E2 "renkli KART" sanıldı ve skor kartı yeşile boyandı; sonuç beyaz
+bir üst çubuğun altında, gri zeminde, iki yanı paylı bir yeşil kutuydu.
+Kullanıcı bunu **"mobil hiç benzemiyor"** diye bildirdi ve haklıydı: referansta
+renkli alan bir kart DEĞİL, **sayfanın başı**. Ekranın en üstünden (durum
+çubuğunun altından) başlıyor, iki yanda pay yok, kimlik satırı ve büyük sayı
+onun İÇİNDE, kart şeridi de alt kenarına biniyor. Bizde üst çubuk da bloğun
+parçası oldu (aynı düz renk, çerçevesiz); çubuk silinmedi çünkü zil, tema ve
+kullanıcı menüsü telefonda yalnız orada.
+
 ## E2 · Renkli vurgu kartı (tam genişlik)
 
 ```

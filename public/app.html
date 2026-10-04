@@ -2610,53 +2610,89 @@
     .okp .onay-kayit .ok-islem .btn{ width:100%; justify-content:center; }
   }
 
-  /* ═══════════ E · MOBİL KALIPLARI (tasarım referansı) ═══════════
-     Referansın mobil sırası: üst blok → tek büyük sayı taşıyan RENKLİ VURGU
-     KARTI → yatay kayan ölçü şeridi. Kart telefonda sol kolonun başına
-     taşınıyor (gerekçesi `skorYeriniAyarla`), görünümü burada değişiyor.
-     ⚠️ KURALLAR YALNIZ TELEFONDA: masaüstünde ve tablette skor halkası
-        olduğu gibi kalıyor; halka iki dönemi birlikte gösteriyor ve orada
-        yeri var. */
-  @media (max-width:672px){
-    /* ── E2 · renkli vurgu kartı ── */
-    .okp #skorKart{
-      border:0; color:#fff;
-      background:linear-gradient(135deg, var(--accent) 0%, var(--accent-line) 58%, #17502a 100%);
-    }
-    .okp #skorKart .card-h .t{ color:rgba(255,255,255,.78); font-size:12px; }
-    /* ⚠️⚠️ HALKA GİZLENİYOR, SAYI BÜYÜTÜLÜYOR. Halka 118px'lik bir SVG ve
-       telefonda ekranın üçte birini yiyor; referansın mobil vurgu kartında
-       grafik yok, tek büyük rakam var. Halka SİLİNMİYOR, yalnız bu
-       genişlikte gizleniyor: masaüstünde iki dönemi birlikte gösteren tek
-       yüzey o. */
-    /* ⚠️⚠️ HALKA DEĞİL HALKANIN GRAFİĞİ GİZLENİYOR, ÖLÇÜLMÜŞ KUSUR.
-       İlk yazım `.halka{ display:none }` diyordu ama SKOR SAYISI (`.gv`) o
-       kabın İÇİNDE: kart yeşil çiziliyor, başlık ve iki dönem satırı duruyor,
-       ama ürünün ana sayısı HİÇ GÖRÜNMÜYORDU (iPhone 17 simülatöründe
-       yakalandı). Yalnız SVG ve hedef işareti gizleniyor, kap kalıyor. */
-    .okp #skorKart .halka > svg,
-    .okp #skorKart .halka .gtarget{ display:none; }
-    .okp #skorKart .halka{ width:auto; height:auto; margin:0; }
-    .okp #skorKart .gauge{ display:block; padding:2px 0 0; }
-    .okp #skorKart .gv{ position:static; transform:none; display:flex; align-items:baseline; gap:8px; }
-    .okp #skorKart .gv b{ font-size:44px; font-weight:750; line-height:1; letter-spacing:-.03em; color:#fff; }
-    .okp #skorKart .gv > span{ font-size:12.5px; color:rgba(255,255,255,.72); }
-    .okp #skorKart .gmeta{ margin-top:14px; border-top:1px solid rgba(255,255,255,.18); padding-top:12px; }
-    .okp #skorKart .gline{ color:rgba(255,255,255,.78); }
-    .okp #skorKart .gline b{ color:#fff; }
-    .okp #skorKart .gdot{ background:#fff !important; }
+  /* ═══════════ E · MOBİL BAŞLIK BLOĞU (tasarım referansı) ═══════════
+     Referansın mobil ekranı üç katman: (1) TAM GENİŞLİK renkli başlık bloğu —
+     kimlik satırı, büyük sayı ve etiketi onun İÇİNDE; (2) alt kenarına BİNEN
+     yatay kart şeridi; (3) gri zeminde kartlar.
 
-    /* ── E3 · yatay kayan ölçü şeridi ──
-       ⚠️⚠️ ÜÇ KART ALT ALTA DEĞİL YAN YANA KAYIYOR. Önceki düzen 2+1 idi ve
-          üç kart ekranın 330 pikselini yiyordu; referansta şerit yatay kayıyor
-          ve YANDAKİ KARTIN KENARI görünerek kaydırılabilirliği söylüyor.
-       ⚠️ GENİŞLİK %78: tam genişlik olsaydı yandaki kartın kenarı görünmez ve
-          şerit kaydırılabilir olduğunu söylemezdi. Ölçü referanstan oranlandı.
-       ⚠️ KAYDIRMA ÇUBUĞU GİZLİ ama kaydırma AÇIK; aynı karar alt gezinme
-          çubuğunda ve üst şeritte de verilmişti. İşaret, kenarda yarım kalan
-          kart.
-       ⚠️ `scroll-snap` ile kartlar hizaya oturuyor: serbest kaydırmada kart
-          yarıda kalıyor ve etiket kırpılıyordu. */
+     ⚠️⚠️ İLK UYGULAMA BENZEMİYORDU VE SEBEBİ YAPISALDI. E2'yi "renkli KART"
+        diye okuyup skor kartını yeşile boyamıştım: sonuç, beyaz bir üst
+        çubuğun altında, gri zeminde, iki yanı paylı bir yeşil kutuydu.
+        Referansta renkli alan bir kart DEĞİL, SAYFANIN BAŞI: ekranın en
+        üstünden başlıyor, iki yanda pay yok ve kart şeridi onun üstüne
+        biniyor. Kullanıcı bunu "mobil hiç benzemiyor" diye bildirdi.
+     ⚠️ ÜST ÇUBUK DA BLOĞUN PARÇASI: aynı düz renk, çerçeve ve bulanıklık yok.
+        İkisi farklı zeminde kalsaydı ekranın tepesinde dikiş görünürdü.
+        Çubuk SİLİNMİYOR: zil, tema ve kullanıcı menüsü telefonda yalnız orada
+        ve profil menüsü çıkışın tek yolu.
+     ⚠️ DÜZ RENK, GRADYAN DEĞİL: blok iki ayrı elemandan oluşuyor (çubuk +
+        hero) ve gradyan ikisinde ayrı hesaplanıp ortada basamak yapardı.
+     ⚠️ YALNIZ GENEL BAKIŞ'TA: diğer ekranların hero'sunda büyük bir sayı yok,
+        renkli blok orada boş bir renk alanı olurdu. */
+  @media (max-width:672px){
+    .okp[data-ekran="overview"] .topbar{
+      background:var(--accent); border-bottom:0;
+      -webkit-backdrop-filter:none; backdrop-filter:none;
+    }
+    .okp[data-ekran="overview"] .topbar .iconbtn,
+    .okp[data-ekran="overview"] .topbar .hamb,
+    .okp[data-ekran="overview"] .topbar .profile{
+      background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.24); color:#fff;
+    }
+    .okp[data-ekran="overview"] .topbar .profile .cv{ color:#fff; }
+    .okp[data-ekran="overview"] .topbar .profile .who b{ color:#fff; }
+    .okp[data-ekran="overview"] .topbar .profile .who span{ color:rgba(255,255,255,.72); }
+    /* Marka koyu zemine düşüyor: açık varyant gösteriliyor. */
+    .okp[data-ekran="overview"] .topbar .logo-swap.is-light{ display:none; }
+    .okp[data-ekran="overview"] .topbar .logo-swap.is-dark{ display:block; }
+
+    /* ── bloğun gövdesi ── */
+    .okp[data-ekran="overview"] .hero{ background:var(--accent); color:#fff; padding:12px 0 24px; }
+    /* ⚠️ Selamlama başlığı telefonda GİZLİ: referansın üst bloğunda karşılığı
+       yok ve bilgi taşımıyor ("Tekrar hoş geldin"). Alt yazı KALIYOR, dönem
+       bağlamını o söylüyor. */
+    .okp[data-ekran="overview"] .greet h1{ display:none; }
+    .okp[data-ekran="overview"] .greet .sub{ color:rgba(255,255,255,.72); }
+    .okp[data-ekran="overview"] .greet .sub b{ color:#fff; }
+    .okp[data-ekran="overview"] .hero .tenant{
+      background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.26); color:#fff; box-shadow:none; margin-top:0;
+    }
+    .okp[data-ekran="overview"] .hero .tenant .cv{ color:rgba(255,255,255,.8); }
+    .okp[data-ekran="overview"] .hero-kimlik .seg{
+      margin-top:0; background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.26);
+    }
+    .okp[data-ekran="overview"] .hero .seg button{ color:rgba(255,255,255,.72); }
+    .okp[data-ekran="overview"] .hero .seg button.on{ background:#fff; color:var(--accent); }
+    .okp[data-ekran="overview"] .greet-actions .btn{
+      background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.26); color:#fff;
+    }
+
+    /* ── büyük sayı: kart değil, bloğun kendi içeriği ── */
+    /* ⚠️ Yuva artık `.greet`in İÇİNDE, yani yatay payı ondan alıyor; kendi
+       `max-width`i ve dolgusu KALKTI (ikisi üst üste binince sayı 40px içeri
+       kayıyordu). Tam satır olmak için `width:100%`: `.greet` sarmalı bir
+       satır ve yuva kendi satırına inmeli. */
+    .okp[data-ekran="overview"] #skorYuvasiMobil{ width:100%; }
+    .okp[data-ekran="overview"] #skorKart{ background:transparent; border:0; box-shadow:none; padding:14px 0 0; color:#fff; }
+    .okp[data-ekran="overview"] #skorKart .card-h{ display:none; }
+    /* ⚠️⚠️ HALKA DEĞİL HALKANIN GRAFİĞİ GİZLENİYOR: skor sayısı (`.gv`) o kabın
+       İÇİNDE ve kabı gizlemek sayıyı da götürüyordu (iPhone 17'de yakalandı). */
+    .okp[data-ekran="overview"] #skorKart .halka > svg,
+    .okp[data-ekran="overview"] #skorKart .halka .gtarget{ display:none; }
+    .okp[data-ekran="overview"] #skorKart .halka{ width:auto; height:auto; margin:0; }
+    .okp[data-ekran="overview"] #skorKart .gauge{ display:block; padding:0; }
+    .okp[data-ekran="overview"] #skorKart .gv{ position:static; transform:none; display:block; }
+    .okp[data-ekran="overview"] #skorKart .gv b{ font-size:46px; font-weight:780; line-height:1.02; letter-spacing:-.035em; color:#fff; display:block; }
+    .okp[data-ekran="overview"] #skorKart .gv > span{ font-size:13px; color:rgba(255,255,255,.72); }
+    .okp[data-ekran="overview"] #skorKart .gmeta{ margin-top:12px; border-top:1px solid rgba(255,255,255,.18); padding-top:10px; }
+    .okp[data-ekran="overview"] #skorKart .gline{ color:rgba(255,255,255,.7); font-size:12px; }
+    .okp[data-ekran="overview"] #skorKart .gline b{ color:#fff; }
+    .okp[data-ekran="overview"] #skorKart .gdot{ background:#fff !important; }
+
+    /* ── E3 · ölçü şeridi bloğun ALT KENARINA BİNİYOR ──
+       Referansta kartlar renkli alanın sınırının üstünde duruyor (negatif üst
+       pay) ve yandakinin kenarı görünerek kaydırılabilirliği söylüyor. */
+    .okp[data-ekran="overview"] main{ margin-top:calc(-30px / 1.2); }
     .okp .screen[data-screen="overview"] .kpis{
       display:flex; grid-template-columns:none; gap:10px;
       overflow-x:auto; scroll-snap-type:x mandatory;
@@ -2666,6 +2702,7 @@
     .okp .screen[data-screen="overview"] .kpis::-webkit-scrollbar{ display:none; }
     .okp .screen[data-screen="overview"] .kpis > .kpi{
       flex:0 0 78%; scroll-snap-align:start; grid-column:auto;
+      box-shadow:0 8px 20px rgba(16,19,26,.12);
     }
   }
   /* `:has` desteklenmeyen bir tarayıcıda rozet alt satıra düşer ama OKUNUR
