@@ -325,11 +325,17 @@ Seven payments are waiting on a human. $13,240 is held and nothing has been char
 - Eylem satırı: **Reject sade metin**, "Ask the agent" çerçeveli, "Approve and
   update policy" dolu. Üçü de farklı ağırlıkta.
 
-⚠️ **BİZDEKİ KARŞILIĞI: İÇERİK TASLAĞI ONAYI.** Taslaklar sekmesi bugün düz bir
-tablo; bu kalıp doğrudan uygulanabilir. Karşılıklar: tutar → kredi maliyeti,
+✅ **UYGULANDI (10-04): İÇERİK TASLAĞI ONAYI.** Taslaklar sekmesi beş sütunlu
+bir tablodan bu kalıba geçti. Karşılıklar: tutar → kredi maliyeti,
 ajan → hangi iş ürettiği, risk rozeti → ölçülen öncelik, sebep rozeti → neden
 onay istiyor, "Why this needs you" → taslağın hangi açığı kapattığı.
-⚠️ "Ask the agent" ve tavsiye kartının karşılığı YOK (bölüm G).
+**Alınanlar:** başlık cümlesi (ne olduğu + ne olmadığı), sayıyı etiketine gömen
+durum çipleri, iki satırlı kayıt (ad + maliyet / hedef sorgu + tarih / rozet).
+**Alınmayanlar ve sebepleri:** ikinci rozet YAZILMADI, çünkü referansta iki
+rozet iki ayrı soruyu cevaplıyor (ne kadar riskli / neden soruldu) ve bizde
+taslağın yalnız DURUMU var, risk ölçümü yok; ikinci bir rozet bilgi değil
+gürültü olurdu. Seçili satır + detay paneli de yok (tek ekran kaldı), "Ask the
+agent" ve tavsiye kartının karşılığı yok (bölüm G).
 
 ---
 

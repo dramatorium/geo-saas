@@ -263,18 +263,51 @@ test('WordPress bağlantısı panelden kurulabiliyor (yayın düğmesinin karş�
   assert.match(icerik, /id="contentWpCard"/, 'WordPress kartı markup\'ta yok.');
 });
 
-test('taslak tablosunda işlem sütunu var ve boş-durum colspan\'i onunla uyumlu', () => {
+test('taslak listesinde her durumun TEK bir sonraki adımı var', () => {
+  /* ⚠️⚠️ BU İDDİA 10-04'TE YENİDEN YAZILDI, KOLLADIĞI ŞEY DEĞİŞMEDİ.
+     ESKİ GERÇEK: taslaklar beş sütunlu bir tabloydu ve iddia "işlem sütunu
+     var mı, boş-durum colspan'i beşe uyuyor mu" diye soruyordu. O sütun
+     08-14'te eklenmişti çünkü kartın alt başlığı "üret → onayla → yayınla"
+     diyordu ama tabloda ne onay ne yayın düğmesi vardı: deploy halkası
+     taslakta duruyor, müşteri LLM'e para harcatıp çıktıyı kullanamıyordu.
+     YENİ GERÇEK: tablo, tasarım referansının onay listesi kalıbına geçti
+     (gorseller/02-onay-listesi.png) ve sütun diye bir şey kalmadı.
+     ⚠️ KOLLANAN HATA SINIFI AYNI: "ekranda bir sonraki adım yok". Sütun
+        sayısı yerine DÜĞMELERİN kendisi denetleniyor, ki bu zaten daha
+        doğrudan bir ölçü. */
   const icerik = ekranDilimi('content', 'setup');
-  const thead = icerik.match(/<thead><tr>[\s\S]*?<\/tr><\/thead>/g) || [];
-  const taslakBaslik = thead.find((h) => h.includes('Hedef sorgu'));
-  assert.ok(taslakBaslik, 'Taslak tablosunun başlığı bulunamadı.');
-  // ⚠️ `<th[ >]` şart: düz `<th` deseni `<thead>` etiketini de sayıyor (6 çıkıyordu).
-  const sutun = (taslakBaslik.match(/<th[ >]/g) || []).length;
-  assert.equal(sutun, 5, `Taslak tablosu ${sutun} sütunlu; işlem sütunu eklendiğinde 5 olmalı.`);
-  assert.ok(
-    !/\['contentDrafts',4\]/.test(KOD),
-    'Hata dalındaki colspan hâlâ 4; tablo 5 sütunlu olduğu için satır kayar.'
-  );
+  assert.match(icerik, /class="onay-liste" id="contentDrafts"/, 'taslak listesi kabı yok');
+  assert.ok(!/<th>Hedef sorgu<\/th>/.test(icerik), 'eski beş sütunlu tablo geri gelmiş');
+  /* Üç durumun üçü de bir sonraki adımı gösteriyor; onay kapısı korunuyor. */
+  assert.match(KOD, /d\.status === 'DRAFT'[\s\S]{0,120}data-taslak-onayla/, 'taslakta onay düğmesi yok');
+  assert.match(KOD, /d\.status === 'APPROVED'[\s\S]{0,120}data-taslak-yayinla/, 'onaylıda yayın düğmesi yok');
+  assert.match(KOD, /d\.status === 'PUBLISHED' && d\.wpUrl/, 'yayındakinde sayfaya gidiş yok');
+  /* Boş durum sessiz değil: nasıl üretileceğini söylüyor. */
+  assert.match(KOD, /onay-bos">Henüz taslak yok/, 'boş durum metni yok');
+});
+
+test('⚠️⚠️ TASLAK ÖZETİ NE OLDUĞUNU VE NE OLMADIĞINI BİRDEN SÖYLÜYOR', () => {
+  /* Referansın başlık cümlesi: "Seven payments are waiting on a human.
+     $13,240 is held and nothing has been charged." İkinci yarı önemli:
+     üretim kredisi ZATEN harcandı ve müşteri "ödedim, yayında mı" diye
+     sormamalı. */
+  assert.match(KOD, /taslak onayını bekliyor/, 'kaç taslağın beklediği yazılmıyor');
+  assert.match(KOD, /kredi harcandı/, 'harcanan kredi söylenmiyor');
+  assert.match(KOD, /henüz yayına çıkmadı/, 'yayına çıkmadığı söylenmiyor: müşteri ödediğini yayında sanır');
+  /* Sayılar gerçek listeden; markup'a rakam yazılmamalı. */
+  assert.ok(!/id="draftOzet"[^>]*>\s*\d/.test(KOD), 'özet cümlesine sabit rakam yazılmış');
+});
+
+test('⚠️ SÜZGEÇ ÇİPLERİ SAYIYI ETİKETİN İÇİNDE TAŞIYOR ve yeni uç açmıyor', () => {
+  assert.match(KOD, /class="onay-cip/, 'durum çipleri yok');
+  assert.match(KOD, /<span class="sy">' \+ \(sayim\[x\[0\]\]\|\|0\)/, 'çip sayıyı göstermiyor');
+  /* Liste zaten tamamı geliyor; süzgeç için ikinci bir istek atmak aynı
+     veriyi iki kez getirip iki bayatlama noktası üretirdi. */
+  const b = KOD.slice(KOD.indexOf("const sekmeKap = root.querySelector('#draftSekme')"));
+  assert.ok(!/api\(/.test(b.slice(0, 2500)), 'süzgeç sunucuya istek atıyor: liste zaten elde');
+  /* ⚠️ Süzgeç GÖRÜNÜRLÜK ile: yeniden çizmek onay düğmelerinin
+     dinleyicilerini koparır, o düğmeler aşağıda bir kez bağlanıyor. */
+  assert.match(KOD, /k\.hidden = durum !== 'HEPSI'/, 'süzgeç listeyi yeniden çiziyor: düğme dinleyicileri kopar');
 });
 
 // ───────────────────────── 4. /auth/me düşerse sessiz ölüm yok ─────────────────────────

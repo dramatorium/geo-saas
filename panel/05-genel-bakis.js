@@ -1303,15 +1303,31 @@ function renderOverview(){
              (PATCH .../approve, POST .../publish). "Islem" sutunu bu yuzden
              eklendi; bos-durum satirlarinin colspan'i 4 degil 5.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
-        <div class="tblwrap"><table>
-          <thead><tr><th>Başlık</th><th>Durum</th><th>Hedef sorgu</th><th class="right-num">Tarih</th><th></th></tr></thead>
-          <tbody id="contentDrafts">
-            <!-- 08-14: uc uydurma taslak satiri kaldirildi; bindContent
-                 ins.contentDrafts ile dolduruyor, bos ise nasil uretilecegini
-                 soyluyor. -->
-            <tr><td colspan="5" style="color:var(--sub);padding:12px 2px">Yükleniyor…</td></tr>
-          </tbody>
-        </table></div>
+        <!-- ═══════════ ONAY LİSTESİ KALIBI (referans B2) ═══════════
+             Tasarım referansındaki Approvals ekranı
+             (docs/referans/panel-tasarim/gorseller/02-onay-listesi.png).
+             Beş sütunlu tablo yerine iki satırlı kayıtlar; telefonda tablo
+             yatay kayıyordu ve "Hedef sorgu" sütunu kırpılıyordu.
+
+             ⚠️⚠️ REFERANSIN BAŞLIK CÜMLESİ NE OLDUĞUNU VE NE OLMADIĞINI BİRDEN
+                SÖYLÜYOR: "Seven payments are waiting on a human. $13,240 is
+                held and nothing has been charged." Bizdeki karşılığı da iki
+                parça: kaç taslak beklediği VE hiçbirinin yayına çıkmadığı.
+                Cümleyi bindContent yazıyor; buraya SAYI YAZMA.
+             ⚠️ SEKMELER SAYIYI ETİKETE GÖMÜYOR (referans: "Pending 7").
+                Süzgeç istemci tarafında, yeni uç yok: liste zaten tamamı
+                geliyor ve durum alanı üstünde.
+             ⚠️ İKİNCİ ROZET YAZILMADI. Referansta iki rozet var (risk ve
+                sebep) çünkü iki ayrı soruyu cevaplıyorlar; bizde taslağın
+                yalnız DURUMU var, risk ölçümü yok. İkinci bir rozet
+                uydurmak ekrana bilgi değil gürültü koyardı; o yüzden ikinci
+                satır hedef sorgu, yani "bu taslak hangi açığı kapatıyor".
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div class="onay-bas" id="draftOzet">Yükleniyor…</div>
+        <div class="onay-sekme" id="draftSekme" role="tablist" aria-label="Taslak durumu"></div>
+        <div class="onay-liste" id="contentDrafts">
+          <div class="onay-bos">Yükleniyor…</div>
+        </div>
       </div>
 
       <!-- ⚠️ WordPress baglantisi: "Yayinla" dugmesinin karsiligi. Uc yok
@@ -3569,11 +3585,11 @@ function hataKaplariniDoldur(root, tekrarDene, kume){
 function ekranlariHataylaDoldur(root, tekrarDene){
   hataKaplariniDoldur(root, tekrarDene, {
     mesaj: 'Veriler alınamadı.',
-    tablolar: [['pfRows',7], ['compBeat',5], ['seoSerp',3], ['seoRakip',4], ['contentOpps',5], ['contentDrafts',5]],
+    tablolar: [['pfRows',7], ['compBeat',5], ['seoSerp',3], ['seoRakip',4], ['contentOpps',5]],
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
     // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure','billKredi'],
+    kaplar: ['contentDrafts','draftOzet','seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure','billKredi'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede
@@ -3603,9 +3619,9 @@ function ekranlariHataylaDoldur(root, tekrarDene){
 function gorunurlukEkranlariniHataylaDoldur(root, tekrarDene){
   hataKaplariniDoldur(root, tekrarDene, {
     mesaj: 'Görünürlük verileri alınamadı.',
-    tablolar: [['compBeat',5], ['contentOpps',5], ['contentDrafts',5]],
+    tablolar: [['compBeat',5], ['contentOpps',5]],
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel'],
-    kaplar: ['compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars'],
+    kaplar: ['contentDrafts','draftOzet','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars'],
     kartiAc: true,
   });
   /* Zaman çizelgesi rozeti ayrı: içi badge dizisi, düz metin kutusu oraya

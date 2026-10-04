@@ -2479,6 +2479,64 @@
   .okp .kredi-defter .kd-bakiye{ color:var(--sub); }
   .okp .kredi-defter .kd-dip{ padding:10px 16px; border-top:1px solid var(--hair); font-size:12px; color:var(--sub); }
 
+  /* ═══════════ B2 · ONAY LİSTESİ KALIBI ═══════════
+     Referans: `docs/referans/panel-tasarim/gorseller/02-onay-listesi.png`.
+     Beş sütunlu tablo yerine iki satırlı kayıtlar; tabloda "Hedef sorgu"
+     sütunu telefonda kırpılıyor ve satır yatay kayıyordu.
+
+     ⚠️ BAŞLIK CÜMLESİ KALIN YARIYLA BAŞLIYOR: referansta da ilk cümle
+        ("Seven payments are waiting on a human") vurgulu, ikinci cümle
+        ("nothing has been charged") normal. Vurgu sayıda, güvence
+        cümlesinde değil.
+     ⚠️ ÇİPLER SAYIYI İÇİNE ALIYOR (referans: "Pending 7"): ayrı bir rozet
+        koymak aynı bilgiyi iki kutuya bölerdi. */
+  .okp .onay-bas{ font-size:13.5px; line-height:1.6; color:var(--sub); margin:2px 0 14px; }
+  .okp .onay-bas b{ color:var(--ink); font-weight:650; }
+  .okp .onay-sekme{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .okp .onay-cip{
+    display:inline-flex; align-items:center; gap:7px; min-height:var(--tap);
+    padding:7px 14px; border-radius:var(--r-pill); cursor:pointer;
+    font:inherit; font-size:12.5px; font-weight:600;
+    color:var(--sub); background:var(--inset); border:1px solid var(--rule);
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .okp .onay-cip .sy{ font-variant-numeric:tabular-nums; font-weight:700; color:var(--sub-strong); }
+  .okp .onay-cip:hover{ color:var(--ink); }
+  .okp .onay-cip.on{ color:var(--accent); background:var(--accent-soft); border-color:transparent; }
+  .okp .onay-cip.on .sy{ color:var(--accent); }
+  .okp .onay-cip:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+  .okp .onay-liste{ display:flex; flex-direction:column; }
+  /* ⚠️⚠️ `[hidden]` KARŞILIĞI ŞART: `display:flex` tarayıcının varsayılanını
+     eziyor ve süzgeç hiç çalışmazdı. Bu tuzak panelde üçüncü kez çıkıyor
+     (durum rozeti, alt başlık bloğu, şimdi bu). */
+  .okp .onay-kayit[hidden]{ display:none; }
+  .okp .onay-kayit{
+    display:flex; align-items:center; gap:14px;
+    padding:13px 2px; border-bottom:1px solid var(--hair);
+  }
+  .okp .onay-liste .onay-kayit:last-child{ border-bottom:0; }
+  .okp .onay-kayit .ok-sol{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px; }
+  /* Üst satır: ad solda, bekleyen maliyet sağda (referansta tutarın yeri). */
+  .okp .onay-kayit .ok-ust{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .okp .onay-kayit .ok-ust b{ font-size:13.5px; font-weight:650; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .onay-kayit .ok-tutar{ flex:none; font-size:12px; font-weight:650; color:var(--sub-strong); }
+  /* Alt satır: hangi açığı kapattığı solda, tarih sağda (referansta bekleme
+     süresinin yeri). */
+  .okp .onay-kayit .ok-alt{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:12px; color:var(--sub); }
+  .okp .onay-kayit .ok-sorgu{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .onay-kayit .ok-tarih{ flex:none; }
+  .okp .onay-kayit .ok-rozet{ display:flex; gap:7px; }
+  .okp .onay-kayit .ok-islem{ flex:none; }
+  /* ⚠️ Eylem düğmesi satır içinde: `.btn` ölçüsü satırı şişiriyordu. */
+  .okp .onay-kayit .btn.onay-ok{ font-size:12px; padding:7px 13px; border:1px solid var(--rule); background:var(--card); color:var(--ink); }
+  .okp .onay-bos{ color:var(--sub); font-size:13px; padding:14px 2px; }
+  /* Telefonda eylem alta iniyor: yan yana 390px'te ad iki harfe düşüyordu. */
+  @media(max-width:560px){
+    .okp .onay-kayit{ flex-direction:column; align-items:stretch; gap:10px; }
+    .okp .onay-kayit .ok-islem .btn{ width:100%; justify-content:center; }
+  }
+
   /* ═══════════ E · MOBİL KALIPLARI (tasarım referansı) ═══════════
      Referansın mobil sırası: üst blok → tek büyük sayı taşıyan RENKLİ VURGU
      KARTI → yatay kayan ölçü şeridi. Kart telefonda sol kolonun başına

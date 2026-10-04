@@ -3225,21 +3225,121 @@ function bindContent(root, ins, tid){
   }
   const drafts = root.querySelector('#contentDrafts');
   if (drafts){
+    /* ═══════════ ONAY LİSTESİ (tasarım referansı B2) ═══════════
+       Referans: gorseller/02-onay-listesi.png. Beş sütunlu tablo iki satırlı
+       kayıtlara dönüştü; telefonda tablo yatay kayıyor ve hedef sorgu
+       kırpılıyordu.
+
+       ⚠️⚠️ BAŞLIK CÜMLESİ NE OLDUĞUNU VE NE OLMADIĞINI BİRDEN SÖYLÜYOR.
+          Referansın cümlesi: "Seven payments are waiting on a human. $13,240
+          is held and nothing has been charged." Bizdeki iki parça: kaç
+          taslağın onay beklediği VE o taslakların hiçbirinin yayına
+          ÇIKMADIĞI. İkinci yarı önemli, çünkü üretim kredisi ZATEN harcandı
+          ve müşteri "ödedim, yayında mı" diye sormamalı.
+       ⚠️ KREDİ SAYISI ÜRETİLEN taslak başına (5) ama yalnız DRAFT ve APPROVED
+          için yazılıyor: yayınlanmış bir taslağın maliyeti artık "bekleyen"
+          bir tutar değil.
+       ⚠️ SÜZGEÇ İSTEMCİDE: liste zaten tamamı geliyor, yeni uç yok. Seçim
+          DOM'da tutuluyor (`data-secili`), ayrı bir değişken ikinci bir
+          bayatlama noktası olurdu. */
     const list = (ins && Array.isArray(ins.contentDrafts) ? ins.contentDrafts : []).filter(function(d){ return d.status!=='ARCHIVED'; });
     const stMeta = { DRAFT:['Taslak','no'], APPROVED:['Onaylandı','warn'], PUBLISHED:['Yayında','ok'], PUBLISHING:['Yayınlanıyor','warn'], FAILED:['Başarısız','no'] };
-    const kucukBtn = 'font-size:11.5px;padding:4px 10px;border:1px solid var(--rule);background:var(--card);color:var(--ink)';
-    drafts.innerHTML = list.length ? list.map(function(d){
+    const TASLAK_KREDISI = 5;
+
+    /* ── başlık cümlesi ── */
+    const ozet = root.querySelector('#draftOzet');
+    if (ozet){
+      const bekleyen = list.filter(function(d){ return d.status==='DRAFT'; }).length;
+      const yayinda = list.filter(function(d){ return d.status==='PUBLISHED'; }).length;
+      if (!list.length){
+        ozet.textContent = 'Henüz taslak yok. Başarısız sorgulardan taslak üretince burada listelenir.';
+      } else if (bekleyen){
+        ozet.innerHTML = '<b>' + bekleyen + ' taslak onayını bekliyor.</b> '
+          + 'Üretimi için ' + (bekleyen * TASLAK_KREDISI) + ' kredi harcandı; '
+          + (yayinda ? 'bu taslakların hiçbiri' : 'hiçbiri') + ' henüz yayına çıkmadı.';
+      } else {
+        ozet.innerHTML = '<b>Onay bekleyen taslak yok.</b> '
+          + (yayinda ? yayinda + ' taslak yayında.' : 'Onaylananlar yayın bekliyor.');
+      }
+    }
+
+    /* ── durum sekmeleri, sayı etiketin içinde ── */
+    const sekmeKap = root.querySelector('#draftSekme');
+    const sayim = { HEPSI: list.length };
+    list.forEach(function(d){ sayim[d.status] = (sayim[d.status]||0) + 1; });
+    const sekmeler = [['HEPSI','Hepsi']].concat(
+      ['DRAFT','APPROVED','PUBLISHED','FAILED']
+        .filter(function(k){ return sayim[k]; })
+        .map(function(k){ return [k, stMeta[k] ? stMeta[k][0] : k]; }),
+    );
+    if (sekmeKap && list.length){
+      const onceki = sekmeKap.getAttribute('data-secili') || 'HEPSI';
+      const secili = sayim[onceki] ? onceki : 'HEPSI';
+      sekmeKap.setAttribute('data-secili', secili);
+      sekmeKap.innerHTML = sekmeler.map(function(x){
+        return '<button type="button" class="onay-cip' + (x[0]===secili ? ' on' : '') + '" role="tab"'
+          + ' aria-selected="' + (x[0]===secili ? 'true' : 'false') + '" data-durum="' + x[0] + '">'
+          + esc(x[1]) + ' <span class="sy">' + (sayim[x[0]]||0) + '</span></button>';
+      }).join('');
+    } else if (sekmeKap){
+      sekmeKap.innerHTML = '';
+    }
+
+    /* ── kayıtlar ── */
+    const satir = function(d){
       const m = stMeta[d.status] || [d.status||'—','no'];
       const dt = d.createdAt||d.updatedAt;
       /* ⚠️ Her durumda TEK bir sonraki adım gösteriliyor: DRAFT → onayla,
          APPROVED → yayınla, PUBLISHED → yayınlanan sayfaya git. Onay kapısı
          korunuyor (sunucu da APPROVED olmayanı reddediyor). */
-      let islem = '<span style="color:var(--sub)">—</span>';
-      if (d.status === 'DRAFT') islem = '<button class="btn" data-taslak-onayla="'+esc(d.id)+'" style="'+kucukBtn+'">Onayla</button>';
-      else if (d.status === 'APPROVED') islem = '<button class="btn" data-taslak-yayinla="'+esc(d.id)+'" style="'+kucukBtn+'">WordPress\'e yayınla</button>';
+      let islem = '';
+      if (d.status === 'DRAFT') islem = '<button class="btn onay-ok" data-taslak-onayla="'+esc(d.id)+'">Onayla</button>';
+      else if (d.status === 'APPROVED') islem = '<button class="btn onay-ok" data-taslak-yayinla="'+esc(d.id)+'">Yayınla</button>';
       else if (d.status === 'PUBLISHED' && d.wpUrl) islem = '<a class="seeall" href="'+esc(d.wpUrl)+'" target="_blank" rel="noopener">Sayfayı aç ↗</a>';
-      return '<tr><td><b>'+esc(d.title||'—')+'</b></td><td><span class="badge '+m[1]+'"><span class="pt"></span>'+esc(m[0])+'</span></td><td>'+esc(d.targetQuery||'—')+'</td><td class="right-num">'+(dt?esc(dateTR(dt)):'—')+'</td><td style="white-space:nowrap">'+islem+'</td></tr>';
-    }).join('') : '<tr><td colspan="5" style="color:var(--sub);padding:12px 2px">Henüz taslak yok. "Grounded taslak üret" ile başarısız sorgulardan üret.</td></tr>';
+      const bekliyor = d.status === 'DRAFT' || d.status === 'APPROVED';
+      return '<div class="onay-kayit" data-durum="'+esc(d.status||'')+'">'
+        + '<div class="ok-sol">'
+          + '<div class="ok-ust"><b>'+esc(d.title||'—')+'</b>'
+            + (bekliyor ? '<span class="ok-tutar tnum">'+TASLAK_KREDISI+' kredi</span>' : '')+'</div>'
+          + '<div class="ok-alt"><span class="ok-sorgu">'+esc(d.targetQuery||'hedef sorgu yok')+'</span>'
+            + '<span class="ok-tarih">'+(dt?esc(dateTR(dt)):'—')+'</span></div>'
+          + '<div class="ok-rozet"><span class="badge '+m[1]+'"><span class="pt"></span>'+esc(m[0])+'</span></div>'
+        + '</div>'
+        + (islem ? '<div class="ok-islem">'+islem+'</div>' : '')
+        + '</div>';
+    };
+    drafts.innerHTML = list.length
+      ? list.map(satir).join('')
+      : '<div class="onay-bos">Henüz taslak yok. "Grounded taslak üret" ile başarısız sorgulardan üret.</div>';
+
+    /* ⚠️ SÜZGEÇ GÖRÜNÜRLÜK İLE, YENİDEN ÇİZİMLE DEĞİL: yeniden çizmek onay
+       düğmelerinin dinleyicilerini koparır ve o düğmeler aşağıda bir kez
+       bağlanıyor. */
+    if (sekmeKap && !sekmeKap.dataset.wired){
+      sekmeKap.dataset.wired = '1';
+      sekmeKap.addEventListener('click', function(e){
+        const b = e.target && e.target.closest ? e.target.closest('.onay-cip') : null;
+        if (!b) return;
+        const durum = b.getAttribute('data-durum');
+        sekmeKap.setAttribute('data-secili', durum);
+        sekmeKap.querySelectorAll('.onay-cip').forEach(function(x){
+          const sec = x === b;
+          x.classList.toggle('on', sec);
+          x.setAttribute('aria-selected', sec ? 'true' : 'false');
+        });
+        drafts.querySelectorAll('.onay-kayit').forEach(function(k){
+          k.hidden = durum !== 'HEPSI' && k.getAttribute('data-durum') !== durum;
+        });
+      });
+    }
+    if (sekmeKap){
+      /* Yeniden çizimden sonra seçili süzgeci UYGULA: liste tazelendi ama
+         kullanıcının seçimi duruyor. */
+      const d2 = sekmeKap.getAttribute('data-secili') || 'HEPSI';
+      drafts.querySelectorAll('.onay-kayit').forEach(function(k){
+        k.hidden = d2 !== 'HEPSI' && k.getAttribute('data-durum') !== d2;
+      });
+    }
     /* ——— ONAY VE YAYIN: UÇLAR ZATEN HAZIRDI ———
        ⚠️⚠️ Kartın alt başlığı "Üret → onayla → WordPress'e yayınla" diyordu ama
           tabloda ne onay ne yayın düğmesi vardı; çalışan tek onay düğmesi artık
