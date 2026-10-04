@@ -216,7 +216,33 @@ $91 spent in 20 transaction in Nov 13
      değer altta) ve dokunulmadı.
    - ⚠️ Referansın "✓ You are on track!" durum cümlesi EKLENMEDİ: elimizde o
      cümleyi kuracak bir ölçüm yok, yazılsaydı uydurma olurdu.
-5. **M6** segmented control
-6. **M7** grafik özet cümlesi
-7. Nöbetçiler: masaüstü tablosu duruyor mu, satırda sütun kaybı var mı,
-   `doc == vp`
+5. ⛔ **M6 segmented control — UYGULANMADI, GEREKÇELİ.** 10-05 ölçümü:
+   telefonda `.seg` HİÇ çizilmiyor. İki örneğinin ikisi de (`#ovSeg`,
+   `#visSeg`) `.greet-actions` içinde ve o blok ≤672px'te gizli; dönem
+   seçimi mobil kabuk turunda üst çubuktaki çipe ve alt sayfaya taşınmıştı.
+   Ekran içi alt sekmeler de referansın tek-kapsül kalıbında değil, ölçülmüş
+   bir kararla üç sütunlu ızgara (sekiz sekme yatay kaydırmada ikisi
+   görünüyordu).
+   - Masaüstünde `.seg` zaten referans kalıbında: kapsül kap, seçili olan
+     dolgulu beyaz + gölge.
+   - Bu turda bulunan gerçek kusur: `.billtoggle` kuralının markup'ı yok
+     (yıllık paket kaldırılınca düğme de kaldırılmıştı). Silinmedi, çünkü
+     markup "yıllık paket gerçekten eklenirse anahtar da geri gelir" diyor;
+     kuralın başına ölü-kod sanılmaması için not düşüldü.
+6. ✅ **M7 grafik özet cümlesi** — 10-05. Kıyas satırındaki sayılar artık
+   cümlenin içinde vurgulu ("**3** hafta önce **%48** ölçülmüştü"); satırın
+   tamamı soluk olunca okuyan göz sayıyı aramak zorunda kalıyordu.
+   - ⚠️ YÖN RENGİ KULLANILMADI (yeşil/kırmızı): bu satır yön değil TABAN
+     söylüyor, yani "neye göre değişti". Yön zaten rozette.
+   - ⚠️ Satır `textContent`ten `innerHTML`e çevrildi; basılan iki değer de
+     sayı ve `Number()` ile zorlanıyor. Buraya bir gün metin eklenirse
+     `esc()` şart; bir nöbetçi o günü kolluyor.
+7. ✅ **Nöbetçiler** — 10-04/05, `test/panel-mobil-uyum.test.js` ve
+   `test/panel-mobil-satir-uretimi.test.js`:
+   masaüstü tablosu duruyor mu · satırda sütun kaybı var mı · artan sütun
+   başlık etiketini taşıyor mu · eylem ayrı yuvada mı · uydurma ikon var mı ·
+   özel sütun sırası gerçek tabloyla uyuşuyor mu · gözlemci kurulu mu ·
+   08-29 kart düzeneği geri geldi mi · M5/M2/M3 kuralları temel tanımdan
+   sonra mı · M3 kuralı gerçekten kullanılan bir sınıfı mı hedefliyor.
+   ⚠️ `doc == vp` iddiası nöbetçiye YAZILMADI: dosya taraması yatay taşmayı
+   göremez, o ölçüm simülatörde yapılıyor (her turda `doc=402 vp=402`).

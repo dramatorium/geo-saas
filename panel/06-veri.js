@@ -546,9 +546,17 @@ async function wireOverviewData(){
         const ilk = Math.round(pts[0]);
         const aralik = pts.length - 1;
         kiyas.hidden = false;
-        kiyas.textContent = aralik === 1
-          ? 'Bir hafta önce %' + ilk + ' ölçülmüştü'
-          : aralik + ' hafta önce %' + ilk + ' ölçülmüştü';
+        /* ⚠️ SAYILAR CÜMLENİN İÇİNDE VURGULU (M7 referansı): satırın tamamı
+           soluk olunca okuyan göz sayıyı aramak zorunda kalıyordu; referansta
+           da kıyas cümlesindeki sayılar renkli.
+           ⚠️ `innerHTML` AMA KAÇIŞSIZ DEĞİL: iki değer de `Math.round` ve
+              `pts.length - 1` çıktısı, yani SAYI. Dışarıdan gelen bir dize
+              buraya girerse `esc()` ile girmek zorunda; bu satıra metin
+              eklerken o kuralı hatırla. */
+        const yuzde = '<b class="ck-sayi">%' + Number(ilk) + '</b>';
+        kiyas.innerHTML = aralik === 1
+          ? 'Bir hafta önce ' + yuzde + ' ölçülmüştü'
+          : '<b class="ck-sayi">' + Number(aralik) + '</b> hafta önce ' + yuzde + ' ölçülmüştü';
       }
       root.querySelectorAll('.areawrap svg circle').forEach(function(c){ c.style.display='none'; });
       root.querySelectorAll('.areawrap svg line[stroke-dasharray]').forEach(function(l){ l.style.display='none'; });

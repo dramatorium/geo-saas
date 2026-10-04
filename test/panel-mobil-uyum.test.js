@@ -559,6 +559,41 @@ test('⚠️⚠️ "önde" işareti `.sv` İÇİNDE değil, KENDİ öğesinde', 
     'pay satırı dizesi yine kopyalanmış: dört yüzeyden biri eski düzende kalır');
 });
 
+/* ═══════════ 3d) M7 · GRAFİK KIYAS CÜMLESİ ═══════════ */
+
+test('⚠️ kıyas cümlesindeki sayılar vurgulu, satır tamamen soluk değil', () => {
+  const kod = kaynak(VERI);
+  const i = kod.indexOf("const kiyas = byId('actKiyas')");
+  assert.notEqual(i, -1, 'kıyas satırı yazıcısı yok');
+  const govde = kod.slice(i, i + 700);
+  assert.match(govde, /ck-sayi/, 'sayılar cümle içinde vurgulanmıyor (M7)');
+  const css = kaynak(APP);
+  assert.match(css, /\.okp \.chart-kiyas \.ck-sayi\{/, 'vurgu kuralı yok');
+  /* ⚠️ YÖN RENGİ KULLANILMIYOR: bu satır yön değil TABAN söylüyor
+     ("neye göre değişti"); yeşil/kırmızı bir yön iddiası olurdu. */
+  const kural = css.match(/\.okp \.chart-kiyas \.ck-sayi\{([^}]*)\}/)[1];
+  assert.ok(!/--pos|--neg/.test(kural), 'kıyas sayısına yön rengi verilmiş');
+});
+
+test('⚠️⚠️ kıyas satırı `innerHTML` ile yazılıyor: dize girerse KAÇIŞ şart', () => {
+  /* Satır `textContent`ten `innerHTML`e çevrildi (sayıları vurgulamak için).
+     Bugün basılan iki değer de sayı (`Math.round`, `pts.length - 1`) ve
+     `Number()` ile zorlanıyor; buraya bir gün sunucudan gelen bir metin
+     eklenirse `esc()` olmadan eklenemez. Nöbetçi o günü kolluyor. */
+  const kod = kaynak(VERI);
+  const i = kod.indexOf("const kiyas = byId('actKiyas')");
+  const govde = kod.slice(i, i + 700);
+  const yazim = govde.slice(govde.indexOf('kiyas.innerHTML'));
+  const govde2 = yazim.slice(0, yazim.indexOf(';'));
+  /* Şablona giren her ifade ya düz dize ya `Number(...)` olmalı. */
+  for (const parca of govde2.split('+')) {
+    const p = parca.trim();
+    if (!p || p.startsWith("'") || p.startsWith('"') || p.startsWith('kiyas')) continue;
+    assert.ok(/^(Number\(|esc\(|yuzde\b|aralik === 1)/.test(p),
+      `kıyas satırına kaçışsız bir ifade girmiş: ${p}`);
+  }
+});
+
 /* ═══════════ 3c) M2 · ÖLÇÜ SATIRI · M3 · İLERLEME ÇUBUĞU ═══════════ */
 
 test('⚠️⚠️ kredi ayar satırı telefonda İKİ sütun (dördü kabı taşırıyordu)', () => {
