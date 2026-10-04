@@ -142,6 +142,14 @@ async function wireOverviewData(){
      `null` olur ve fonksiyon (doğru biçimde) hiçbir şey yapmadan döner, yani
      FREE kullanıcı kilitli sekmeleri görmeye devam ederdi. Sessiz kırılma. */
   if (typeof navKilidiniUygula === 'function') navKilidiniUygula();
+  /* ⚠️⚠️ "DAHA FAZLA" DÜĞMESİ KİLİTTEN SONRA TAZELENİYOR, KİLİDİN İÇİNDEN
+     DEĞİL. `navKilidiniUygula` saf tutulmak zorunda: bir nöbetçi onu
+     kaynaktan çıkarıp NODE'da çalıştırıyor (test/panel-free-nav-kilidi.test.js)
+     ve orada `window` yok; fonksiyonun içine `window.tbDahaYaz` yazmak o
+     testleri ReferenceError ile düşürüyordu (10-04'te yaşandı).
+     ⚠️ TAZELEME ŞART: kilit çubuktan bölüm siliyor; hepsi kilitliyse düğme
+        tıklanınca boş bir çekmece açardı. */
+  if (typeof window !== 'undefined' && typeof window.tbDahaYaz === 'function') window.tbDahaYaz();
   // ★ 08-01 — KULLANICI kimliği TENANT verisinden bağımsız (/api/auth/me ayrı çağrı),
   // o yüzden portfolioFailed erken-dönüşünün ÜSTÜNE alındı. Eskiden altındaydı ve hata
   // ekranında başlık alanı İSKELET PLACEHOLDER'larıyla kalıyordu:

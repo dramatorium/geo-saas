@@ -335,6 +335,26 @@ function renderOverview(){
     <a href="#" data-screen="visibility">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg>
       <span>Görünürlük</span></a>
+  <!-- ═══════════ TELEFONDA BİRİNCİL EYLEM (referans E7) ═══════════
+       Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
+       düğme var. Bizim alt çubuğumuzda sekiz bölüm kayıyor (08-29 kullanıcı
+       kararı: "tüm kısımlar alttaki şeylerde olsun"), yani ortaya düğme koymak
+       iki bölümü örterdi; düğme çubuğun ÜSTÜNDE, sağ köşede duruyor.
+
+       ⚠️⚠️ KENDİ MANTIĞI YOK, VEKİL. Hero'daki "Yeni Tarama" düğmesine
+          tıklamayı iletiyor. İkinci bir "data-panel-action="scan"" yazılsaydı
+          bağlayıcı İKİ düğmeye birden "runScan" bağlardı ve ikisi birbirinin
+          durumunu bilmezdi: biri "Taranıyor…" derken öbürü hâlâ basılabilir
+          olurdu. Vekilde tek bağlı kontrol var; o devre dışıysa tıklama
+          kendiliğinden hiçbir şey yapmıyor.
+       ⚠️ YALNIZ GENEL BAKIŞ'TA: taramanın ilerleme şeridi (#ovScanStatus)
+          o ekranın hero'sunda. Başka bir ekranda düğmeyi göstermek,
+          kullanıcıyı göremeyeceği bir ilerlemeye tıklatmak olurdu. Kapı CSS'te
+          (".okp[data-ekran="overview"]"), "ovSwitch" özniteliği yazıyor.
+       UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <button type="button" class="fab" id="fabTara" aria-label="Yeni tarama başlat" title="Yeni tarama">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
     <!-- ⚠️ RAPOR ALT CUBUKTA DA VAR (2026-10-02): telefonda alt cubuk TEK
          gezinme yolu (hamburger ve cekmece gizli), yani buraya yazilmayan bir
          ekrana telefondan ulasilamaz. Nobetci bunu kolluyor
@@ -342,22 +362,41 @@ function renderOverview(){
     <a href="#" data-screen="rapor">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg>
       <span>Rapor</span></a>
-    <a href="#" data-screen="seo">
+    <a href="#" class="tb-ikincil" data-screen="seo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg>
       <span>SEO</span></a>
-    <a href="#" data-screen="content">
+    <a href="#" class="tb-ikincil" data-screen="content">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg>
       <span>İçerik</span></a>
-    <a href="#" data-screen="studio">
+    <a href="#" class="tb-ikincil" data-screen="studio">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3.5 4 8v8l8 4.5 8-4.5V8z"/><path d="m4 8 8 4.5L20 8"/><path d="M12 12.5v8"/></svg>
       <span>Studio</span></a>
-    <a href="#" data-screen="competitors">
+    <a href="#" class="tb-ikincil" data-screen="competitors">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg>
       <span>Rakipler</span></a>
     <!-- Komuta girisi yayindan kaldirildi; gerekce ust navbarda. -->
-    <a href="#" data-screen="setup">
+    <a href="#" class="tb-ikincil" data-screen="setup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M12 18v3"/></svg>
       <span>Kurulum</span></a>
+      <!-- ⚠️⚠️ "DAHA FAZLA": alt çubuk telefonda DÖRT bölüm + ortada yuvarlak
+         düğme taşıyor (tasarım referansı E7). Kalan beş bölüm bu düğmenin
+         çekmecesinde.
+         ⚠️⚠️ 08-29 KARARI DEĞİŞTİ, KULLANICI İSTEDİ (10-04). O gün "menü
+            kısmı olmasın, tüm kısımlar alttaki şeylerde olsun" denmişti ve
+            sekiz bölüm çubuğa yatay kayarak sığdırılmıştı; referansla kalan
+            tek fark buydu ve kullanıcı "onu da yap" dedi.
+         ⚠️ HİÇBİR BÖLÜM KAYBOLMUYOR: beşi de çekmecede ve çekmece listeyi
+            ÇUBUĞUN KENDİSİNDEN okuyor, yani plan kilidi (navKilidiniUygula)
+            kilitli bölümü çubuktan silince çekmeceden de siliniyor. Ayrı bir
+            liste yazılsaydı kilidin beşinci yüzeyi gerekirdi.
+         ⚠️ ÇEKMECESİ BOŞ KALIRSA DÜĞME DE GİZLİ: ücretsiz kademede beş
+            ikincil bölümün hepsi kilitli ve boş bir "Daha fazla" tıklanınca
+            hiçbir şey açmayan bir düğme olurdu.
+         UYARI: bu yoruma TERS TIRNAK koyma. -->
+    <button type="button" class="tb-daha" id="tbDaha" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <span>Daha fazla</span>
+    </button>
   </nav>
 
   <div id="screens">
@@ -1976,26 +2015,7 @@ function renderOverview(){
       <div class="foot-legal-links"><a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a></div>
     </div>
   </footer>
-  <!-- ═══════════ TELEFONDA BİRİNCİL EYLEM (referans E7) ═══════════
-       Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
-       düğme var. Bizim alt çubuğumuzda sekiz bölüm kayıyor (08-29 kullanıcı
-       kararı: "tüm kısımlar alttaki şeylerde olsun"), yani ortaya düğme koymak
-       iki bölümü örterdi; düğme çubuğun ÜSTÜNDE, sağ köşede duruyor.
 
-       ⚠️⚠️ KENDİ MANTIĞI YOK, VEKİL. Hero'daki "Yeni Tarama" düğmesine
-          tıklamayı iletiyor. İkinci bir "data-panel-action="scan"" yazılsaydı
-          bağlayıcı İKİ düğmeye birden "runScan" bağlardı ve ikisi birbirinin
-          durumunu bilmezdi: biri "Taranıyor…" derken öbürü hâlâ basılabilir
-          olurdu. Vekilde tek bağlı kontrol var; o devre dışıysa tıklama
-          kendiliğinden hiçbir şey yapmıyor.
-       ⚠️ YALNIZ GENEL BAKIŞ'TA: taramanın ilerleme şeridi (#ovScanStatus)
-          o ekranın hero'sunda. Başka bir ekranda düğmeyi göstermek,
-          kullanıcıyı göremeyeceği bir ilerlemeye tıklatmak olurdu. Kapı CSS'te
-          (".okp[data-ekran="overview"]"), "ovSwitch" özniteliği yazıyor.
-       UYARI: bu yoruma TERS TIRNAK koyma. -->
-  <button type="button" class="fab" id="fabTara" aria-label="Yeni tarama başlat" title="Yeni tarama">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-  </button>
   </div><!-- /.kabuk -->
 
   <!-- ═══════════ ALTTAN ÇEKMECE (ortak bileşen) ═══════════
@@ -2845,6 +2865,13 @@ function wireOverview(){
     fab.dataset.wired = '1';
     fab.addEventListener('click', function(e){
       e.preventDefault();
+      /* ⚠️⚠️ ÖNCE GENEL BAKIŞ'A GEÇİYOR, SONRA TIKLIYOR (10-04). Düğme artık
+         alt çubuğun ortasında ve HER ekranda görünüyor (referans E7); oysa
+         taramanın ilerleme şeridi (#ovScanStatus) Genel Bakış'ın hero'sunda.
+         Geçiş olmadan kullanıcı başka bir ekranda tarama başlatıp hiçbir
+         ilerleme göremezdi. Eskiden düğme yalnız Genel Bakış'ta görünüyordu
+         ve bu sorun yoktu; çubuğun ortasına taşınınca ortaya çıktı. */
+      if (_acikEkran !== 'overview') ovSwitch('overview');
       const asil = view().querySelector('.screen[data-screen="overview"] [data-panel-action="scan"]');
       if (asil) asil.click();
     });
@@ -2905,6 +2932,47 @@ function wireOverview(){
       return;
     }
   };
+
+  /* ═══════════ ALT ÇUBUK: "DAHA FAZLA" ═══════════
+     ⚠️⚠️ LİSTE ÇUBUĞUN KENDİSİNDEN OKUNUYOR. Plan kilidi
+        (`navKilidiniUygula`) kilitli bölümü `.tabbar`dan siliyor; çekmece de
+        oradan okuduğu için kilit kendiliğinden geçerli oluyor. Ayrı bir liste
+        yazılsaydı kilidin bir yüzeyi daha olurdu ve biri geride kalırdı.
+     ⚠️ ÇEKMECE BOŞ KALIRSA DÜĞME GİZLİ: ücretsiz kademede beş ikincil bölümün
+        hepsi kilitli ve tıklanınca hiçbir şey açmayan bir düğme kalırdı. */
+  const tbDaha = document.getElementById('tbDaha');
+  const tbIkincilListe = function(){
+    return Array.prototype.slice.call(view().querySelectorAll('.tabbar a.tb-ikincil[data-screen]'));
+  };
+  const tbDahaYaz = function(){
+    if (!tbDaha) return;
+    const liste = tbIkincilListe();
+    tbDaha.hidden = liste.length === 0;
+    /* Açık ekran ikincil bölümlerden biriyse düğme de vurgulu: çubuk
+       "neredesin" sorusuna doğru cevap vermek zorunda. */
+    tbDaha.classList.toggle('active', liste.some(function(a){ return a.getAttribute('data-screen') === _acikEkran; }));
+  };
+  window.tbDahaYaz = tbDahaYaz;
+  if (tbDaha && !tbDaha.dataset.wired){
+    tbDaha.dataset.wired = '1';
+    tbDaha.addEventListener('click', function(e){
+      e.preventDefault();
+      let html = '';
+      tbIkincilListe().forEach(function(a){
+        const ekran = a.getAttribute('data-screen');
+        const ad = (a.querySelector('span') ? a.querySelector('span').textContent : a.textContent || '').trim();
+        const ik = a.querySelector('svg') ? a.querySelector('svg').outerHTML : '';
+        const sec = ekran === _acikEkran;
+        html += '<button type="button" class="cek-satir' + (sec ? ' on' : '') + '"'
+          + ' data-cek-is="ekran" data-cek-deger="' + esc(ekran) + '">'
+          + (ik ? '<span class="cs-ik">' + ik + '</span>' : '')
+          + '<span class="cs-tx">' + esc(ad) + '</span>'
+          + (sec ? '<span class="cs-tik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 5 5 9-11"/></svg></span>' : '')
+          + '</button>';
+      });
+      window.cekAcKapa.ac('Bölümler', html, tbDaha);
+    });
+  }
 
   const mbHesap = document.getElementById('mbHesap');
   if (mbHesap && !mbHesap.dataset.wired){
@@ -3674,6 +3742,7 @@ function wireOverview(){
        yeniden yazılmak zorunda. */
     if (typeof window.mbDonemYaz === 'function') window.mbDonemYaz();
     altSekmeCipiYaz(navKey);
+    if (typeof window.tbDahaYaz === 'function') window.tbDahaYaz();
     /* ⚠️ KENAR ALT SENKRONUNDAN SONRA: kırıntı yolunun son parçası aktif alt
        başlıktan okunuyor, yani o vurgu önce yerine oturmak zorunda. */
     sayfaBasligiYaz(key);

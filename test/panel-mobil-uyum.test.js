@@ -276,13 +276,21 @@ test('⚠️ çekmecenin durumunu TEK yazıcı yazıyor (üç yerde elle yazılm
   );
 });
 
-test('⚠️⚠️ alt çubuk telefonun TEK gezinme yolu: tüm bölümler burada, "Menü" yok', () => {
-  /* ⚠️⚠️ KULLANICI KARARI (08-29): "sol üst köşede ayrı bir menü sekmesi
-     olmasın · menü kısmı olmasın · tüm kısımlar alttaki şeylerde olsun ·
-     iphone kameradaki menüsündeki gibi kaydırılsın sığmazsa".
-     Yani çubuk artık bir kısayol değil, telefondaki gezinmenin KENDİSİ. Bu
-     iddia üç şeyi birden kolluyor: bölümlerin tamamı orada, çekmeceye açılan
-     bir kaçış öğesi YOK, ve iki yüzey AYNI SIRADA. */
+test('⚠️⚠️ ALT ÇUBUK DÖRT BÖLÜM + YUVARLAK DÜĞME, hiçbir bölüm ULAŞILAMAZ değil', () => {
+  /* ⚠️⚠️ BU İDDİA 10-04'TE YENİDEN YAZILDI VE SEBEBİ BİR KULLANICI KARARI.
+     ESKİ KARAR (08-29): "menü kısmı olmasın, tüm kısımlar alttaki şeylerde
+     olsun, sığmazsa iphone kamerasındaki gibi kaydırılsın". Çubuk sekiz
+     bölümü yatay kaydırarak taşıyordu ve bu iddia "kaçış öğesi YOK" diye
+     `<button>` aramasını bile yasaklıyordu.
+     YENİ KARAR (10-04): tasarım referansının mobil çubuğunda DÖRT öğe +
+     ortada yuvarlak düğme var; kullanıcı önce "tamamen bu olacak", sonra bu
+     fark gösterilince "onu da yap" dedi.
+
+     ⚠️⚠️ KOLLANAN ŞEY DEĞİŞMEDİ: "hiçbir bölüm telefonda ULAŞILAMAZ olmasın".
+        Değişen, nasıl ulaşıldığı. Beş ikincil bölüm çubuktan GİZLENİYOR ama
+        silinmiyor ve "Daha fazla" çekmecesi listeyi ÇUBUĞUN KENDİSİNDEN
+        okuyor; yani hem plan kilidi kendiliğinden işliyor hem de buradaki
+        sayım tam kalıyor. */
   const kod = kaynak(GENEL);
 
   const cubuk = kod.match(/<nav class="tabbar"[\s\S]*?<\/nav>/);
@@ -294,35 +302,47 @@ test('⚠️⚠️ alt çubuk telefonun TEK gezinme yolu: tüm bölümler burada
   const cekmeceEkranlari = [...cekmece[0].matchAll(/data-screen="([a-z]+)"/g)].map((m) => m[1]);
 
   assert.ok(cekmeceEkranlari.length >= 6, `çekmeceden yalnız ${cekmeceEkranlari.length} bölüm okundu; ayrıştırma bozulmuş olabilir`);
+  /* ⚠️ TAM LİSTE HÂLÂ ÇUBUKTA: gizlenen bölümler de bu sayıma giriyor, çünkü
+     "Daha fazla" onları buradan okuyor. Bir bölüm markup'tan düşerse hem
+     çubuktan hem çekmeceden kaybolur ve telefonda ulaşılamaz olur. */
   assert.deepEqual(
     cubukEkranlari,
     cekmeceEkranlari,
     'Alt çubuk ile çekmece AYNI bölümleri AYNI sırada göstermiyor.\n'
-    + 'Çubuk telefondaki tek gezinme yolu: eksik bir bölüm telefonda ULAŞILAMAZ olur.\n'
+    + 'Gizlenenler dâhil tam liste çubukta durmak zorunda: "Daha fazla" çekmecesi listeyi oradan okuyor.\n'
     + 'Sıra da anlamlı: iki yüzey farklı sıralarsa kullanıcı her geçişte yeniden arar.',
   );
 
-  /* ⚠️ Çekmeceye açılan bir "Menü" öğesi geri konmasın: telefonda çekmece
-     zaten gizli, yani o düğme ölü bir kapı olurdu. */
-  assert.doesNotMatch(cubuk[0], /<button/, 'alt çubuğa düğme (muhtemelen "Menü") geri eklenmiş; telefonda çekmece gizli, o düğme ölü kapı olur');
+  /* ⚠️ GÖRÜNEN DÖRT, GİZLENEN BEŞ: ikisinin toplamı tam liste olmalı. */
+  const ikincil = [...cubuk[0].matchAll(/class="tb-ikincil" data-screen="([a-z]+)"/g)].map((m) => m[1]);
+  assert.equal(ikincil.length, 5, `çubukta ${ikincil.length} ikincil bölüm var, 5 bekleniyor`);
+  const birincil = cubukEkranlari.filter((e) => !ikincil.includes(e));
+  assert.equal(birincil.length, 3, `çubukta ${birincil.length} birincil bölüm var; dördüncü yuva "Daha fazla" düğmesinin`);
+
+  /* ⚠️ "DAHA FAZLA" ÇEKMECEYİ AÇIYOR, ESKİ YAN ÇEKMECEYİ DEĞİL: yan çekmece
+     telefonda gizli ve ona açılan bir düğme ölü kapı olurdu (08-29 gerekçesi
+     hâlâ geçerli). */
+  assert.match(cubuk[0], /id="tbDaha" aria-haspopup="dialog"/, '"Daha fazla" düğmesi diyalog açmıyor');
+  assert.ok(!/cekmeceAcKapa/.test(cubuk[0]), 'alt çubuk eski yan çekmeceyi açıyor: telefonda o çekmece gizli, ölü kapı olur');
 });
 
-test('⚠️⚠️ çubuk YATAY KAYIYOR ve öğeler ESNEMİYOR (sığmayan kayarak gelir)', () => {
+test('⚠️⚠️ ÇUBUK ARTIK KAYMIYOR, DÖRT YUVA EŞİT PAYLAŞIYOR', () => {
+  /* ⚠️⚠️ BU İDDİA DA 10-04'TE TERSİNE DÖNDÜ. Eskiden çubuk sekiz bölümü
+     taşıdığı için YATAY KAYMAK ZORUNDAYDI ve öğeler sabit genişlikteydi
+     (esnerlerse sekizi sıkışır, etiketler üç noktaya düşerdi).
+     Çubuk dörde inince kaymaya gerek kalmadı; dahası kaydırılabilir bir kapta
+     ortadaki yuvarlak düğmenin negatif üst payı KIRPILIYOR. */
   const css = kaynak(APP);
   const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
   assert.ok(blok, 'telefon bloğu bulunamadı');
 
-  assert.match(blok, /\.okp \.tabbar\{[^}]*overflow-x:auto/, 'çubuk yatay kaymıyor; yedi bölüm ekrana sığmıyor');
-  /* ⚠️⚠️ `flex:1` ESNEMESİ BU İŞİ BOZAR: yedi öğe ekrana sıkışır (~46px),
-     etiketler üç noktaya düşer ve kaydırılacak bir şey kalmaz — yani istenen
-     davranışın tam tersi olur, üstelik "kayıyor" testi yine yeşil kalırdı. */
-  assert.match(
-    blok,
-    /\.okp \.tabbar a\{[^}]*flex:0 0 \d+px/,
-    'öğeler sabit genişlikte değil; esnerlerse yedisi de ekrana sıkışır ve kaydıracak bir şey kalmaz',
-  );
-  assert.doesNotMatch(blok, /\.okp \.tabbar a\{[^}]*flex:1/, 'öğeler hâlâ esniyor');
+  assert.match(blok, /\.okp \.tabbar\{ overflow:visible/, 'çubuk hâlâ kaydırma kabında: ortadaki düğmenin taşan payı kırpılır');
+  assert.match(blok, /\.okp \.tabbar a\.tb-ikincil\{ display:none/, 'ikincil bölümler çubukta gizlenmiyor: dört yuva kuralı bozulur');
+  /* Yuvarlak düğme çubuğun ortasında ve sınırını aşıyor. */
+  assert.match(blok, /\.okp \.fab\{[\s\S]{0,200}margin-top:calc\(-\d+px \/ 1\.2\)/, 'yuvarlak düğme çubuğun üstüne taşmıyor');
+  assert.ok(!/\.okp \.fab\{[^}]*position:fixed/.test(blok), 'yuvarlak düğme hâlâ köşede sabit: çubuğun ortasına alınmadı');
 });
+
 
 test('⚠️⚠️ telefonda hamburger ve çekmece GİZLİ, perde satır içi stili de eziliyor', () => {
   const css = kaynak(APP);

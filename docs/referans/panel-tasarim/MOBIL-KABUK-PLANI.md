@@ -152,14 +152,31 @@ hareket azaltmada animasyonsuz.
 5. **Hiçbir yol kapanmıyor:** bugün telefondan ulaşılabilen her ekran yarın da
    ulaşılabilir olacak; avatarın çekmecesi bunun kasası.
 
-### ⚠️ Referansla kalan TEK fark: alt çubuktaki öğe sayısı
+### ✅ Alt çubuk da referansa geçti (10-04, kullanıcı: "onu da yap")
 
-Referansın alt çubuğunda **dört öğe + ortada yuvarlak düğme** var; bizimkinde
-**sekiz bölüm yatay kayıyor** ve bu 08-29'da kullanıcının açık kararı ("menü
-kısmı olmasın, tüm kısımlar alttaki şeylerde olsun"). Dörde indirmek dört
-bölümü başka bir yere taşımak demek, yani o kararı geri almak.
-**Karar sende:** sekizi koruyalım (bugünkü hâli) ya da dörde indirip kalan
-dördü avatarın çekmecesine alalım. Sormadan değiştirilmiyor.
+08-29 kararı ("menü kısmı olmasın, tüm kısımlar alttaki şeylerde olsun")
+kullanıcı isteğiyle geri alındı. Çubuk artık referanstaki gibi:
+
+```
+  Genel    Görünürlük    ( + )    Rapor    Daha fazla
+```
+
+- **Dört bölüm + ortada yuvarlak düğme.** Düğme çubuğun sınırını aşıyor
+  (negatif üst pay), referansta da öyle.
+- **Beş ikincil bölüm** (SEO · İçerik · Studio · Rakipler · Kurulum)
+  "Daha fazla" çekmecesinde. Markup'tan SİLİNMEDİLER, yalnız gizlendiler.
+- ⚠️⚠️ **ÇEKMECE LİSTEYİ ÇUBUĞUN KENDİSİNDEN OKUYOR.** Plan kilidi
+  (`navKilidiniUygula`) kilitli bölümü `.tabbar`dan siliyor; çekmece oradan
+  okuduğu için kilit kendiliğinden geçerli. Ayrı bir liste yazılsaydı kilidin
+  bir yüzeyi daha olurdu.
+- ⚠️ **Hepsi kilitliyse düğme de gizli:** ücretsiz kademede beş ikincil bölüm
+  kapalı ve tıklanınca boş çekmece açan bir düğme kalırdı.
+- ⚠️ **Yuvarlak düğme artık her ekranda** ve önce Genel Bakış'a geçip sonra
+  taramayı başlatıyor: ilerleme şeridi (`#ovScanStatus`) o ekranda, geçiş
+  olmasa kullanıcı başka ekranda tarama başlatıp hiçbir şey göremezdi.
+- **Rapor neden çubukta kaldı:** ücretsiz kademede yalnız Genel Bakış ve Rapor
+  açık; Rapor "Daha fazla"ya girseydi o kademenin tek çıktısı bir dokunuş
+  derine inerdi.
 
 ---
 
@@ -182,7 +199,7 @@ dördü avatarın çekmecesine alalım. Sormadan değiştirilmiyor.
    tesadüf olduğu için bir nöbetçi kesişimi kolluyor; menüye kilitlenebilir bir
    ekran eklenirse kırılıyor.
 
-**Yapılan nöbetçiler** (`test/panel-mobil-kabuk.test.js`, 7 iddia): üst çubuk
+**Yapılan nöbetçiler** (`test/panel-mobil-kabuk.test.js`, 7 iddia + `panel-mobil-uyum` içinde yeniden yazılan 2 iddia): üst çubuk
 gizli ama silinmemiş · üst çubuğun taşıdığı dört şeyin dördü de çekmecede ·
 başlık satırının üç hedefi de 44px · çekmece tek düğüm ve odak tuzaklı ·
 çip eşiği dörtte · çekmece satırları asıl düğmeye vekil.

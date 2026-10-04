@@ -438,22 +438,29 @@ test('⚠️⚠️ FAB VEKİL, kendi tarama çağrısı YOK', () => {
   assert.ok(!/runScan/.test(govde), 'vekil kendi runScan çağrısını yapıyor');
 });
 
-test('⚠️⚠️ FAB YALNIZ GENEL BAKIŞ\'TA ve yalnız telefonda', () => {
-  /* Taramanın ilerleme şeridi (#ovScanStatus) o ekranın hero\'sunda; başka
-     ekranda düğmeyi göstermek görülemeyecek bir ilerlemeye tıklatmak olurdu. */
-  assert.match(CSS, /\.okp \.fab\{ display:none; \}/, 'FAB varsayılan olarak gizli değil: masaüstünde de çıkar');
-  assert.match(CSS, /\.okp\[data-ekran="overview"\] \.fab\{/, 'FAB ekran kapısı yok');
-  const i = CSS.indexOf('.okp[data-ekran="overview"] .fab{');
-  const once = CSS.slice(0, i);
-  const son = once.lastIndexOf('@media');
-  assert.match(once.slice(son, son + 60), /max-width:672px\) and \(pointer:coarse/,
-    'FAB yanlış kırılma noktasında: masaüstünde hero düğmesi zaten var');
-  /* Açık ekranın adını ovSwitch yazıyor; ekran ekran JS kapısı yok. */
-  assert.match(GB, /kok\.setAttribute\('data-ekran', _acikEkran\)/, 'açık ekran köke yazılmıyor: CSS kapısı çalışmaz');
-  /* Telefonda hero düğmesi gizli: iki görünür düğme aynı işi yapmamalı. */
-  assert.match(CSS, /\.okp\[data-ekran="overview"\] \.greet-actions > \.btn-ink\{ display:none/,
-    'telefonda hem FAB hem hero düğmesi görünüyor');
+test('⚠️⚠️ YUVARLAK DÜĞME ÇUBUĞUN ORTASINDA ve HER EKRANDA', () => {
+  /* ⚠️⚠️ BU İDDİA 10-04'TE TERSİNE DÖNDÜ. ESKİ GERÇEK: düğme sağ köşedeydi ve
+     YALNIZ Genel Bakış'ta görünüyordu, çünkü çubuk sekiz bölüm taşıyordu
+     (ortaya düğme koymak ikisini örterdi) ve taramanın ilerleme şeridi o
+     ekranda. YENİ GERÇEK: kullanıcı çubuğun referanstaki gibi dört öğe +
+     ortada yuvarlak düğme olmasını istedi; ortadaki yer açıldı.
+     ⚠️ "İLERLEME GÖRÜNMEZ" SORUNU ÇÖZÜLDÜ, YOK SAYILMADI: düğme artık önce
+        Genel Bakış'a geçiyor, sonra taramayı başlatıyor. */
+  assert.match(GB, /id="fabTara"/, 'yuvarlak düğme yok');
+  /* Düğme çubuğun İÇİNDE: ortadaki yuvayı ancak öyle alabilir. */
+  const cubuk = GB.slice(GB.indexOf('<nav class="tabbar"'), GB.indexOf('</nav>', GB.indexOf('<nav class="tabbar"')));
+  assert.match(cubuk, /id="fabTara"/, 'yuvarlak düğme çubuğun içinde değil: ortadaki yuvayı alamaz');
+  assert.ok(!/\.okp\[data-ekran="overview"\] \.fab\{/.test(CSS), 'düğme hâlâ ekran kapısının arkasında: çubuğun ortasında boşluk kalır');
+  /* Masaüstünde yok: orada hero düğmesi görünür ve ulaşılabilir. */
+  const i = CSS.indexOf('.okp .fab{ display:none; }');
+  assert.notEqual(i, -1, 'düğme masaüstünde de çıkıyor');
+  const f = GB.slice(GB.indexOf("const fab = document.getElementById('fabTara')"));
+  const govde = f.slice(0, f.indexOf('\n  }\n') + 4);
+  assert.match(govde, /if \(_acikEkran !== 'overview'\) ovSwitch\('overview'\)/,
+    'düğme başka ekranda tarama başlatıp ilerlemeyi göstermiyor');
+  assert.match(govde, /asil\.click\(\)/, 'vekil tıklama yok');
 });
+
 
 test('⚠️⚠️ EKRAN EYLEMLERİ TELEFONDA GİZLİ AMA ULAŞILABİLİR', () => {
   /* ⚠️⚠️ BU İDDİA 10-04 AKŞAMI YENİDEN YAZILDI, KOLLADIĞI ŞEY DEĞİŞMEDİ.
@@ -585,14 +592,18 @@ test('⚠️⚠️ REDDETME DÜĞMESİ YOK ve bu BİLİNÇLİ (uç yazılmadı)'
 
 test('⚠️ İKİ YUVARLAK DÜĞME RENKLE AYRILIYOR', () => {
   /* Karede ölçüldü: ikisi de koyu daireyken telefonda yan yana düşüyor ve
-     hangisinin ne yaptığı okunmuyordu. */
+     hangisinin ne yaptığı okunmuyordu. Referansta da bu ikisi var
+     (bildirim şeridinin onayı + alt çubuğun yuvarlak düğmesi) ve renkle
+     ayrılıyor. */
   const i = CSS.indexOf('.okp .onay-serit .os-ok{');
   const kural = CSS.slice(i, CSS.indexOf('}', i));
   assert.match(kural, /background:var\(--accent\)/, 'şeridin onay düğmesi vurgu renginde değil');
-  const j = CSS.indexOf('.okp[data-ekran="overview"] .fab{');
+  const j = CSS.indexOf('.okp .fab{\n      position:relative');
+  assert.notEqual(j, -1, 'yuvarlak düğme kuralı bulunamadı');
   const fabKural = CSS.slice(j, CSS.indexOf('}', j));
-  assert.match(fabKural, /background:var\(--ink-btn\)/, 'birincil eylem düğmesi koyu değil: ikisi aynı renge düşer');
+  assert.match(fabKural, /background:var\(--ink-btn\)/, 'yuvarlak düğme koyu değil: ikisi aynı renge düşer');
 });
+
 
 /* ═══════════ MOBİL BAŞLIK BLOĞU (kullanıcı: "mobil hiç benzemiyor") ═══════ */
 
