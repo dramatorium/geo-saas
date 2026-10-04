@@ -124,6 +124,10 @@ const ORTAK_KAPILAR = [
   /* Veri yokken kartı gizlemek yerine sebebini yazan yardımcılar (08-16). */
   fonksiyonKaynagi('function kartBosDurum(govdeEl, metin)'),
   fonksiyonKaynagi('function kartVeriDurumu(govdeEl)'),
+  /* ⚠️ PAY SATIRI TEK YAZICIDAN GEÇİYOR (10-04): dört yüzeyde kopyalanan
+     dize ortaklaştırıldı. Yalıtılmış kapsamda bu fonksiyon yoksa
+     `bindCompetitors` ReferenceError atıyor; nöbetçi tam da bunu gördü. */
+  fonksiyonKaynagi('function sovSatiriHtml(r)'),
 ].join('\n');
 
 /* ═════════════ ÜÇ YÜZEYİ DE GERÇEK KODLA ÇİZ ═════════════ */

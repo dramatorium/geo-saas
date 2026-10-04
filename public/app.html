@@ -2741,6 +2741,7 @@
     .okp .m-satir .ms-eylem .btn{ font-size:12px; padding:7px 12px; }
     .okp .m-bos{ color:var(--sub); font-size:13px; padding:12px 0; }
 
+
     /* ── M3 · ilerleme çubuğu kalınlaşıyor ──
        Referansın mobil kartlarında çubuk 8px ve tamamen yuvarlak. */
     .okp .bar, .okp .track{ height:8px; border-radius:999px; }
@@ -3618,14 +3619,52 @@
 
   /* Pazar Payı (SoV) */
   .okp .sov{ display:flex; flex-direction:column; gap:13px; }
-  .okp .sovrow{ display:grid; grid-template-columns:118px 1fr 60px; align-items:center; gap:12px; }
-  .okp .sovrow .sl{ font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* ⚠️ DÖRT ÖĞENİN DE YERİ AÇIKÇA YAZILI. "▲ önde" `.sv` içinde `<small>`
+     iken örtük yerleşim yetiyordu; kendi öğesine çıkınca (telefonda satırın
+     sağ ucuna gidebilmesi için) örtük yerleşim onu dördüncü bir sütuna
+     atıyordu ve şebeke sessizce genişliyordu. */
+  .okp .sovrow{ display:grid; grid-template-columns:118px 1fr 60px; align-items:center; column-gap:12px; row-gap:0; }
+  .okp .sovrow .sl{ grid-column:1; grid-row:1; display:flex; align-items:center; gap:7px; min-width:0; font-size:12.5px; font-weight:600; }
+  .okp .sovrow .sl-ad{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .okp .sovrow .sl.you{ color:var(--accent); }
   .okp .sovbar{ height:10px; border-radius:var(--r-pill); background:var(--inset); overflow:hidden; }
+  .okp .sovrow .sovbar{ grid-column:2; grid-row:1; }
   .okp .sovbar > i{ display:block; height:100%; border-radius:var(--r-pill); background:var(--rule); width:0; transition:width 1s cubic-bezier(.2,.7,.2,1); }
   .okp .sovbar.you > i{ background:linear-gradient(90deg,var(--accent),var(--accent-bright)); }
-  .okp .sovrow .sv{ text-align:right; font-size:13px; font-weight:700; }
-  .okp .sovrow .sv small{ display:block; font-size:10px; font-weight:600; color:var(--neg); }
+  .okp .sovrow .sv{ grid-column:3; grid-row:1; text-align:right; font-size:13px; font-weight:700; }
+  .okp .sovrow .sov-onde{ grid-column:3; grid-row:2; text-align:right; font-size:10px; font-weight:600; color:var(--neg); }
+
+  /* ⚠️⚠️ BU BLOK TEMEL `.sovrow` TANIMINDAN SONRA DURMAK ZORUNDA, YUKARI
+     TAŞIMA. İlk yazımda M4 bloğunun yanındaydı (dosyada ~900 satır yukarıda)
+     ve HİÇ ÇALIŞMADI: aynı özgüllükteki temel kural daha sonra geliyor ve
+     `grid-template-columns:118px 1fr 60px` telefonda da kazanıyordu.
+     Simülatörde ölçüldü: çubuk 59px kaldı, yani iki katlı düzen hiç
+     kurulmadı. Bu depoda aynı sıra tuzağı altı kez çıktı. */
+  @media (max-width:672px){
+    /* ═══════════ M5 · PAY SATIRI TELEFONDA İKİ KATLI ═══════════
+       Referansta satır şu: yüzde (büyük) + ad aynı hizada, sağda trend
+       işareti, ALTINDA tam genişlikte kalın çubuk.
+       ⚠️⚠️ ÖLÇÜLEN SORUN. Masaüstü şebekesi `118px | 1fr | 60px` ve
+          telefonda kart içi genişlik 335 CSS px; sabit sütunlar artı
+          boşluklar 202px alıyor, çubuğa 133px kalıyordu ve 118px'lik ad
+          sütununda site adları kırpılıyordu. Yani ekranın en dar yerinde
+          hem ad hem çubuk aynı anda sıkışıyordu.
+       ⚠️ ÇUBUK TAM GENİŞLİĞE ÇIKIYOR (`1 / -1`): pay karşılaştırması
+          çubuğun BOYUNDAN okunuyor; 133px'lik bir çubukta %41 ile %47
+          arasındaki fark 8 piksel, yani gözle ayırt edilemez.
+       ⚠️ "▲ önde" artık satırın sağ ucunda ve kendi öğesinde; masaüstünde
+          olduğu gibi yüzdenin ALTINDA kalsaydı telefonda iki katlı satır
+          üç kata çıkardı. */
+    .okp .sovrow{
+      grid-template-columns:auto minmax(0, 1fr) auto;
+      column-gap:9px; row-gap:7px; padding:9px 0;
+    }
+    .okp .sovrow + .sovrow{ border-top:1px solid var(--hair); }
+    .okp .sovrow .sv{ grid-column:1; grid-row:1; text-align:left; font-size:15px; }
+    .okp .sovrow .sl{ grid-column:2; grid-row:1; font-size:13px; }
+    .okp .sovrow .sov-onde{ grid-column:3; grid-row:1; align-self:center; }
+    .okp .sovrow .sovbar{ grid-column:1 / -1; grid-row:2; height:10px; }
+  }
 
   /* Önce/Sonra vaka */
   .okp .case{ display:flex; align-items:stretch; border:1px solid var(--hair); border-radius:14px; overflow:hidden; }

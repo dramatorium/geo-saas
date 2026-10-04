@@ -523,6 +523,39 @@ test('⚠️⚠️ geri-al bildirimi telefonda ekrana SIĞIYOR', () => {
 
 /* ═══════════ 5) DÜZEN SADELEŞTİRME (08-30) ═══════════ */
 
+/* ═══════════ 3b) M5 · PAY SATIRI TELEFONDA İKİ KATLI ═══════════ */
+
+test('⚠️⚠️ pay satırı telefonda iki katlı ve kuralı temel tanımdan SONRA', () => {
+  /* ⚠️⚠️ SIRA TUZAĞI, ÖLÇÜLDÜ (10-04). Telefon kuralı ilk yazımda M4
+     bloğunun yanına kondu ve HİÇ ÇALIŞMADI: temel `.sovrow` tanımı dosyada
+     ~900 satır SONRA geliyor ve aynı özgüllükte, sonra gelen kazanıyor.
+     Simülatörde çubuk 59px kaldı (iki katlı düzende 302px). Bu depoda aynı
+     tuzak yedinci kez. */
+  const css = kaynak(APP);
+  const temel = css.indexOf('.okp .sovrow{ display:grid;');
+  assert.notEqual(temel, -1, 'pay satırının temel kuralı bulunamadı');
+  const mobil = css.indexOf('.okp .sovrow{\n      grid-template-columns:auto minmax(0, 1fr) auto;');
+  assert.notEqual(mobil, -1, 'telefon kuralı yok: pay satırı dar ekranda sıkışır');
+  assert.ok(mobil > temel,
+    'telefon kuralı temel tanımdan ÖNCE geliyor: sonra gelen kural eziyor ve kural hiç çalışmıyor');
+
+  const blok = css.slice(mobil, css.indexOf('\n  }', mobil));
+  assert.match(blok, /\.sovbar\{ grid-column:1 \/ -1/,
+    'çubuk tam genişliğe çıkmıyor; dar çubukta %41 ile %47 farkı gözle ayırt edilemez');
+  assert.match(blok, /\.sv\{ grid-column:1/, 'yüzde satırın başına geçmiyor (M5 referansı)');
+  assert.match(blok, /\.sov-onde\{ grid-column:3/, 'trend işareti satırın sağ ucuna gitmiyor');
+});
+
+test('⚠️⚠️ "önde" işareti `.sv` İÇİNDE değil, KENDİ öğesinde', () => {
+  /* İç içe `<small>` iken telefonda yüzdenin peşine takılıyordu ve satırın
+     sağ ucuna gidemiyordu; ayrıca satır iki kat yerine üç kata çıkıyordu. */
+  const kod = kaynak(VERI);
+  assert.ok(!/<small>▲ önde<\/small>/.test(kod), '"önde" yine `.sv` içine yazılmış');
+  assert.match(kod, /class="sov-onde"/, '"önde" için ayrı öğe yok');
+  assert.equal((kod.match(/class="sovrow/g) || []).length, 1,
+    'pay satırı dizesi yine kopyalanmış: dört yüzeyden biri eski düzende kalır');
+});
+
 test('⚠️⚠️ boş-durum satırları CÜMLE olarak basılıyor (veri satırı kuralına düşmüyor)', () => {
   /* ⚠️⚠️ ÖLÇÜLMÜŞ GERİLEME (08-30, eski kart düzeneğinde). Veri hücreleri sağa
      yaslanıyordu ve o kural `colspan` satırlarını da yakalamıştı. Ama o

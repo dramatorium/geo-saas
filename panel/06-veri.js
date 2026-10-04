@@ -650,9 +650,10 @@ async function wireOverviewData(){
         ? '<div class="tiny" style="color:var(--sub);padding:8px 2px">'+esc(notSatirlari.join(' '))+'</div>'
         : '';
       sov.innerHTML = rows.map(function(r){
-        const ahead = !r.you && clientScoreV!==null && r.score>clientScoreV;
-        const w = Math.round(r.score/max*100);
-        return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+w+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
+        return sovSatiriHtml({
+          ad: r.name, skor: r.score, max: max, siz: r.you,
+          onde: !r.you && clientScoreV !== null && r.score > clientScoreV,
+        });
       }).join('') + notu;
     }
     /* KRİTİK: "+42 ÖNDE" ROZETİ ÖLÇÜLMEMİŞ RAKİBE KARŞI BASILIYORDU (08-15). Sunucu
@@ -864,15 +865,46 @@ function engineBrand(id, label){
   /* Bilinmeyen motor: logo YOK, baş harf var — sahte logo basmaktansa harf. */
   return { c:'var(--rule)', a:(String(label||'?').trim()[0]||'?').toUpperCase() };
 }
+/* ═══════════ M5 · PAY SATIRI: TEK YAZICI ═══════════
+   ⚠️⚠️ AYNI DİZE DÖRT YERDE YAZILIYDI (`sovBody`, `visMotorSov`, `compSov`,
+      `engBarHtml`) ve telefon düzeni için "▲ önde" `.sv`nin İÇİNDEN çıkıp
+      kendi öğesine taşınmak zorundaydı. Dört kopyadan birini unutmak, o
+      yüzeyde eski düzenin kalması demekti; bu depoda "aynı dize iki yerde"
+      sınıfı daha önce ölçüldü.
+   ⚠️ "ÖNDE" AYRI ÖĞE, `.sv` İÇİNDE `<small>` DEĞİL: telefonda yüzde SOLA,
+      ad ortaya, trend SAĞA gidiyor (M5 referansı). İç içe yazılsaydı trend
+      yüzdenin peşine takılır, satırın sağ ucuna gidemezdi.
+   ⚠️⚠️ EN AZ GENİŞLİK ÇAĞIRANIN KARARI (`enAz`), yazıcının değil. Motor
+      çubuklarında (`engBarHtml`) %3 taban VARDI ve kalıyor; rakip pay
+      satırlarında YOKTU ve eklenmiyor. Tabanı herkese vermek, sıfır skorlu
+      bir rakibi ekranda sıfırdan BÜYÜK göstermek olurdu; bu dosyanın yasak
+      listesinde "ölçümü olduğundan iyi gösterme" maddesi var. */
+function sovSatiriHtml(r){
+  const skor = Math.round(Number(r.skor) || 0);
+  const ham = Math.round(skor / (Number(r.max) || 100) * 100);
+  const w = Math.max(Number(r.enAz) || 0, ham);
+  const siz = r.siz ? ' you' : '';
+  return '<div class="sovrow">'
+    + '<span class="sl' + siz + '">' + (r.ikonHtml || '')
+      + '<span class="sl-ad">' + esc(r.ad) + '</span></span>'
+    + '<div class="sovbar' + siz + '"><i style="width:' + w + '%"></i></div>'
+    + '<span class="sv">%' + skor + '</span>'
+    + (r.onde ? '<span class="sov-onde">▲ önde</span>' : '')
+    + '</div>';
+}
 // Overview sağ kolon: kompakt yatay bar (SoV stilini yeniden kullanır).
 function engBarHtml(e, max){
   const b = engineBrand(e.id, e.label);
   const score = Math.round(Number(e.score)||0);
   const w = Math.max(3, Math.round(score/(max||100)*100));
-  return '<div class="sovrow"><span class="sl" style="display:flex;align-items:center;gap:7px;min-width:0">'
-    + '<span class="eb" style="width:18px;height:18px;font-size:9px;flex:none;background:'+b.c+'">'+engRozetIci(b)+'</span>'
-    + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.label||e.id||'?')+'</span></span>'
-    + '<div class="sovbar"><i style="width:'+w+'%"></i></div><span class="sv">%'+score+'</span></div>';
+  void w;
+  return sovSatiriHtml({
+    ad: e.label || e.id || '?',
+    skor: score,
+    max: max || 100,
+    enAz: 3,
+    ikonHtml: '<span class="eb" style="width:18px;height:18px;font-size:9px;flex:none;background:'+b.c+'">'+engRozetIci(b)+'</span>',
+  });
 }
 // Visibility detay: prototip eng-card (rozet + ad + skor). Sahte delta/sparkline YOK.
 function engCardHtml(e){
@@ -1759,7 +1791,7 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
        çiziliyordu ve ekrana "%null" düşüyordu (cs artık sayı değil). Kıyas
        zaten anlamsız: karşılaştıracak bir skorumuz yok. */
     msov.innerHTML = (olculdu && rows.length>1)
-      ? rows.map(function(r){ const ahead=!r.you&&r.score>cs; return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>'; }).join('')
+      ? rows.map(function(r){ return sovSatiriHtml({ ad:r.name, skor:r.score, max:max, siz:r.you, onde:!r.you && r.score>cs }); }).join('')
       /* ⚠️ Rakip takibi KAPALIYSA "ilk tam taramadan sonra görünür" YANLIŞ:
          beklemekle gelmiyor. Kapı KADEME değil PAKET (competitorsPerSite).
          ⚠️⚠️ 08-14: `competitorsPerSite === false` dalı ARTIK KOŞMUYOR (FREE 1
@@ -2186,7 +2218,7 @@ function bindCompetitors(root, ins){
     const max = Math.max.apply(null, [1].concat(rows.map(function(r){ return r.score; })));
     const govde = rows.map(function(r){
       const ahead = !r.you && clientScore!==null && r.score>clientScore;
-      return '<div class="sovrow"><span class="sl'+(r.you?' you':'')+'">'+esc(r.name)+'</span><div class="sovbar'+(r.you?' you':'')+'"><i style="width:'+Math.round(r.score/max*100)+'%"></i></div><span class="sv">%'+r.score+(ahead?'<small>▲ önde</small>':'')+'</span></div>';
+      return sovSatiriHtml({ ad:r.name, skor:r.score, max:max, siz:r.you, onde:ahead });
     }).join('');
     /* UYARI: Dört ayrı hâl: (1) hiç ölçülmüş satır yok → kartın kendi boş durumu
        (tarayıcıda ölçüldü: yalnız "kendi skorun eklenir" notu kalıyordu ve kart

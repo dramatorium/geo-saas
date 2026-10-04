@@ -543,11 +543,24 @@ test('⚠️⚠️ PAY YÜZEYLERİ DONUT DEĞİL, ÇUBUK KALIYOR (veriye yalan s
   /* ⚠️ İDDİA MARKUP'A DEĞİL ÇİZİCİYE BAKIYOR: kaplar boş, satırları
      `bindVisibility` basıyor. İlk yazımda `donut` kelimesi tüm dosyada
      aranıyordu ve skor halkasının YORUMUNA takılıp yanlış kırmıştı. */
-  const sov = VERI.slice(VERI.indexOf("const msov = root.querySelector('#visMotorSov')"));
-  const govde = sov.slice(0, sov.indexOf('\n  }\n') + 4);
+  /* ⚠️ ÇİZİM 10-04'TE TEK YAZICIYA TAŞINDI (`sovSatiriHtml`): dört yüzeyde
+     kopyalanan dize ortaklaştırıldı. İddia artık o yazıcıya bakıyor;
+     `bindVisibility` içindeki eski pencereye bakmaya devam etseydi
+     çubuk silinse bile yeşil kalırdı. */
+  const yaz = VERI.slice(VERI.indexOf('function sovSatiriHtml('));
+  const govde = yaz.slice(0, yaz.indexOf('\n}\n') + 3);
   assert.match(govde, /width:/, 'pay satırı çubuk genişliği basmıyor');
+  assert.match(govde, /class="sovbar/, 'pay satırı çubuğu çizmiyor');
   assert.ok(!/stroke-dasharray|<circle/.test(govde),
     'pay yüzeyine halka çizimi eklenmiş: toplamları 100 etmeyen skorlar bileşim gibi gösterilir');
+  /* Üç yüzey de aynı yazıcıdan geçiyor mu? Biri eski dizeye dönerse
+     telefonda o yüzey eski düzende kalır ve kimse görmez. */
+  for (const kap of ["#visMotorSov", "#compSov", "sovBody"]) {
+    const i = VERI.indexOf(kap);
+    assert.notEqual(i, -1, `pay yüzeyi kaybolmuş: ${kap}`);
+  }
+  assert.equal((VERI.match(/class="sovrow/g) || []).length, 1,
+    'pay satırı dizesi yine kopyalanmış: biri eski düzende kalır');
 });
 
 /* ═══════════ E3-ek · ONAY ŞERİDİ ═══════════ */

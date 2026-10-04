@@ -184,7 +184,21 @@ $91 spent in 20 transaction in Nov 13
      → "Yayında").
    - Davranışsal nöbetçi: `test/panel-mobil-satir-uretimi.test.js`
      (gerçek yazıcı + panelin kendi tablo markup'ı).
-3. **M5** pay listeleri
+3. ✅ **M5 pay listeleri** — 10-04. Telefonda satır iki katlı: yüzde (büyük)
+   + ad aynı hizada, sağda "▲ önde", ALTINDA tam genişlikte çubuk.
+   - Ölçüldü (iPhone 17): çubuk **59px → 302px**, uzun rakip alan adı artık
+     kırpılmıyor. Masaüstü şebekesi `118px | 1fr | 60px` ve telefonda kart içi
+     genişlik 335 CSS px; sabit sütunlar artı boşluklar 202px alıyordu.
+   - Dört yüzeyde kopyalanan satır dizesi tek yazıcıda toplandı
+     (`sovSatiriHtml`): `sovBody`, `visMotorSov`, `compSov`, `engBarHtml`.
+     "▲ önde" `.sv` içindeki `<small>`tan çıkıp kendi öğesine taşındı,
+     yoksa telefonda satırın sağ ucuna gidemiyordu.
+   - ⚠️ Çubuk tabanı (`enAz`) çağıranın kararı: motor çubuklarında %3 vardı
+     ve kaldı, rakip paylarında yoktu ve eklenmedi (sıfır skoru sıfırdan
+     büyük göstermemek için).
+   - ⚠️ SIRA TUZAĞI YEDİNCİ KEZ: telefon kuralı önce M4 bloğunun yanına
+     konmuştu ve hiç çalışmadı; temel `.sovrow` tanımı ~900 satır sonra
+     geliyor ve aynı özgüllükte sonra gelen kazanıyor.
 4. **M2 + M3** Faturalandırma ve kota yüzeyleri
 5. **M6** segmented control
 6. **M7** grafik özet cümlesi
