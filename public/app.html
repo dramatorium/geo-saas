@@ -2423,6 +2423,20 @@
   .okp .kredi-ayar .ka-satir{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; border-top:1px solid var(--hair); padding:13px 16px; }
   .okp .kredi-ayar .ka-satir > div{ display:flex; flex-direction:column; gap:3px; min-width:0; }
   .okp .kredi-ayar .ka-satir .sag{ text-align:right; }
+  /* ⚠️⚠️ TELEFONDA İKİ SÜTUN, ÖLÇÜLDÜ (iPhone 17). Dört sütun 300px'lik
+     satırda 1fr başına 66px düşürüyor ama `1fr` = `minmax(auto,1fr)`, yani
+     sütun kendi en-az içeriğinin altına İNMİYOR: ölçülen sütun genişliği
+     123px, dördü artı boşluklar 528px, satır kabını 228px aşıyor ve
+     kırpılıyordu. Paneldeki diğer altı ölçü şebekesinin (`kpis`, `psum`,
+     `eng-grid`, `funnel`, `comp`, `chan`) hepsinde mobil karşılığı vardı;
+     eksik olan tek şebeke buydu.
+     ⚠️ SAĞA YASLAMA TELEFONDA KALKIYOR: iki sütunda dördüncü hücre sağ
+        sütuna düşüyor ve tek başına sağa yaslı kalsaydı ikinci hücreyle
+        hizasız görünürdü. Referansın ölçü satırı da sola yaslı. */
+  @media (max-width:672px){
+    .okp .kredi-ayar .ka-satir{ grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:14px; }
+    .okp .kredi-ayar .ka-satir .sag{ text-align:left; }
+  }
   .okp .kredi-ayar .ka-satir span{ font-size:11px; color:var(--sub); }
   .okp .kredi-ayar .ka-satir b{ font-size:13px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   @media(max-width:816px){ .okp .kredi-ayar .ka-satir{ grid-template-columns:1fr 1fr; } .okp .kredi-ayar .ka-satir .sag{ text-align:left; } }
@@ -2741,10 +2755,6 @@
     .okp .m-satir .ms-eylem .btn{ font-size:12px; padding:7px 12px; }
     .okp .m-bos{ color:var(--sub); font-size:13px; padding:12px 0; }
 
-
-    /* ── M3 · ilerleme çubuğu kalınlaşıyor ──
-       Referansın mobil kartlarında çubuk 8px ve tamamen yuvarlak. */
-    .okp .bar, .okp .track{ height:8px; border-radius:999px; }
   }
   .okp .cek-satir .cs-tik{ margin-left:auto; color:var(--accent); display:inline-flex; }
   .okp .cek-satir .cs-tik svg{ width:17px; height:17px; }
@@ -4046,6 +4056,7 @@
   .okp .sd-kat-s{ font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
   .okp .sd-bar{ grid-column:1 / -1; height:4px; border-radius:999px; background:var(--hair); overflow:hidden; }
   .okp .sd-bar i{ display:block; height:100%; background:var(--accent); }
+
   /* Sorunsuz kategori yesil, olculemeyen soluk: cubuk tek basina "0" ile
      "sorun yok"u ayirt edemiyor, renk ayirt ediyor. */
   .okp .sd-kat-temiz .sd-bar i{ background:var(--pos); }
@@ -4242,6 +4253,25 @@
   .okp .tag.low{ color:var(--sub); background:var(--inset); border-color:transparent; }
   .okp .aprog{ height:8px; border-radius:999px; background:var(--inset); overflow:hidden; }
   .okp .aprog > i{ display:block; height:100%; background:var(--accent); border-radius:999px; transition:width .5s ease; }
+  /* ═══════════ M3 · İLERLEME ÇUBUĞU TELEFONDA KALINLAŞIYOR ═══════════
+     Referansın mobil kartlarında çubuk 8px ve tamamen yuvarlak.
+     ⚠️⚠️ İLK YAZIM ÖLÜ KURALDI (10-04, ölçüldü). Kural `.okp .bar, .okp
+        .track` diye yazılmıştı; panelde `class="bar"` ya da `class="track"`
+        taşıyan HİÇBİR düğüm yok (`.bar` yalnız `.okp` DIŞINDA, kurulum
+        sihirbazında tanımlı). Yani kural hiçbir şeyi değiştirmiyordu ve
+        masaüstünde de telefonda da belirti vermiyordu.
+     ⚠️ GERÇEK ÇUBUKLAR ÜÇÜ: `.aprog` (Kullanım & Kota, zaten 8px),
+        `.sd-bar` (4px) ve `.tr-bar` (5px, tarama şeridi). İkincisi ve
+        üçüncüsü telefonda parmakla okunamayacak kadar ince.
+     ⚠️ `.sovbar` BU LİSTEDE YOK: onun telefon yüksekliği M5 bloğunda,
+        tam genişliğe çıkan çubukla birlikte ayarlanıyor.
+     ⚠️⚠️ BLOK ÜÇ TANIMIN DA ARDINDA DURMAK ZORUNDA. İlk konumunda
+        `.aprog`ın temel kuralı 200 satır SONRA geliyordu ve o sütun için
+        kural hiç çalışmıyordu (sıra tuzağı, bu depoda sekizinci kez).
+        Değer aynı olduğu için ekranda belirti de vermiyordu. */
+  @media (max-width:672px){
+    .okp .aprog, .okp .sd-bar, .okp .tr-bar{ height:8px; border-radius:999px; }
+  }
 
   /* Site footer (çok-kolon) */
   .okp .sitefoot{ border-top:1px solid var(--rule); margin-top:36px; }

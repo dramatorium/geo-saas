@@ -28,6 +28,9 @@ const GENEL = oku('panel/05-genel-bakis.js');
 const VERI = oku('panel/06-veri.js');
 const HESAP = oku('panel/02-hesap.js');
 const ADMIN = oku('panel/07-admin.js');
+/* ⚠️ Tarama şeridi (`tr-bar`) 09-yonlendirme'de; sınıf kullanımı aranırken
+   yalnız iki parçaya bakmak onu "kullanılmıyor" sayıyordu. */
+const YONLENDIRME = oku('panel/09-yonlendirme.js');
 
 /** Yorumları atar: iddialar yalnız GERÇEK kural/kod üzerinde kurulsun. */
 function kaynak(metin) {
@@ -554,6 +557,45 @@ test('⚠️⚠️ "önde" işareti `.sv` İÇİNDE değil, KENDİ öğesinde', 
   assert.match(kod, /class="sov-onde"/, '"önde" için ayrı öğe yok');
   assert.equal((kod.match(/class="sovrow/g) || []).length, 1,
     'pay satırı dizesi yine kopyalanmış: dört yüzeyden biri eski düzende kalır');
+});
+
+/* ═══════════ 3c) M2 · ÖLÇÜ SATIRI · M3 · İLERLEME ÇUBUĞU ═══════════ */
+
+test('⚠️⚠️ kredi ayar satırı telefonda İKİ sütun (dördü kabı taşırıyordu)', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (iPhone 17). Dört sütun 300px'lik satırda 1fr başına 55px
+     düşürüyor ama `1fr` = `minmax(auto,1fr)`: sütun kendi en-az içeriğinin
+     altına inmiyor ve ölçülen genişlik 123px kaldı. Dördü artı boşluklar
+     kabı aşıyor ve son sütun kırpılıyordu. İki sütunda 2x123 + 14 = 260,
+     kabın içi 261: `scrollWidth == clientWidth`, taşma yok. */
+  const css = kaynak(APP);
+  const temel = css.indexOf('.okp .kredi-ayar .ka-satir{ display:grid;');
+  assert.notEqual(temel, -1, 'kredi ayar satırının temel kuralı yok');
+  assert.match(css.slice(temel, temel + 120), /repeat\(4,1fr\)/, 'masaüstünde dört sütun kalmalı');
+  const mobil = css.indexOf('.okp .kredi-ayar .ka-satir{ grid-template-columns:repeat(2,');
+  assert.notEqual(mobil, -1, 'telefon kuralı yok: dört sütun kabı taşırır');
+  assert.ok(mobil > temel, 'telefon kuralı temel tanımdan ÖNCE geliyor ve eziliyor');
+});
+
+test('⚠️⚠️ M3 ilerleme çubukları GERÇEK sınıfları hedefliyor (ölü kural değil)', () => {
+  /* ⚠️⚠️ İLK YAZIM ÖLÜ KURALDI: `.okp .bar, .okp .track` yazılmıştı ve
+     panelde o sınıfları taşıyan hiçbir düğüm yok. Kural hiçbir şeyi
+     değiştirmiyordu, hiçbir yerde belirti vermiyordu. */
+  const css = kaynak(APP);
+  const kod = kaynak(GENEL) + kaynak(VERI) + kaynak(ADMIN) + kaynak(YONLENDIRME);
+  assert.ok(!/\.okp \.bar, \.okp \.track\{/.test(css), 'ölü M3 kuralı geri gelmiş');
+  const i = css.indexOf('.okp .aprog, .okp .sd-bar, .okp .tr-bar{');
+  assert.notEqual(i, -1, 'M3 çubuk kuralı yok');
+  /* Üç sınıfın da temel tanımı bu kuraldan ÖNCE olmalı (sıra tuzağı). */
+  for (const sinif of ['.okp .aprog{', '.okp .sd-bar{', '.okp .tr-bar{']) {
+    const t = css.indexOf(sinif);
+    assert.notEqual(t, -1, `temel kural yok: ${sinif}`);
+    assert.ok(i > t, `M3 kuralı ${sinif} tanımından ÖNCE geliyor ve eziliyor`);
+  }
+  /* Hedeflenen sınıflar GERÇEKTEN kullanılıyor mu? */
+  for (const sinif of ['aprog', 'sd-bar', 'tr-bar']) {
+    assert.ok(kod.includes('class="' + sinif) || kod.includes('class="' + sinif + "'"),
+      `M3 kuralı kullanılmayan bir sınıfı hedefliyor: ${sinif}`);
+  }
 });
 
 test('⚠️⚠️ boş-durum satırları CÜMLE olarak basılıyor (veri satırı kuralına düşmüyor)', () => {

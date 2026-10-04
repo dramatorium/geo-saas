@@ -199,7 +199,23 @@ $91 spent in 20 transaction in Nov 13
    - ⚠️ SIRA TUZAĞI YEDİNCİ KEZ: telefon kuralı önce M4 bloğunun yanına
      konmuştu ve hiç çalışmadı; temel `.sovrow` tanımı ~900 satır sonra
      geliyor ve aynı özgüllükte sonra gelen kazanıyor.
-4. **M2 + M3** Faturalandırma ve kota yüzeyleri
+4. ✅ **M2 + M3 Faturalandırma ve kota yüzeyleri** — 10-05.
+   - **M2:** kredi ayar satırı (`.ka-satir`) telefonda dört sütundan ikiye
+     indi. Ölçüldü (iPhone 17): dört sütun 300px'lik satırda 1fr başına 55px
+     düşürüyor ama `1fr` = `minmax(auto,1fr)` ve sütun en-az içeriğinin
+     altına inmiyor; ölçülen genişlik 123px kaldı, dördü kabı aşıp
+     kırpılıyordu. İki sütunda `scrollWidth == clientWidth` (250 = 250).
+     Panelin diğer altı ölçü şebekesinde (`kpis`, `psum`, `eng-grid`,
+     `funnel`, `comp`, `chan`) mobil karşılık zaten vardı; eksik olan tek
+     şebeke buydu.
+   - **M3:** ilerleme çubukları telefonda 8px ve tamamen yuvarlak.
+     ⚠️ İlk yazım ÖLÜ KURALDI: `.okp .bar, .okp .track` yazılmıştı ve
+     panelde o sınıfları taşıyan hiçbir düğüm yok. Gerçek üçlü: `.aprog`
+     (zaten 8px), `.sd-bar` (4px), `.tr-bar` (5px).
+   - ⚠️ Kredi kartının `.kv-alt` bloğu zaten M2 kalıbında (etiket üstte,
+     değer altta) ve dokunulmadı.
+   - ⚠️ Referansın "✓ You are on track!" durum cümlesi EKLENMEDİ: elimizde o
+     cümleyi kuracak bir ölçüm yok, yazılsaydı uydurma olurdu.
 5. **M6** segmented control
 6. **M7** grafik özet cümlesi
 7. Nöbetçiler: masaüstü tablosu duruyor mu, satırda sütun kaybı var mı,
