@@ -3333,6 +3333,42 @@ function bindContent(root, ins, tid){
       ? list.map(satir).join('')
       : '<div class="onay-bos">Henüz taslak yok. "Grounded taslak üret" ile başarısız sorgulardan üret.</div>';
 
+    /* ═══════════ GENEL BAKIŞ'TAKİ ONAY ŞERİDİ (referans E3-ek) ═══════════
+       ⚠️⚠️ BURADAN YAZILIYOR ÇÜNKÜ VERİ BURADA. Şerit Genel Bakış ekranında
+          duruyor ama taslak listesini bu bağlayıcı çekiyor; şeridi oradan
+          doldurmak ikinci bir istek ve ikinci bir bayatlama noktası demekti.
+       ⚠️ EN ESKİ BEKLEYEN seçiliyor, en yenisi değil: kuyruğun başındaki iş
+          en uzun bekleyendir ve referansın şeridi de "şu an seni bekleyen"
+          işi gösteriyor.
+       ⚠️ REDDETME DÜĞMESİ YOK, gerekçesi markup'ta: taslağı reddeden bir uç
+          yazılmadı ve yazmak bir ürün kararı.
+       ⚠️ ONAY DÜĞMESİ KENDİ ÇAĞRISINI YAPMIYOR: `data-taslak-onayla` taşıyor
+          ve aşağıdaki bağlayıcı onu da yakalıyor, yani onay mantığı tek
+          yerde kalıyor. */
+    const serit = root.querySelector('#ovOnaySerit');
+    if (serit){
+      const bekleyenler = list.filter(function(d){ return d.status === 'DRAFT'; });
+      const enEski = bekleyenler.slice().sort(function(a,b){
+        return new Date(a.createdAt||a.updatedAt||0) - new Date(b.createdAt||b.updatedAt||0);
+      })[0];
+      if (!enEski){
+        serit.hidden = true;
+        serit.innerHTML = '';
+      } else {
+        serit.hidden = false;
+        serit.innerHTML = '<span class="os-ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
+            + '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>'
+          + '<span class="os-metin"><b>' + esc(enEski.title || 'Taslak') + '</b>'
+            + '<span>' + esc(enEski.targetQuery || 'hedef sorgu yok')
+            + (bekleyenler.length > 1 ? ' · ' + bekleyenler.length + ' taslak bekliyor' : '') + '</span></span>'
+          + '<span class="os-eylem">'
+            + '<span class="seeall" data-screen="content" data-sub="taslaklar">Tümü</span>'
+            + '<button class="btn btn-ink os-ok" data-taslak-onayla="' + esc(enEski.id) + '" aria-label="Taslağı onayla">'
+              + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-11"/></svg>'
+            + '</button></span>';
+      }
+    }
+
     /* ⚠️ SÜZGEÇ GÖRÜNÜRLÜK İLE, YENİDEN ÇİZİMLE DEĞİL: yeniden çizmek onay
        düğmelerinin dinleyicilerini koparır ve o düğmeler aşağıda bir kez
        bağlanıyor. */
@@ -3369,7 +3405,11 @@ function bindContent(root, ins, tid){
        ⚠️ Yayın DRAFT olarak basılıyor (sunucu kararı): son onay WordPress
           tarafında veriliyor, biz kimsenin sitesine kendiliğinden yayın
           yapmıyoruz. Metin bunu söylemek zorunda. */
-    drafts.querySelectorAll('[data-taslak-onayla]').forEach(function(b){
+    /* ⚠️⚠️ KÖKTEN ARANIYOR, `drafts` KABINDAN DEĞİL (10-04). Onay düğmesi
+       artık iki yerde: taslak listesinde ve Genel Bakış'taki şeritte. Kap
+       içinden aramak şeridin düğmesini bağsız bırakırdı, yani tıklanabilir
+       ama hiçbir şey yapmayan bir düğme kalırdı. Mantık yine TEK yerde. */
+    root.querySelectorAll('[data-taslak-onayla]').forEach(function(b){
       b.onclick = async function(){
         if (!tid) return;
         if (!confirm('Bu taslak WordPress yayını için onaylanacak. Onaylıyor musun?')) return;

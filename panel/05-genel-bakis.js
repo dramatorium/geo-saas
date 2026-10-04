@@ -410,6 +410,27 @@ function renderOverview(){
                 ikizleyip ilkini bulunamaz hâle getirirdi.
              UYARI: bu yoruma TERS TIRNAK koyma. -->
         <div id="skorYuvasiMobil"></div>
+        <!-- ═══════════ E3-ek · ONAY ŞERİDİ (tasarım referansı) ═══════════
+             Referansın mobil düzeninde yatay kart şeridinin hemen altında tek
+             satırlık bir eylem kartı var: solda ikon + iki satır, sağda tutar
+             ve iki yuvarlak düğme (reddet / onayla). İşi listeye girmeden
+             akışın içinde çözüyor.
+
+             ⚠️⚠️ REDDETME YARISI YAPILMADI VE SEBEBİ UÇTA: taslağı reddeden
+                bir uç YOK. "ARCHIVED" durumu var ama onu yalnız yeni bir
+                üretim turu içeriden yazıyor (services/content/contentDrafts.js);
+                panelden çağrılabilen bir "reddet" yolu hiç yazılmadı.
+                Kırmızı bir ✕ koymak ya ölü bir düğme olurdu ya da sunucuya
+                yeni bir uç yazmayı gerektirirdi; ikincisi bir ÜRÜN kararı
+                (reddetmek siler mi, arşivler mi, krediyi iade eder mi) ve
+                kullanıcı bunu istemedi. Şeridin sağında onay düğmesi ve
+                listeye giden bağlantı var.
+             ⚠️ İÇİ MARKUP'TA BOŞ ve şerit GİZLİ başlıyor: bekleyen taslak
+                yoksa hiç çizilmiyor. Gövdeyi bindContent yazıyor, çünkü taslak
+                listesini zaten o çekiyor; ikinci bir istek aynı veriyi iki kez
+                getirip iki bayatlama noktası üretirdi.
+             UYARI: bu yoruma TERS TIRNAK koyma. -->
+        <div class="onay-serit" id="ovOnaySerit" hidden></div>
         <div class="kpis">
           <div class="kpi">
             <div class="top">

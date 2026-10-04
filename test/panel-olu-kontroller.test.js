@@ -256,7 +256,15 @@ test('içerik taslakları onaylanabiliyor ve yayınlanabiliyor', () => {
 });
 
 test('WordPress bağlantısı panelden kurulabiliyor (yayın düğmesinin karşılığı)', () => {
-  const g = govde('function bindContent(', 12000);
+  /* ⚠️⚠️ `govde` DEĞİL `fonksiyonKaynagi` (10-04). Bu iddia `bindContent`in
+     gövdesini imzadan sonra SABİT 12.000 karakter alıyordu ve `bindContent`
+     büyüyünce (taslak listesi onay kalıbına geçti, Genel Bakış'a onay şeridi
+     eklendi) `wordpress/connect` o pencerenin DIŞINDA kaldı: nöbetçi, uç
+     yerinde dururken kırdı. Dosyanın kendi uyarısı zaten bunu söylüyordu
+     ("govde yerine fonksiyonKaynagi kullan") ve CONTEXT'te sabit pencere
+     sınıfı üç kez ölçülmüş olarak kayıtlı; bu dördüncüsü.
+     `fonksiyonKaynagi` dengeli parantezle çalışıyor, uzunluk sınırı yok. */
+  const g = fonksiyonKaynagi('function bindContent(');
   assert.match(g, /wordpress\/connect/, 'WP bağlantı ucu panelde yok; "Yayınla" karşılıksız kalır.');
   assert.match(g, /method:'DELETE'/, 'WP bağlantısını kesme yolu yok.');
   const icerik = ekranDilimi('content', 'setup');

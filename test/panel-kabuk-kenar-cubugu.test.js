@@ -524,3 +524,54 @@ test('⚠️⚠️ PAY YÜZEYLERİ DONUT DEĞİL, ÇUBUK KALIYOR (veriye yalan s
   assert.ok(!/stroke-dasharray|<circle/.test(govde),
     'pay yüzeyine halka çizimi eklenmiş: toplamları 100 etmeyen skorlar bileşim gibi gösterilir');
 });
+
+/* ═══════════ E3-ek · ONAY ŞERİDİ ═══════════ */
+
+test('⚠️⚠️ ONAY ŞERİDİ VERİSİNİ TASLAK BAĞLAYICISINDAN ALIYOR (ikinci istek yok)', () => {
+  assert.match(GB, /id="ovOnaySerit"/, 'onay şeridi kabı yok');
+  assert.match(GB, /id="ovOnaySerit" hidden/, 'şerit gizli başlamıyor: bekleyen yokken boş kutu durur');
+  assert.match(CSS, /\.okp \.onay-serit\[hidden\]\{ display:none/, '[hidden] karşılığı yok: şerit gizliyken de çizilir');
+  const b = VERI.slice(VERI.indexOf("const serit = root.querySelector('#ovOnaySerit')"));
+  const govde = b.slice(0, b.indexOf('\n    }\n') + 6);
+  assert.ok(!/api\(/.test(govde), 'şerit kendi isteğini atıyor: aynı veriyi iki kez getirir');
+  /* En ESKİ bekleyen: kuyruğun başındaki iş en uzun bekleyendir. */
+  assert.match(govde, /sort\(function\(a,b\)\{[\s\S]{0,120}createdAt/, 'şerit en eski bekleyeni seçmiyor');
+  assert.match(govde, /status === 'DRAFT'/, 'şerit yalnız onay bekleyenleri saymıyor');
+});
+
+test('⚠️⚠️ ŞERİDİN ONAY DÜĞMESİ KENDİ ÇAĞRISINI YAPMIYOR', () => {
+  /* Onay mantığı tek yerde: düğme `data-taslak-onayla` taşıyor ve aşağıdaki
+     bağlayıcı onu da yakalıyor. */
+  const b = VERI.slice(VERI.indexOf("const serit = root.querySelector('#ovOnaySerit')"));
+  const govde = b.slice(0, b.indexOf('\n    }\n') + 6);
+  assert.match(govde, /data-taslak-onayla="/, 'şeridin düğmesi onay sözleşmesini taşımıyor');
+  assert.ok(!/content-drafts/.test(govde), 'şerit kendi onay çağrısını yapıyor: mantık iki yere bölünür');
+  /* ⚠️⚠️ BAĞLAYICI KÖKTEN ARIYOR: kap içinden aramak şeridin düğmesini bağsız
+     bırakırdı, yani tıklanabilir ama hiçbir şey yapmayan bir düğme kalırdı. */
+  assert.match(VERI, /root\.querySelectorAll\('\[data-taslak-onayla\]'\)/,
+    'onay bağlayıcısı kap içinden arıyor: şeridin düğmesi ölü kalır');
+});
+
+test('⚠️⚠️ REDDETME DÜĞMESİ YOK ve bu BİLİNÇLİ (uç yazılmadı)', () => {
+  /* Taslağı reddeden bir uç YOK: `ARCHIVED` durumunu yalnız yeni bir üretim
+     turu içeriden yazıyor. Kırmızı bir ✕ koymak ölü bir düğme olurdu ya da
+     sunucuya yeni uç yazmayı gerektirirdi; ikincisi bir ürün kararı. */
+  const b = VERI.slice(VERI.indexOf("const serit = root.querySelector('#ovOnaySerit')"));
+  const govde = b.slice(0, b.indexOf('\n    }\n') + 6);
+  assert.ok(!/reddet|reject|ARCHIVED/i.test(govde),
+    'şeride reddetme düğmesi eklenmiş: panelden çağrılabilen bir reddetme ucu yok, düğme ölü kalır');
+  const rotalar = readFileSync(path.join(KOK, 'routes/insights.js'), 'utf8');
+  assert.ok(!/content-drafts\/:draftId\/(reject|archive)/.test(rotalar),
+    'reddetme ucu eklenmiş: şeride düğmesi de eklenmeli, bu iddia güncellensin');
+});
+
+test('⚠️ İKİ YUVARLAK DÜĞME RENKLE AYRILIYOR', () => {
+  /* Karede ölçüldü: ikisi de koyu daireyken telefonda yan yana düşüyor ve
+     hangisinin ne yaptığı okunmuyordu. */
+  const i = CSS.indexOf('.okp .onay-serit .os-ok{');
+  const kural = CSS.slice(i, CSS.indexOf('}', i));
+  assert.match(kural, /background:var\(--accent\)/, 'şeridin onay düğmesi vurgu renginde değil');
+  const j = CSS.indexOf('.okp[data-ekran="overview"] .fab{');
+  const fabKural = CSS.slice(j, CSS.indexOf('}', j));
+  assert.match(fabKural, /background:var\(--ink-btn\)/, 'birincil eylem düğmesi koyu değil: ikisi aynı renge düşer');
+});

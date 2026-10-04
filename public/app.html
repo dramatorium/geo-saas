@@ -2532,6 +2532,50 @@
   .okp .onay-kayit .btn.onay-ok{ font-size:12px; padding:7px 13px; border:1px solid var(--rule); background:var(--card); color:var(--ink); }
   .okp .onay-bos{ color:var(--sub); font-size:13px; padding:14px 2px; }
 
+  /* ═══════════ E3-ek · ONAY ŞERİDİ (Genel Bakış) ═══════════
+     Referansın mobil düzeninde yatay kart şeridinin altında tek satırlık bir
+     eylem kartı var: solda ikon + iki satır, sağda eylem düğmeleri.
+     ⚠️ ZEMİN İÇERİĞE GÖRE AÇIK TON (referansta açık pembe). Bizde bekleyen
+        bir iş uyarı değil fırsat, o yüzden vurgu renginin açık tonu.
+     ⚠️ `[hidden]` KARŞILIĞI: `display:flex` tarayıcının varsayılanını eziyor.
+        Bu tuzağın altıncı tekrarı; artık önden yazılıyor. */
+  .okp .onay-serit{
+    display:flex; align-items:center; gap:12px; margin-bottom:16px;
+    padding:12px 14px; border-radius:16px;
+    background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .okp .onay-serit[hidden]{ display:none; }
+  .okp .onay-serit .os-ikon{
+    flex:none; width:34px; height:34px; border-radius:11px;
+    background:var(--card); color:var(--accent);
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .okp .onay-serit .os-ikon svg{ width:17px; height:17px; }
+  .okp .onay-serit .os-metin{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .okp .onay-serit .os-metin b{ font-size:13.5px; font-weight:650; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .onay-serit .os-metin > span{ font-size:12px; color:var(--sub-strong); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .okp .onay-serit .os-eylem{ flex:none; display:flex; align-items:center; gap:10px; }
+  /* Onay düğmesi referanstaki gibi YUVARLAK ve yalnız ikon: şerit tek satır
+     kalmalı ve etiketli bir düğme dar ekranda satırı ikiye bölüyordu. */
+  /* ⚠️⚠️ ONAY DÜĞMESİ VURGU RENGİNDE, KOYU DEĞİL (karede ölçüldü). İlk yazım
+     `btn-ink` bırakıyordu ve telefonda şeridin onay düğmesiyle alt köşedeki
+     birincil eylem düğmesi İKİ KOYU DAİRE olarak yan yana düşüyordu: hangisi
+     ne yapıyor okunmuyordu. Referansın mobil bildirim şeridinde de onay
+     düğmesi vurgu renginde ve alt çubuktaki yuvarlak düğme koyu; ayrım
+     renkle yapılıyor. */
+  .okp .onay-serit .os-ok{
+    width:var(--tap); height:var(--tap); padding:0; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--accent); color:#fff; border-color:transparent;
+  }
+  .okp .onay-serit .os-ok:hover{ background:var(--accent-line); }
+  .okp .onay-serit .os-ok svg{ width:17px; height:17px; }
+  @media (max-width:560px){
+    /* Telefonda "Tümü" bağlantısı gidiyor: aynı yere alt çubuktan ve
+       kenar çubuğundan zaten ulaşılıyor, şerit tek satır kalmalı. */
+    .okp .onay-serit .os-eylem .seeall{ display:none; }
+  }
+
   /* ═══════════ E7 · TELEFONDA BİRİNCİL EYLEM DÜĞMESİ ═══════════
      Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
      düğme var. Bizim çubuğumuzda sekiz bölüm kayıyor, yani ortaya düğme koymak

@@ -480,8 +480,15 @@ genişlikte durmalı, kesilmemeli.
 - Sağda tutar/tür + **iki yuvarlak düğme**: reddet (kırmızı) ve onayla (vurgu)
 - Zemin rengi içeriğe göre açık ton
 
-⚠️ Bu kalıp bizde **onay kuyruğu** için birebir kullanılabilir: bekleyen onayı
-listeye girmeden, akışın içinde tek dokunuşla çözme.
+✅ **UYGULANDI (10-04):** Genel Bakış'ta, ölçü kartlarının üstünde. En eski
+onay bekleyen taslağı gösteriyor, tek dokunuşla onaylanıyor.
+⚠️⚠️ **REDDETME YARISI YAPILMADI.** Taslağı reddeden bir uç YOK: `ARCHIVED`
+durumunu yalnız yeni bir üretim turu içeriden yazıyor
+(`services/content/contentDrafts.js`). Kırmızı bir ✕ ya ölü bir düğme olurdu
+ya da sunucuya yeni uç yazmayı gerektirirdi; ikincisi bir ÜRÜN kararı
+(reddetmek siler mi, arşivler mi, krediyi iade eder mi) ve sorulmadı. Şeridin
+sağında onay düğmesi ve listeye giden bağlantı var. Bir nöbetçi, uç yazılırsa
+bu kaydın güncellenmesini hatırlatıyor.
 
 ## E3-ek2 · Katılımcı avatarları
 
@@ -628,7 +635,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | B · Detay sayfası düzeni (vurgu kartı, ayar kartı, defter tablosu, sağ sütun) | **yapıldı** · Faturalandırma ekranındaki kredi cüzdanı; alanlar sunucuda zaten vardı |
 | C · Sihirbaz düzeni | **yapıldı** (dikey adım rayı + alt değerler); **önizleme sütunu yapılmadı**, karşılığı yok |
 | D · Onay + sohbet düzeni | **yapılmayacak**: bizde ajanla pazarlık edilen bir onay yok (bölüm G) |
-| E · Mobil kalıpları | **E2 + E3 + E7 yapıldı**: skor telefonda renkli vurgu kartı olup yukarı taşınıyor, ölçü kartları ve eylem şeridi yatay kayıyor, birincil eylem FAB'a geçti. E1 üst blok, E3-ek onay şeridi ve E5-ek grafik anatomileri yapılmadı |
+| E · Mobil kalıpları | **E1 + E2 + E3 + E3-ek + E7 yapıldı**; E5-ek kısmen (kıyas satırı yapıldı, donut bilerek yapılmadı) |
 
 **REFERANSTA OLMAYAN, KULLANICININ İSTEDİĞİ (10-04):** ekran içindeki alt sekme
 şeridi (`.subnav`) kenar çubuğuna, bulunduğu bölümün ALTINA taşındı. Dört
