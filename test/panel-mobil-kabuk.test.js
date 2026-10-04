@@ -111,3 +111,33 @@ test('⚠️ ÇEKMECE SATIRLARI ASIL DÜĞMEYE VEKİL (mantık tek yerde)', () =
      satır bazında kolluyor. */
   assert.match(govde, /studioTenantDegisti\(tid\); if \(typeof rakipSeoTenantDegisti/, 'tenant bildirimleri bitişik değil');
 });
+
+test('⚠️⚠️ ÇEKMECE KİLİTLİ BİR EKRANI LİSTELEYEMEZ (beşinci yüzey gerekmiyor)', () => {
+  /* ⚠️⚠️ PLANDA "plan kilidinin BEŞİNCİ YÜZEYİ" diye bir madde vardı. Ölçüldü
+     ve gereksiz çıktı: hesap çekmecesi ekranlarını profil menüsünden
+     (`#pmenu`) okuyor ve o menüdeki dört ekran (Faturalandırma, Profil,
+     Ayarlar, Rehber) kilit listelerinin HİÇBİRİNDE yok. Yani çekmece
+     kilitlenebilir bir ekranı hiç listelemiyor.
+     ⚠️ AMA BU YÜK TAŞIYAN BİR TESADÜF: profil menüsüne kilitlenebilir bir
+        ekran eklenirse (ya da kilit listesine o dördünden biri girerse)
+        çekmece FREE hesaba kapalı bir ekranı açar ve `ovSwitch` onu sessizce
+        Genel Bakış'a çevirir, yani kullanıcı yanlış yere düşer. Bu iddia o
+        anı yakalıyor; o gün ya menüden çıkarılır ya çekmeceye kilit eklenir. */
+  const kilitBlok = GB.slice(GB.indexOf('const PAKET_GIZLI_EKRANLAR'), GB.indexOf('});', GB.indexOf('const PAKET_GIZLI_EKRANLAR')));
+  const kilitliler = new Set([...kilitBlok.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]));
+  assert.ok(kilitliler.size >= 5, `kilit listesi beklenenden kısa (${kilitliler.size}); iddia boşa dönüyor`);
+
+  const pmenu = GB.slice(GB.indexOf('<div class="pmenu" id="pmenu">'), GB.indexOf('</div>', GB.indexOf('<div class="pmenu" id="pmenu">')));
+  const menuEkranlari = [...pmenu.matchAll(/data-screen="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.ok(menuEkranlari.length >= 4, `profil menüsünde ${menuEkranlari.length} ekran var, en az 4 bekleniyor`);
+
+  for (const ekran of menuEkranlari) {
+    assert.ok(!kilitliler.has(ekran),
+      `${ekran} hem profil menüsünde hem kilit listesinde: çekmece kapalı bir ekranı açar ve kullanıcı Genel Bakış'a düşer`);
+  }
+
+  /* Alt sekme çekmecesi AÇIK ekranın kendi sekmelerini listeliyor; kilitli bir
+     ekranda zaten bulunulamıyor çünkü `ovSwitch` yönlendiriyor. */
+  assert.match(GB, /if \(gizliEkranlar\(\)\.indexOf\(key\) !== -1\)\{\n      key = 'overview'/,
+    'ovSwitch kilitli ekranı Genel Bakış\'a çevirmiyor: alt sekme çekmecesi kilitli ekranda açılabilir');
+});

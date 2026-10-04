@@ -2595,6 +2595,19 @@
 
 
     /* Başlık satırı renkli blokta: metin ve avatar rozeti renge göre. */
+    /* ⚠️⚠️ BAŞLIK SATIRI DA RENKLİ BLOĞUN PARÇASI (10-04 akşamı düzeltmesi).
+       Üst çubuk telefonda kalkınca renkli bloğun ilk elemanı bu satır oldu ama
+       zemin kuralı eski çubukta kalmıştı: metin beyaza çevrilmiş, zemin gri
+       kalmıştı, yani başlık OKUNMUYORDU.
+       ⚠️ GÜVENLİ ALAN PAYI BURADA: satır ekranın en üstündeki eleman ve
+          `viewport-fit=cover` ile durum çubuğunun arkası bu elemanın zeminini
+          gösteriyor. Pay olmadan avatar durum çubuğunun altına giriyor. */
+    .okp[data-ekran="overview"] .mbas{
+      background:var(--accent);
+      padding-top:calc(10px + env(safe-area-inset-top, 0px));
+      max-width:none;
+    }
+    /* Satırın içeriği yine ortalanmış kapta kalıyor; zemin tam genişlik. */
     .okp[data-ekran="overview"] .mbas .mb-kimlik b{ color:#fff; }
     .okp[data-ekran="overview"] .mbas .mb-kimlik span{ color:rgba(255,255,255,.72); }
     .okp[data-ekran="overview"] .mbas .mb-av .av{ box-shadow:0 0 0 2px rgba(255,255,255,.35); }
@@ -4676,6 +4689,15 @@
           10-04'te tam bu hata yapıldı ve karede yakalandı (şerit hâlâ
           görünüyordu). Panelde bu sıra tuzağının altıncı tekrarı. */
     .okp .greet-actions{ display:none; }
+    /* ⚠️⚠️ HERO'DAKİ SİTE ÇİPİ TELEFONDA GİZLİ (10-04 akşamı). Başlık satırı
+       artık site adını taşıyor ve çip onun hemen altında İKİNCİ bir kimlik
+       olarak duruyordu; üstelik adını `#tnPill`den alıyor ve orada veri
+       gelmeden "—" yazıyor, yani ekranda boş bir kapsül görünüyordu (karede
+       yakalandı).
+       ⚠️ ÇİP SİLİNMİYOR: site çekmecesi listeyi onun açılırından (`#tenantDD`)
+          okuyor ve `bindTenantPicker` kimliklerle çalışıyor. Gizli bir düğüm
+          bunların hiçbirini bozmuyor. */
+    .okp .hero-kimlik{ display:none; }
     /* ⚠️⚠️ 08-11: KPI KARTLARI MOBİLDE ÇOK YER YİYORDU. ÖLÇÜLDÜ (375×812):
        her kart 182px ve içinde YALNIZCA bir etiket + bir rakam var; üç kart
        546px + 40px boşluk ≈ tam bir ekran, sadece üç sayı için. Sayfanın

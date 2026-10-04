@@ -171,11 +171,18 @@ dördü avatarın çekmecesine alalım. Sormadan değiştirilmiyor.
    bildirimler, tema, çıkış). Okunmamış sayısı avatarın rozetinde.
 4. ✅ Dönem çipi (ekranın kendi hap düğmelerinden okuyor)
 5. ✅ Alt sekme çipi (yalnız 4+ sekmeli ekranlarda; 3 ve altında ızgara kalıyor)
-6. ⬜ Genel Bakış renkli bloğunun yeni başlık satırına uyarlanması
-7. ⬜ Nöbetçiler: plan kilidinin beşinci yüzeyi (alt sekme çekmecesi),
-   ölçü bütçesi nöbetçisi
+6. ✅ Genel Bakış renkli bloğu başlık satırıyla birleşti. Satır da aynı
+   zemini aldı (metin beyazdı ama zemin gri kalmıştı, başlık okunmuyordu) ve
+   güvenli alan payı oraya taşındı. Hero'daki site çipi telefonda gizlendi:
+   adı artık başlık satırı taşıyor ve çip altında ikinci bir kimlik olarak,
+   üstelik veri gelmeden "—" yazan boş bir kapsül olarak duruyordu.
+7. ✅ Plan kilidinin "beşinci yüzeyi" GEREKMEDİ ve bu ölçüldü: hesap çekmecesi
+   ekranlarını profil menüsünden okuyor, oradaki dört ekran (Faturalandırma,
+   Profil, Ayarlar, Rehber) kilit listelerinin hiçbirinde yok. Yük taşıyan bir
+   tesadüf olduğu için bir nöbetçi kesişimi kolluyor; menüye kilitlenebilir bir
+   ekran eklenirse kırılıyor.
 
-**Yapılan nöbetçiler** (`test/panel-mobil-kabuk.test.js`, 6 iddia): üst çubuk
+**Yapılan nöbetçiler** (`test/panel-mobil-kabuk.test.js`, 7 iddia): üst çubuk
 gizli ama silinmemiş · üst çubuğun taşıdığı dört şeyin dördü de çekmecede ·
 başlık satırının üç hedefi de 44px · çekmece tek düğüm ve odak tuzaklı ·
 çip eşiği dörtte · çekmece satırları asıl düğmeye vekil.
