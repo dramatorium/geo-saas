@@ -993,3 +993,48 @@ test('⚠️ seçici hap biçiminde ve dokunma hedefi korunuyor', () => {
   /* ⚠️ Klavye odağı görünür olmalı: hap gerçek bir kontrol. */
   assert.match(css, /\.okp \.greet \.tenant:focus-visible/, 'klavye odağı görünmüyor');
 });
+
+test('⚠️⚠️ TELEFONDA GİZLENEN BAŞLIK LİSTESİ ALT ÇUBUKLA EŞLEŞİYOR', () => {
+  /* ⚠️⚠️ BAŞLIK TEKRAR, BİLGİ DEĞİL. Alt gezinme çubuğu telefonda her zaman
+     görünür ve açık bölümü vurguluyor; hemen üstünde 44 piksellik bir ekran
+     başlığı aynı şeyi ikinci kez söylüyor (ölçüldü: hero 161 -> 138).
+     ⚠️⚠️ AMA YALNIZ ÇUBUKTA ADI GEÇEN EKRANLARDA. Faturalandırma, Profil,
+        Ayarlar, Rehber, Portföy ve Aksiyonlar çubukta YOK; orada başlık
+        bölümün TEK adı ve gizlemek kullanıcıyı adsız bir ekranda bırakır.
+     Bu iddia iki listenin ayrışmasını kolluyor: çubuğa sekme eklenirse
+     başlık kuralı da güncellenmeli, çıkarılırsa başlık geri gelmeli. */
+  const css = kaynak(APP);
+  const kod = kaynak(GENEL);
+  const tabbar = kod.slice(kod.indexOf('<nav class="tabbar"'), kod.indexOf('</nav>', kod.indexOf('<nav class="tabbar"')));
+  const cubuktakiler = [...tabbar.matchAll(/data-screen="([a-z-]+)"/g)].map((m) => m[1]);
+  assert.ok(cubuktakiler.length >= 8, `alt çubukta ${cubuktakiler.length} sekme bulundu, en az 8 bekleniyor`);
+
+  const kural = css.slice(css.indexOf('.okp[data-ekran="visibility"] .greet h1'));
+  const gizlenenler = [...kural.slice(0, kural.indexOf('}')).matchAll(/\[data-ekran="([a-z-]+)"\]/g)].map((m) => m[1]);
+  assert.ok(gizlenenler.length > 0, 'telefonda başlık gizleme kuralı yok');
+
+  for (const ekran of gizlenenler) {
+    assert.ok(cubuktakiler.includes(ekran),
+      `${ekran} başlığı telefonda gizleniyor ama alt çubukta YOK: ekran adsız kalır`);
+  }
+  /* Genel Bakış listede olmamalı: onun başlığı renkli başlık bloğunun kendi
+     kuralıyla gizleniyor, iki yerde iki kural karışıklık olurdu. */
+  assert.ok(!gizlenenler.includes('overview'),
+    'Genel Bakış iki ayrı kuralla gizleniyor; biri değişince öbürü sessizce kalır');
+});
+
+test('⚠️⚠️ ALT SEKME ŞERİDİ TELEFONDA HİZALI IZGARA (ragged değil)', () => {
+  /* ⚠️ SARMA KALIYOR: 08-29'da kaydırma ölçülüp elenmişti (sekiz sekmeden
+     ikisi görünüyordu). Değişen yalnız DİZİLİM: haplar farklı genişlikte ve
+     üç sıra ragged diziliyordu, etiket bulutu gibi görünüyordu. Izgara aynı
+     bilgiyi aynı satır sayısında ama hizalı veriyor. */
+  const css = kaynak(APP);
+  const i = css.indexOf('.okp .subnav{ display:grid');
+  assert.notEqual(i, -1, 'alt sekme şeridi ızgara değil: haplar ragged dizilir');
+  const kural = css.slice(i, css.indexOf('}', i));
+  assert.match(kural, /grid-template-columns:repeat\(3,1fr\)/,
+    'sütun sayısı üç değil: dört sütunda "Kaybedilenler" kırpılıyor (ölçüldü)');
+  /* Kaydırmaya dönülmediğini üstteki nöbetçi zaten kolluyor; bu iddia onunla
+     çelişmiyor, dizilimi kilitliyor. */
+  assert.ok(!/overflow-x:auto/.test(kural), 'ızgaraya kaydırma eklenmiş: 08-29 ölçümü kaydırmayı elemişti');
+});

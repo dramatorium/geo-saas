@@ -4386,6 +4386,56 @@
     .okp .topbar-inner{ gap:14px; padding:0 18px; }
     .okp .top-right{ gap:8px; }
   }
+  /* ═══════════ TELEFONDA ALT SEKME ŞERİDİ: HİZALI IZGARA ═══════════
+     ⚠️⚠️ SARMA KALIYOR, KAYDIRMA DENENMEYECEK. 08-29'da kaydırma ölçülmüş ve
+        ELENMİŞ: şerit yatay kayarken Görünürlük'te sekiz sekmeden ikisi,
+        Studio'da dörtten ikisi görünüyordu, SEO'da iki sekme bile sığmıyordu.
+        Sarma o yüzden seçildi ve bir nöbetçi (test/panel-mobil-uyum.test.js)
+        kaydırmaya dönülmesini kolluyor. 10-04'te bu karar bir kez daha
+        sorgulandı ve ölçümle doğrulandı: sekiz sekme 149px, yani belgelenen
+        değerle aynı.
+     ⚠️⚠️ ASIL SORUN YÜKSEKLİK DEĞİL DÜZENSİZLİKTİ (10-04, iPhone 17 karesi).
+        Haplar farklı genişlikte ve üç sıra RAGGED diziliyordu: etiket bulutu
+        gibi görünüyor, gezinme gibi görünmüyordu. Izgara aynı bilgiyi aynı
+        satır sayısında ama HİZALI veriyor; sekmeler eşit genişlikte ve sütun
+        kenarları tutuyor.
+     ⚠️ ÜÇ SÜTUN, DÖRT DEĞİL: 402px'te dört sütun hücre başına 93px bırakıyor
+        ve "Kaybedilenler" oraya sığmıyor; kırpmak bilgi kaybı olurdu. Üç
+        sütunda hücre 127px ve en uzun etiket sığıyor (ölçüldü).
+     ⚠️ SEKME SAYISI SABİT DEĞİL: SEO/İçerik/Ayarlar 3 (tek sıra), Studio ve
+        Yönetim 4, Rehber 5, Görünürlük 8. Izgara hepsinde çalışıyor; artan
+        sekme yalnız bir satır daha ekliyor. */
+  @media (max-width:672px){
+    .okp .subnav{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .okp .subnav-item{ width:100%; justify-content:center; text-align:center; padding:7px 9px; }
+
+    /* ═══════════ TELEFONDA EKRAN BAŞLIĞI GİZLİ (alt çubuk zaten söylüyor) ═══
+       ⚠️⚠️ ÖLÇÜLDÜ (iPhone 17, 402×714): ilk kart y=376'da başlıyordu, yani
+          veri görünmeden ekranın %53'ü gidiyordu. Döküm: üst çubuk 44 · hero
+          161 (başlık 44 + alt yazı 22 + eylem şeridi 58 + dolgu 30) · alt
+          sekme şeridi 146 · aralık 24.
+       ⚠️⚠️ BAŞLIK TEKRAR, BİLGİ DEĞİL. Alt gezinme çubuğu telefonda HER ZAMAN
+          görünür ve açık bölümü vurguluyor ("Görünürlük" yanıyor); hemen
+          üstünde 44 piksellik bir "AI Görünürlük" başlığı aynı şeyi ikinci kez
+          söylüyor. Alt yazı KALIYOR, o başka bir şey söylüyor (ne ölçtüğümüz +
+          aktif site).
+       ⚠️⚠️ YALNIZ ALT ÇUBUKTA ADI GEÇEN EKRANLAR. Faturalandırma, Profil,
+          Ayarlar, Rehber, Portföy ve Aksiyonlar çubukta YOK; orada başlık
+          bölümün TEK adı ve gizlemek kullanıcıyı adsız bir ekranda bırakırdı.
+          Liste alt çubuğun kendisiyle eşleşmek zorunda; bir nöbetçi ikisini
+          karşılaştırıyor.
+       ⚠️ Genel Bakış bu listede DEĞİL çünkü onun başlığı zaten renkli başlık
+          bloğunun kuralıyla gizleniyor (ayrı gerekçe, orada yazılı). */
+    .okp[data-ekran="visibility"] .greet h1,
+    .okp[data-ekran="rapor"] .greet h1,
+    .okp[data-ekran="seo"] .greet h1,
+    .okp[data-ekran="content"] .greet h1,
+    .okp[data-ekran="studio"] .greet h1,
+    .okp[data-ekran="competitors"] .greet h1,
+    .okp[data-ekran="setup"] .greet h1{ display:none; }
+
+  }
+
   @media (max-width:672px){
     /* ⚠️⚠️ İKİSİ ÜSTTE, ÜÇÜNCÜSÜ TAM GENİŞLİKTE (08-31, ikinci tur).
        ÜÇLÜ DÜZEN ÖNCE DENENDİ VE ÖLÇÜMLE ELENDİ: referanstaki üç sütun kısa
