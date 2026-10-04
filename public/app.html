@@ -2719,14 +2719,25 @@
       grid-column:2 / -1; font-size:11.5px; color:var(--sub-strong);
       overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     }
-    /* ⚠️ EYLEM AYRI SÜTUNDA, ALT SATIRDA DEĞİL: ilk çizimde eylem
-       "grid-column:2 / -1" ile üçüncü satıra düşüyordu ve her satır üç
-       satır yüksekliğine çıkıyordu (simülatörde ölçüldü: üç rakip ekranı
-       dolduruyordu). Dördüncü sütun YALNIZ eylemi olan satırda açılıyor;
-       dört sütunu herkese vermek, eylemsiz satırlarda sağda 11px boş
-       sütun arası bırakırdı. */
+    /* ⚠️⚠️ EYLEM İKİ YERLEŞİMDEN BİRİNDE, İKİSİNİN DE ÖLÇÜSÜ VAR.
+       · TEK denetim (çoğu tablo: yalnız "Aç →"): satırın sağ ucunda, kendi
+         sütununda. İlk çizimde eylem her zaman alt satıra düşüyordu ve her
+         satır üç satır yüksekliğindeydi; sütuna alınınca Rakipler listesi
+         394px'ten 237px'e indi (iPhone 17'de ölçüldü).
+       · BİRDEN ÇOK denetim (Portföy: "Aç →" + "Sil"): kendi satırında.
+         İkisini dar sütuna sıkıştırmak site adını kırpıyordu
+         (uzun bir alan adı son harfinden kesiliyordu, aynı ölçüm).
+       ⚠️ Dördüncü sütun YALNIZ tek denetimli satırda açılıyor: dört sütunu
+          herkese vermek, eylemsiz satırlarda sağda 11px boş sütun arası
+          bırakırdı. */
+    .okp .m-satir .ms-eylem{
+      grid-column:2 / -1; margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;
+    }
     .okp .m-satir.m-satir-eylem{ grid-template-columns:auto 1fr auto auto; }
-    .okp .m-satir .ms-eylem{ grid-column:4; grid-row:1; justify-self:end; white-space:nowrap; }
+    .okp .m-satir.m-satir-eylem .ms-eylem{
+      grid-column:4; grid-row:1; margin-top:0; display:block;
+      justify-self:end; white-space:nowrap;
+    }
     .okp .m-satir .ms-eylem .btn{ font-size:12px; padding:7px 12px; }
     .okp .m-bos{ color:var(--sub); font-size:13px; padding:12px 0; }
 
@@ -4259,73 +4270,26 @@
      ⚠️ Etiket 9,5px KÜÇÜK GÖRÜNÜYOR ama `.okp` zoom:1.2 uyguluyor, ekranda
         11,4px. Bu metin okunacak bir cümle değil ikonun adı; ölçüldüğünde
         "Görünürlük" 78px'lik sekmeye tek satır sığıyor. */
-  /* ═══════════ TABLOLAR TELEFONDA KART OLUYOR (08-29) ═══════════
-     ⚠️⚠️ ÖLÇÜLEN SORUN. `.tblwrap` yatay kaydırma veriyordu, yani tablolar
-        ULAŞILABİLİRDİ ama kullanılabilir değildi. 390px'te ölçülen genişlikler:
-        Portföy 804px / 7 sütun, Rakipler 484px / 5, İçerik 329px / 5. Yani
-        Portföy tablosunda ekrana aynı anda üç sütun sığıyor ve kullanıcı bir
-        satırı okumak için sağa sola sürüklemek zorunda; hangi sayının hangi
-        sütun olduğunu ise başlık satırı ekrandan çıktığı an unutuyor.
-     ⚠️ SÜTUN ADI `data-label`DAN GELİYOR ve onu JS damgalıyor
-        (`tabloEtiketleriniYaz`, panel/06-veri.js). CSS `attr()` yalnız
-        `content` içinde çalışıyor, yani etiketsiz bir hücre sessizce
-        ETİKETSİZ bir sayıya dönerdi; damgalayıcı bu yüzden nöbetçili.
-     ⚠️ İLK HÜCRE BAŞLIK: kimlik taşıyan sütun (site adı, sorgu, rakip) kartın
-        üstünde tam genişlikte duruyor, etiketi yok. Bir kartın neyin kartı
-        olduğu, kartın içindeki bir satır olamaz.
-     ⚠️ ETİKETSİZ HÜCRE = EYLEM HÜCRESİ. Tabloların son sütununun başlığı boş
-        (`<th></th>`) ve içinde düğmeler var; ona etiket uydurmak yerine tam
-        genişlik veriliyor.
-     ⚠️ `colspan` SATIRLARI DOKUNULMADAN GEÇİYOR: "Yükleniyor…", "Henüz site
-        yok." gibi tek hücreli durum satırları kart değil, cümledir. */
-  @media (max-width:672px) and (pointer:coarse){
-    /* Yatay kaydırma kabı artık gereksiz; bırakılırsa kartlar da o kabın
-       içinde kalır ve kenarları kırpılır. */
-    .okp .tblwrap{ overflow-x:visible; }
-    .okp .tblwrap table, .okp .tblwrap tbody, .okp .tblwrap tr, .okp .tblwrap td{ display:block; width:auto; }
-    .okp .tblwrap thead{ display:none; }
-    .okp .tblwrap tbody tr{
-      border:1px solid var(--hair); border-radius:12px;
-      padding:11px 13px; margin-bottom:9px; background:var(--card);
-    }
-    .okp .tblwrap tbody tr:last-child{ margin-bottom:0; }
-    .okp .tblwrap tbody tr:hover{ background:var(--card); }
-    .okp .tblwrap tbody td{
-      display:flex; align-items:center; justify-content:space-between; gap:12px;
-      padding:5px 0; border-bottom:0; font-size:13px;
-    }
-    .okp .tblwrap tbody td::before{
-      content:attr(data-label); flex-shrink:0;
-      color:var(--sub); font-size:11px; font-weight:600;
-      letter-spacing:.05em; text-transform:uppercase;
-    }
-    /* ⚠️ Değer SAĞA yaslanıyor. Hücre bir esnek kap: etiket solda, değer sağda.
-       Değer iki satıra sardığında (ölçüldü: "28 Ağu 2026 12:14") ikinci satır
-       hizasız kalıyordu; `text-align` anonim esnek öğenin içindeki satırları da
-       hizalıyor. */
-    .okp .tblwrap tbody td{ text-align:right; }
-    .okp .tblwrap tbody td::before{ text-align:left; }
-    /* Etiketsiz hücre (eylem sütunu) tam genişlik alsın. */
-    .okp .tblwrap tbody td:not([data-label])::before{ content:none; }
-    .okp .tblwrap tbody td:not([data-label]){ justify-content:flex-start; flex-wrap:wrap; }
-    /* Kimlik hücresi kartın başlığı. */
-    .okp .tblwrap tbody td:first-child{
-      display:block; padding:0 0 9px; margin-bottom:5px;
-      border-bottom:1px solid var(--hair);
-    }
-    .okp .tblwrap tbody td:first-child::before{ content:none; }
-    /* Durum satırları (Yükleniyor / Henüz yok) kart değil. */
-    .okp .tblwrap tbody tr:has(> td[colspan]){ border:0; padding:0; background:transparent; }
-    /* ⚠️⚠️ HİZA GERİ ALINIYOR, ÖLÇÜLMÜŞ GERİLEME (08-30). Yukarıdaki
-       `text-align:right` bir VERİ hücresi kuralı: etiket solda, değer sağda.
-       `colspan` satırları ise veri değil CÜMLE ("Henüz SERP ölçümü yok.",
-       "Tam tarama sonrası içerik fırsatları burada listelenir.") ve sağa
-       yaslanınca ekranda YANLIŞ duruyorlardı; ölçüldü: dört ekranda beş satır
-       (SEO ×2, İçerik, Rakipler, Faturalandırma). Kural yazılırken `display`
-       ve `::before` sıfırlanmış ama hiza unutulmuştu. */
-    .okp .tblwrap tbody td[colspan]{ display:block; text-align:left; }
-    .okp .tblwrap tbody td[colspan]::before{ content:none; }
-  }
+  /* ═══════════ TABLOLAR TELEFONDA: KART DEĞİL, LİSTE SATIRI (10-04) ═══════════
+     ⚠️⚠️ 08-29'DAKİ KART DÜZENEĞİ KALDIRILDI, GERİ GETİRME. O tur tabloyu
+        telefonda karta çeviriyordu: `display:block` + her hücrenin soluna
+        `content:attr(data-label)` ile sütun adı. Doğru bir çözümdü ve ölçülmüş
+        bir sorunu çözüyordu (390px'te Portföy tablosu 804px / 7 sütun, yani
+        bir satırı okumak için yatay sürükleme).
+     ⚠️⚠️ NEDEN GİTTİ: M4 liste satırı (`.m-liste` / `.m-satir`) aynı sorunu
+        daha az yükseklikle çözüyor ve `.tblwrap` artık telefonda komple
+        gizli, yani kart kuralları ULAŞILAMAZ hâle gelmişti. İki düzenek bir
+        arada bırakmak, biri ölü olduğu hâlde her bağlayıcı yazımında
+        `data-label` damgalayan bir MutationObserver'ı da canlı tutardı.
+     ⚠️ EŞLİK EDEN JS DE SİLİNDİ: `tabloEtiketleriniYaz` +
+        `tabloEtiketGozlemcisiKur` (`panel/06-veri.js`) ve çağrısı
+        (`panel/05-genel-bakis.js`). Kart kuralı ile damgalayıcı birbirine
+        bağlıydı; biri kalsaydı öteki sessizce anlamsızlaşırdı.
+     ⚠️ SÜTUN ADI KAYBOLMADI: M4 satırı artan sütunları üçüncü satırda
+        BAŞLIK ETİKETİYLE yazıyor (`.ms-ek`), yani "hangi sayı neydi" sorusu
+        yine cevaplı. Kural, M4 bloğunun kendi yorumunda.
+     Ölçüldü (iPhone 17, Rakipler): kart düzeneğinde liste 394px, satır
+     düzeneğinde 237px; üç satır ekrana sığdı. */
 
   /* Ayarlar ekranındaki "Yasal ve kaynaklar" kartı: masaüstünde footer zaten
      duruyor, görünür olsaydı aynı blok iki kez çıkardı. */

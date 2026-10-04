@@ -164,9 +164,26 @@ $91 spent in 20 transaction in Nov 13
    her satır üç satır yüksekliğindeydi; dört sütunlu şebeke yalnız eylemi
    olan satırda (`.m-satir-eylem`) açılıyor, yoksa eylemsiz satırların
    sağında 11px boş sütun arası kalırdı.
-2. Yedi tablonun telefonda M4'e geçişi (sıradaki adım: her tablonun sütun
-   eşlemesi tek tek gözden geçirilecek, genel eşleme anlamsız satır üretirse
-   o tabloya özel sıra verilecek)
+2. ✅ **Altı tablonun telefonda M4'e geçişi** — 10-04. Dönüşüm tek
+   yardımcıdan geçtiği için tabloların kendisine dokunulmadı; yapılan iş
+   **sütun eşlemelerini tek tek gözden geçirmek** oldu.
+   - Genel kural ("son veri sütunu satırın baş değeridir") dört tabloda
+     doğru: `billPayments`, `compBeat`, `seoSerp`, `contentOpps`.
+   - İkisinde anlamsız satır üretiyordu ve `MOBIL_SUTUN_SIRASI` ile elle
+     sıra verildi:
+     `pfRows` baş değer olarak "Yayın" rozetini seçiyordu (satırın en büyük
+     sayısı görünürlük skoru olduğu hâlde); `seoRakip` "Kırık link"i
+     seçiyordu (rakip karşılaştırmasının baş sayısı ortalama sıra).
+   - **08-29'daki kart düzeneği kaldırıldı** (CSS + `tabloEtiketleriniYaz`
+     damgalayıcısı + gözlemcisi). `.tblwrap` telefonda komple gizlenince o
+     düzenek ulaşılamaz olmuştu; bırakılsaydı ölü bir düzeneği besleyen
+     canlı bir `MutationObserver` kalırdı.
+   - Portföy satırında ölçülen üç kusur düzeltildi: iki düğmeli eylem
+     hücresi kendi satırına indi (ad kırpılıyordu), kimlik bloğunun altı
+     boş bırakıldı (`null` yuva), etiket tekrarı yutuldu ("Yayın Yayında"
+     → "Yayında").
+   - Davranışsal nöbetçi: `test/panel-mobil-satir-uretimi.test.js`
+     (gerçek yazıcı + panelin kendi tablo markup'ı).
 3. **M5** pay listeleri
 4. **M2 + M3** Faturalandırma ve kota yüzeyleri
 5. **M6** segmented control

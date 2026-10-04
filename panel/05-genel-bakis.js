@@ -2474,6 +2474,39 @@ function sectorLabelTR(bt){
   const k = String(bt||'').trim();
   return m[k] || k || 'İşletme';
 }
+/* ⚠️⚠️ İKİ TABLONUN KENDİ SIRASI VAR, GENEL KURAL ONLARDA ANLAMSIZ SATIR
+   ÜRETİYORDU. Genel kural "son veri sütunu satırın baş değeridir" diyor;
+   doğru olduğu beş tabloda dokunulmadı, olmadığı ikisinde sıra elle
+   yazıldı. Dizideki sıra: [kimlik, baş değer, sol alt, sağ alt, ...artan].
+     · `pfRows` (Portföy): genel kuralda baş değer "Yayın" rozeti oluyordu,
+       yani satırın en büyük sayısı görünürlük skoru olduğu hâlde sağ üstte
+       bir durum etiketi duruyordu. Sıra: Site | Görünürlük · Son tarama |
+       30g; artan: Uyarı, Yayın.
+     · `seoRakip` (rakip SEO): baş değer "Kırık link" oluyordu; rakip
+       karşılaştırmasının baş sayısı ortalama sıra. Sıra: Site | Ort. sıra ·
+       On-page | Kırık link.
+   ⚠️ ANAHTAR `tbody` KİMLİĞİ: tablo sırası ya da başlık metni değişse de
+      eşleme tutsun. Kimliği olmayan tablo genel kurala düşüyor.
+   ⚠️ `null` = O YUVA BOŞ KALSIN. Portföyde kimlik hücresi zaten iki satırlı
+      bir blok (`.qcell`: baş harf kutusu + ad + sektör); altına bir satır
+      daha koymak ekranda ÖLÇÜLDÜ, site adını kırpıyordu (iPhone 17'de
+      uzun bir alan adı son harfinden kesiliyordu). O sütun kaybolmuyor,
+      üçüncü satıra iniyor.
+   ⚠️ ARTAN SÜTUN BAŞLIĞI ARTIK KENDİ İNDEKSİNDEN okunuyor (`basliklar[idx]`),
+      sabit `3 + i`den değil: elle sıra yazılan tabloda sabit sayı yanlış
+      başlığı yapıştırırdı. */
+const MOBIL_SUTUN_SIRASI = {
+  pfRows: [0, 1, null, 2, 4, 3, 5],
+  seoRakip: [0, 2, 1, 3],
+};
+
+/* ⚠️⚠️ NEDEN MODÜL KAPSAMINDA, `wireOverview` İÇİNDE DEĞİL. Yazıcının kendisi
+   (`tabloSatirlari`) o fonksiyonun içinde, ama onu çağıran
+   `tabloListeleriniKur()` fonksiyonun BAŞINDA koşuyor; eşleme fonksiyon
+   gövdesinin SONUNDA `const` ile tanımlanmış olsaydı çağrı anında geçici
+   ölü bölgede (TDZ) kalır ve ReferenceError atardı. `var`a çevirmek de
+   çözmezdi: hoisting ad'ı taşır, DEĞERİ taşımaz. */
+
 function wireOverview(){
   /* ⚠️ KOMUTA EKRANI KILAVUZ ÇAĞRISINDAN ÖNCE ENJEKTE EDİLİYOR, sırası
      anlamlı: `kilavuzDugmeleriniTak` yalnız O AN DOM'da olan ekranlara düğme
@@ -3557,6 +3590,8 @@ function wireOverview(){
   function tabloSatirlari(tablo){
     const basliklar = Array.prototype.slice.call(tablo.querySelectorAll('thead th'))
       .map(function(th){ return (th.textContent || '').trim(); });
+    const govde = tablo.querySelector('tbody');
+    const ozelSira = govde && govde.id ? MOBIL_SUTUN_SIRASI[govde.id] : null;
     const govdeSatirlari = Array.prototype.slice.call(tablo.querySelectorAll('tbody tr'));
     return govdeSatirlari.map(function(tr){
       const hucreler = Array.prototype.slice.call(tr.children);
@@ -3566,26 +3601,54 @@ function wireOverview(){
       }
       let veri = hucreler.slice();
       let eylem = '';
+      let eylemTek = false;
       const son = veri[veri.length - 1];
       if (son && son.querySelector('button, a')){
         eylem = son.innerHTML;
+        /* ⚠️⚠️ TEK DENETİM SAĞ SÜTUNA, BİRDEN ÇOĞU KENDİ SATIRINA. Portföyde
+           eylem hücresinde iki düğme var ("Aç →" + "Sil") ve ikisini satırın
+           sağ ucundaki dar sütuna sıkıştırmak site adını kırpıyordu
+           (iPhone 17'de ölçüldü). Tek düğmeli satırlarda sütun kazancı
+           gerçek: liste yüksekliği 394'ten 237'ye o değişiklikle inmişti. */
+        eylemTek = son.querySelectorAll('button, a').length === 1;
         veri = veri.slice(0, -1);
       }
       if (!veri.length) return '';
-      const ilk = veri[0];
+      /* Sıra = sütun İNDEKSLERİ. Özel sıra varsa o, yoksa genel kural:
+         [0, son, 1, 2, 3, ...]. Özel sıradaki kapsam dışı indeksler atılıyor
+         (tablo sütunu kaldırılırsa satır bozulmasın). */
+      let sira;
+      if (ozelSira){
+        sira = ozelSira.filter(function(i){ return i === null || (i >= 0 && i < veri.length); });
+        /* Sırada adı geçmeyen sütun SESSİZCE DÜŞMESİN: sona ekleniyor. */
+        for (let i = 0; i < veri.length; i += 1){ if (sira.indexOf(i) === -1) sira.push(i); }
+      } else {
+        sira = [0];
+        if (veri.length > 1) sira.push(veri.length - 1);
+        for (let i = 1; i < veri.length - 1; i += 1) sira.push(i);
+      }
+      const yuva = function(n){ return sira[n] === null || sira[n] === undefined ? null : veri[sira[n]]; };
+      const ilk = yuva(0);
+      if (!ilk) return '';
       const gorsel = ilk.querySelector('img, svg');
       const solUst = ilk.innerHTML;
-      const sagUst = veri.length > 1 ? veri[veri.length - 1].innerHTML : '';
-      const orta = veri.slice(1, Math.max(1, veri.length - 1));
-      const solAlt = orta[0] ? orta[0].innerHTML : '';
-      const sagAlt = orta[1] ? orta[1].innerHTML : '';
-      const artan = orta.slice(2).map(function(td, i){
-        const bas = basliklar[3 + i] || '';
-        const deg = (td.textContent || '').trim();
+      const sagUst = yuva(1) ? yuva(1).innerHTML : '';
+      const solAlt = yuva(2) ? yuva(2).innerHTML : '';
+      const sagAlt = yuva(3) ? yuva(3).innerHTML : '';
+      const artan = sira.slice(4).map(function(idx){
+        if (idx === null || idx === undefined) return '';
+        const bas = basliklar[idx] || '';
+        const deg = (veri[idx].textContent || '').trim();
         if (!deg || deg === '—') return '';
-        return (bas ? esc(bas) + ' ' : '') + deg;
+        /* ⚠️ ETİKET TEKRARI YUTULUYOR. "Yayın" başlığı + "Yayında" değeri
+           ekranda "Yayın Yayında" diye çıkıyordu; değer zaten başlığın
+           kendisiyle başlıyorsa etiket gereksiz. Başlık değerin İÇİNDE
+           geçmiyorsa etiket DURUYOR: etiketsiz bir sayı hangi sütun
+           olduğunu söylemez. */
+        const tekrar = bas && deg.toLocaleLowerCase('tr').indexOf(bas.toLocaleLowerCase('tr')) === 0;
+        return (bas && !tekrar ? esc(bas) + ' ' : '') + deg;
       }).filter(Boolean);
-      return '<div class="m-satir' + (eylem ? ' m-satir-eylem' : '') + '">'
+      return '<div class="m-satir' + (eylem && eylemTek ? ' m-satir-eylem' : '') + '">'
         + (gorsel ? '<span class="ms-ik">' + gorsel.outerHTML + '</span>' : '')
         + '<span class="ms-sol"><b>' + solUst + '</b>'
           + (solAlt ? '<span>' + solAlt + '</span>' : '') + '</span>'
@@ -3917,9 +3980,6 @@ function wireOverview(){
   view().querySelectorAll('[data-seg]').forEach(function(seg){
     seg.querySelectorAll('button').forEach(function(b, idx){ b.addEventListener('click', function(){ seg.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); if (seg.id==='visSeg'){ setVisPeriod([1,7,30][idx] || 7); } else if (seg.id==='ovSeg'){ loadKpis(_lastTid, [7,30][idx] || 7); } }); });
   });
-  /* Telefonda tablolar karta dönüşüyor; sütun adlarını hücrelere damgalayan
-     gözlemci burada kuruluyor (gerekçe tanımında, panel/06-veri.js). */
-  if (typeof tabloEtiketGozlemcisiKur === 'function') tabloEtiketGozlemcisiKur(view());
   // deep-link: doğrudan /profil /billing vb. URL ile gelindiyse ilgili ekrana geç (route() ayarlar)
   if (pendingPanelScreen){ ovSwitch(pendingPanelScreen); pendingPanelScreen = null; }
 }

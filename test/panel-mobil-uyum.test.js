@@ -386,48 +386,121 @@ test('⚠️⚠️ aktif sekme görüntüye KAYDIRILIYOR (çubuk yanlış yer s�
   assert.match(ov.slice(0, ov.indexOf('\n  }')), /tabbarAktifiGoster\(/, 'ekran değişiminde çağrılmıyor; fonksiyon ölü kod');
 });
 
-/* ═══════════ 3) TABLOLAR TELEFONDA KART ═══════════ */
+/* ═══════════ 3) TABLOLAR TELEFONDA LİSTE SATIRI ═══════════ */
 
-test('⚠️⚠️ tablo→kart kuralı ve sütun adı damgalayıcısı BİRLİKTE duruyor', () => {
+/* ⚠️⚠️ BU BÖLÜM 10-04'TE YENİDEN YAZILDI, İDDİALARIN YÖNÜ DEĞİŞTİ.
+   08-29'da telefonda tablo KART oluyordu (`display:block` +
+   `content:attr(data-label)`) ve buradaki iki nöbetçi o ikiliyi birlikte
+   tutuyordu. M4 liste satırına geçilince kart kuralları ulaşılamaz oldu
+   (`.tblwrap` telefonda komple gizli) ve damgalayıcı ölü kaldı; ikisi de
+   silindi. Nöbetçiler silinmedi, YÖNLERİ ÇEVRİLDİ: eski düzeneğin geri
+   gelmediğini ve yenisinin dört kuralını birden kolluyorlar. */
+
+test('⚠️⚠️ telefonda tablo GİZLİ, yerine liste satırı var (ikisi birlikte)', () => {
   const css = kaynak(APP);
-  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
+  const blok = medyaBlogu(css, '@media (max-width:672px)');
   assert.ok(blok, 'telefon bloğu bulunamadı');
 
-  const kartKurali = /\.okp \.tblwrap tbody td::before\{[^}]*content:attr\(data-label\)/.test(blok);
-  const damgalayici = /function tabloEtiketleriniYaz\(/.test(kaynak(VERI));
+  const gizli = /\.okp \.tblwrap\{ display:none/.test(blok);
+  const liste = /\.okp \.m-liste\{ display:flex/.test(blok);
+  const yazici = /function tabloSatirlari\(/.test(kaynak(GENEL));
 
-  /* ⚠️⚠️ İKİSİ AYRI DÜŞERSE KUSUR SESSİZ. Kural damgalayıcısız kalırsa kart
-     etiketsiz sayılar listesine döner ("%62 / 7 / — / 28 Ağu") ve hangi sayının
-     ne olduğu kaybolur; masaüstünde hiçbir belirti yoktur. */
-  assert.equal(
-    kartKurali && damgalayici,
-    true,
-    `tablo→kart ikilisi ayrışmış (CSS kuralı: ${kartKurali}, damgalayıcı: ${damgalayici}). `
-    + 'CSS `attr()` yalnız `content` içinde çalışıyor; sütun adı DOM\'a yazılmazsa '
-    + 'kart etiketsiz sayılara döner.',
-  );
-
-  /* Yatay kaydırma kabı telefonda kapanmalı, yoksa kartlar kabın içinde kırpılır. */
-  assert.match(blok, /\.okp \.tblwrap\{ overflow-x:visible/, 'telefonda yatay kaydırma kabı hâlâ açık');
+  /* ⚠️⚠️ ÜÇÜ AYRI DÜŞERSE KUSUR SESSİZ. Tablo gizlenip liste yazılmazsa
+     telefonda EKRAN BOŞ kalır; liste yazılıp tablo gizlenmezse aynı veri
+     ekranda İKİ KEZ görünür. Masaüstünde her iki hâlde de belirti yoktur. */
+  assert.equal(gizli && liste && yazici, true,
+    `telefon tablo ikilisi ayrışmış (tablo gizli: ${gizli}, liste: ${liste}, yazıcı: ${yazici}).`);
 });
 
-test('⚠️ damgalayıcı idempotent ve gözlemciyle kurulu (sonradan basılan satırlar da)', () => {
-  const kod = kaynak(VERI);
-  const fn = kod.slice(kod.indexOf('function tabloEtiketleriniYaz'));
-  const govde = fn.slice(0, fn.indexOf('\n}'));
-  /* ⚠️ Damgalanmış hücreye tekrar yazmak gözlemciyi kendi kendini besleyen bir
-     döngüye sokar (her tur yeni mutasyon). */
-  assert.match(govde, /hasAttribute\('data-label'\)/, 'damgalayıcı idempotent değil; gözlemci sonsuz döngüye girer');
-  /* ⚠️ Boş sütun adı DAMGALANMIYOR: son sütunun başlığı bilerek boş ve içinde
-     düğmeler var; `data-label=""` yazmak onları "etiketli hücre" dalına düşürür. */
-  assert.match(govde, /if \(ad\)/, 'boş sütun adı da damgalanıyor; eylem sütununun soluna boş etiket düşer');
+test('⚠️⚠️ MASAÜSTÜ TABLOSU DURUYOR (satırların veri kaynağı o)', () => {
+  /* Liste satırları tablodan OKUNARAK üretiliyor; tablo markup'tan
+     kaldırılsaydı telefonda gösterilecek veri de kalmazdı. */
+  const genel = kaynak(GENEL);
+  assert.ok((genel.match(/<div class="tblwrap"><table>/g) || []).length >= 5,
+    'panel şablonundaki tablolar kaldırılmış: liste satırlarının kaynağı yok');
+  const css = kaynak(APP);
+  const masaustu = css.slice(0, css.indexOf('@media (max-width:672px)'));
+  assert.ok(!/\.okp \.tblwrap\{[^}]*display:none/.test(masaustu),
+    'tablo masaüstünde de gizlenmiş');
+});
 
-  assert.match(kod, /new MutationObserver\(/, 'gözlemci yok; satırları sonradan basan bağlayıcılar damgasız kalır');
-  assert.match(
-    kaynak(GENEL),
-    /tabloEtiketGozlemcisiKur\(/,
-    'gözlemci hiç kurulmuyor; damgalayıcı tanımlı ama çağrılmıyor',
-  );
+test('⚠️ satırda SÜTUN KAYBI yok: artanlar üçüncü satıra yazılıyor', () => {
+  const kod = kaynak(GENEL);
+  const i = kod.indexOf('function tabloSatirlari');
+  assert.notEqual(i, -1, 'satır yazıcısı yok');
+  const govde = kod.slice(i, kod.indexOf('\n  }', i));
+  /* ⚠️ Artan sütunlar BAŞLIK ETİKETİYLE yazılıyor: etiketsiz bir sayı
+     ("12") hangi sütun olduğunu söylemez. Eski kart düzeneğinin tek
+     gerçek kazancı buydu ve kaybedilmedi. */
+  assert.match(govde, /basliklar\[idx\]/,
+    'artan sütunlar başlık etiketini KENDİ indeksinden okumuyor; elle sıra '
+    + 'yazılan tabloda sabit sayı yanlış başlığı yapıştırır');
+  assert.match(govde, /ms-ek/, 'artan sütunlar için üçüncü satır yok');
+  /* ⚠️ Eylem hücresi AYRI: içinde düğme/bağlantı olan son sütun değer değil. */
+  assert.match(govde, /querySelector\('button, a'\)/, 'eylem sütunu değer gibi basılıyor');
+  assert.match(govde, /ms-eylem/, 'eylem için ayrı yuva yok');
+  /* ⚠️ UYDURMA İKON YOK: yuvarlak kutu ancak gerçek bir görsel varsa. */
+  assert.match(govde, /querySelector\('img, svg'\)/, 'ikon kutusu görsel olmadan da çiziliyor');
+});
+
+test('⚠️⚠️ özel sütun sırası GERÇEK tabloyla uyuşuyor (sessiz kayma yok)', () => {
+  /* ⚠️⚠️ ÖZEL SIRA SÜTUN İNDEKSİ TUTUYOR, SÜTUN ADI DEĞİL. Tabloya bir sütun
+     eklenirse ya da sıra değişirse eşleme sessizce KAYAR: satır yanlış
+     hücreyi baş değer sanar, masaüstünde hiçbir belirti olmaz. Bu nöbetçi
+     her özel sıranın kapsamını ve o tablonun gerçek sütun sayısını
+     karşılaştırıyor. */
+  const kod = kaynak(GENEL);
+  const blok = kod.slice(kod.indexOf('const MOBIL_SUTUN_SIRASI = {'));
+  const govde = blok.slice(0, blok.indexOf('};'));
+  const siralar = {};
+  /* ⚠️ `null` DA OKUNUYOR: "o yuva boş kalsın" demek ve sırada yer tutuyor.
+     İlk yazımda desen yalnız rakam arıyordu, `null` eklenince eşleme hiç
+     okunamadı ve nöbetçi kendi okuyucusuna takıldı. */
+  for (const m of govde.matchAll(/(\w+):\s*\[([0-9,\snull]+)\]/g)) {
+    siralar[m[1]] = m[2].split(',')
+      .map((x) => x.trim())
+      .filter((x) => x !== '' && x !== 'null')
+      .map(Number);
+  }
+  assert.ok(Object.keys(siralar).length >= 2, 'özel sıra eşlemesi okunamadı');
+
+  for (const [kimlik, sira] of Object.entries(siralar)) {
+    /* Tabloyu kimliğinden bul ve başlık sayısını say. */
+    const i = kod.indexOf('<tbody id="' + kimlik + '"');
+    assert.notEqual(i, -1, `${kimlik}: eşlemede var ama panelde böyle bir tablo yok`);
+    const once = kod.slice(0, i);
+    const thead = once.slice(once.lastIndexOf('<thead>'));
+    const basliklar = [...thead.matchAll(/<th[^>]*>/g)].length;
+    assert.ok(basliklar > 0, `${kimlik}: başlık satırı okunamadı`);
+
+    /* ⚠️ EYLEM SÜTUNU SIRAYA GİRMİYOR: içinde düğme olan son sütun ayrı
+       yuvaya gidiyor, yani sıranın üst sınırı sütun sayısının bir eksiği
+       olabilir. Alt sınır ise sıkı: sıradaki hiçbir indeks tablonun dışını
+       göstermemeli. */
+    const enBuyuk = Math.max(...sira);
+    assert.ok(enBuyuk < basliklar,
+      `${kimlik}: sıra ${enBuyuk}. sütunu gösteriyor ama tabloda ${basliklar} sütun var`);
+    assert.equal(new Set(sira).size, sira.length, `${kimlik}: aynı sütun iki kez yazılmış`);
+  }
+});
+
+test('⚠️ liste satırları GÖZLEMCİLİ (bağlayıcılar sonradan basıyor)', () => {
+  const kod = kaynak(GENEL);
+  const i = kod.indexOf('function tabloListeleriniKur');
+  assert.notEqual(i, -1, 'kurucu yok');
+  const govde = kod.slice(i, kod.indexOf('\n  }', i));
+  assert.match(govde, /new MutationObserver\(/,
+    'gözlemci yok; satırları sonradan basan bağlayıcılarda liste eski kalır');
+  assert.match(govde, /dataset\.mliste/, 'gözlemci her turda yeniden bağlanıyor');
+  assert.match(kod, /tabloListeleriniKur\(\);/, 'kurucu hiç çağrılmıyor');
+});
+
+test('⚠️⚠️ 08-29 KART DÜZENEĞİ GERİ GELMEDİ', () => {
+  /* İki düzenek bir arada, biri ölü olduğu hâlde her bağlayıcı yazımında
+     `data-label` damgalayan canlı bir gözlemci demekti. */
+  const css = kaynak(APP);
+  assert.ok(!/content:attr\(data-label\)/.test(css), 'kart kuralı geri gelmiş');
+  assert.ok(!/function tabloEtiketleriniYaz\(/.test(kaynak(VERI)), 'damgalayıcı geri gelmiş');
 });
 
 /* ═══════════ 4) GERİ-AL BİLDİRİMİ ═══════════ */
@@ -450,23 +523,24 @@ test('⚠️⚠️ geri-al bildirimi telefonda ekrana SIĞIYOR', () => {
 
 /* ═══════════ 5) DÜZEN SADELEŞTİRME (08-30) ═══════════ */
 
-test('⚠️⚠️ boş-durum satırları SOLA yaslı (veri hücresi kuralı onları yakalamasın)', () => {
-  /* ⚠️⚠️ ÖLÇÜLMÜŞ GERİLEME (08-30). Kart düzeninde veri hücreleri sağa
-     yaslanıyor (etiket solda, değer sağda) ve o kural `colspan` satırlarını da
-     yakalamıştı. Ama o satırlar veri değil CÜMLE: "Henüz SERP ölçümü yok.",
-     "Tam tarama sonrası içerik fırsatları burada listelenir." Dört ekranda beş
-     satır sağa yaslı çıkmıştı (SEO ×2, İçerik, Rakipler, Faturalandırma).
-     Kural yazılırken `display` ve `::before` sıfırlanmış, hiza unutulmuştu. */
+test('⚠️⚠️ boş-durum satırları CÜMLE olarak basılıyor (veri satırı kuralına düşmüyor)', () => {
+  /* ⚠️⚠️ ÖLÇÜLMÜŞ GERİLEME (08-30, eski kart düzeneğinde). Veri hücreleri sağa
+     yaslanıyordu ve o kural `colspan` satırlarını da yakalamıştı. Ama o
+     satırlar veri değil CÜMLE: "Henüz SERP ölçümü yok.", "Tam tarama sonrası
+     içerik fırsatları burada listelenir." Dört ekranda beş satır sağa yaslı
+     çıkmıştı (SEO x2, İçerik, Rakipler, Faturalandırma).
+     ⚠️ DÜZENEK DEĞİŞTİ, TUZAK AYNI: M4 liste satırında da ikisi ayrı kalmak
+        zorunda. Tek hücreli satır `.m-bos` oluyor, iki sütunlu şebekeye
+        sokulmuyor; sokulsaydı cümle sağa yaslı yarım bir sütunda çıkardı. */
+  const kod = kaynak(GENEL);
+  const i = kod.indexOf('function tabloSatirlari');
+  const govde = kod.slice(i, kod.indexOf('\n  }', i));
+  assert.match(govde, /hucreler\.length <= 1/, 'tek hücreli durum satırı ayrılmıyor');
+  assert.match(govde, /m-bos/, 'durum satırı için ayrı kalıp yok');
   const css = kaynak(APP);
-  const blok = medyaBlogu(css, '@media (max-width:672px) and (pointer:coarse)');
-  assert.ok(blok, 'telefon bloğu bulunamadı');
-  const kural = blok.match(/\.okp \.tblwrap tbody td\[colspan\]\{([^}]*)\}/);
-  assert.ok(kural, '`colspan` satırlarının kuralı yok');
-  assert.match(
-    kural[1],
-    /text-align:left/,
-    'durum cümlesi sağa yaslı kalıyor; `text-align:right` bir VERİ hücresi kuralı, cümle hücresi değil',
-  );
+  assert.match(css, /\.okp \.m-bos\{/, '`.m-bos` kuralı yok');
+  const kural = css.match(/\.okp \.m-bos\{([^}]*)\}/)[1];
+  assert.ok(!/text-align:right/.test(kural), 'durum cümlesi sağa yaslanmış');
 });
 
 test('⚠️⚠️ footer telefonda HİÇ YOK, ama tekil bağlantıları KAYBOLMUYOR', () => {
