@@ -2531,6 +2531,35 @@
   /* ⚠️ Eylem düğmesi satır içinde: `.btn` ölçüsü satırı şişiriyordu. */
   .okp .onay-kayit .btn.onay-ok{ font-size:12px; padding:7px 13px; border:1px solid var(--rule); background:var(--card); color:var(--ink); }
   .okp .onay-bos{ color:var(--sub); font-size:13px; padding:14px 2px; }
+
+  /* ═══════════ E7 · TELEFONDA BİRİNCİL EYLEM DÜĞMESİ ═══════════
+     Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
+     düğme var. Bizim çubuğumuzda sekiz bölüm kayıyor, yani ortaya düğme koymak
+     iki bölümü örterdi; düğme çubuğun ÜSTÜNDE, sağ köşede.
+     ⚠️ MASAÜSTÜNDE YOK: orada hero düğmesi zaten görünür ve ulaşılabilir.
+     ⚠️ YALNIZ GENEL BAKIŞ'TA: ilerleme şeridi (#ovScanStatus) o ekranda;
+        başka ekranda göstermek görülemeyecek bir ilerlemeye tıklatmak olurdu. */
+  .okp .fab{ display:none; }
+  @media (max-width:672px) and (pointer:coarse){
+    .okp[data-ekran="overview"] .fab{
+      position:fixed; right:16px; z-index:118;
+      bottom:calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));
+      width:calc(56px / 1.2); height:calc(56px / 1.2); border-radius:50%;
+      display:inline-flex; align-items:center; justify-content:center;
+      border:0; cursor:pointer; color:#fff; background:var(--ink-btn);
+      box-shadow:0 6px 18px rgba(0,0,0,.28);
+    }
+    .okp[data-ekran="overview"] .fab svg{ width:22px; height:22px; }
+    .okp .fab:active{ transform:scale(.96); }
+    .okp .fab:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+
+    /* ⚠️⚠️ HERO'DAKİ "YENİ TARAMA" TELEFONDA GİZLİ, ÇÜNKÜ ARTIK FAB O.
+       İki görünür düğme aynı işi yapsaydı biri "Taranıyor…" derken öbürü
+       basılabilir kalırdı. Düğme SİLİNMİYOR, yalnız gizleniyor: vekil ona
+       tıklıyor ve tarama durumunu o yönetiyor. */
+    .okp[data-ekran="overview"] .greet-actions > .btn-ink{ display:none; }
+  }
+
   /* Telefonda eylem alta iniyor: yan yana 390px'te ad iki harfe düşüyordu. */
   @media(max-width:560px){
     .okp .onay-kayit{ flex-direction:column; align-items:stretch; gap:10px; }
@@ -4327,8 +4356,28 @@
        (375px): kap 414px, yani 70px taşıyor ve "Yeni Tarama" ekranın dışında
        kalıyordu. Üst çubuk düzeltildikten SONRA bile sayfa bu yüzden hâlâ
        yatay kayıyordu — iki ayrı kaynak vardı, birini çözmek yetmedi.
-       `wrap` ile alt satıra iniyor; buton sırası korunuyor. */
-    .okp .greet-actions{ flex-wrap:wrap; gap:8px; }
+
+       ⚠️⚠️ 10-04: `wrap` YERİNİ YATAY KAYMAYA BIRAKTI. Sarma taşmayı
+       çözüyordu ama bedeli ölçüldü (iPhone 17): dört öğe İKİ SIRA oluyor,
+       şerit 112px ve selamlama bloğuyla birlikte ekranın ilk 200 pikseli
+       düğmeye gidiyor; veri görünmeden kaydırmak gerekiyor. Tasarım
+       referansının mobil düzeninde başlıktan sonra doğrudan sayı geliyor.
+       Şerit artık tek satır ve sığmayan düğme kayarak geliyor; yandakinin
+       kenarı görünerek kaydırılabilirliği söylüyor. Taşma koruması
+       kaybolmuyor, yalnız çözümü değişti: `overflow-x` sayfayı değil şeridi
+       kaydırıyor.
+       ⚠️ İKİ YANA NEGATİF PAY: şerit kart payının dışına taşıyor ki ilk düğme
+          sol kenarla hizalı başlasın, son düğme kenarda kesilsin.
+       ⚠️ KURAL BURADA, YUKARIDA DEĞİL: aynı seçici için yazılan kural bu
+          bloktan ÖNCE konursa buradaki `wrap` onu eziyordu (10-04'te bir kez
+          yaşandı; panelde bu sıra tuzağının dördüncü tekrarı). */
+    .okp .greet-actions{
+      flex-wrap:nowrap; gap:8px; overflow-x:auto; scrollbar-width:none;
+      -webkit-overflow-scrolling:touch;
+      margin-left:-20px; margin-right:-20px; padding:2px 20px;
+    }
+    .okp .greet-actions::-webkit-scrollbar{ display:none; }
+    .okp .greet-actions > *{ flex:0 0 auto; }
     /* ⚠️⚠️ 08-11: KPI KARTLARI MOBİLDE ÇOK YER YİYORDU. ÖLÇÜLDÜ (375×812):
        her kart 182px ve içinde YALNIZCA bir etiket + bir rakam var; üç kart
        546px + 40px boşluk ≈ tam bir ekran, sadece üç sayı için. Sayfanın

@@ -418,3 +418,52 @@ test('⚠️ REFERANS GÖRSELLERİ DEPODA (ölçüm tekrarlanabilir olsun)', () 
   assert.ok(dosyalar.length >= 7, `referans görseli ${dosyalar.length} tane, en az 7 bekleniyor`);
   assert.ok(dosyalar.includes('01-cuzdan-detay.png'), 'ölçümün yapıldığı görsel eksik');
 });
+
+/* ═══════════ E7 · TELEFONDA BİRİNCİL EYLEM ═══════════ */
+
+test('⚠️⚠️ FAB VEKİL, kendi tarama çağrısı YOK', () => {
+  /* İkinci bir `data-panel-action="scan"` yazılsaydı bağlayıcı İKİ düğmeye
+     birden `runScan` bağlardı ve ikisi birbirinin durumunu bilmezdi: biri
+     "Taranıyor…" derken öbürü hâlâ basılabilir olurdu. */
+  assert.match(GB, /id="fabTara"/, 'telefon birincil eylem düğmesi yok');
+  assert.ok(!/id="fabTara"[^>]*data-panel-action/.test(GB),
+    'FAB kendi eylem bağına sahip: iki düğme aynı taramayı birbirinden habersiz başlatır');
+  const f = GB.slice(GB.indexOf("const fab = document.getElementById('fabTara')"));
+  const govde = f.slice(0, f.indexOf('\n  }\n') + 4);
+  assert.match(govde, /\[data-panel-action="scan"\]/, 'vekil asıl düğmeyi bulmuyor');
+  assert.match(govde, /asil\.click\(\)/, 'vekil tıklamayı iletmiyor');
+  assert.ok(!/runScan/.test(govde), 'vekil kendi runScan çağrısını yapıyor');
+});
+
+test('⚠️⚠️ FAB YALNIZ GENEL BAKIŞ\'TA ve yalnız telefonda', () => {
+  /* Taramanın ilerleme şeridi (#ovScanStatus) o ekranın hero\'sunda; başka
+     ekranda düğmeyi göstermek görülemeyecek bir ilerlemeye tıklatmak olurdu. */
+  assert.match(CSS, /\.okp \.fab\{ display:none; \}/, 'FAB varsayılan olarak gizli değil: masaüstünde de çıkar');
+  assert.match(CSS, /\.okp\[data-ekran="overview"\] \.fab\{/, 'FAB ekran kapısı yok');
+  const i = CSS.indexOf('.okp[data-ekran="overview"] .fab{');
+  const once = CSS.slice(0, i);
+  const son = once.lastIndexOf('@media');
+  assert.match(once.slice(son, son + 60), /max-width:672px\) and \(pointer:coarse/,
+    'FAB yanlış kırılma noktasında: masaüstünde hero düğmesi zaten var');
+  /* Açık ekranın adını ovSwitch yazıyor; ekran ekran JS kapısı yok. */
+  assert.match(GB, /kok\.setAttribute\('data-ekran', _acikEkran\)/, 'açık ekran köke yazılmıyor: CSS kapısı çalışmaz');
+  /* Telefonda hero düğmesi gizli: iki görünür düğme aynı işi yapmamalı. */
+  assert.match(CSS, /\.okp\[data-ekran="overview"\] \.greet-actions > \.btn-ink\{ display:none/,
+    'telefonda hem FAB hem hero düğmesi görünüyor');
+});
+
+test('⚠️⚠️ EYLEM ŞERİDİ TELEFONDA TEK SIRA (sarmıyor, kayıyor)', () => {
+  /* ÖLÇÜLDÜ (iPhone 17): sarma düzeninde dört öğe İKİ SIRA oluyordu, şerit
+     112px; selamlama bloğuyla birlikte ekranın ilk 200 pikseli düğmeye
+     gidiyor ve veri görünmeden kaydırmak gerekiyordu. Kayma düzeninde 58px.
+     ⚠️ Düğmeleri GİZLEMEK çözüm değil: ulaşılabilirliği kaldırırdı. */
+  const i = CSS.indexOf('.okp .greet-actions{\n      flex-wrap:nowrap');
+  assert.notEqual(i, -1, 'eylem şeridi hâlâ sarıyor');
+  const kural = CSS.slice(i, CSS.indexOf('}', i));
+  assert.match(kural, /overflow-x:auto/, 'şerit kaymıyor');
+  /* ⚠️ KURALIN YERİ ANLAMLI: aynı seçici için ÖNCE yazılan bir kural, sonraki
+     bloktaki `wrap` tarafından eziliyordu (10-04'te bir kez yaşandı). Bu
+     yüzden tek kural ve telefon bloğunun İÇİNDE. */
+  assert.equal((CSS.match(/\.okp \.greet-actions\{[^}]*flex-wrap/g) || []).length, 1,
+    '.greet-actions için birden fazla flex-wrap kuralı var: sonra gelen öbürünü eziyor');
+});

@@ -599,7 +599,7 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 | B · Detay sayfası düzeni (vurgu kartı, ayar kartı, defter tablosu, sağ sütun) | **yapıldı** · Faturalandırma ekranındaki kredi cüzdanı; alanlar sunucuda zaten vardı |
 | C · Sihirbaz düzeni | **yapıldı** (dikey adım rayı + alt değerler); **önizleme sütunu yapılmadı**, karşılığı yok |
 | D · Onay + sohbet düzeni | **yapılmayacak**: bizde ajanla pazarlık edilen bir onay yok (bölüm G) |
-| E · Mobil kalıpları | **E2 + E3 yapıldı**: skor telefonda renkli vurgu kartı olup yukarı taşınıyor, ölçü kartları yatay kayan şerit. E1 üst blok, E3-ek onay şeridi ve E5-ek grafik anatomileri yapılmadı |
+| E · Mobil kalıpları | **E2 + E3 + E7 yapıldı**: skor telefonda renkli vurgu kartı olup yukarı taşınıyor, ölçü kartları ve eylem şeridi yatay kayıyor, birincil eylem FAB'a geçti. E1 üst blok, E3-ek onay şeridi ve E5-ek grafik anatomileri yapılmadı |
 
 **REFERANSTA OLMAYAN, KULLANICININ İSTEDİĞİ (10-04):** ekran içindeki alt sekme
 şeridi (`.subnav`) kenar çubuğuna, bulunduğu bölümün ALTINA taşındı. Dört
@@ -618,6 +618,11 @@ bulundu, bizim ürüne özgü):
 2. **Durum rozeti masaüstüne özel.** 700px'te üst çubuk 889px ediyordu.
 3. **Telefon başlığında arama yok** — referansın mobil ekranlarıyla aynı
    karar, ayrıca ölçülmüş bir taşma sebebi.
+3b. **FAB çubuğun ORTASINDA değil, ÜSTÜNDE sağ köşede.** Referansın alt
+   çubuğunda dört öğe var ve FAB ortaya sığıyor; bizimkinde sekiz bölüm
+   kayıyor (08-29 kullanıcı kararı) ve ortaya düğme koymak iki bölümü örterdi.
+   FAB kendi mantığı taşımıyor, hero'daki "Yeni Tarama" düğmesine tıklamayı
+   iletiyor: tek bağlı kontrol, tek durum sahibi.
 4. **Başlık rozeti referanstakinden farklı şey söylüyor.** Referansta
    "● Active" bir ürün durumu; bizim karşılığımız seçili sitenin ÖLÇÜM
    TAZELİĞİ ("5 saat önce ölçüldü" / "3 gün önce ölçüldü" / "Henüz

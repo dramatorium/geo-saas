@@ -1870,6 +1870,26 @@ function renderOverview(){
       <div class="foot-legal-links"><a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a></div>
     </div>
   </footer>
+  <!-- ═══════════ TELEFONDA BİRİNCİL EYLEM (referans E7) ═══════════
+       Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
+       düğme var. Bizim alt çubuğumuzda sekiz bölüm kayıyor (08-29 kullanıcı
+       kararı: "tüm kısımlar alttaki şeylerde olsun"), yani ortaya düğme koymak
+       iki bölümü örterdi; düğme çubuğun ÜSTÜNDE, sağ köşede duruyor.
+
+       ⚠️⚠️ KENDİ MANTIĞI YOK, VEKİL. Hero'daki "Yeni Tarama" düğmesine
+          tıklamayı iletiyor. İkinci bir "data-panel-action="scan"" yazılsaydı
+          bağlayıcı İKİ düğmeye birden "runScan" bağlardı ve ikisi birbirinin
+          durumunu bilmezdi: biri "Taranıyor…" derken öbürü hâlâ basılabilir
+          olurdu. Vekilde tek bağlı kontrol var; o devre dışıysa tıklama
+          kendiliğinden hiçbir şey yapmıyor.
+       ⚠️ YALNIZ GENEL BAKIŞ'TA: taramanın ilerleme şeridi (#ovScanStatus)
+          o ekranın hero'sunda. Başka bir ekranda düğmeyi göstermek,
+          kullanıcıyı göremeyeceği bir ilerlemeye tıklatmak olurdu. Kapı CSS'te
+          (".okp[data-ekran="overview"]"), "ovSwitch" özniteliği yazıyor.
+       UYARI: bu yoruma TERS TIRNAK koyma. -->
+  <button type="button" class="fab" id="fabTara" aria-label="Yeni tarama başlat" title="Yeni tarama">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
   </div><!-- /.kabuk -->
 
   <!-- ═══════════ KOMUT PALETİ (⌘K) ═══════════
@@ -2680,6 +2700,19 @@ function wireOverview(){
     });
   }
 
+  /* ⚠️ VEKİL: kendi `runScan` çağrısı yok, hero düğmesine tıklamayı iletiyor.
+     Gerekçe markup'ta. Düğme devre dışıysa `click()` kendiliğinden hiçbir şey
+     yapmıyor, yani çift tarama koruması da hero düğmesinin kendisinde kalıyor. */
+  const fab = document.getElementById('fabTara');
+  if (fab && !fab.dataset.wired){
+    fab.dataset.wired = '1';
+    fab.addEventListener('click', function(e){
+      e.preventDefault();
+      const asil = view().querySelector('.screen[data-screen="overview"] [data-panel-action="scan"]');
+      if (asil) asil.click();
+    });
+  }
+
   const paletKap = document.getElementById('kbar');
   const paletAlan = document.getElementById('kInput');
   if (paletKap && paletAlan && !paletKap.dataset.wired){
@@ -3214,6 +3247,12 @@ function wireOverview(){
        olabilir. `altSekmeyeGec` yalnız `sub` verildiğinde çağrılıyor, yani
        tek başına yetmez. */
     _acikEkran = found ? key : 'soon';
+    /* ⚠️ AÇIK EKRANIN ADI KÖKTE: telefondaki birincil eylem düğmesi yalnız
+       Genel Bakış'ta görünüyor ve kapı CSS'te. JS'te ekran ekran göstermek
+       yerine tek öznitelik yazmak, yeni bir ekran eklendiğinde unutulacak bir
+       satır bırakmıyor. */
+    const kok = r.querySelector('.okp');
+    if (kok) kok.setAttribute('data-ekran', _acikEkran);
     kenarAltSenkron(navKey);
     /* ⚠️ KENAR ALT SENKRONUNDAN SONRA: kırıntı yolunun son parçası aktif alt
        başlıktan okunuyor, yani o vurgu önce yerine oturmak zorunda. */
