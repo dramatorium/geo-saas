@@ -526,6 +526,42 @@ test('⚠️⚠️ geri-al bildirimi telefonda ekrana SIĞIYOR', () => {
 
 /* ═══════════ 5) DÜZEN SADELEŞTİRME (08-30) ═══════════ */
 
+/* ═══════════ 3a) `1fr` TUZAĞI: SÜTUN EN-AZ İÇERİĞİN ALTINA İNMELİ ═══════════ */
+
+test('⚠️⚠️ telefon ızgaraları `minmax(0,1fr)` kullanıyor, düz `1fr` değil', () => {
+  /* ⚠️⚠️ ÖLÇÜLDÜ (10-05, iPhone 17). `1fr` aslında `minmax(auto,1fr)`: sütun
+     kendi EN-AZ içeriğinin altına inmiyor. `.subnav`da "Teknik & Sıralama"
+     etiketi (temel kuraldan `white-space:nowrap` miras alıyor) tek satırda
+     101 CSS px istiyordu, sütuna 90 düşüyordu ve SEO ekranı 409px'e çıkıp
+     402'lik ekranda yatay kayıyordu (`doc=409`). `.ka-satir`da aynı tuzak
+     kredi ayar satırını kırpıyordu.
+     ⚠️ `white-space:normal` TEK BAŞINA YETMEZ, `minmax(0,1fr)` da şart;
+        tersi de doğru (yalnız minmax etiketi kırpar). İkisi birlikte. */
+  const css = kaynak(APP);
+  const blok = medyaBlogu(css, '@media (max-width:672px)');
+  const subnav = blok.match(/\.okp \.subnav\{([^}]*)\}/);
+  assert.ok(subnav, 'telefonda alt sekme ızgarası yok');
+  assert.match(subnav[1], /minmax\(0, ?1fr\)/,
+    'alt sekme sütunu düz `1fr`: uzun etiket sütunu şişirir ve sayfa yatay kayar');
+  const item = blok.match(/\.okp \.subnav-item\{([\s\S]*?)\}/);
+  assert.ok(item, 'telefonda alt sekme öğesi kuralı yok');
+  assert.match(item[1], /white-space:normal/,
+    'etiket telefonda sarmıyor: temel kuraldaki `nowrap` sütunu şişirir');
+});
+
+test('⚠️ profil kartının eylem satırı SARIYOR (son düğme kırpılmasın)', () => {
+  /* Ölçüldü: "Hesabı sil" + "İptal" + "Değişiklikleri kaydet" tek satırda
+     239 CSS px istiyor, satıra 237 düşüyordu; sağdaki düğmenin 4 pikseli
+     kırpılıyordu. `flex-wrap` yalnız taşacağı zaman ikiye bölüyor. */
+  const kod = kaynak(GENEL);
+  const i = kod.indexOf('id="hesabiSil"');
+  assert.notEqual(i, -1, 'hesap silme düğmesi yok');
+  const satir = kod.lastIndexOf('<div style="display:flex', i);
+  assert.notEqual(satir, -1, 'eylem satırı bulunamadı');
+  assert.match(kod.slice(satir, i), /flex-wrap:wrap/,
+    'profil eylem satırı sarmıyor: dar ekranda son düğme kırpılır');
+});
+
 /* ═══════════ 3b) M5 · PAY SATIRI TELEFONDA İKİ KATLI ═══════════ */
 
 test('⚠️⚠️ pay satırı telefonda iki katlı ve kuralı temel tanımdan SONRA', () => {
@@ -933,7 +969,15 @@ test('⚠️⚠️ KPI ızgarası telefonda 2+1 ve etiket BÜYÜK HARF değil', 
   const blok = medyaBlogu(css, '@media (max-width:672px){');
   assert.ok(blok, '672px bloğu bulunamadı');
 
-  assert.match(blok, /\.okp \.kpis\{ grid-template-columns:1fr 1fr; \}/, 'KPI ızgarası telefonda iki sütun değil');
+  /* ⚠️ `repeat(2,minmax(0,1fr))` oldu (10-05): düz `1fr` sütunu en-az
+     içeriğin altına indirmiyor. İddia sütun SAYISINA bakıyor, yazımına
+     değil; ama `minmax` da ayrıca aranıyor, yoksa tuzak geri gelir. */
+  const kpisKural = blok.match(/\.okp \.kpis\{ ([^}]*)\}/);
+  assert.ok(kpisKural, 'KPI ızgarasının telefon kuralı yok');
+  assert.match(kpisKural[1], /repeat\(2, ?minmax\(0, ?1fr\)\)|1fr 1fr/,
+    'KPI ızgarası telefonda iki sütun değil');
+  assert.match(kpisKural[1], /minmax\(0, ?1fr\)/,
+    'düz `1fr`: sütun en-az içeriğin altına inemez, ızgara kabından taşar');
   assert.match(
     blok,
     /\.okp \.kpis > \.kpi:nth-child\(3\)\{ grid-column:1 \/ -1; \}/,
@@ -1236,8 +1280,11 @@ test('⚠️⚠️ ALT SEKME ŞERİDİ TELEFONDA HİZALI IZGARA (ragged değil)'
   const i = css.indexOf('.okp .subnav{ display:grid');
   assert.notEqual(i, -1, 'alt sekme şeridi ızgara değil: haplar ragged dizilir');
   const kural = css.slice(i, css.indexOf('}', i));
-  assert.match(kural, /grid-template-columns:repeat\(3,1fr\)/,
-    'sütun sayısı üç değil: dört sütunda "Kaybedilenler" kırpılıyor (ölçüldü)');
+  /* ⚠️ `repeat(3,minmax(0,1fr))` oldu (10-05): düz `1fr` ile "Teknik &
+     Sıralama" sütunu şişiriyor ve SEO ekranı 409px'e çıkıyordu. Sütun
+     SAYISI hâlâ üç; ayrı bir iddia `minmax`ı da kolluyor. */
+  assert.match(kural, /grid-template-columns:repeat\(3, ?minmax\(0, ?1fr\)\)/,
+    'sütun sayısı üç değil ya da `minmax` düşmüş: dört sütunda "Kaybedilenler" kırpılıyor (ölçüldü)');
   /* Kaydırmaya dönülmediğini üstteki nöbetçi zaten kolluyor; bu iddia onunla
      çelişmiyor, dizilimi kilitliyor. */
   assert.ok(!/overflow-x:auto/.test(kural), 'ızgaraya kaydırma eklenmiş: 08-29 ölçümü kaydırmayı elemişti');

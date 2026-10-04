@@ -4700,14 +4700,27 @@
         satır sayısında ama HİZALI veriyor; sekmeler eşit genişlikte ve sütun
         kenarları tutuyor.
      ⚠️ ÜÇ SÜTUN, DÖRT DEĞİL: 402px'te dört sütun hücre başına 93px bırakıyor
-        ve "Kaybedilenler" oraya sığmıyor; kırpmak bilgi kaybı olurdu. Üç
-        sütunda hücre 127px ve en uzun etiket sığıyor (ölçüldü).
+        ve "Kaybedilenler" oraya sığmıyor; kırpmak bilgi kaybı olurdu.
+     ⚠️⚠️ ETİKET TELEFONDA SARIYOR VE SÜTUN GERÇEKTEN DARALABİLİYOR
+        (10-05 ölçümü, iPhone 17). İlk yazımda `repeat(3,1fr)` idi ve
+        `.subnav-item` temel kuralından `white-space:nowrap` miras alıyordu.
+        `1fr` = `minmax(auto,1fr)`, yani sütun kendi EN-AZ içeriğinin altına
+        inmiyor; "Teknik & Sıralama" tek satırda 101 CSS px istiyor, oysa
+        sütuna 90 düşüyordu. Sonuç: SEO ekranında SAYFA 409px'e çıkıp 402'lik
+        ekranı yatay kaydırılır hâle getiriyordu (`doc=409`, `.vis-layout`
+        283 içinde 315). Eski yorum "en uzun etiket sığıyor (ölçüldü)"
+        diyordu; o ölçüm bu etiketin olmadığı bir ekranda yapılmış.
+        `minmax(0,1fr)` + `white-space:normal` ikisi BİRLİKTE gerekiyor:
+        yalnız biri taşmayı sürdürüyor ya da etiketi kırpıyor.
      ⚠️ SEKME SAYISI SABİT DEĞİL: SEO/İçerik/Ayarlar 3 (tek sıra), Studio ve
         Yönetim 4, Rehber 5, Görünürlük 8. Izgara hepsinde çalışıyor; artan
         sekme yalnız bir satır daha ekliyor. */
   @media (max-width:672px){
-    .okp .subnav{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-    .okp .subnav-item{ width:100%; justify-content:center; text-align:center; padding:7px 9px; }
+    .okp .subnav{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    .okp .subnav-item{
+      width:100%; justify-content:center; text-align:center; padding:7px 9px;
+      white-space:normal; line-height:1.3;
+    }
 
     /* ═══════════ TELEFONDA EKRAN BAŞLIĞI GİZLİ (alt çubuk zaten söylüyor) ═══
        ⚠️⚠️ ÖLÇÜLDÜ (iPhone 17, 402×714): ilk kart y=376'da başlıyordu, yani
@@ -4750,7 +4763,16 @@
        ⚠️ 08-11'DEKİ `1fr` KARARININ GEREKÇESİ HÂLÂ GEÇERLİ, sadece yönü
           değişti: o gün "etiketler sarıyor" diye tek sütun seçilmişti; burada
           etiket sarmıyor çünkü kart 159px (ölçüldü). */
-    .okp .kpis{ grid-template-columns:1fr 1fr; }
+    /* ⚠️ `minmax(0,1fr)`, DÜZ `1fr` DEĞİL. `1fr` aslında `minmax(auto,1fr)`:
+       sütun kendi EN-AZ içeriğinin altına inmiyor ve uzun bir birim ya da
+       sayı sütunu şişirip ızgarayı kabından taşırabiliyor. Aynı tuzak bu
+       turda `.subnav`da (SEO ekranı 409px'e çıkıyordu) ve `.ka-satir`da
+       (kredi ayar satırı kırpılıyordu) ÖLÇÜLEREK bulundu; burada ölçülmüş
+       bir taşma YOK, kural aynı sınıfa karşı önlem olarak yazıldı.
+       ⚠️ GENEL BAKIŞ BU KURALI KULLANMIYOR: orada `.kpis` bilerek yatay
+          kaydırmalı bir şerit (E3, `display:flex` + `scroll-snap`). Bu kural
+          ölçü ızgarasının kullanıldığı öteki ekranlar için. */
+    .okp .kpis{ grid-template-columns:repeat(2,minmax(0,1fr)); }
     .okp .kpis > .kpi:nth-child(3){ grid-column:1 / -1; }
     /* ═══════ SELAMLAMA BLOĞU: VERİYE DAHA ÇABUK VARILSIN (08-31) ═══════
        ⚠️⚠️ ÖLÇÜLDÜ (390×844): ilk ölçü kartı 422 pikselde başlıyordu, yani

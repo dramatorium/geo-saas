@@ -1685,7 +1685,13 @@ function renderOverview(){
           </div>
           <div class="set-field"><label for="pfKullanici">Kullanıcı adı</label><div class="input-check"><input class="input" id="pfKullanici" name="kullaniciAdi" autocomplete="username" value="" placeholder="kullanici-adi" /><svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-11"/></svg></div></div>
           <div class="set-field"><label for="bioField">Biyografi</label><textarea class="input" id="bioField" name="biyografi" maxlength="160" rows="3" placeholder="Kısa biyografi (en fazla 160 karakter)" style="resize:vertical; min-height:78px"></textarea><div class="char-count" id="bioCount">— karakter kaldı</div></div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
+          <!-- ⚠️ SARMA VAR (10-05, iPhone 17'de olculdu): "Hesabi sil" + "Iptal"
+               + "Degisiklikleri kaydet" tek satirda 239 CSS px istiyor, satira
+               237 dusuyordu ve sagdaki dugmenin 4 pikseli kirpiliyordu.
+               flex-wrap satiri yalniz tasacagi zaman ikiye boluyor; masaustunde
+               hicbir sey degismiyor.
+               UYARI: bu yoruma TERS TIRNAK koyma, sablon dizesi erken kapanir. -->
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:6px; padding-top:16px; border-top:1px solid var(--hair)">
             <!-- 08-12: silme akisi bindAccount icinde bagli (secici
                  .btn-danger); buraya kimlik verildi ki secici kazara
                  degisirse de yakalansin. Uc: DELETE /api/auth/me, parola

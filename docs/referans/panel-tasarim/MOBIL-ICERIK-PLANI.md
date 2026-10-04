@@ -246,3 +246,33 @@ $91 spent in 20 transaction in Nov 13
    sonra mı · M3 kuralı gerçekten kullanılan bir sınıfı mı hedefliyor.
    ⚠️ `doc == vp` iddiası nöbetçiye YAZILMADI: dosya taraması yatay taşmayı
    göremez, o ölçüm simülatörde yapılıyor (her turda `doc=402 vp=402`).
+
+
+---
+
+## 6 · BİTİŞ TARAMASI (10-05, iPhone 17)
+
+Yedi adım bittikten sonra 15 ekranın hepsi sırayla açılıp
+`documentElement.scrollWidth` ile `clientWidth` karşılaştırıldı.
+
+**Üç bulgu, biri gerçek sayfa taşması:**
+
+1. **SEO ekranı 409px (vp 402).** `1fr` tuzağı: `1fr` = `minmax(auto,1fr)`
+   ve sütun kendi en-az içeriğinin altına inmiyor. `.subnav-item` temel
+   kuraldan `white-space:nowrap` miras alıyor, "Teknik & Sıralama" tek
+   satırda 101 CSS px istiyor, sütuna 90 düşüyordu. Düzeltme
+   `minmax(0,1fr)` + `white-space:normal`, **ikisi birlikte**.
+2. **Profil eylem satırı 4px kırpılıyordu** (239 isteniyor, 237 var);
+   `flex-wrap:wrap` eklendi.
+3. **Genel Bakış `.col` taşması gerçek değil:** oradaki `.kpis` bilerek
+   yatay kaydırmalı şerit (E3).
+
+**Sonuç: 15 ekranın 15'inde `doc == vp == 402`.**
+
+⚠️ `1fr` tuzağı bu turda ÜÇ ayrı yerde çıktı (`.subnav`, `.ka-satir`,
+`.kpis`). Yeni bir telefon ızgarası yazarken düz `1fr` KULLANMA; bir
+nöbetçi üçünü de `minmax(0,1fr)` yazımına kilitliyor.
+
+⚠️ Ölçüm koşumu tuzağı: Safari koşum betiğini önbellekten servis ediyor ve
+`?v=` yalnız HTML'e uygulanıyordu; bir tur eski ekranın görüntüsü alınıp
+"değişiklik uygulanmadı" sanıldı. Koşum kurucusu artık betiğe de damga basıyor.
