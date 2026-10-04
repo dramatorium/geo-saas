@@ -488,3 +488,39 @@ test('⚠️⚠️ E1 · DÖNEM SEÇİCİ TELEFONDA KİMLİK SATIRINDA (tek dü�
   const k = CSS.slice(CSS.indexOf('.okp .hero-kimlik{'), CSS.indexOf('.okp .hero-donem-yuva{'));
   assert.ok(!/justify-content/.test(k), 'kimlik satırı masaüstünde de iki uca yaslanıyor: site seçici sağa kayar');
 });
+
+test('⚠️⚠️ E5-ek · KIYAS SATIRI SERİDEN, HESAPLAMADAN DEĞİL', () => {
+  /* Rozet DEĞİŞİMİ söylüyor, kıyas satırı NEYE GÖRE değiştiğini. */
+  assert.match(GB, /id="actKiyas"/, 'kıyas satırı yok');
+  assert.match(GB, /id="actKiyas" hidden/, 'kıyas satırı gizli başlamıyor: veri gelmeden boş satır durur');
+  assert.match(CSS, /\.okp \.chart-kiyas\[hidden\]\{ display:none/, '[hidden] karşılığı yok: satır gizliyken de çizilir');
+  const b = VERI.slice(VERI.indexOf("const kiyas = byId('actKiyas')"));
+  const govde = b.slice(0, b.indexOf('\n      }') + 8);
+  /* ⚠️ Sayı serinin KENDİ değeri; "şimdiki eksi fark" diye hesaplanırsa seri
+     bir gün yuvarlanınca sessizce kayar. */
+  assert.match(govde, /Math\.round\(pts\[0\]\)/, 'kıyas değeri seriden okunmuyor');
+  assert.ok(!/pts\[pts\.length-1\]\s*-\s*dv/.test(govde), 'kıyas değeri farktan türetiliyor');
+  /* Aradaki ARALIK sayısı, nokta sayısı değil. */
+  assert.match(govde, /pts\.length - 1/, 'hafta sayısı nokta sayısından alınıyor: iki noktalı seride bir fazla çıkar');
+  /* Trend yokken kıyas da gizleniyor. */
+  assert.match(VERI, /const kiyas0=byId\('actKiyas'\); if\(kiyas0\) kiyas0\.hidden=true;/,
+    'trend yokken kıyas satırı açık kalıyor');
+});
+
+test('⚠️⚠️ PAY YÜZEYLERİ DONUT DEĞİL, ÇUBUK KALIYOR (veriye yalan söylememek)', () => {
+  /* Referansın donutu BİLEŞİM gösteriyor ve toplamı %100. Bizim pay
+     yüzeylerimizde her satır 0-100 arası BAĞIMSIZ bir skor; toplamları 100
+     etmiyor. Donut çizmek "bunlar bir bütünün parçaları" demek olurdu. */
+  for (const kap of ['visMotorSov', 'compSov', 'sovBody']) {
+    assert.ok(GB.includes(`id="${kap}"`), `pay yüzeyi kaybolmuş: ${kap}`);
+  }
+  assert.match(GB, /<div class="sov" id="visMotorSov"><\/div>/, 'motor payı kabı değişmiş');
+  /* ⚠️ İDDİA MARKUP'A DEĞİL ÇİZİCİYE BAKIYOR: kaplar boş, satırları
+     `bindVisibility` basıyor. İlk yazımda `donut` kelimesi tüm dosyada
+     aranıyordu ve skor halkasının YORUMUNA takılıp yanlış kırmıştı. */
+  const sov = VERI.slice(VERI.indexOf("const msov = root.querySelector('#visMotorSov')"));
+  const govde = sov.slice(0, sov.indexOf('\n  }\n') + 4);
+  assert.match(govde, /width:/, 'pay satırı çubuk genişliği basmıyor');
+  assert.ok(!/stroke-dasharray|<circle/.test(govde),
+    'pay yüzeyine halka çizimi eklenmiş: toplamları 100 etmeyen skorlar bileşim gibi gösterilir');
+});

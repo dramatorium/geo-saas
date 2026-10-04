@@ -3115,6 +3115,12 @@
      #dlPrompt satır-içi display:none kullandığı için sorun yalnız burada
      görünüyordu). */
   .okp .delta[hidden]{ display:none; }
+  /* ⚠️ KIYAS SATIRI: referansın grafik kartında büyük sayının altında soluk
+     bir karşılaştırma satırı var (E5-ek). `[hidden]` karşılığı burada da
+     ŞART; bu tuzak panelde beşinci kez çıkıyor (durum rozeti, alt başlık
+     bloğu, onay kaydı, `.delta` ve şimdi bu). */
+  .okp .chart-kiyas{ display:block; margin-top:4px; font-size:12px; color:var(--sub); }
+  .okp .chart-kiyas[hidden]{ display:none; }
   .okp .delta.up{ color:var(--pos); background:var(--pos-soft); }
   .okp .delta.down{ color:var(--neg); background:var(--neg-soft); }
   .okp .delta svg{ width:12px; height:12px; }

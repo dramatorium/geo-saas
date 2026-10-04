@@ -587,6 +587,35 @@ türü göstergesi. Tutarın yanında, metin değil işaret.
 
 ---
 
+# E5-ek · GRAFİK ANATOMİLERİ: NE ALINDI, NE ALINMADI (10-04)
+
+| Referans parçası | Durum |
+|---|---|
+| Değişim rozeti (`−$3 \| 3.4% ↗`, açık zeminli kapsül) | **zaten vardı** (`.delta.up/.down`) |
+| Büyük sayının altında soluk kıyas satırı | **yapıldı** (`#actKiyas`) |
+| Başlıkta kırılım yolu (`Trend of Spending › Feb 13`) | **yapılmadı** |
+| X ekseninde seçili etiket dolgulu kapsülde | **yapılmadı** |
+| Çizginin arkasında soluk dikey çubuklar | **yapılmayacak** |
+| Donut: ayrık segmentler, üstünde yüzde, ortada toplam | **yapılmayacak** |
+
+**Gerekçeler, ikisi veriyle ilgili:**
+
+- **Kırılım yolu ve seçili X etiketi** bir NOKTA SEÇİMİ gerektiriyor; bizim
+  grafikte üzerine gelince çıkan bir ipucu var ama kalıcı seçim yok. Seçim
+  eklemek grafiğin etkileşim modelini değiştirmek demek, ayrı bir iş.
+- **Arkadaki soluk çubuklar** referansta İKİNCİ BİR SERİ (işlem sayısı).
+  Bizde o seri yok; sırf doku olsun diye çubuk çizmek, veri taşımayan bir
+  grafik öğesi koymak olurdu.
+- ⚠️⚠️ **DONUT BİZİM VERİYE YALAN SÖYLER.** Referansın donutu BİLEŞİM
+  gösteriyor: harcama kategorileri toplamı %100. Bizim en yakın yüzeyimiz
+  motor/rakip payı (`#visMotorSov`, `#compSov`, `#sovBody`) ve orada her
+  satır 0-100 arası BAĞIMSIZ bir skor; toplamları 100 etmiyor. Donut çizmek
+  "bunlar bir bütünün parçaları" demektir ve değiller. Çubuk listesi hem
+  doğru hem de kıyas için daha okunur. Bu, görünüşü referansa benzetmek için
+  veriyi yanlış anlatmanın örneği; yapılmıyor.
+
+---
+
 # F3 · UYGULAMA DURUMU (10-04)
 
 | Referans bölümü | Durum |

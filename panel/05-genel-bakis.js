@@ -478,6 +478,16 @@ function renderOverview(){
                    UYARI: bu yoruma TERS TIRNAK koyma. -->
               <div class="card-h" style="margin:0"><div><div class="t">AI Görünürlük Aktivitesi</div><div class="s" id="ovEngKapsam">Haftalık birleşik anılma oranı · ${motorSayisiMetni()}</div></div></div>
               <div class="chart-figures"><span class="big" id="actBig">—</span><span class="delta up" id="actDelta" hidden></span></div>
+              <!-- ⚠️⚠️ KIYAS SATIRI (tasarım referansı E5-ek). Referansın grafik
+                   kartında büyük sayının ve değişim rozetinin ALTINDA soluk bir
+                   karşılaştırma satırı var: "$91 spent in 20 transaction in
+                   Nov 13". Rozet DEĞİŞİMİ söylüyor ama NEYE GÖRE değiştiğini
+                   söylemiyor; o satır onu söylüyor.
+                   ⚠️ İÇİ MARKUP'TA BOŞ ve satır GİZLİ başlıyor: sayıyı
+                      bindOverview seriden yazıyor. Buraya rakam yazma; bu
+                      depoda prototip rakamı iki kez canlıya çıktı.
+                   UYARI: bu yoruma TERS TIRNAK koyma. -->
+              <div class="chart-kiyas" id="actKiyas" hidden></div>
             </div>
           </div>
           <div class="areawrap">

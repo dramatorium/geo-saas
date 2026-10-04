@@ -524,6 +524,24 @@ async function wireOverviewData(){
       setTxt('actBig', '%'+Math.round(pts[pts.length-1]));
       const adEl=byId('actDelta');
       if(adEl){ const dv=Math.round((pts[pts.length-1]-pts[0])*10)/10; const upd=dv>=0; adEl.hidden=false; adEl.className='delta '+(upd?'up':'down'); adEl.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="'+(upd?'m6 15 6-6 6 6':'m6 9 6 6 6-6')+'"/></svg>'+Math.abs(dv)+'%'; }
+      /* ⚠️⚠️ KIYAS SATIRI: rozet DEĞİŞİMİ söylüyor, bu satır NEYE GÖRE
+         değiştiğini. Referansın grafik kartında da büyük sayının altında soluk
+         bir karşılaştırma satırı var (E5-ek).
+         ⚠️ SAYI SERİDEN, TÜRETME DEĞİL: ilk ölçülen haftanın kendi değeri
+            yazılıyor (`pts[0]`), "şimdiki eksi fark" diye hesaplanmıyor.
+            İkisi aynı sonucu verir ama hesaplanan sayı, seri bir gün
+            yuvarlanırsa sessizce kayar.
+         ⚠️ HAFTA SAYISI `pts.length-1`: aradaki ARALIK sayısı, nokta sayısı
+            değil. İki noktalı bir seride "1 hafta önce" doğru, "2 hafta" değil. */
+      const kiyas = byId('actKiyas');
+      if (kiyas){
+        const ilk = Math.round(pts[0]);
+        const aralik = pts.length - 1;
+        kiyas.hidden = false;
+        kiyas.textContent = aralik === 1
+          ? 'Bir hafta önce %' + ilk + ' ölçülmüştü'
+          : aralik + ' hafta önce %' + ilk + ' ölçülmüştü';
+      }
       root.querySelectorAll('.areawrap svg circle').forEach(function(c){ c.style.display='none'; });
       root.querySelectorAll('.areawrap svg line[stroke-dasharray]').forEach(function(l){ l.style.display='none'; });
       const tip=byId('chartTip'); if(tip) tip.style.display='none';
@@ -533,6 +551,9 @@ async function wireOverviewData(){
          tarama yaptığı hâlde grafik gelmiyor ve sebebi görünmüyor. */
       setTxt('actBig','—');
       const adEl0=byId('actDelta'); if(adEl0) adEl0.hidden=true;
+      /* Trend yokken kıyas da yok: "şuna göre değişti" diyecek ikinci bir
+         ölçüm yok ve boş bir satır bırakmak kart boşluğunu açıklamazdı. */
+      const kiyas0=byId('actKiyas'); if(kiyas0) kiyas0.hidden=true;
       kartBosDurum(root.querySelector('.areawrap'), weeks.length
         ? 'Trend çizgisi için en az iki FARKLI hafta gerekiyor; şu ana kadar tek hafta ölçüldü. Aynı hafta içinde tekrar taramak yeni nokta üretmiyor, ikinci nokta gelecek haftanın taramasıyla geliyor.'
         : 'İlk tarama tamamlanınca görünürlük trendi burada çizilmeye başlıyor.');
