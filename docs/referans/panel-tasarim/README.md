@@ -275,6 +275,96 @@ anlamlı:
 
 ---
 
+# B2 · SAYFA KALIBI 4 — ONAY LİSTESİ (`gorseller/02-onay-listesi.png`)
+
+⚠️⚠️ **BU REFERANS İLK BEŞLİDE YOKTU** (10-04 akşamı geldi). Listeyi ve detayı
+YAN YANA gösteriyor; D kalıbı (onay + sohbet) o detayın tam ekran hâli.
+
+```
+Approvals
+Seven payments are waiting on a human. $13,240 is held and nothing has been charged.
+
+┌──────────────────────────┐  ┌────────────────────────────────────┐
+│ ⟨Pending 7⟩ Approved 12  │  │ ⬤ $1,800.00  Canva Enterprise      │
+│             Rejected 3   │  │   AP-2291 · Marketing Agent · 42dk │
+├──────────────────────────┤  │ ┌────────┐┌────────┐┌────────┐     │
+│ aws Amazon Web  $1,840.00│  │ │Ceiling ││REQUEST ││Budget  │     │
+│     Procurement    16 min│  │ │$1,000  ││$1,800  ││$3,580  │     │
+│     ⟨●Low⟩ ⟨Over ceiling⟩│  │ └────────┘└─ sarı ─┘└────────┘     │
+│ ──────────────────────── │  ├────────────────────────────────────┤
+│ 🅷 HubSpot      $2,400.00│  │ Why this needs you                 │
+│     Sales Agent    22 min│  │ Two conditions of Marketing Spend v3│
+│     ⟨●Medium⟩ ⟨Over ceil⟩│  │ ✕ Amount is over the $1,000 ceiling │
+│ ╔══════════════════════╗ │  │ ✕ Canva has never been paid        │
+│ ║ Canva Ent.  $1,800.00║ │  │ ✓ Software is an allowed category   │
+│ ║ Marketing Ag.  42 min║ │  ├────────────────────────────────────┤
+│ ║ ⟨●Medium⟩ ⟨New vendor⟩║ │  │ ✨ AgentPay recommends              │
+│ ╚══════════════════════╝ │  │    Approve once, keep the policy    │
+│ ...                      │  │    <bir paragraf gerekçe>           │
+└──────────────────────────┘  │ ✕ Reject  ⟨Ask the agent⟩ ⟨Approve⟩│
+                              └────────────────────────────────────┘
+```
+
+**Kurallar:**
+- **Başlık altındaki cümle SAYIYI ve PARAYI birlikte söylüyor** ve en önemlisi
+  ne OLMADIĞINI da söylüyor: *"$13,240 is held and nothing has been charged."*
+  Bekleyen bir onayın parası tutuluyor ama çekilmiyor; kullanıcı bunu başlıkta
+  öğreniyor, kayda girmeden.
+- Sekmeler **sayıyı etikete gömüyor**: `Pending 7` · `Approved 12` · `Rejected 3`
+- Liste satırı dört parça: logo + ad (sol üst) · **tutar (sağ üst)** · ajan adı
+  ikonla (sol alt) · **bekleme süresi (sağ alt)**
+- Altında **iki rozet**: risk (`●Low` yeşil / `●Medium` sarı / `●High` kırmızı)
+  ve **sebep** (`Over ceiling` · `New vendor` · `Blocked`). Risk renkli, sebep
+  nötr; ikisi farklı soruları cevaplıyor (ne kadar riskli ≠ neden sorduk).
+- **Seçili satır çerçeveli**, dolgulu değil
+- Sağ üstte **üç ölçü kutusu** ve ortadaki (talep edilen tutar) **sarı
+  çerçeveli**: karşılaştırmanın öznesi o
+- "Why this needs you" kartı: politika adı + **koşul satırları**, geçmeyen ✕
+  kırmızı, geçen ✓ yeşil. Yani ret gerekçesi madde madde ve geçenler de yazılı.
+- Tavsiye kartı: ikon + başlık + **tek satır hüküm** + altında paragraf gerekçe
+- Eylem satırı: **Reject sade metin**, "Ask the agent" çerçeveli, "Approve and
+  update policy" dolu. Üçü de farklı ağırlıkta.
+
+⚠️ **BİZDEKİ KARŞILIĞI: İÇERİK TASLAĞI ONAYI.** Taslaklar sekmesi bugün düz bir
+tablo; bu kalıp doğrudan uygulanabilir. Karşılıklar: tutar → kredi maliyeti,
+ajan → hangi iş ürettiği, risk rozeti → ölçülen öncelik, sebep rozeti → neden
+onay istiyor, "Why this needs you" → taslağın hangi açığı kapattığı.
+⚠️ "Ask the agent" ve tavsiye kartının karşılığı YOK (bölüm G).
+
+---
+
+# E2 · MOBİL FORMLAR (`gorseller/05-mobil-formlar.png`)
+
+⚠️⚠️ **BU REFERANS DA İLK BEŞLİDE YOKTU.** Mobil veri GİRİŞİ kalıplarını
+gösteriyor; ilk mobil görsel yalnız okuma ekranlarıydı.
+
+**Tutar giriş ekranı:**
+- En üstte **Cancel · büyük tutar · Transfer**: iptal solda sade metin, eylem
+  sağda dolu hap, tutar ortada ve EKRANIN EN BÜYÜK öğesi
+- Altında **etiket → değer → `›`** satırları (Inflow / Outflow / Account to /
+  Account / Date / Cleared), değer sağa yaslı ve soluk
+- En altta **sayı tuş takımı**, sağ sütunda `−` `+` `=` ve **done** dolu hap
+- Giriş/çıkış seçimi yeşil hapla (`Inflow`) işaretleniyor: yön rengi taşıyor
+
+**Tekrar (yineleme) ekranı:**
+- Üstte başlık + **toggle**: kapalıyken altındaki her şey anlamsız
+- **Tekerlek seçiciler** yan yana: sıra (1st/2nd/3rd) ve birim (Day/Week/
+  Month/Year); seçili olan koyu ve büyük, komşular soluk ve küçük
+- Altında **takvim ızgarası**, seçili gün dolu daire
+- En altta "End date → Never ›" ve açıklama: *"Repeat will be finished: Never"*
+
+**İşlem listesi ekranı:**
+- Üstte **arama + filtre çipleri** (`Income` · `Uncleared` · `Scheduled`),
+  seçili olan dolu
+- Tarih başlığı, altında satırlar
+
+⚠️ **BİZDEKİ KARŞILIĞI:** tutar giriş ekranının karşılığı yok (panelde para
+girilen bir yer yok), ama **etiket → değer → `›` satırı** ve **filtre çipleri**
+doğrudan kullanılabilir: Ayarlar ekranı bugün alt alta form alanları, Rapor ve
+İçerik ekranlarında filtre yok.
+
+---
+
 # D · SAYFA KALIBI 3 — ONAY + SOHBET (`03-onay-sohbet.png`)
 
 ```
@@ -535,18 +625,36 @@ bulundu, bizim ürüne özgü):
    72px, yalnız ikonlar, grup başlıkları ince ayraca iniyor, etiketler
    erişilebilirlik ağacında kalıyor.
 
-**ÖLÇÜLEN SAPMA (10-04, headless Chrome, ekran pikseli):**
+**ÖLÇÜM (10-04 akşamı · GERÇEK, tahmin değil).** Görseller artık
+`gorseller/` altında ve `01-cuzdan-detay.png` (2000×1418) piksel piksel
+tarandı: dış zemin rengiyle uygulama penceresinin kenarları, renk sıçramaları
+ile sütun kenarları, ikon sütunu taranarak nav ritmi.
 
-| | Referans (oranlanmış tahmin) | Bizde |
-|---|---|---|
-| Çubuk genişliği | ~260 | 252 |
-| Arama genişliği | ~470 | 470 |
-| Nav öğesi yüksekliği | ~40 | **44** |
-| İkon | 18 | 20 |
+Referans penceresi **x 20..1999, yani 1980px geniş** ve ölçüler 1x (2x export
+değil: 2x olsaydı nav kapsülü 17px çıkardı).
 
-⚠️ Nav öğesi 44px ve öyle KALIYOR: `--tap` (44px dokunma hedefi) panelin kendi
-kuralı ve referansın 40px'i onun altında. Bilinçli sapma, ölçüm hatası değil.
-⚠️ Referans ölçüleri görselden ORANLANDI, ölçülmedi: orijinal dosyalar yok.
+| | Referans (ölçüldü) | Oran | Bizde (1512px'te) | Oran |
+|---|---|---|---|---|
+| Kenar çubuğu | **340** | 17,2% | 252 | 16,7% |
+| Üst çubuk yüksekliği | **84** | — | **84** ✓ | — |
+| Arama kutusu | **469** | 23,7% | **470** ✓ | 31,1% |
+| Seçili nav kapsülü | **34** | — | 44 | — |
+| Nav satır aralığı (grup içi) | **52** | — | **52** ✓ | — |
+| İçerik : sağ sütun | 1087 : 467 | **2,33 : 1** | ekran başına değişiyor | — |
+| Sütunlar arası boşluk | 23 | — | 24 | — |
+
+**Ölçüm sonrası düzeltilenler:** üst çubuk 77 → **84** (tahmin 64 CSS idi,
+70 oldu) · nav satır aralığı 46 → **52** (aralık 2 → 7).
+
+**Ölçümden sonra da duran sapmalar, üçü de gerekçeli:**
+- **Kenar çubuğu 252, referansta 340.** ORAN neredeyse aynı (16,7% ↔ 17,2%);
+  mutlak değeri 340'a çekmek 1512px'lik bir ekranda çubuğu %22,5'e çıkarır,
+  yani referansın KENDİ oranından daha şişman olur. Oran korunuyor.
+- **Arama 470, referansta 469** — mutlak olarak birebir. Oranın farklı
+  görünmesinin sebebi referans tuvalinin 1980px olması.
+- **Seçili kapsül 44, referansta 34.** `--tap` (44px dokunma hedefi) panelin
+  kendi kuralı ve 34 onun altında. Satır aralığı artık aynı olduğu için RİTİM
+  örtüşüyor: referansta kapsül dar/aralık bol, bizde kapsül dolu/aralık dar.
 
 ---
 

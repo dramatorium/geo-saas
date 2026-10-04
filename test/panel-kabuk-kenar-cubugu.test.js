@@ -24,7 +24,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -378,4 +378,43 @@ test('⚠️⚠️ ÖLÇÜ KARTLARI TELEFONDA YATAY KAYIYOR (yandakinin kenarı 
   const m = ogeKural.match(/flex:0 0 (\d+)%/);
   assert.ok(m, 'kart genişliği sabitlenmemiş');
   assert.ok(Number(m[1]) < 95, `kart %${m[1]} genişlikte: yandakinin kenarı görünmüyor, şerit kaydırılabilirliğini söylemiyor`);
+});
+
+/* ═══════════ REFERANSTAN ÖLÇÜLEN DEĞERLER ═══════════ */
+
+test('⚠️⚠️ KABUK ÖLÇÜLERİ REFERANS GÖRSELİNDEN GELİYOR (tahmin değil)', () => {
+  /* ⚠️⚠️ 10-04 AKŞAMI GÖRSELLER DİSKE GELDİ ve ölçüler TAHMİNDEN ÖLÇÜME geçti.
+     `docs/referans/panel-tasarim/gorseller/01-cuzdan-detay.png` (2000x1418)
+     piksel piksel tarandı: dış zemin rengiyle pencere kenarları, renk
+     sıçramalarıyla sütun kenarları, ikon sütunu taranarak nav ritmi.
+     Referans penceresi 1980px geniş ve 1x (2x olsaydı nav kapsülü 17px çıkardı).
+
+     ÖLÇÜLEN → UYGULANAN:
+       üst çubuk          84  → 70 CSS x 1,2 = 84   ✓ birebir
+       arama kutusu      469  → 470/1,2 CSS = 470   ✓ birebir
+       nav satır aralığı  52  → 44 + 7x1,2 = 52,4   ✓ birebir
+       seçili kapsül      34  → 44 (bilinçli sapma, --tap)
+       kenar çubuğu      340  → 252 (oran korundu: %17,2 ↔ %16,7)
+
+     ⚠️ Bu iddia SAYILARI kilitliyor çünkü üçü de bir ölçümün sonucu; biri
+        "daha güzel duruyor" diye değiştirilirse referansla bağ kopar ve
+        gerekçesi kaybolur. Değiştirmek isteyen önce görseli yeniden ölçsün. */
+  const sb = CSS.slice(CSS.indexOf('.okp .sb-brand{'), CSS.indexOf('}', CSS.indexOf('.okp .sb-brand{')));
+  assert.match(sb, /height:70px/, 'marka satırı yüksekliği ölçümden sapmış (84 ekran pikseli = 70 CSS)');
+  const tb = CSS.slice(CSS.indexOf('.okp .topbar-inner{'), CSS.indexOf('}', CSS.indexOf('.okp .topbar-inner{')));
+  assert.match(tb, /height:70px/, 'üst çubuk marka satırıyla aynı yükseklikte değil: kabuk dikişli görünür');
+  const nav = CSS.slice(CSS.indexOf('.okp .sidebar .nav{'), CSS.indexOf('}', CSS.indexOf('.okp .sidebar .nav{')));
+  assert.match(nav, /gap:7px/, 'nav satır aralığı ölçümden sapmış (52px ritim için 7px aralık)');
+  assert.match(CSS, /\.okp button\.search\{[^}]*width:min\(calc\(470px \/ 1\.2\)/, 'arama genişliği ölçümden sapmış (469px)');
+  assert.match(CSS, /--yan:calc\(252px \/ 1\.2\)/, 'kenar çubuğu genişliği değişmiş: oran %17,2 referansına göre seçildi');
+});
+
+test('⚠️ REFERANS GÖRSELLERİ DEPODA (ölçüm tekrarlanabilir olsun)', () => {
+  /* Görseller iki kez macOS geçici klasöründen silindi ve ölçüler tahmine
+     düştü. Artık depoda; bu iddia dosyaların kaybolmasını görünür yapıyor. */
+  const dizin = path.join(KOK, 'docs/referans/panel-tasarim/gorseller');
+  assert.ok(existsSync(dizin), 'referans görselleri klasörü yok: ölçüm tekrarlanamaz');
+  const dosyalar = readdirSync(dizin).filter((f) => f.endsWith('.png'));
+  assert.ok(dosyalar.length >= 7, `referans görseli ${dosyalar.length} tane, en az 7 bekleniyor`);
+  assert.ok(dosyalar.includes('01-cuzdan-detay.png'), 'ölçümün yapıldığı görsel eksik');
 });

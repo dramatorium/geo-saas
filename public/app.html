@@ -2279,12 +2279,24 @@
   }
   /* Marka bloğu üst çubukla aynı yükseklikte: iki yüzeyin alt kenarı aynı
      çizgide buluşuyor, yoksa dikişsiz görünmesi gereken kabuk kayıyor. */
-  .okp .sb-brand{ flex:none; height:64px; display:flex; align-items:center; padding:0 18px; border-bottom:1px solid var(--hair); }
+  /* ⚠️ 70px = EKRANDA 84px (zoom 1,2). Referans görselinden ölçüldü:
+     `gorseller/01-cuzdan-detay.png`, üst çubuğun alt kenarı y=104, pencerenin
+     üstü y=20, yani 84. Önceki değer 64 CSS (= ekranda 77) idi; tahmindi. */
+  .okp .sb-brand{ flex:none; height:70px; display:flex; align-items:center; padding:0 18px; border-bottom:1px solid var(--hair); }
   .okp .sidebar .nav{
     flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden;
-    display:flex; flex-direction:column; align-items:stretch; gap:2px;
+    display:flex; flex-direction:column; align-items:stretch; gap:7px;
     padding:12px 11px 16px; scrollbar-width:thin;
   }
+  /* ⚠️⚠️ SATIR ARALIĞI REFERANSTAN ÖLÇÜLDÜ, TAHMİN DEĞİL (10-04).
+     `gorseller/01-cuzdan-detay.png` üzerinde ikon merkezleri taranarak bir
+     grup içindeki ardışık öğelerin mesafesi ölçüldü: **52px** (515→567,
+     676→728, 837→890). Bizde 44 + 2 = 46 idi; aralık 7'ye çıkınca
+     44 + 8,4 = 52,4 oluyor ve ritim birebir oturuyor.
+     ⚠️ ÖĞE YÜKSEKLİĞİ 44 KALIYOR: referansın seçili kapsülü 34px (x=340
+        sütununda 499..532 ölçüldü) ama `--tap` dokunma hedefimiz 44 ve
+        onun altına inmek erişilebilirlik kuralını kırar. Kapsül daha dolu
+        ama RİTİM aynı; referansta kapsül dar, aralık bol, bizde tersi. */
   .okp .sidebar .nav a{
     display:flex; align-items:center; gap:10px; min-height:var(--tap);
     padding:8px 10px; border-radius:10px; font-size:13.5px; font-weight:560;
@@ -2631,7 +2643,10 @@
     -webkit-backdrop-filter:saturate(1.4) blur(14px); backdrop-filter:saturate(1.4) blur(14px);
     color:var(--ink); border-bottom:1px solid var(--rule);
   }
-  .okp .topbar-inner{ max-width:var(--maxw); margin:0 auto; height:64px; padding:0 26px; display:flex; align-items:center; gap:22px; }
+  /* ⚠️ MARKA SATIRIYLA AYNI YÜKSEKLİK (70 CSS = ekranda 84): iki yüzeyin alt
+     kenarı aynı çizgide buluşmak zorunda, yoksa kabuk dikişli görünüyor.
+     Ölçüm referans görselinden; gerekçe `.sb-brand` kuralında. */
+  .okp .topbar-inner{ max-width:var(--maxw); margin:0 auto; height:70px; padding:0 26px; display:flex; align-items:center; gap:22px; }
   .okp .brand{ display:flex; align-items:center; flex-shrink:0; }
   /* 07-27: kare accent işareti + metin → gerçek logo. TEK yer: .logo-swap çifti (aşağıda) panelin
      açık/koyu temasına göre doğru varyantı gösterir — panelde karanlık mod KALIYOR. */
