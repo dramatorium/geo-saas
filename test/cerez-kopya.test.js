@@ -26,10 +26,25 @@ const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KOPYALAR = [
   ['public/cerez.js', 'landing/public/cerez.js'],
   ['public/favicon.svg', 'landing/public/favicon.svg'],
+  /* ⚠️ BASLIK YAZI TIPI (2026-10-05): `/odeme` ve `/tesekkur` landing'in
+     baslik ailesini kullaniyor ama BACKEND'den sunuluyor, yani dosya iki
+     yerde birden duruyor. Landing tarafinda yazi tipi degistirilip buraya
+     tasinmazsa iki yuzey AYRI yazi tipiyle cikar ve fark yalniz odeme
+     akisinda gorunur. */
+  ['public/fonts/spacegrotesk-var-latin.woff2', 'landing/public/fonts/spacegrotesk-var-latin.woff2'],
 ];
 
 for (const [a, b] of KOPYALAR) {
   test(`${a} ile ${b} birebir aynı olmalı`, () => {
+    /* ⚠️ IKILI DOSYALAR DA KARSILASTIRILIYOR: yazi tipi metin degil, `utf8`
+       okumak onu bozardi ve iki bozuk kopya "ayni" cikardi. */
+    const ikili = /\.(woff2?|png|jpg|webp|mp4|webm)$/.test(a);
+    if (ikili) {
+      const ilkB = readFileSync(path.join(KOK, a));
+      const ikinciB = readFileSync(path.join(KOK, b));
+      assert.ok(ilkB.equals(ikinciB), `${a} ve ${b} ayrışmış (ikili dosya).`);
+      return;
+    }
     const ilk = readFileSync(path.join(KOK, a), 'utf8');
     const ikinci = readFileSync(path.join(KOK, b), 'utf8');
     assert.equal(

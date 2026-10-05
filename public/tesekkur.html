@@ -212,9 +212,30 @@
       /* ⚠️ Tokenlar odeme.html ile BİREBİR aynı (kopyalandı, paylaşılmadı):
          iki sayfa da panel CSS'ini bilerek yüklemiyor. Ödemeden buraya geçen
          kullanıcı aynı yüzeyde kalmalı; birini değiştirirsen diğerine de taşı. */
+      /* ⚠️⚠️ BASLIK YAZI TIPI LANDING ILE AYNI (2026-10-05 kullanici istegi:
+         "404 sayfasi ve tesekkur sayfasini landing ile uyumlu yap"). Dosya
+         KENDI SUNUCUMUZDAN (`/fonts/`), Google Fonts'tan DEGIL: bu sayfa
+         odeme donusu ve cerez rizasindan once aciliyor; ucuncu taraf bir
+         istek atmak bu akista kabul edilemez (ayni gerekce cerez bandinin
+         kendi notunda).
+         ⚠️ Dosya `landing/public/fonts/`ten KOPYALANDI, paylasilmiyor: iki
+            uygulama ayri sunuluyor ve landing'in yolu burada cozulmuyor.
+            Yazi tipi orada degisirse buraya da tasi.
+         ⚠️ YALNIZ BASLIKLAR: govde sistem yiginida kaliyor. Tek dosya 22 KB;
+            govde icin ikinci bir aile yuklemek tek amacli bir sayfada
+            karsiligi olmayan bir maliyet. */
+      @font-face{
+        font-family:'Space Grotesk Var';
+        src:url('/fonts/spacegrotesk-var-latin.woff2') format('woff2');
+        font-weight:300 700; font-style:normal; font-display:swap;
+      }
       :root{
-        --page:#1b1b1e; --card:#232327; --inset:#2b2b30;
-        --ink:#f7f7f5; --sub:#d4d0ca; --faint:#9d988f;
+        /* ⚠️ Jetonlar landing'in `maket/taban.css` degerleriyle ESITLENDI
+           (2026-10-05): --page=--zemin, --card=--kat, --ink=--metin,
+           --sub=--metin-2. Iki yuzey ayni sitenin parcasi gorunsun diye.
+           ⚠️ BU BLOK odeme.html ile IKIZ; birini degistirirsen otekini de. */
+        --page:#1b1b1e; --card:#232326; --inset:#2b2b30;
+        --ink:#f2f1ee; --sub:#a5a29c; --faint:#8a867f;
         --hair:rgba(255,255,255,.08); --rule:rgba(255,255,255,.13);
         --ac:#e8794a; --ac-fill:#bf4d24; --ac-soft:rgba(232,121,74,.16);
       }
@@ -236,7 +257,8 @@
          taşımıyoruz. */
       .tk-blok[hidden]{ display:none; }
 
-      .tk-kart{ background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:30px 26px; }
+      /* ⚠️ Yaricap 18 -> 22: landing kartlari (`--r-kart`) daha yumusak. */
+      .tk-kart{ background:var(--card); border:1px solid var(--hair); border-radius:22px; padding:30px 26px; }
       @media(max-width:420px){ .tk-kart{ padding:24px 18px; } .tk-wrap{ padding:32px 16px 56px; } }
 
       /* Onay simgesi: halka + tik, ikisi de marka rengi. Çerçeve turuncu, tik
@@ -246,7 +268,7 @@
         display:flex; align-items:center; justify-content:center; margin-bottom:18px; }
       .tk-simge svg{ display:block; }
 
-      h1{ margin:0 0 8px; font-size:23px; font-weight:700; letter-spacing:-.022em; line-height:1.25; }
+      h1{ margin:0 0 8px; font-family:'Space Grotesk Var',var(--f-yedek,inherit); font-size:23px; font-weight:700; letter-spacing:-.022em; line-height:1.25; }
       .tk-alt{ margin:0; color:var(--sub); font-size:14px; }
 
       .tk-ozet{ margin-top:22px; background:var(--inset); border:1px solid var(--hair); border-radius:12px; padding:4px 16px; }
@@ -258,12 +280,19 @@
       .tk-tutar{ font-size:19px; font-weight:700; letter-spacing:-.02em; }
 
       .tk-btns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+      /* ⚠️⚠️ DUGME LANDING'IN HAP DILINDE (2026-10-05): tam yuvarlak (999px)
+         ve birincil olan BEYAZ DOLU. Oncesinde 10px yaricapli, terrakota
+         dolu bir dugmeydi; landing'in birincil cagrisi (`.dugme-dolu-b`)
+         beyaz ve terrakota orada AKSAN rengi (rozet, simge), dolgu degil.
+         ⚠️ Terrakota SILINMEDI: onay simgesi ve odak halkasi hala o renkte,
+            yani sayfa marka aksanini kaybetmiyor. */
       .tk-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px;
-        background:var(--ac-fill); color:#fff; border:0; border-radius:10px; padding:11px 18px;
-        font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-decoration:none; }
-      .tk-btn:hover{ filter:brightness(1.08); }
+        background:#fff; color:#17171a; border:0; border-radius:999px; padding:12px 22px;
+        font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-decoration:none;
+        transition:background-color .2s ease,color .2s ease; }
+      .tk-btn:hover{ background:#e6e5e1; }
       .tk-btn.ikincil{ background:transparent; color:var(--sub); border:1px solid var(--rule); }
-      .tk-btn.ikincil:hover{ color:var(--ink); filter:none; }
+      .tk-btn.ikincil:hover{ background:rgba(255,255,255,.06); color:var(--ink); }
       .tk-btn:focus-visible{ outline:2px solid var(--ac); outline-offset:2px; }
       @media(max-width:420px){ .tk-btn{ flex:1 1 100%; } }
 

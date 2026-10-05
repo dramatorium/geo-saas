@@ -48,6 +48,16 @@
 
 (function () {
   var video = document.getElementById('hero-bulut-video');
+  /* ⚠️⚠️ NULL KAPISI (2026-10-05, 404 sayfasinda yakalandi). Bu betik
+     layout'tan HER SAYFADA yukleniyor ama `hero-bulut-video` yalniz ana
+     sayfada var; ikisi arasinda kapi yoktu ve `observe(null)` her alt
+     sayfada "Failed to execute 'observe' on 'IntersectionObserver'" diye
+     patliyordu. Hata SESSIZ degildi (konsola dusuyordu) ama kimse bakmiyordu
+     ve ayni IIFE'nin geri kalani (`visibilitychange`, `reduce` dinleyicisi)
+     hic baglanmiyordu.
+     ⚠️ Hemen ustteki IIFE'de ayni kapi ZATEN VAR (`kunye-basa`); bu blokta
+        yazilmasi unutulmus. */
+  if (!video) return;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var visible = false;
   function update() {

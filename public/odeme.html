@@ -47,9 +47,30 @@
          UYARI: bu yoruma TERS TIRNAK koyma. -->
     <script src="/cerez.js" data-bant="kapali"></script>
     <style>
+      /* ⚠️⚠️ BASLIK YAZI TIPI LANDING ILE AYNI (2026-10-05 kullanici istegi:
+         "404 sayfasi ve tesekkur sayfasini landing ile uyumlu yap"). Dosya
+         KENDI SUNUCUMUZDAN (`/fonts/`), Google Fonts'tan DEGIL: bu sayfa
+         odeme donusu ve cerez rizasindan once aciliyor; ucuncu taraf bir
+         istek atmak bu akista kabul edilemez (ayni gerekce cerez bandinin
+         kendi notunda).
+         ⚠️ Dosya `landing/public/fonts/`ten KOPYALANDI, paylasilmiyor: iki
+            uygulama ayri sunuluyor ve landing'in yolu burada cozulmuyor.
+            Yazi tipi orada degisirse buraya da tasi.
+         ⚠️ YALNIZ BASLIKLAR: govde sistem yiginida kaliyor. Tek dosya 22 KB;
+            govde icin ikinci bir aile yuklemek tek amacli bir sayfada
+            karsiligi olmayan bir maliyet. */
+      @font-face{
+        font-family:'Space Grotesk Var';
+        src:url('/fonts/spacegrotesk-var-latin.woff2') format('woff2');
+        font-weight:300 700; font-style:normal; font-display:swap;
+      }
       :root{
-        --page:#1b1b1e; --card:#232327; --inset:#2b2b30;
-        --ink:#f7f7f5; --sub:#d4d0ca; --faint:#9d988f;
+        /* ⚠️ Jetonlar landing'in `maket/taban.css` degerleriyle ESITLENDI
+           (2026-10-05): --page=--zemin, --card=--kat, --ink=--metin,
+           --sub=--metin-2. Iki yuzey ayni sitenin parcasi gorunsun diye.
+           ⚠️ BU BLOK odeme.html ile IKIZ; birini degistirirsen otekini de. */
+        --page:#1b1b1e; --card:#232326; --inset:#2b2b30;
+        --ink:#f2f1ee; --sub:#a5a29c; --faint:#8a867f;
         --hair:rgba(255,255,255,.08); --rule:rgba(255,255,255,.13);
         --ac:#e8794a; --ac-fill:#bf4d24; --ac-soft:rgba(232,121,74,.16);
         --pos:#4ade80; --neg:#ff6b6b;
@@ -107,7 +128,7 @@
          kaymış görünüyordu. Başlık kendi satırına alınınca ikisi de aynı
          çizgiden başlıyor. */
       .sf-baslik{ margin:0 0 20px; }
-      .sf-baslik h1{ margin:0; font-size:26px; font-weight:700; letter-spacing:-.022em; }
+      .sf-baslik h1{ margin:0; font-family:'Space Grotesk Var',var(--f-yedek,inherit); font-size:26px; font-weight:700; letter-spacing:-.022em; }
 
       /* Kart formunun oturacağı yer. ⚠️ ZEMİN/KENARLIK YOK: yükleme ve hata
          durumları koyu zeminde yaşıyor; beyaz yüzey yalnız form gelince
@@ -197,10 +218,19 @@
       .sf-hata{ background:var(--card); border:1px solid var(--hair); border-radius:12px; padding:16px 18px; line-height:1.6; }
       .sf-hata b{ display:block; margin-bottom:4px; }
       .sf-hata .sf-ayrinti{ display:block; margin-top:10px; font-size:12px; color:var(--faint); word-break:break-word; }
+      /* ⚠️⚠️ DUGME LANDING'IN HAP DILINDE (2026-10-05, tesekkur.html ile IKIZ):
+         tam yuvarlak ve birincil olan BEYAZ DOLU. Terrakota landing'de AKSAN
+         rengi (rozet, simge), dolgu degil; bu sayfada da oyle kaldi.
+         ⚠️ Bu blok tesekkur.html'deki `.tk-btn` ile ESLESIYOR; birini
+            degistirirsen otekini de. Odeme'den tesekkure gecen kullanici
+            ayni yuzeyde kalmali. */
       .sf-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-top:14px;
-        background:var(--ac-fill); color:#fff; border:0; border-radius:10px; padding:10px 18px;
-        font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-decoration:none; }
+        background:#fff; color:#17171a; border:0; border-radius:999px; padding:12px 22px;
+        font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; text-decoration:none;
+        transition:background-color .2s ease,color .2s ease; }
+      .sf-btn:hover{ background:#e6e5e1; }
       .sf-btn.ghost{ background:transparent; color:var(--sub); border:1px solid var(--rule); }
+      .sf-btn.ghost:hover{ background:rgba(255,255,255,.06); color:var(--ink); }
 
       .oz-kutu{ background:var(--inset); border:1px solid var(--hair); border-radius:14px; padding:18px; position:sticky; top:20px; }
       .oz-kutu h2{ margin:0 0 14px; font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--faint); }
