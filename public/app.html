@@ -5139,6 +5139,134 @@
       /* Hedef turu secicisi satir icinde; .field tam genislik istiyor. */
       .screen[data-screen="studio"] label > .field#ins-tur { width: auto; min-width: 170px; }
 
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     MOBİL PANEL · iOS GRUPLANMIŞ LİSTE DİLİ (2026-10-05 kullanıcı kararı)
+     Plan ve gerekçeler: `docs/referans/panel-tasarim/MOBIL-IOS-DILI.md`
+
+     ⚠️⚠️ BLOK EN SONDA, BİLEREK. Telefon kurallarının bir kısmı dosyanın çok
+        yukarısında (`.card` üç ayrı yerde, `.kpis` iki yerde) ve aynı
+        özgüllükte. Yukarı taşınırsa onlar bunu sessizce ezer; bu depoda aynı
+        sıra tuzağı sekiz kez çıktı.
+
+     ⚠️⚠️ MASAÜSTÜ DEĞİŞMİYOR: hepsi `max-width:672px` içinde.
+     ⚠️ MARKUP DEĞİŞMİYOR: dönüşüm sunum katmanında, binder'lara dokunulmuyor.
+     ═══════════════════════════════════════════════════════════════════════ */
+  @media (max-width:672px){
+    /* ── A · BÜYÜK BAŞLIK ──
+       ⚠️⚠️ 08-31 KARARI BİLEREK TERSİNE ÇEVRİLDİ, AMA YALNIZ EKRAN ADINI
+          TAŞIYAN BAŞLIKLARDA. O gün başlık telefonda gizlenmişti ("alt çubuk
+          ekranı zaten adlandırıyor") ve gerekçe hâlâ doğru; iOS'un kendi
+          kuralı bunun tersi: sekme çubuğu ekranı adlandırsa da büyük başlık
+          durur, çünkü başlık kaydırmayla küçülen bir KONUM GÖSTERGESİ.
+       ⚠️⚠️ GENEL BAKIŞ HARİÇ VE SEBEBİ ÖLÇÜLDÜ: o ekranın `h1`i ekran adı
+          DEĞİL, bir selamlama ("Tekrar hoş geldin 👋"). Blanket bir kural
+          yazınca renkli bloğun ortasına koyu bir selamlama düştü (telefonda
+          görüldü). Genel Bakış'ın kimliğini zaten renkli blok taşıyor;
+          oradaki `h1` gizli kalıyor.
+       ⚠️ Alt yazı KALIYOR: o başka bir şey söylüyor (ne ölçtüğümüz + site). */
+    /* ⚠️ TEK KURAL, EKRAN LİSTESİ DEĞİL: başlık YALNIZ Genel Bakış'ta ekran
+       adı değil (orada selamlama). Liste yazılsaydı yeni bir ekran eklendiğinde
+       sessizce küçük başlıkla kalırdı; bu depoda "listeye eklemeyi unutma"
+       sınıfı birkaç kez çıktı. */
+    .okp:not([data-ekran="overview"]) .greet h1{
+      display:block;
+      font-size:28px; line-height:1.15; letter-spacing:-.02em; font-weight:750;
+      margin:0 0 2px;
+    }
+
+    /* ── B · BÖLÜM ETİKETİ ──
+       Kartın başlığı grubun DIŞINA çıkıyor: küçük, büyük harfli, soluk.
+       ⚠️ Yeni markup yok; etiket zaten orada duran başlıktan geliyor. */
+    .okp .card-h{ padding:0 4px; margin:0 0 7px; }
+    .okp .card-h .t{
+      font-size:11.5px; font-weight:650; letter-spacing:.07em;
+      text-transform:uppercase; color:var(--sub);
+    }
+
+    /* ── C · GRUPLANMIŞ BLOK ──
+       Kartın kendi çerçevesi/gölgesi kalkıyor; gövde tek bir yuvarlak blok.
+       ⚠️ `.card` zemini KALIYOR ama dolgu sıfırlanıyor: dolgu bloğun
+          İÇİNDEKİ satırlara ait, kabın kendisine değil. */
+    .okp .card{
+      background:transparent; border:0; box-shadow:none;
+      border-radius:0; padding:0;
+      display:flex; flex-direction:column;
+    }
+    /* Kart gövdesi = grup. Başlık dışında kalan her şey bu bloğun içinde. */
+    .okp .card > *:not(.card-h){
+      background:var(--card); border-radius:14px;
+      padding:13px 15px;
+    }
+    /* ⚠️ ARDIŞIK GÖVDE PARÇALARI TEK BLOK GİBİ: aralarındaki yuvarlaklık
+       kalkıyor, araya içeriden başlayan saç teli geliyor (iOS'ta ayraç metin
+       hizasından başlar, kenardan değil). */
+    .okp .card > *:not(.card-h) + *:not(.card-h){
+      border-top:1px solid var(--hair);
+      border-top-left-radius:0; border-top-right-radius:0;
+      margin-top:0;
+    }
+    .okp .card > *:not(.card-h):has(+ *:not(.card-h)){
+      border-bottom-left-radius:0; border-bottom-right-radius:0;
+    }
+    .okp .cols, .okp .screen-body{ gap:18px; }
+
+    /* ── D · ÖLÇÜ KARTLARI SATIRA DÖNÜYOR ──
+       `[ikon] Etiket ....... Değer Δ`
+       ⚠️⚠️ E3 YATAY ŞERİT KARARININ YERİNE GEÇİYOR. Ölçüler telefonda
+          kaydırmalı bir şeritti; artık üçü AYNI ANDA görünüyor ve kaydırma
+          gerekmiyor. Şeridin kazancı "kartlar renkli bloğa biniyor" idi, iOS
+          dilinde o bindirme yok. */
+    .okp .screen[data-screen="overview"] .kpis{
+      display:block; overflow:visible; margin:0; padding:0;
+      background:var(--card); border-radius:14px;
+      scroll-snap-type:none;
+    }
+    .okp .screen[data-screen="overview"] .kpis > .kpi{
+      flex:none; width:auto; box-shadow:none; border:0; border-radius:0;
+      background:transparent; padding:12px 15px;
+      display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+      align-items:center; column-gap:12px; row-gap:0;
+      scroll-snap-align:none;
+    }
+    .okp .screen[data-screen="overview"] .kpis > .kpi + .kpi{
+      border-top:1px solid var(--hair);
+    }
+    /* ⚠️ `display:contents`: `.top` kutusu çözülüyor ve `.lbl` ile `.ic`
+       doğrudan satırın şebekesine giriyor. Markup'a dokunmadan satır kurmanın
+       tek yolu bu. */
+    .okp .screen[data-screen="overview"] .kpi .top{ display:contents; }
+    .okp .screen[data-screen="overview"] .kpi .ic{
+      grid-column:1; width:30px; height:30px; border-radius:9px;
+    }
+    .okp .screen[data-screen="overview"] .kpi .ic svg{ width:16px; height:16px; }
+    .okp .screen[data-screen="overview"] .kpi .lbl{
+      grid-column:2; font-size:13.5px; font-weight:600; letter-spacing:0;
+      text-transform:none; color:var(--ink);
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .okp .screen[data-screen="overview"] .kpi .num{
+      grid-column:3; margin:0; display:flex; align-items:baseline; gap:5px;
+      font-size:19px; font-weight:700; letter-spacing:-.02em;
+    }
+    .okp .screen[data-screen="overview"] .kpi .birim{ font-size:11.5px; font-weight:600; }
+    /* ⚠️⚠️ SPARKLINE GİZLİ, DELTA DEĞERİN YANINDA (AYNI SATIRDA). İlk yazımda
+       `.foot` ikinci şebeke satırına konmuştu ve her ölçü satırı 76px'e
+       çıkıyordu (telefonda ölçüldü): üç satır tek başına 228px yiyordu.
+       Dördüncü bir sütun açmak da yanlış olurdu (etiketsiz satırlarda sağda
+       boş sütun arası kalır); `.foot` değerin yanına, aynı hücreye giriyor.
+       ⚠️ 96px'lik çizgi satırda değerle yarışıyor ve iOS liste satırlarında
+          grafik yok. Delta KALIYOR çünkü o bir SAYI, süs değil. */
+    .okp .screen[data-screen="overview"] .kpi .num{ grid-column:3; grid-row:1; }
+    .okp .screen[data-screen="overview"] .kpi .foot{
+      grid-column:4; grid-row:1; justify-content:flex-end; margin:0; gap:0;
+    }
+    .okp .screen[data-screen="overview"] .kpis > .kpi{
+      grid-template-columns:auto minmax(0,1fr) auto auto;
+    }
+    .okp .screen[data-screen="overview"] .kpi .delta{ margin-left:9px; }
+    .okp .screen[data-screen="overview"] .kpi .spark{ display:none; }
+  }
     </style>
   </head>
   <!-- data-google-auth: sunucu ACILISTA "1" ya da "0" yaziyor (server.js).
