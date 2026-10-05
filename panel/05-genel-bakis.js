@@ -171,7 +171,13 @@ function renderOverview(){
        UYARI: bu yoruma TERS TIRNAK koyma. -->
   <header class="mbas" id="mobilBaslik">
     <button type="button" class="mb-av" id="mbHesap" aria-label="Hesap ve ekran eylemleri" aria-haspopup="dialog">
-      <span class="av" id="mbAvatar">?</span>
+      <!-- ⚠️ BOŞ BAŞLIYOR, "?" DEĞİL: soru işareti marka renkli bir dairede
+           arıza gibi okunuyordu (kullanıcı bildirimi, 10-05). Baş harfleri
+           06-veri.js'teki avatarYaz yazıyor (masaüstü çipiyle AYNI yazıcı);
+           yazılamazsa nötr yer tutucu CSS'ten geliyor
+           (.okp .mbas .mb-av .av:empty).
+           UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <span class="av" id="mbAvatar"></span>
       <span class="mb-rozet" id="mbRozet" hidden></span>
     </button>
     <button type="button" class="mb-kimlik" id="mbSite" aria-label="Siteyi değiştir" aria-haspopup="dialog">
@@ -395,7 +401,10 @@ function renderOverview(){
          UYARI: bu yoruma TERS TIRNAK koyma. -->
     <button type="button" class="tb-daha" id="tbDaha" aria-haspopup="dialog" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-      <span>Daha fazla</span>
+      <!-- ⚠️ "Daha fazla" -> "Diğer" (10-05): etiket yuvasını tamamen
+           dolduruyordu ve 375px'te kırpılıyordu. iOS'un karşılığı da tek
+           kelime ("More"). -->
+      <span>Diğer</span>
     </button>
   </nav>
 

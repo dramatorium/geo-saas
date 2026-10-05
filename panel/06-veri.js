@@ -173,7 +173,29 @@ async function wireOverviewData(){
   const who = byId('topWho');
   // 07-27 kullanici: cipte ROL (ADMIN/USER) gosterilmiyor. 08-15: PLAN da gosterilmiyor, PAKET ADI gosteriliyor.
   if (who){ who.innerHTML = '<b>'+esc(u.name||u.email||'Hesap')+'</b><span>'+esc(paketEtiketi(u))+'</span>'; }
-  const avEl = root.querySelector('#profileBtn .av'); if (avEl){ if(u.avatarUrl){ avEl.textContent=''; avEl.style.backgroundImage='url("'+String(u.avatarUrl).replace(/["')]/g,'')+'")'; avEl.style.backgroundSize='cover'; avEl.style.backgroundPosition='center'; } else { avEl.style.backgroundImage=''; avEl.textContent = personInitials(u.name||u.email); } }
+  /* ⚠️⚠️ İKİ AVATAR BİRDEN DOLDURULUYOR (2026-10-05). Telefon başlığındaki
+     avatar (`#mbAvatar`) HİÇBİR YERDE yazılmıyordu: markup'taki "?" kalıcıydı
+     ve kullanıcı telefonda hep soru işareti görüyordu. Kusur sessizdi çünkü
+     masaüstü çipi doğru çalışıyor ve iki yüzeye bakan tek bir yer yoktu.
+     ⚠️ TEK YAZICI: iki avatara ayrı ayrı kod yazmak, birini güncellemeyi
+        unutmanın yolu. `avatarYaz` ikisini de aynı kaynaktan besliyor. */
+  const avatarYaz = function(el){
+    if (!el) return;
+    if (u.avatarUrl){
+      el.textContent = '';
+      el.style.backgroundImage = 'url("' + String(u.avatarUrl).replace(/["')]/g, '') + '")';
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      return;
+    }
+    el.style.backgroundImage = '';
+    /* ⚠️ Baş harf ÜRETİLEMİYORSA boş bırakılıyor, "?" YAZILMIYOR: soru işareti
+       marka renkli bir dairede arıza gibi okunuyor (kullanıcı bildirimi).
+       Boş avatarın nötr görünümü CSS'te (`.av:empty`). */
+    el.textContent = personInitials(u.name || u.email) || '';
+  };
+  avatarYaz(root.querySelector('#profileBtn .av'));
+  avatarYaz(byId('mbAvatar'));
 
   // API hatası ≠ "hiç siten yok": portföy çekilemediyse hata ekranı + tekrar dene.
   if (portfolioFailed){

@@ -4477,8 +4477,12 @@
             kalan iki bölümün varlığı gizlenir. Yarım öğe burada tek işaret;
             kenar gölgesi eklenmedi çünkü kesik etiket zaten daha güçlü
             konuşuyor (iPhone kamera seçicisinde de aynı desen).
-         ⚠️ Bu sayıyı değiştirmeden önce EKRAN GÖRÜNTÜSÜ al: kutu ölçümü
-            "kaydırma var" der ve üç adayın üçünde de doğrudur. */
+         ⚠️⚠️ ARTIK EZİLİYOR (10-05). Çubuk 10-04'te dört bölüm + ortada
+            düğmeye döndü ve kaydırma kaldırıldı; sabit genişlik o gün
+            dayanaksız kaldı ama burada bırakıldı. Yürürlükteki değer
+            dosyanın SONUNDAKİ "BAŞLIK AVATARI VE ALT ÇUBUK" bloğunda
+            (`flex:1 1 0`). Burayı değiştirmek tek başına bir şey yapmaz.
+            Yukarıdaki 72px gerekçesi TARİHSEL: kaydıran şerit içindi. */
       flex:0 0 72px; scroll-snap-align:center;
       display:flex; flex-direction:column;
       align-items:center; justify-content:center; gap:3px;
@@ -5266,6 +5270,87 @@
     }
     .okp .screen[data-screen="overview"] .kpi .delta{ margin-left:9px; }
     .okp .screen[data-screen="overview"] .kpi .spark{ display:none; }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     MOBİL · BAŞLIK AVATARI VE ALT ÇUBUK DÜZELTMELERİ (2026-10-05)
+     Kullanıcı bildirimi: alt çubuktaki "Daha fazla" kırpılıyor; başlıktaki
+     avatar + rozet "tasarımsal olarak kötü".
+     ⚠️ EN SONDA: ikisinin de temel kuralları dosyanın çok yukarısında ve aynı
+        özgüllükte (sıra tuzağı bu depoda sekiz kez çıktı).
+     ═══════════════════════════════════════════════════════════════════════ */
+  @media (max-width:672px){
+    /* ⚠️ BOŞ AVATARIN KİŞİ SİMGESİ: değişken burada, kullanıldığı yere YAKIN.
+       Bu depoda uzağa konan tanımlar yanlışlıkla ölü kalıyor. `.mbas`'ta
+       duruyor, `::after` miras alıyor. */
+    .okp .mbas{
+      --mb-kisi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7.6' r='3.8'/%3E%3Cpath d='M12 13c-4.2 0-7.6 2.6-7.6 5.9 0 .39.32.71.71.71h13.78c.39 0 .71-.32.71-.71 0-3.3-3.4-5.9-7.6-5.9z'/%3E%3C/svg%3E");
+    }
+    /* ── ROZET AVATARIN KENARINDA, ÜSTÜNDE DEĞİL ──
+       ⚠️⚠️ ÖLÇÜLDÜ: rozet 17px yüksekliğinde ve `top:-3px; right:-3px` ile
+          36px'lik dairenin İÇİNE düşüyordu; "9+" gibi iki karakterli bir
+          değerde baloncuk dairenin sağ üst çeyreğini tamamen kaplıyor ve
+          baş harfleri yiyordu. Rozet küçüldü ve dışarı alındı: dairenin
+          kenarına OTURUYOR, üstüne binmiyor.
+       ⚠️ Halka KALIYOR: rozet ile avatar arasında bir ayrım olmazsa iki
+          daire tek lekeye dönüşüyor. Rengi `--page`; Genel Bakış'ın yeşil
+          başlığında daha özgül bir kural onu `--accent`e çeviriyor. */
+    .okp .mbas .mb-rozet{
+      top:-4px; right:-5px;
+      min-width:15px; height:15px; line-height:15px;
+      padding:0 3.5px; font-size:9.5px;
+      box-shadow:0 0 0 2px var(--page);
+    }
+    /* ── BOŞ AVATAR NÖTR ──
+       ⚠️ Baş harf üretilemediğinde daire marka yeşili + "?" ile arıza gibi
+          okunuyordu. Boşken nötr bir yüzey ve soluk bir kişi simgesi.
+       ⚠️⚠️ SİLUET MASKE İLE, GRADYANLA DEĞİL. İlk deneme daireyi
+          `radial-gradient` + `box-shadow` ile çizmeye çalışıyordu; simülatörde
+          baş ile omuz HİZASIZ çıktı, kişi değil leke gibi okundu (ölçüldü,
+          10-05). Maskelenen SVG'nin biçimi tarayıcıya bırakılmıyor.
+       ⚠️ Rengi `background` taşıyor, maske yalnızca biçim: böylece siluet
+          açık ekranda gri, yeşil başlıkta beyaz olabiliyor (alttaki kural). */
+    .okp .mbas .mb-av .av:empty{
+      background:var(--inset);
+      box-shadow:inset 0 0 0 1px var(--hair);
+    }
+    .okp .mbas .mb-av .av:empty::after{
+      content:""; flex:none; width:19px; height:19px; opacity:.55;
+      background:var(--sub);
+      -webkit-mask:var(--mb-kisi) center/contain no-repeat;
+      mask:var(--mb-kisi) center/contain no-repeat;
+    }
+    /* Yeşil başlıkta: açık gri daire parlak bir leke gibi duruyordu. */
+    .okp[data-ekran="overview"] .mbas .mb-av .av:empty{
+      background:rgba(255,255,255,.18);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.3), 0 0 0 2px rgba(255,255,255,.35);
+    }
+    .okp[data-ekran="overview"] .mbas .mb-av .av:empty::after{
+      background:#fff; opacity:.8;
+    }
+  }
+
+  /* ── ALT ÇUBUK: EŞİT YUVALAR, KENARDA NEFES ──
+     ⚠️⚠️ ÖLÇÜLDÜ (iPhone 17): ilk öğe x=0'da başlıyor, sonuncusu x=402'de
+        bitiyordu, yani çubuk iki kenara YAPIŞIKTI; "Diğer" yuvası da
+        etiketi tamamen dolduruyordu ve 375px'te kırpılıyordu. Düzeltmeden
+        sonra 320/375/390/402/430'da beş yuva, taşma yok, sonSağ = en - 10.
+     ⚠️ `flex:0 0 72px` SABİT GENİŞLİĞİ EZİLİYOR: o değer 08-29'daki YATAY
+        KAYAN çubuk için seçilmişti (yarım görünen öğe bir işaretti). Çubuk
+        10-04'te dört bölüm + ortada düğmeye döndü ve kaydırma kaldırıldı;
+        sabit genişliğin dayanağı o gün ortadan kalkmıştı.
+     ⚠️⚠️ KAPIDA `(pointer:coarse)` DA VAR. Çubuk yalnız telefon +
+        dokunmatikte çiziliyor; genişliğe bakan kapıya `.okp .tabbar` yazmak,
+        fareyle kullanılan dar pencerede de çubuğu ilgilendiren kural üretir.
+        Bunu nöbetçi yakaladı (`panel-mobil-uyum.test.js`). */
+  @media (max-width:672px) and (pointer:coarse){
+    /* ⚠️ `tb-ikincil` ve `.fab` İÇİN KURAL YOK, BİLEREK: ikincil bölümler
+       zaten `display:none` (çubukta değiller) ve `.okp .fab` kendi
+       `flex:none`unu taşıyor. İkisi için yazılan kurallar hiçbir şey
+       değiştirmiyordu; ölü kural bu depoda beş kez yanlış güven verdi. */
+    .okp .tabbar{ padding-inline:8px; justify-content:space-between; }
+    .okp .tabbar a,
+    .okp .tb-daha{ flex:1 1 0; min-width:0; }
   }
     </style>
   </head>
