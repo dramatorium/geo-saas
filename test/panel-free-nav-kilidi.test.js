@@ -177,8 +177,20 @@ test('ON KOSUL: navbar sekme sayisi beklenen kadar', () => {
    detaylı ücretsiz pakette raporda kilitli kısım olsun", yani kilit ekranın
    İÇİNDE (bulgu ayrıntıları), kapının arkasında değil. Raporu da gizlemek
    ücretsiz kullanıcıya hiçbir çıktı vermemek olurdu ve o kademenin tek işi
-   ürünün ne yaptığını göstermek. */
-const FREE_ACIK = ['overview', 'rapor'];
+   ürünün ne yaptığını göstermek.
+
+   ⚠️⚠️ 2026-10-05'TE DÖRDE ÇIKTI: `visibility` ve `competitors` açıldı
+   (kullanıcı kararı: "ücretsiz pakete daha fazla özellik ekleyelim ki
+   insanlar daha fazla vakit geçirsin"). Ücretsiz hesap önceden tek bir sayı
+   görüp çıkıyordu.
+   ⚠️ İKİSİNİN DE EK MALİYETİ SIFIR: ücretsiz tarama zaten 8 motor × 5 sorgu ×
+      3 tekrar koşuyor ve rakip karşılaştırmasını da yapıyor
+      (`rakipAiOlcumu:true`, `competitorsPerSite:1`). Veri ÜRETİLİYOR ve uçtan
+      dönüyor; panel yalnız göstermiyordu. Açılan şey yeni bir sağlayıcı
+      çağrısı değil, ödenmiş bir ölçümün görünür hâli.
+   ⚠️ RAKİP KEŞFİ AYRI VE KAPALI KALIYOR (`competitorDiscovery:false`):
+      o uç her çağrıda arama kotası yakıyor, ekranın kendisi yakmıyor. */
+const FREE_ACIK = ['overview', 'visibility', 'competitors', 'rapor'];
 
 test('⚠️⚠️ KİLİTLİ BÖLÜMÜN ALT BAŞLIKLARI DA SİLİNİYOR', () => {
   /* Alt başlıklar ebeveyniyle aynı `data-screen` taşıyor, yani `navKilidiniUygula`
@@ -202,12 +214,19 @@ test('⚠️⚠️ FREE: navbarda Genel Bakis ve Rapor kaliyor', () => {
 
 test('⚠️ FREE: MOBIL CEKMECE ve FOOTER da temizleniyor', () => {
   /* Yalnız üst çubuğu temizlemek kullanıcıya ikinci bir kapı bırakırdı.
-     ⚠️ Çekmece ve footer `rapor` bağlantısı TAŞIMIYOR (nav'a eklendi, o iki
-        yüzeye eklenmedi), o yüzden beklenen liste burada yalnız `overview`. */
+     ⚠️ Beklenen listeler ÜÇ YÜZEYDE AYRI, çünkü üç yüzey aynı bağlantıları
+        taşımıyor: `rapor` nav ve çekmecede var, footer'da yok; `competitors`
+        nav ve footer'da var, çekmecede yok. Liste elle yazılmıyor, açık
+        ekranlarla KESİŞİM alınıyor; yoksa yüzeylerden birine bağlantı
+        eklendiği gün bu test yanlış sebeple kırmızı yanar. */
   const o = ortamKur({ plan: 'FREE' });
+  const oncekiCekmece = o.dom.kalanlar('.drawer');
+  const oncekiFooter = o.dom.kalanlar('.foot-col');
   o.navKilidiniUygula();
-  assert.deepEqual(o.dom.kalanlar('.drawer'), ['overview', 'rapor'], 'cekmece temizlenmemis');
-  assert.deepEqual(o.dom.kalanlar('.foot-col'), ['overview'], 'footer temizlenmemis');
+  assert.deepEqual(o.dom.kalanlar('.drawer'), oncekiCekmece.filter((k) => FREE_ACIK.includes(k)),
+    'cekmece temizlenmemis');
+  assert.deepEqual(o.dom.kalanlar('.foot-col'), oncekiFooter.filter((k) => FREE_ACIK.includes(k)),
+    'footer temizlenmemis');
 });
 
 /* ⚠️⚠️ SEO PAKETİ BÖLÜMÜ 2026-09-07'DE KALDIRILDI (kullanıcı kararı: paket
@@ -292,7 +311,11 @@ test('KAPSAM: FREE listesi navbardaki ÜCRETLİ her sekmeyi kapsiyor', () => {
   const navdakiler = domKur().kalanlar('.nav').filter((k) => !FREE_ACIK.includes(k));
   const eksik = navdakiler.filter((k) => !PAKET_GIZLI_EKRANLAR.FREE.includes(k));
   assert.deepEqual(eksik, [], `navbarda olup FREE listesinde OLMAYAN: ${eksik.join(',')}`);
-  assert.ok(FREE_ACIK.length <= 2, 'ücretsiz pakette açık ekran listesi büyümüş: her ad bir ürün kararı');
+  /* ⚠️ TAVAN 2 -> 4 (2026-10-05, kullanıcı kararı: ücretsiz pakette daha
+     fazla özellik). Tavanın kendisi DURUYOR ve sebebi aynı: listeye ad eklemek
+     bir ürün kararı olmalı, "gizlemeyi unuttum" sessizce buraya sızmamalı.
+     Dördünün de gerekçesi `FREE_ACIK` tanımında yazılı. */
+  assert.ok(FREE_ACIK.length <= 4, 'ücretsiz pakette açık ekran listesi büyümüş: her ad bir ürün kararı');
 });
 
 test('KAPSAM: her liste yalniz GERCEK navbar ekranlarini sayiyor', () => {

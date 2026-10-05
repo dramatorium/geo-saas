@@ -2208,7 +2208,25 @@ const PAKET_GIZLI_EKRANLAR = Object.freeze({
      bağlantı durumunu taşıyor, yani ücretli yüzeylerin özeti. Listeye
      yazılmasaydı ücretsiz hesap o ekranı görmeye devam ederdi ve kusur
      sessiz olurdu. */
-  FREE: ['visibility', 'seo', 'content', 'studio', 'competitors', 'setup', 'komuta', 'strateji', 'dagitim', 'sohbet'],
+  /* ⚠️⚠️ `visibility` VE `competitors` 2026-10-05'TE AÇILDI (kullanıcı kararı:
+     "ücretsiz pakete daha fazla özellik ekleyelim ki insanlar daha fazla vakit
+     geçirsin"). Ücretsiz hesap önceden SEKİZ ekrandan sonra yalnız Genel
+     Bakış'ta tek bir sayı görüyordu: ayda bir tarama yapıp çıkıyordu.
+     ⚠️⚠️ İKİSİNİN DE EK MALİYETİ SIFIR, SEBEBİ BU: ücretsiz taramanın kendisi
+        zaten 8 motor × 5 sorgu × 3 tekrar koşuyor ve rakip karşılaştırmasını
+        da yapıyor (`rakipAiOlcumu: true`, `competitorsPerSite: 1`). O veri
+        ÜRETİLİYOR, saklanıyor ve uçtan dönüyor; panel yalnız GÖSTERMİYORDU.
+        Yani açılan şey yeni bir sağlayıcı çağrısı değil, ödenmiş bir ölçümün
+        görünür hâli.
+     ⚠️ UÇLARDA KAPI YOK, KONTROL EDİLDİ: `routes/insights.js` okuma yolunda
+        `requirePlanFeature` taşımıyor (yalnız `contentDrafts` yazma dalında
+        var), rakip keşfi ise AYRI ve kapalı kalıyor
+        (`competitorDiscovery:false`, `POST /discover-competitors`).
+     ⚠️ ÖTEKİ SEKİZ EKRAN KAPALI KALIYOR ve gerekçesi ortak: hepsi ücretsiz
+        hesapta ÜRETİLMEYEN bir şeyi gösteriyor (içerik taslağı, yapısal sinyal
+        üretimi, dağıtım, SEO nöbeti) ya da ücretli yüzeylerin özeti. Onları
+        açmak boş ekran göstermek olurdu, bu da ürünü küçük gösterir. */
+  FREE: ['seo', 'content', 'studio', 'setup', 'komuta', 'strateji', 'dagitim', 'sohbet'],
   /* SEO Paketi: ölçüm ve rakip AÇIK, düzeltme/dağıtım araçları KAPALI. */
   /* ⚠️ `seo-danismanlik` kaydı 2026-09-07'de kaldırıldı: paket satıştan kalktı
      ve katalogda karşılığı yok. Eski aboneler `HALEF_PAKETLER` ile AI SEO

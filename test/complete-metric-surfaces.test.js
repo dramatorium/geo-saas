@@ -1,5 +1,6 @@
 import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import prisma from '../services/db/prisma.js';
 import { overview, tenantDashboard } from '../controllers/dashboardController.js';
 import { getOnboardingStatus } from '../controllers/tenantController.js';
@@ -93,6 +94,55 @@ test('tenant dashboard: skor SON ölçümden (eksik kapsamlı olsa da), trend ta
     'eksik kapsamlı ölçüm trende sızdı: sahte düşüş üretir');
   assert.deepEqual(res.body.competitorMentions, { Rakip: 1 },
     'rakip anılmaları eksik kapsamlı ölçümden okunuyor');
+});
+
+/* ⚠️⚠️ INSIGHTS UCU 09-19'DA ATLANMIŞTI VE 10-05'TE YAKALANDI. Karar o gün
+   `dashboardController`a uygulandı ama `insightsController` eski hâlinde
+   kaldı: `clientScore` hâlâ `completeMetrics[0]`dan okunuyordu. Sonuç, iki
+   ucun İKİ AYRI SAYI söylemesiydi: portföy satırı en son taramayı, Genel
+   Bakış halkası ile AI Görünürlük ekranı bir öncekini. Hiç tam tarama
+   olmamışsa skor `null` kalıyor ve ekranda rakam yerine boşluk duruyordu.
+   Kullanıcı kararını 10-05'te tekrarladı: "ne olursa olsun bir motor eksikse
+   skor verilmeli". */
+test('⚠️⚠️ insights: skor SON ölçümden (eksik kapsamlı olsa da)', async () => {
+  const { getInsights } = await import('../controllers/insightsController.js');
+  const res = mockRes();
+  await getInsights(mockReq({ params: { id: 't1' }, method: 'GET' }), res);
+  assert.equal(res.body.error, false, 'insights ucu hata döndü');
+  assert.equal(res.body.clientScore, 0,
+    'insights eksik kapsamlı son taramayı gizliyor ve bir önceki skoru veriyor');
+  /* Kapsam yine AÇIKÇA bildiriliyor: söylememek ile ölçmemek ayrı şeyler. */
+  assert.equal(res.body.measurement.complete, false, 'kapsam bildirilmiyor');
+});
+
+test('⚠️ insights: HİÇ tam tarama yokken de skor geliyor (null kalmıyor)', async () => {
+  /* En kötü hâl: müşterinin bütün taramalarında bir motor düşmüş. Eski kodda
+     `completeMetrics` boş kalıyor ve skor `null` dönüyordu, yani ürün hiç
+     ölçüm yapmamış gibi görünüyordu. */
+  prisma.__seed('citationMetric', [{
+    id: 'yalniz-eksik',
+    tenantId: 't1',
+    score: 23,
+    scannedAt: new Date('2026-06-09T00:00:00Z'),
+    selfMentions: INCOMPLETE_SELF,
+    competitorMentions: {},
+  }]);
+  const { getInsights } = await import('../controllers/insightsController.js');
+  const res = mockRes();
+  await getInsights(mockReq({ params: { id: 't1' }, method: 'GET' }), res);
+  assert.equal(res.body.clientScore, 23, 'tam tarama yokken skor null kalıyor');
+});
+
+test('⚠️⚠️ KIYAS İDDİASI TAŞIYAN ALANLAR hâlâ TAM ölçümden', () => {
+  /* Pazarlık konusu değil: 2026-06-17'de motor eksilince skor "düştü" sanıldı
+     ve düşüş sahteydi. Skoru göstermek ile iki ölçümü kıyaslamak ayrı şeyler.
+     ⚠️ Bu iddia KAYNAĞA bakıyor: davranış testi mock veriyle bu ayrımı
+        gösteremiyor, çünkü ikisi de aynı uçtan dönüyor. */
+  const kaynak = readFileSync(new URL('../controllers/insightsController.js', import.meta.url), 'utf8');
+  const i = kaynak.indexOf('const coaching = attachActionProgress(');
+  assert.notEqual(i, -1, 'aksiyon ilerlemesi çağrısı yok');
+  assert.match(kaynak.slice(i, i + 220), /completeMetrics/,
+    '"Doğrulandı" rozeti eksik kapsamlı ölçümle hesaplanıyor: artış gerçek olmayabilir');
 });
 
 test('portföy satırı da SON ölçümü gösteriyor ve kapsamını bildiriyor', async () => {

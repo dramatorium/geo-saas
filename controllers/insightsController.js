@@ -1044,7 +1044,22 @@ export async function getInsights(req, res) {
   const latestAttempt = metrics[0] || null;
   const measurement = summarizeMetricCoverage(latestAttempt);
   const completeMetrics = metrics.filter(isCompleteMetric);
-  const latestMetric = completeMetrics[0] || null;
+  /* ⚠️⚠️ SKOR EN SON ÖLÇÜMDEN, "EN SON TAM ÖLÇÜM"DEN DEĞİL (2026-10-05 ürün
+     kararı, kullanıcı): "ne olursa olsun bir motor eksikse skor verilmeli".
+     Eskiden burada `completeMetrics[0]` vardı ve bir motor kotaya takıldığında
+     kullanıcı ÖNCEKİ taramanın skorunu görüyordu; hiç tam tarama olmamışsa
+     skor `null` kalıyor ve ekranda rakam yerine boşluk duruyordu. Yani yeni
+     yapılan ölçüm ekranda hiç görünmüyordu.
+     ⚠️ Panel tarafı 10-04'te zaten bu karara geçmişti (`dashboardController`
+        `sonOlcumOzeti` ile en son taramayı veriyor); insights ucu geride
+        kalmıştı ve Genel Bakış halkası ile AI Görünürlük ekranı hâlâ eski
+        skoru okuyordu. İki uç iki ayrı sayı söylüyordu.
+     ⚠️⚠️ KIYASLANABİLİRLİK AYRI ALANDA DURUYOR, karıştırılmadı: `comparableDelta`
+        ve alarm serisi hâlâ YALNIZ tam kapsamlı ölçümlerden (`comparableScoreSeries`),
+        çünkü 2026-06-17'de motor eksilince skor "düştü" sanılmıştı ve düşüş
+        sahteydi. Değişen şey SKORUN GÖSTERİLMESİ; neyin neyle kıyaslandığı
+        değil. */
+  const latestMetric = metrics[0] || null;
   const clientScore = latestMetric?.score ?? null;
   const trustSignalScore = calculateTrustSignalScore(tenant);
   const scanned = competitors.filter(
@@ -1071,8 +1086,16 @@ export async function getInsights(req, res) {
     ? null
     : Math.round((clientScore - avgCompetitorScore) * 100) / 100;
 
+  /* ⚠️⚠️ ZAMAN ÇİZGİSİ DE TÜM ÖLÇÜMLERDEN (aynı karar). `completeMetrics`
+     kalsaydı skor ile grafik BİRBİRİNİ YALANLARDI: üstte en son taramanın
+     rakamı, altta o taramayı hiç içermeyen bir çizgi; son üç tarama da
+     eksik kapsamlıysa grafik "ilk tarama bekleniyor" derken skor bir sayı
+     gösterirdi.
+     ⚠️ Bunun bedeli kabul edildi: eksik kapsamlı bir hafta çizgide düşüş gibi
+        görünebilir ve artık panelde bunu açıklayan bir not YOK (10-04 kararı).
+        Kıyaslanabilirlik, kıyas iddiası taşıyan alanlarda korunuyor. */
   const timeline = buildVisibilityTimeline(
-    completeMetrics,
+    metrics,
     benchmarkHistory,
     comparisonHistory,
     /* ⚠️ Yedek skor NULL OLABİLİR ve öyle kalmalı: haftalık noktaların rakip
@@ -1222,6 +1245,10 @@ export async function getInsights(req, res) {
       .map((a) => [a.code, eskiAksiyonAnahtari(a)]),
   );
 
+  /* ⚠️ BURASI TAM ÖLÇÜMDE KALIYOR, BİLEREK: "Doğrulandı" rozeti bir KIYAS
+     iddiası (aksiyondan önce/sonra). Eksik kapsamlı bir ölçümle doğrulanan
+     artış, motor seti değiştiği için gerçek olmayabilir; skoru göstermekle
+     artışı doğrulamak aynı şey değil. */
   const coaching = attachActionProgress(
     { ...kuralliKocluk, actions: aksiyonlar },
     actionRecords,
