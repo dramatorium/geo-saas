@@ -64,6 +64,14 @@ test('plan limits match the subscription-only product model', () => {
     injector: false,
     contentDrafts: 0,
     boostRuns: 0,
+    /* ⚠️⚠️ RAPOR AYRINTISI KENDİ BAYRAĞINDA (2026-10-05 kullanıcı kararı:
+       "büyüme ve diğeri rapor detaylı olmalı"). Önce panel bu kararı
+       `contentDrafts` üzerinden okuyordu: İÇERİK ÜRETİM hakkına bakıp RAPOR
+       AYRINTISINA karar veriyordu ve içerik kapısı değişse rapor sessizce
+       açılacaktı. Üç kademe: ücretsiz ve Başlangıç TEMEL, üstteki iki paket
+       AYRINTILI. Başlangıç'ı kapatan şey KADEME değil PAKET övergüsü (üç
+       ücretli paketin üçü de PRO). */
+    raporDetayi: false,
     /* ⚠️⚠️ AYLIK (2026-10-03 kullanıcı kararı: "ücretsizde ayda 1 yenilensin").
        Önce `omurBoyuKredi: 15` idi ve ay başında yenilenmiyordu. 15 = 1 ölçüm
        (10) + 1 rakip karşılaştırması (4); fiyatlar `config/krediler.js`.
@@ -106,6 +114,25 @@ test('plan limits match the subscription-only product model', () => {
   assert.equal(getPlanLimits('FREE').boostRuns, 0);
   assert.equal(getPlanLimits('PRO').boostRuns, 30);
   assert.equal(getPlanLimits('AGENCY').boostRuns, 300);
+  /* Rapor ayrıntısı KADEMEDE açık; Başlangıç paketi onu övergüyle kapatıyor
+     (paket dalı `test/unit/plans.test.js` paket testinde ve aşağıda). */
+  assert.equal(getPlanLimits('FREE').raporDetayi, false);
+  assert.equal(getPlanLimits('PRO').raporDetayi, true);
+  assert.equal(getPlanLimits('AGENCY').raporDetayi, true);
+});
+
+test('⚠️⚠️ RAPOR AYRINTISI: Başlangıç TEMEL, üstteki iki paket AYRINTILI', () => {
+  /* ⚠️⚠️ ÜÇ PAKETİN ÜÇÜ DE PRO KADEMESİNDE, yani kademe tek başına bu ayrımı
+     yapamıyor; ayrımı `limitler.raporDetayi` övergüsü kuruyor. Bu testi
+     kademe üzerinden yazmak, Başlangıç'ı AYRINTILI gösterirdi.
+     ⚠️ BU BİR GERİLEME VE BİLEREK: Başlangıç müşterisi 10-05'ten önce
+        ayrıntıyı görüyordu. Kararı veren kullanıcı. */
+  assert.equal(getPaketLimitleri('PRO', 'baslangic-paketi').raporDetayi, false,
+    'Başlangıç paketinde rapor ayrıntısı açık kalmış');
+  for (const paket of ['yapay-zeka-danismanlik', 'kurumsal-danismanlik']) {
+    assert.equal(getPaketLimitleri('PRO', paket).raporDetayi, true,
+      `${paket}: ayrıntılı rapor kapanmış`);
+  }
 });
 
 /* ⚠️ "Kademede tanımlı olmayan yeni bir bayrak KAPALI sayılır" kuralının ikinci

@@ -119,6 +119,19 @@ function raporScreenHtml(){
           <div class="sub" id="raporAltBaslik">Sitenizin yapay zeka motorlarına hazırlık durumu</div>
         </div>
         <span class="badge" id="raporPaketRozet" style="margin-left:auto"><span class="pt"></span>—</span>
+        <!-- ⚠️⚠️ PDF HER PAKETTE (2026-10-05 kullanıcı kararı: "hepsine pdf
+             olarak verilmeli"). Düğme kilide BAKMIYOR: ücretsiz pakette de
+             basılıyor, çıktıda o kademenin GÖRDÜĞÜ şey var (sayım + açık
+             bulgular + kilit notu). Kilitli bulguyu PDF'e koymak, ekranda
+             vermediğimiz şeyi dosyada vermek olurdu.
+             ⚠️ TARAYICININ YAZDIRMASI KULLANILIYOR, sunucuda PDF üretilmiyor:
+                depoda PDF kütüphanesi yok ve paylaşılan rapor (/r/:token) da
+                aynı yoldan gidiyor. Kullanıcıya tek tık, bize sıfır bağımlılık.
+             UYARI: bu yoruma TERS TIRNAK koyma, şablon dizesi erken kapanır. -->
+        <button type="button" class="btn" id="raporPdf">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          PDF olarak indir
+        </button>
       </div>
     </div></section>
     <div class="screen-body">
@@ -305,12 +318,36 @@ function raporSeciliAdres(){
  */
 function raporKilitliMi(){
   if (typeof panelOzellikAcik !== 'function') return false;
-  const acik = panelOzellikAcik('contentDrafts');
+  /* ⚠️⚠️ KENDİ BAYRAĞINA BAĞLANDI (2026-10-05). Burada `contentDrafts`
+     okunuyordu, yani İÇERİK ÜRETİM hakkına bakıp RAPOR AYRINTISINA karar
+     veriliyordu. Yukarıdaki not zaten "yanlış bayrağa bağlamak, bir gün kod
+     basma kapısı değişince raporun da sessizce açılması demekti" diyordu;
+     aynı tuzak içerik kapısı için de geçerliydi.
+     ⚠️ Artık üç kademe var: ücretsiz ve Başlangıç TEMEL rapor, üstteki iki
+        paket AYRINTILI (`config/plans.js` -> `raporDetayi`). */
+  const acik = panelOzellikAcik('raporDetayi');
   return acik === false;
+}
+
+/* ⚠️ BİR KEZ BAĞLANIYOR: `raporEkraniAcildi` her ekran açılışında koşuyor ve
+   işaretsiz bırakılsaydı her açılışta bir dinleyici daha eklenirdi (aynı
+   tıklamada iki yazdırma penceresi). */
+function raporPdfDugmesiniBagla(){
+  const d = byId('raporPdf');
+  if (!d || d.dataset.wired) return;
+  d.dataset.wired = '1';
+  d.addEventListener('click', function(){
+    /* Yazdırma kuralları ekranı rapora indiriyor (`@media print`,
+       public/app.html). Burada ayrı bir pencere açmıyoruz: yeni sekmede
+       raporu yeniden kurmak ikinci bir istek ve ikinci bir çizim yolu
+       demekti, ikisi de bayatlayabilir. */
+    window.print();
+  });
 }
 
 function raporEkraniAcildi(){
   const kilitli = raporKilitliMi();
+  raporPdfDugmesiniBagla();
   const rozet = byId('raporPaketRozet');
   if (rozet){
     rozet.className = 'badge ' + (kilitli ? 'no' : 'ok');

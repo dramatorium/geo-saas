@@ -260,6 +260,15 @@ export const PLAN_LIMITS = Object.freeze({
           biter; `saglayiciFreni.js` zaten bu sağlayıcı için yazılmıştı. */
     aylikKredi: 15,
     /* Ömür boyu TEK tarama, haftalık nöbet kapalı → mıknatıs açık, tekrar yok. */
+    /* ⚠️⚠️ RAPOR AYRINTISI ARTIK KENDİ BAYRAĞINDA (2026-10-05 kullanıcı kararı:
+       "büyüme ve diğeri rapor detaylı olmalı"). Önce panel bu kararı
+       `contentDrafts` üzerinden okuyordu, yani İÇERİK ÜRETİM hakkına bakıp
+       RAPOR AYRINTISINA karar veriyordu. İki ayrı ürün sorusu tek bayrağa
+       bağlıydı ve içerik kapısı bir gün değişse rapor sessizce açılacaktı.
+       ⚠️ KADEME DEĞİL PAKET BELİRLİYOR: üç ücretli paketin üçü de PRO
+          kademesinde, yani kademe tek başına ayrım yapamıyor. Başlangıç
+          paketi bunu `limitler` övergüsüyle KAPATIYOR. */
+    raporDetayi: false,
     aiVisibility: true,
     /* FREE'de zaten `scheduledScans:false`, yani otonom döngü yok. Bayrak yine de
        DÜRÜST yazılıyor (`false`): "kademede tanımlı olmayan bayrak kapalı sayılır"
@@ -282,6 +291,9 @@ export const PLAN_LIMITS = Object.freeze({
     /* Kademe tavanı: tüm motorlar. Paketler bunu `motorTavani` övergüsüyle
        KISABİLİR (övergü tek yönlü, `Math.min`); büyütemez. */
     motorTavani: 8,
+    /* Rapor ayrıntısı kademede AÇIK; Başlangıç paketi `limitler` övergüsüyle
+       kapatıyor (gerekçe FREE tarafındaki notta). */
+    raporDetayi: true,
     sites: 3,
     manualScans: 30,
     manualScanPeriod: 'MONTHLY',
@@ -321,6 +333,10 @@ export const PLAN_LIMITS = Object.freeze({
     /* Kademe tavanı: tüm motorlar. Paketler bunu `motorTavani` övergüsüyle
        KISABİLİR (övergü tek yönlü, `Math.min`); büyütemez. */
     motorTavani: 8,
+    /* ⚠️ AÇIKÇA YAZILI: "kademede tanımlı olmayan bayrak kapalı sayılır"
+       kuralı yüzünden yazılmazsa ajans müşterisi raporu ücretsiz kademe gibi
+       görürdü. */
+    raporDetayi: true,
     sites: 25,
     manualScans: 300,
     manualScanPeriod: 'MONTHLY',
@@ -455,6 +471,12 @@ export const BILLING_PACKAGES = Object.freeze({
       sites: 1,
       competitorsPerSite: 5,
       injector: false,
+      /* ⚠️⚠️ RAPOR AYRINTISI BU PAKETTE KAPALI (2026-10-05 kullanıcı kararı:
+         ayrıntılı rapor üstteki iki pakette). Bulguların SAYISI ve TÜRÜ yine
+         açık; kapalı olan her bulgunun ne olduğu ve nasıl düzeltileceği.
+         ⚠️ BU BİR GERİLEME VE BİLEREK: bu paketi bugün kullanan müşteriler
+            ayrıntıyı görüyordu. Kararı veren kullanıcı, kaydı burada. */
+      raporDetayi: false,
       taramaSikligi: 'HAFTALIK',
     }),
   }),

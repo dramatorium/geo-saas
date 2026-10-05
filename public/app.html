@@ -4312,6 +4312,37 @@
     .okp .aprog, .okp .sd-bar, .okp .tr-bar{ height:8px; border-radius:999px; }
   }
 
+  /* ═══════════ YAZDIRMA: SAYFADA YALNIZ RAPOR KALIYOR ═══════════
+     ⚠️⚠️ NEDEN VAR (2026-10-05 kullanıcı kararı: "hepsine pdf olarak
+        verilmeli"). Rapor ekranındaki düğme `window.print()` çağırıyor;
+        kural olmasaydı çıktıya kenar çubuğu, üst çubuk, alt gezinme, yuvarlak
+        düğme ve GİZLİ EKRANLARIN tamamı girerdi (hepsi `display:none` değil,
+        bir kısmı yalnız konumlandırılmış).
+     ⚠️ SUNUCUDA PDF ÜRETİLMİYOR: depoda PDF kütüphanesi yok ve paylaşılan
+        rapor (`services/growth/sharedReport.js`) da aynı yoldan gidiyor
+        ("tarayıcıdan Yazdır -> PDF olarak kaydet"). Tek tık, sıfır bağımlılık.
+     ⚠️ KİLİTLİ BULGU ÇIKTIDA DA KİLİTLİ: PDF ekranın kopyası, ayrı bir
+        üretim yolu değil. Ekranda vermediğimiz şeyi dosyada vermek, kademe
+        ayrımını sessizce delerdi.
+     ⚠️ `zoom` YAZDIRMADA KALKIYOR: `.okp` ekranda 1,2 ölçekli ve kâğıtta o
+        ölçek satırları taşırıyordu. */
+  @media print{
+    .okp .sidebar, .okp .topbar, .okp .tabbar, .okp .fab, .okp .mbas,
+    .okp .sitefoot, .okp .drawer, .okp .cek, .okp .cek-perde,
+    .okp .backbtn, .okp #raporPdf, .okp .kbar{ display:none !important; }
+    /* Rapor dışındaki her ekran kapalı: biri açık kalsaydı çıktı iki raporla
+       başlardı (ekranlar aynı kapsayıcıda duruyor). */
+    .okp .screen:not([data-screen="rapor"]){ display:none !important; }
+    .okp{ zoom:1; display:block; }
+    .okp .kabuk, .okp main, .okp .screen-body{ margin:0; padding:0; max-width:none; }
+    .okp .hero{ padding:0 0 10px; }
+    .okp .card{
+      border:1px solid #d8dde6; box-shadow:none; break-inside:avoid;
+      page-break-inside:avoid; margin-bottom:10px;
+    }
+    body{ background:#fff; }
+  }
+
   /* Site footer (çok-kolon) */
   .okp .sitefoot{ border-top:1px solid var(--rule); margin-top:36px; }
   .okp .foot-grid{ max-width:var(--maxw); margin:0 auto; padding:42px 26px 30px; display:grid; grid-template-columns:1.7fr repeat(6,1fr); gap:26px; }
