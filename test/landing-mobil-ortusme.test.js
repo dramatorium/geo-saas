@@ -36,19 +36,45 @@ const TABAN = oku('landing/src/styles/maket/taban.css');
 const FOOTER = oku('landing/src/styles/maket/footer.css');
 const SOZ = oku('landing/src/styles/maket/soz.css');
 
-test('⚠️⚠️ AÇILAN MENÜ: yapışık haldeki sabit yükseklik EZİLİYOR', () => {
-  /* Kural olmadan menü 48px'lik kapsülde kilitli kalıyor ve satırlar
-     zeminsiz kalıyor. Seçici `.yapisik`i de taşımak ZORUNDA: tek sınıflı
-     bir kural (0-2-0) o 0-3-0'lık kuralı yenemez. */
-  assert.match(TABAN, /\.ustmenu-sarmal\.yapisik\.menu-acik \.ustmenu\s*\{[^}]*height:\s*auto/,
-    'yapışık + açık menü yüksekliği serbest bırakılmamış: satırlar kapsülün dışına taşar');
-  assert.match(TABAN, /\.ustmenu-sarmal\.menu-acik \.ustmenu/,
-    'yapışık olmayan açık menü için kural yok');
+test('⚠️⚠️ AÇILAN MENÜ TAM EKRAN (yapışık haldeki sabit yükseklik EZİLİYOR)', () => {
+  /* ⚠️ İDDİA 2026-10-05'TE GÜNCELLENDİ: menü kapsülün büyümüş hâli olmaktan
+     çıkıp TAM EKRAN oldu (kullanıcı kararı). Eski kusur da bu değişiklikle
+     kökten kapandı: yükseklik artık içeriğe değil EKRANA bağlı, yani
+     `yapisik` haldeki `height: 48px` kuralının ezilip ezilmediği sorusu
+     ortadan kalkmıyor ama cevabı sabit.
+     ⚠️ Seçici `.yapisik`i de taşımak ZORUNDA: tek sınıflı bir kural (0-2-0)
+        o 0-3-0'lık kuralı yenemez. */
+  const blok = TABAN.match(/\.ustmenu-sarmal\.yapisik\.menu-acik \.ustmenu \{([\s\S]*?)\}/);
+  assert.ok(blok, 'yapışık + açık menü kuralı yok: kapsül 48px\'te kilitli kalır');
+  assert.match(blok[1], /position:\s*fixed/, 'açık menü tam ekran değil');
+  assert.match(blok[1], /inset:\s*0/, 'açık menü ekranı kaplamıyor');
+  assert.match(blok[1], /height:\s*100svh/, 'yükseklik `svh` ile verilmemiş (iOS adres çubuğu)');
+  /* ⚠️ `dvh` YASAK: adres çubuğu kaydırırken büyüyüp küçülüyor ve menü her
+     dokunuşta zıplardı (aynı gerekçe `soz.css` pist tanımında). */
+  assert.ok(!/height:\s*100dvh/.test(blok[1]), '`dvh` kullanılmış: menü kaydırırken zıplar');
   /* Açık menünün zemini OPAK olmak zorunda; saydam kalırsa arkasından sayfa
-     okunuyor (dosyanın kendi notu da bunu söylüyor). */
-  const acik = TABAN.match(/\.menu-acik \.ustmenu \{([^}]*)\}/);
-  assert.ok(acik, 'açık menü bloğu yok');
-  assert.match(acik[1], /background:\s*var\(--kat\)/, 'açık menünün zemini kaldırılmış');
+     okunuyor. Tam ekranda sayfa rengi (`--zemin`) kullanılıyor. */
+  assert.match(blok[1], /background:\s*var\(--zemin\)/, 'açık menünün zemini kaldırılmış');
+
+  /* ⚠️ SARMALIN KENDİ Z'Sİ DE YÜKSELMELİ: menü sarmalın içinde ve sarmal
+     `z-index: 50`; sayfanın yapışkan alt çağrı çubuğu da z-50 ve DOM'da
+     SONRA geldiği için eşitlikte o kazanıyordu. */
+  assert.match(TABAN, /\.ustmenu-sarmal\.menu-acik \{ z-index: 90; \}/,
+    'sarmalın z-index\'i yükseltilmemiş: alt çağrı çubuğu menünün üstünde kalır');
+  assert.match(TABAN, /html\.menu-acik-govde \.mobil-alt-cta \{ display: none; \}/,
+    'menü açıkken alt çağrı çubuğu gizlenmiyor: iki ayrı "Ücretsiz başla" üst üste biner');
+});
+
+test('⚠️⚠️ MENÜ AÇIKKEN GÖVDE KAYDIRMASI KİLİTLİ ve KONUM GERİ VERİLİYOR', () => {
+  /* Menü tam ekran olduğu için arkadaki sayfanın kayması GÖRÜNMÜYOR;
+     kullanıcı menüyü kapatınca kendini bambaşka bir yerde buluyor.
+     ⚠️ iOS'ta `overflow:hidden` tek başına yetmiyor: `position:fixed` +
+        kaydırma konumunu saklayıp geri vermek gerekiyor. */
+  const js = readFileSync(path.join(KOK, 'landing/public/maket/menu.js'), 'utf8');
+  assert.match(js, /document\.body\.style\.position = 'fixed'/, 'gövde kaydırması kilitlenmiyor');
+  assert.match(js, /window\.scrollTo\(0, kaydirma\)/, 'kapanışta kaydırma konumu geri verilmiyor');
+  assert.match(js, /classList\.toggle\('menu-acik-govde', acik\)/,
+    'belge köküne sınıf yazılmıyor: alt çağrı çubuğu gizlenemez');
 });
 
 test('⚠️⚠️ BÖLÜM BAŞLIĞI hero gradyanının ÜSTÜNDE', () => {

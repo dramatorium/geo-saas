@@ -914,22 +914,94 @@ html { scroll-behavior: smooth; }
     background: var(--kat);
     box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .8);
   }
-  /* ⚠️⚠️ YAPISIK HALDE MENU ACILMIYORDU, OZGULLUK YENIYORDU (2026-10-05,
-     telefonda olculdu). Yukarıdaki `.ustmenu { height: auto }` 0-1-0; sayfa
-     kaydirilinca devreye giren `.ustmenu-sarmal.yapisik .ustmenu { height:
-     48px }` ise 0-3-0 ve SIRAYA BAKILMADAN kazaniyor. Sonuc: kapsul 48px'te
-     kilitli kaliyor, acilan menunun satirlari kapsulun BOYALI ALANININ
-     DISINA tasiyor ve sayfanin uzerinde zeminsiz, okunamaz bir liste olarak
-     duruyordu.
-     ⚠️ ZEMIN AYRICA YAZILMIYOR, BILEREK: yapisik haldeki `--nav-zemin`
-        (#f1f2f5) zaten OPAK ve yazi rengi o hale gore koyu. Acik menuye
-        burada `--kat` (koyu) verilseydi marka ve bag renkleri koyu kalip
-        koyu zeminde okunmaz olurdu. Degisen tek sey YUKSEKLIK.
-     ⚠️ Iki secici de yaziliyor: sayfa tepedeyken `yapisik` yok ve o halde
-        0-3-0'lik bir kural da yok, ama tek secici birakmak "neden ikisi
-        degil" sorusunu birakirdi; ikisi birlikte her iki hali de kilitliyor. */
+  /* ═══════════ ACILAN MENU TAM EKRAN (2026-10-05 kullanici karari) ═══════
+     ⚠️⚠️ ONCESINDE KAPSULUN BUYUMUS HALIYDI VE KIRIKTI. Sayfa kaydirilinca
+        devreye giren `.ustmenu-sarmal.yapisik .ustmenu { height: 48px }`
+        (0-3-0) dar ekran kuralini (`.ustmenu { height: auto }`, 0-1-0)
+        SIRAYA BAKILMADAN yeniyordu: kapsul 48px'te kilitleniyor, menu
+        satirlari kapsulun BOYALI ALANININ DISINA tasip sayfanin uzerinde
+        zeminsiz duruyordu. Tam ekran bu sinifin tamamini ortadan kaldiriyor:
+        yukseklik artik icerige degil EKRANA bagli.
+     ⚠️ SECICI UC SINIF TASIYOR (`.yapisik.menu-acik`): 0-4-0 ile yapisik
+        haldeki butun kapsul kurallarini (yukseklik, zemin, renk, golge,
+        yaricap) birden eziyor. Daha az ozgul bir secici yazarsan menu yine
+        kapsul gibi davranir.
+     ⚠️ ZEMIN `--zemin` (sayfa rengi), `--nav-zemin` DEGIL: tam ekranda acik
+        gri bir yuzey sitenin koyu dilinden kopuyor ve gece kullaniminda
+        gozu yakiyor. Zemin koyulasinca marka/bag renkleri de `--metin`e
+        cevriliyor, yoksa yapisik haldeki koyu yazi koyu zeminde kayboluyor.
+     ⚠️ `100svh` (dvh DEGIL): iOS'ta adres cubugu kaydirirken buyuyup
+        kuculuyor ve `dvh` menuyu her dokunusta ziplatirdi. Ayni gerekce
+        `soz.css` pist tanimindaki notta.
+     ⚠️ Govde kaydirmasi `menu.js` tarafindan kilitleniyor (`.menu-kilit`);
+        kilitlenmezse menu acikken arkadaki sayfa kayiyor ve kapatinca
+        kullanici baska bir yerde buluyor kendini. */
+  /* ⚠️⚠️ SARMALIN KENDI Z'SI DE YUKSELIYOR. Tam ekran menu `.ustmenu-sarmal`
+     icinde ve o sarmal `z-index: 50`; sayfanin yapiskan alt cagri cubugu da
+     `z-50` ve DOM'da SONRA geldigi icin esitlikte O kazaniyordu, yani menunun
+     "Ucretsiz basla" dugmesinin uzerine biniyordu (telefonda olculdu).
+     Cocuga z-60 vermek yetmez: sarmal kendi yigin baglamini kuruyor. */
+  .ustmenu-sarmal.menu-acik { z-index: 90; }
   .ustmenu-sarmal.menu-acik .ustmenu,
-  .ustmenu-sarmal.yapisik.menu-acik .ustmenu { height: auto; }
+  .ustmenu-sarmal.yapisik.menu-acik .ustmenu {
+    position: fixed; inset: 0; z-index: 60;
+    width: 100%; height: 100vh; height: 100svh;
+    border-radius: 0;
+    background: var(--zemin);
+    color: var(--metin);
+    box-shadow: none;
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 14px)
+      var(--kenar)
+      calc(env(safe-area-inset-bottom, 0px) + 22px);
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "marka dugme" "baglar baglar" "eylem eylem";
+    grid-template-rows: auto 1fr auto;
+    row-gap: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ustmenu-sarmal.menu-acik .marka-ad,
+  .ustmenu-sarmal.yapisik.menu-acik .marka-ad { color: var(--metin); }
+  .ustmenu-sarmal.menu-acik .menu-dugme,
+  .ustmenu-sarmal.yapisik.menu-acik .menu-dugme { color: var(--metin); }
+  /* ⚠️ Baglar ortada ve BUYUK: tam ekranda 15px'lik satirlar bos bir
+     sayfada kaybolur. Dokunma hedefi de buyuyor (satir 56px). */
+  .ustmenu-sarmal.menu-acik .baglar,
+  .ustmenu-sarmal.yapisik.menu-acik .baglar {
+    align-content: center;
+    margin-top: 0; padding-top: 0;
+    border-top: 0;
+  }
+  .ustmenu-sarmal.menu-acik .baglar a,
+  .ustmenu-sarmal.yapisik.menu-acik .baglar a {
+    min-height: 56px;
+    font-size: clamp(22px, 7vw, 30px);
+    font-family: var(--f-baslik);
+    letter-spacing: -0.01em;
+    color: var(--metin);
+    border-bottom: 1px solid var(--cizgi);
+  }
+  .ustmenu-sarmal.menu-acik .baglar a:last-child,
+  .ustmenu-sarmal.yapisik.menu-acik .baglar a:last-child { border-bottom: 0; }
+  /* ⚠️ Eylemler ALTTA ve ALT ALTA: yan yana iki ogede birincil dugme
+     yarim ene dusuyor ve tam ekranda cilizlasiyor. */
+  .ustmenu-sarmal.menu-acik .ustmenu-eylem,
+  .ustmenu-sarmal.yapisik.menu-acik .ustmenu-eylem {
+    flex-direction: column; align-items: stretch; gap: 12px;
+    margin-top: 18px; padding-top: 18px;
+    border-top: 1px solid var(--cizgi);
+  }
+  .ustmenu-sarmal.menu-acik .nav-giris,
+  .ustmenu-sarmal.yapisik.menu-acik .nav-giris {
+    justify-content: center; min-height: 48px; color: var(--metin-2);
+  }
+  .ustmenu-sarmal.menu-acik .ustmenu-eylem .dugme,
+  .ustmenu-sarmal.yapisik.menu-acik .ustmenu-eylem .dugme { min-height: 52px; }
+  /* ⚠️ Sayfanin yapiskan alt cagri cubugu menu aciklken GIZLENIYOR: menunun
+     kendi cagrisi zaten altta duruyor, ikisi ust uste binince kullanici iki
+     ayri "Ucretsiz basla" goruyordu. Sinifi `menu.js` belge kokune yaziyor. */
+  html.menu-acik-govde .mobil-alt-cta { display: none; }
   /* ⚠️ `justify-self` TABANDA `center` (baglar masaustunde kapsulun
      ortasinda duruyor) ve `.ustmenu-eylem`de `end`. Izgara alanina
      tasidiktan sonra ikisi de kendi icerik genisliginde kaliyordu:

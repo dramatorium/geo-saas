@@ -203,7 +203,7 @@ export function MobilKabuk() {
           ⚠️ `env(safe-area-inset-bottom)`: iPhone'un alt çubuğunun altında
              kalmasın. */}
       <div
-        className="fixed inset-x-0 bottom-0 z-50 flex items-center gap-3 border-t border-line-2 bg-deep px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-transform duration-300 ease-out"
+        className="mobil-alt-cta fixed inset-x-0 bottom-0 z-50 flex items-center gap-3 border-t border-line-2 bg-deep px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] transition-transform duration-300 ease-out"
         style={{ transform: gorun ? "translateY(0)" : "translateY(110%)" }}
         /* ⚠️ `inert` değil `aria-hidden`: çubuk gizliyken odak sırasına
            girmemeli ama DOM'dan da çıkmamalı (geçiş animasyonu için). */

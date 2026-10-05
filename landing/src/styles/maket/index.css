@@ -24,3 +24,6 @@
 @import "./kitle.css";
 @import "./vaka.css";
 @import "./blog.css";
+/* ⚠️ EN SONDA: hover dili bolum dosyalarindaki ayni ozgullukteki kurallari
+   ezebilmek zorunda (gerekcesi dosyanin kendi basliginda). */
+@import "./etkilesim.css";

@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ETKILESIM KATMANI — uzerine gelme (hover) dili.
+
+   ⚠️⚠️ EN SONDA YUKLENIYOR, BILEREK: bolum dosyalarindaki ayni ozgullukteki
+      kurallari ezebilmesi gerekiyor (`index.css` sirasi). Yukari tasirsan
+      bazi kartlarda hicbir sey degismez ve sebebi gorunmez.
+
+   ⚠️⚠️ HEPSI `@media (hover: hover) and (pointer: fine)` ICINDE, SART.
+      Dokunmatikte `:hover` bir kez tetiklenip PARMAK KALKINCA USTUNDE
+      KALIYOR: kullanici bir karta dokunup gectiginde o kart kalici olarak
+      "secili" gorunuyor ve ancak baska bir yere dokununca cikiyor. Bu sinif
+      telefonda en cok sikayet edilen hayalet durum. `pointer: fine` ayrica
+      dokunmatik ekranli dizustulerinde parmakla gelen sahte hover'i da
+      eliyor.
+
+   ⚠️ HAREKET AZALTMA: donusumler `prefers-reduced-motion`da kapaniyor ama
+      RENK/CERCEVE degisimi KALIYOR. Hareketi kapatmak geri bildirimi
+      tamamen kaldirmak demek degil; kullanici neyin uzerinde oldugunu
+      yine gormeli.
+
+   ⚠️ DIL TEK: 2px kalkma + cerceve aydinlanmasi + yumusak golge. Her
+      bolume ayri bir efekt yazmak sayfayi tutarsiz yapar; buradaki kurallar
+      ayni uc degeri paylasiyor.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --hover-kalk: translateY(-2px);
+  --hover-gecis: transform .22s cubic-bezier(.2, .7, .2, 1),
+                 border-color .22s ease, background-color .22s ease,
+                 box-shadow .22s ease, color .18s ease, opacity .18s ease;
+  --hover-golge: 0 18px 38px -22px rgba(0, 0, 0, .85);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* ——— KART YUZEYLERI ———
+     ⚠️ `.bento-kart` telefonda `position: sticky`; bu blok yalniz ince
+        isaretcide kostugu icin oraya hic girmiyor, yani yigin bozulmuyor. */
+  /* ⚠️⚠️ SECICILER MARKUP'TAN DOGRULANDI, TAHMINLE YAZILMADI. Ilk yazimda
+     uc tanesi OLUYDU: `.kitle-kart` ve `.blog-bag` hicbir yerde yok
+     (bolumlerin gercek adlari `.kitle-oge` ve `.blog-kart > span`),
+     `.satir-bag i` ise yanlis etiket (markup `<span>` kullaniyor). Olu bir
+     hover kurali hicbir yerde belirti vermez: masaustunde de telefonda da
+     "efekt yok" diye gorunur ve sebebi aranmaz. Bu depoda ayni sinif
+     (`.okp .bar`) panelde de cikti. */
+  .bento-kart,
+  .fkart,
+  .blog-kart,
+  .kitle-oge,
+  .is-akisi-kart,
+  .vaka-kart {
+    transition: var(--hover-gecis);
+  }
+  .bento-kart:hover,
+  .fkart:hover,
+  .blog-kart:hover,
+  .kitle-oge:hover,
+  .is-akisi-kart:hover {
+    transform: var(--hover-kalk);
+    box-shadow: var(--hover-golge);
+  }
+  /* ⚠️ Cerceve AYRI kural: kartlarin bir kismi kendi zeminini tasiyor
+     (terrakota, acik) ve orada zemini degistirmek rengi bozar; degisen
+     sey yalniz kenar. */
+  .bento-kart:hover { border-color: rgba(255, 255, 255, .22); }
+  .fkart:hover { border-color: rgba(255, 255, 255, .28); }
+
+  /* ——— OK TASIYAN BAGLAR ———
+     ⚠️ `<span>`, `<i>` DEGIL: markup oku span ile tasiyor. */
+  .satir-bag span { display: inline-block; transition: transform .22s cubic-bezier(.2, .7, .2, 1); }
+  .satir-bag:hover span,
+  .bento-kart:hover .satir-bag span { transform: translateX(3px); }
+
+  /* ——— SSS SATIRLARI ———
+     Katlanan satirin uzerine gelince baslik aydinlaniyor; acik olan satir
+     zaten vurgulu, orada hicbir sey degismiyor. */
+  .sss-oge:hover .sss-soru { color: var(--metin); }
+  .sss-oge:hover { border-color: rgba(255, 255, 255, .18); }
+
+  /* ——— KUNYE (footer) BAGLARI ———
+     ⚠️ `.kunye-gezinme a:hover` ZATEN VAR (`footer.css`), burada TEKRARLANMIYOR.
+        Eksik olan `.kunye-kunye a` (yasal satir) ve cerez dugmesiydi.
+     ⚠️ Alt cizgi DEGIL renk: footer'da on alti bag var ve hepsinin altinin
+        cizilmesi listeyi gurultulu yapiyor. */
+  .kunye-kunye a:hover,
+  .kunye-cerez:hover { color: var(--k-t1); }
+
+  /* ——— UST MENU BAGLARI ———
+     Kapsulde zaten renk degisimi var; buraya yalniz alt cizgi animasyonu
+     ekleniyor (ince ve kapsulun icinde kaliyor). */
+  .baglar a { position: relative; }
+  .baglar a::after {
+    content: ""; position: absolute; left: 0; right: 100%; bottom: -3px;
+    height: 1px; background: currentColor; opacity: .5;
+    transition: right .22s cubic-bezier(.2, .7, .2, 1);
+  }
+  .baglar a:hover::after { right: 0; }
+
+  /* ——— KIYAS TABLOSU SATIRLARI ———
+     Uzun bir tabloda goz satir kaybediyor; uzerine gelinen satir hafifce
+     aydinlaniyor. */
+  .kiyas tbody tr { transition: background-color .18s ease; }
+  .kiyas tbody tr:hover { background: rgba(255, 255, 255, .035); }
+}
+
+/* ⚠️ HAREKET KAPALI: kalkma ve kaydirma gidiyor, RENK VE CERCEVE KALIYOR.
+   Tamamen kapatmak "neyin uzerindeyim" sorusunu cevapsiz birakirdi. */
+@media (prefers-reduced-motion: reduce) {
+  .bento-kart, .fkart, .blog-kart, .kitle-oge, .is-akisi-kart, .vaka-kart,
+  .satir-bag span,
+  .baglar a::after, .kiyas tbody tr { transition: none; }
+  .bento-kart:hover, .fkart:hover, .blog-kart:hover,
+  .kitle-oge:hover, .is-akisi-kart:hover { transform: none; }
+  .satir-bag:hover span,
+  .bento-kart:hover .satir-bag span { transform: none; }
+}
