@@ -88,7 +88,17 @@
 .kunye-dev {
   display: block;
   font-family: var(--f-marka);
-  font-size: 30.82cqw;
+  /* ⚠️⚠️ 30.82 -> 29.6cqw (2026-10-05, SEKIZ GENISLIKTE OLCULDU). Eski deger
+     metni kabindan %3,7 tasiriyordu ve oran HER GENISLIKTE AYNI cikti
+     (320/360/375/390/402/430/768/1280 -> 1.035-1.038), yani kusur mobile ozgu
+     degildi: "OKAMI"nin son harfi kabin disinda kaliyor ve kirpiliyordu.
+     Telefonda daha gorunur oldugu icin oradan bildirildi.
+     ⚠️ ORAN GLIF GENISLIGINE BAGLI: marka yazi tipi (Outfit) ya da metin
+        degisirse bu sayi yeniden olculmeli. 29.6 secildi cunku 30.82/1.037 =
+        29.72 ve altinda ~%0,4 nefes payi birakiyor; tam sinira oturtmak,
+        yazi tipi bir surum guncellemesiyle birkac binde genislerse ayni
+        kirpmayi geri getirirdi. */
+  font-size: 29.6cqw;
   line-height: .78;
   font-weight: 700;
   letter-spacing: -0.005em;

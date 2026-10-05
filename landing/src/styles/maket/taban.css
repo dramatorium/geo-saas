@@ -142,6 +142,21 @@ body {
   background: var(--zemin);
   border-radius: 28px 28px 0 0;
 }
+/* ⚠️⚠️ TELEFONDA BINDIRME YOK (2026-10-05, bes telefon boyunda olculdu).
+   Koyu kat turuncu bolumun uzerine kayarken onun ALT kismini yiyor; genis
+   ekranda metin blogu yukarida kaldigi icin sorun cikmiyor, telefonda ise
+   ayni metin daha cok satira sariyor ve blogun alti tam bindirme bolgesine
+   dusuyor. Sonuc: son paragraf CUMLE ORTASINDA kesiliyordu
+   ("...one ciktiginizi, nerelerde" diye bitiyordu) ve okuyan devamini hicbir
+   kaydirmada goremiyordu, cunku sahne yapisik.
+   ⚠️ UCU BIRLIKTE DEGISIR kurali geregi pist de ayni 100svh kadar kisaliyor
+      (`soz.css` dar ekran blogu); yalniz ortuyu kaldirmak turuncu bolumun
+      sonuna bos bir ekran birakirdi.
+   ⚠️ GENIS EKRANDA DOKUNULMADI: bindirme oradaki gecisin kendisi ve orada
+      kesilme olculmedi. */
+@media (max-width: 900px) {
+  .ustkat { margin-top: 0; }
+}
 
 /* Cerceve: Figma'daki 1440'lik artboard
    ⚠️⚠️ `overflow: hidden` KALDIRILDI ve GERI EKLENMEMELI. Bir atada
@@ -677,7 +692,21 @@ html { scroll-behavior: smooth; }
   margin: 38px auto 0; text-align: left;
 }
 
-.sahne-alt-kap { margin-top: 34px; }
+/* ⚠️⚠️ KONUM + Z-INDEX SUS DEGIL, OKUNURLUK (2026-10-05, telefonda olculdu).
+   `.hero-zemin` KONUMLANDIRILMIS (`position:absolute; z-index:0`) ve
+   SABIT 396px boyunda; bu blok konumsuzken, boyama sirasi geregi
+   konumlandirilmis kardes BLOK ICI METNIN USTUNE boyaniyor. Masaustunde
+   gorulmuyordu cunku `.hero-panel` orada ~956px (1366 x zoom .70) ve bu
+   blok 396'nin cok altinda basliyor; telefonda panelin zoom'u .21-.30'a
+   dusuyor, blok 396'lik bandin ICINE giriyor ve bolum basligi gradyanin
+   altinda kaliyordu. Kullanici "gorunurlugunuzu tek panelden yonetin"
+   basliginin okunmadigini bildirdi.
+   ⚠️ KARDESI ZATEN BOYLE: `.hero-panel` ayni sebeple `position:relative;
+      z-index:1` tasiyor. Burada eksik kalmis.
+   ⚠️ `.hero-zemin`e negatif z-index VERILMEDI: o zaman kartin kendi
+      zemininin de altina duser ve renkli yuzey tamamen kaybolur. Dogru
+      yon, icerigi kaldirmak. */
+.sahne-alt-kap { position: relative; z-index: 1; margin-top: 34px; }
 
 
 /* ——— PANEL BOLUMLERI ——— */
@@ -885,6 +914,22 @@ html { scroll-behavior: smooth; }
     background: var(--kat);
     box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .8);
   }
+  /* ⚠️⚠️ YAPISIK HALDE MENU ACILMIYORDU, OZGULLUK YENIYORDU (2026-10-05,
+     telefonda olculdu). Yukarıdaki `.ustmenu { height: auto }` 0-1-0; sayfa
+     kaydirilinca devreye giren `.ustmenu-sarmal.yapisik .ustmenu { height:
+     48px }` ise 0-3-0 ve SIRAYA BAKILMADAN kazaniyor. Sonuc: kapsul 48px'te
+     kilitli kaliyor, acilan menunun satirlari kapsulun BOYALI ALANININ
+     DISINA tasiyor ve sayfanin uzerinde zeminsiz, okunamaz bir liste olarak
+     duruyordu.
+     ⚠️ ZEMIN AYRICA YAZILMIYOR, BILEREK: yapisik haldeki `--nav-zemin`
+        (#f1f2f5) zaten OPAK ve yazi rengi o hale gore koyu. Acik menuye
+        burada `--kat` (koyu) verilseydi marka ve bag renkleri koyu kalip
+        koyu zeminde okunmaz olurdu. Degisen tek sey YUKSEKLIK.
+     ⚠️ Iki secici de yaziliyor: sayfa tepedeyken `yapisik` yok ve o halde
+        0-3-0'lik bir kural da yok, ama tek secici birakmak "neden ikisi
+        degil" sorusunu birakirdi; ikisi birlikte her iki hali de kilitliyor. */
+  .ustmenu-sarmal.menu-acik .ustmenu,
+  .ustmenu-sarmal.yapisik.menu-acik .ustmenu { height: auto; }
   /* ⚠️ `justify-self` TABANDA `center` (baglar masaustunde kapsulun
      ortasinda duruyor) ve `.ustmenu-eylem`de `end`. Izgara alanina
      tasidiktan sonra ikisi de kendi icerik genisliginde kaliyordu:

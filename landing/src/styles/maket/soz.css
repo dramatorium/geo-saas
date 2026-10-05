@@ -162,12 +162,17 @@
    ⚠️ PIST KISALIYOR: 420vh telefonda dort ekran boyu kaydirma demek ve
       tek bir cumle icin cok uzun. Vurus tablosu 0-1 araligina gore
       yazili, yani oran korunuyor; yalnizca sure kisaliyor.
-   ⚠️ `akis.css` -100vh ortusu vh'ye bagli, o yuzden DEGISMIYOR. */
+   ⚠️⚠️ PIST BIR 100svh DAHA KISALDI (2026-10-05): telefonda bir sonraki
+      bolumun bindirmesi KALKTI (`taban.css` -> `.ustkat` dar ekran blogu),
+      cunku bindirme turuncu bolumun son paragrafini cumle ortasinda
+      kesiyordu. Ortu kalkinca pistin son 100svh'i artik hicbir seyin altinda
+      degil; kisaltilmasaydi bolumun sonunda bos bir ekran kalirdi.
+      ⚠️ UCU BIRLIKTE DEGISIR kurali tam bu: pist, yapisik sahne ve ortu. */
 @media (max-width: 900px) {
-  .soz { height: 320vh; height: 320svh; }
+  .soz { height: 220vh; height: 220svh; }
 }
 @media (max-width: 600px) {
-  .soz { height: 260vh; }
+  .soz { height: 160vh; height: 160svh; }
   .soz-sahne { padding-bottom: 4vh; }
   .soz-p { margin-top: 24px; }
 }
