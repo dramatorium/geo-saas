@@ -599,7 +599,9 @@ test('⚠️⚠️ "önde" işareti `.sv` İÇİNDE değil, KENDİ öğesinde', 
 
 test('⚠️ kıyas cümlesindeki sayılar vurgulu, satır tamamen soluk değil', () => {
   const kod = kaynak(VERI);
-  const i = kod.indexOf("const kiyas = byId('actKiyas')");
+  /* ⚠️ YAZICI `grafikSecimiYaz` İÇİNDE (10-05): kıyas satırı artık seçili
+     haftaya göre kuruluyor ve düğüm `grafikDugumu(kok, ...)` ile bulunuyor. */
+  const i = kod.indexOf("const kiyas = grafikDugumu(kok, 'actKiyas')");
   assert.notEqual(i, -1, 'kıyas satırı yazıcısı yok');
   const govde = kod.slice(i, i + 700);
   assert.match(govde, /ck-sayi/, 'sayılar cümle içinde vurgulanmıyor (M7)');
@@ -617,7 +619,8 @@ test('⚠️⚠️ kıyas satırı `innerHTML` ile yazılıyor: dize girerse KA�
      `Number()` ile zorlanıyor; buraya bir gün sunucudan gelen bir metin
      eklenirse `esc()` olmadan eklenemez. Nöbetçi o günü kolluyor. */
   const kod = kaynak(VERI);
-  const i = kod.indexOf("const kiyas = byId('actKiyas')");
+  const i = kod.indexOf("const kiyas = grafikDugumu(kok, 'actKiyas')");
+  assert.notEqual(i, -1, 'kıyas satırı yazıcısı yok');
   const govde = kod.slice(i, i + 700);
   const yazim = govde.slice(govde.indexOf('kiyas.innerHTML'));
   const govde2 = yazim.slice(0, yazim.indexOf(';'));

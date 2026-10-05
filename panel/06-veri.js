@@ -878,18 +878,32 @@ function engineBrand(id, label){
       o konuma hiçbir şey yazılmıyor. */
 let _grafik = null;
 
+/* ⚠️⚠️ DÜĞÜMLER `kok` ÜZERİNDEN BULUNUYOR, `byId` İLE DEĞİL. İlk yazım
+   `byId(...)` ve `setTxt(...)` çağırıyordu; ikisi de `wireOverviewData`nın
+   İÇİNDE tanımlı yerel kapalılar (`panel/06-veri.js` başı) ve bu fonksiyonlar
+   modül kapsamında. Sonuç CANLIDA ölçüldü (10-05): ReferenceError, veri
+   bağlaması komple düşüyor ve panel iskelet ekranında TAKILI KALIYOR.
+   ⚠️ NÖBETÇİ BUNU GÖREMEDİ ÇÜNKÜ EKSİĞİ KENDİSİ TAMAMLIYORDU: test
+      `new Function('byId','setTxt','esc', ...)` ile üç bağımlılığı enjekte
+      ediyordu, yani kodun gerçekte bulamadığı şeyi teste elle veriyordum.
+      Bu depoda "yalıtılmış kapsam eksiği" sınıfı daha önce de çıktı; farkı,
+      bu kez eksiği testin kendisi gizledi. Test de düzeltildi. */
+function grafikDugumu(kok, id){ return kok ? kok.querySelector('#' + id) : null; }
+function grafikMetni(kok, id, v){ const e = grafikDugumu(kok, id); if (e) e.textContent = v; }
+
 /** Seçili noktayı (ya da seçim yoksa son noktayı) karta yazar. */
 function grafikSecimiYaz(secili){
   const g = _grafik;
   if (!g || !g.seri.length) return;
+  const kok = g.kok;
   const n = g.seri.length;
   const i = (secili === null || secili === undefined) ? n - 1 : Math.max(0, Math.min(n - 1, secili));
   const deger = Math.round(g.seri[i].deger);
   const ilk = Math.round(g.seri[0].deger);
 
-  setTxt('actBig', '%' + deger);
+  grafikMetni(kok, 'actBig', '%' + deger);
 
-  const adEl = byId('actDelta');
+  const adEl = grafikDugumu(kok, 'actDelta');
   if (adEl){
     const dv = Math.round((g.seri[i].deger - g.seri[0].deger) * 10) / 10;
     const yukari = dv >= 0;
@@ -909,7 +923,7 @@ function grafikSecimiYaz(secili){
         "1 hafta önce" doğru, "2 hafta" değil.
      ⚠️ İLK NOKTA SEÇİLİYSE KIYAS YOK: kendisiyle kıyaslanan bir satır
         ("0 hafta önce %48 ölçülmüştü") bilgi taşımaz. */
-  const kiyas = byId('actKiyas');
+  const kiyas = grafikDugumu(kok, 'actKiyas');
   if (kiyas){
     const aralik = i;
     if (aralik < 1){ kiyas.hidden = true; kiyas.textContent = ''; }
@@ -924,16 +938,16 @@ function grafikSecimiYaz(secili){
     }
   }
 
-  const yol = byId('actYol');
+  const yol = grafikDugumu(kok, 'actYol');
   if (yol){
     const etiket = secili === null || secili === undefined ? '' : g.seri[i].etiket;
     yol.hidden = !etiket;
     yol.textContent = etiket ? ' › ' + etiket : '';
   }
 
-  const kesik = byId('chartCross');
-  const nokta = byId('chartHot');
-  const ipucu = byId('chartTip');
+  const kesik = grafikDugumu(kok, 'chartCross');
+  const nokta = grafikDugumu(kok, 'chartHot');
+  const ipucu = grafikDugumu(kok, 'chartTip');
   const gorunur = secili !== null && secili !== undefined;
   const x = g.X0 + (n === 1 ? 0 : (i / (n - 1)) * (g.X1 - g.X0));
   const y = g.Y1 - (Math.max(0, Math.min(100, g.seri[i].deger)) / 100) * (g.Y1 - g.Y0);
@@ -962,7 +976,7 @@ function grafikSecimiYaz(secili){
     }
   }
 
-  const eksen = byId('chartX');
+  const eksen = grafikDugumu(kok, 'chartX');
   if (eksen){
     /* ⚠️⚠️ ETİKET LİSTEDEKİ SIRASIYLA DEĞİL, KENDİ SERİ İNDEKSİYLE eşleşiyor.
        İlk yazım `forEach(function(sp, j){ j === i })` idi ve YANLIŞTI:
@@ -973,7 +987,7 @@ function grafikSecimiYaz(secili){
       sp.classList.toggle('secili', gorunur && Number(sp.dataset.i) === i);
     });
   }
-  const vurus = byId('chartHit');
+  const vurus = grafikDugumu(kok, 'chartHit');
   if (vurus){
     vurus.setAttribute('aria-valuenow', String(i));
     vurus.setAttribute('aria-valuetext', (g.seri[i].etiket ? g.seri[i].etiket + ', ' : '') + '%' + deger);
@@ -984,7 +998,7 @@ function grafikSecimiYaz(secili){
 /** X ekseni etiketlerini basar. */
 function grafikEkseniYaz(){
   const g = _grafik;
-  const eksen = byId('chartX');
+  const eksen = grafikDugumu(g && g.kok, 'chartX');
   if (!eksen) return;
   if (!g || g.seri.length < 2){ eksen.innerHTML = ''; return; }
   const n = g.seri.length;
@@ -1028,18 +1042,18 @@ function grafikEkseniYaz(){
 function grafigiKur(root, seri, olcu){
   if (!olcu || !Array.isArray(seri) || seri.length < 2){
     _grafik = null;
-    const eksen = byId('chartX'); if (eksen) eksen.innerHTML = '';
-    const yol = byId('actYol'); if (yol){ yol.hidden = true; yol.textContent = ''; }
-    const ipucu = byId('chartTip'); if (ipucu) ipucu.style.display = 'none';
-    const kesik = byId('chartCross'); if (kesik) kesik.setAttribute('opacity', '0');
-    const nokta = byId('chartHot'); if (nokta) nokta.setAttribute('opacity', '0');
+    const eksen = grafikDugumu(root, 'chartX'); if (eksen) eksen.innerHTML = '';
+    const yol = grafikDugumu(root, 'actYol'); if (yol){ yol.hidden = true; yol.textContent = ''; }
+    const ipucu = grafikDugumu(root, 'chartTip'); if (ipucu) ipucu.style.display = 'none';
+    const kesik = grafikDugumu(root, 'chartCross'); if (kesik) kesik.setAttribute('opacity', '0');
+    const nokta = grafikDugumu(root, 'chartHot'); if (nokta) nokta.setAttribute('opacity', '0');
     return;
   }
-  _grafik = { seri: seri, X0: olcu.X0, X1: olcu.X1, Y0: olcu.Y0, Y1: olcu.Y1, secili: null };
+  _grafik = { kok: root, seri: seri, X0: olcu.X0, X1: olcu.X1, Y0: olcu.Y0, Y1: olcu.Y1, secili: null };
   grafikEkseniYaz();
   grafikSecimiYaz(null);
 
-  const vurus = byId('chartHit');
+  const vurus = grafikDugumu(root, 'chartHit');
   if (!vurus) return;
   /* ⚠️ SINIRLAR HER TURDA YAZILIYOR, bağlamayla birlikte DEĞİL: seri uzunluğu
      siteye ve döneme göre değişiyor ve `aria-valuemax` ilk turun uzunluğunda

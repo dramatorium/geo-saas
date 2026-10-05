@@ -59,22 +59,43 @@ function sahteDugum(id) {
   return d;
 }
 
+/**
+ * ⚠️⚠️ BU DÜZENEK 10-05'TE DEĞİŞTİ VE SEBEBİ CANLIDA ÖLÇÜLDÜ.
+ *
+ * İlk yazım `new Function('byId','setTxt','esc', ...)` ile üç bağımlılığı
+ * ENJEKTE ediyordu. Gerçek kodda `byId` ve `setTxt` `wireOverviewData`nın
+ * İÇİNDE tanımlı yerel kapalılar; modül kapsamındaki grafik fonksiyonları
+ * onları GÖREMİYOR. Yani test, kodun bulamadığı şeyi kendisi veriyordu ve
+ * dokuz iddianın dokuzu yeşilken panel canlıda iskelet ekranında TAKILI
+ * KALDI (ReferenceError, veri bağlaması komple düştü).
+ *
+ * Artık yalnız bir KÖK düğüm veriliyor (gerçekte `view()` ne veriyorsa o) ve
+ * fonksiyonlar düğümlerini kendileri buluyor. Enjekte edilen tek şey `esc`:
+ * o GERÇEKTEN modül kapsamında (`panel/00-cekirdek.js`), yani taklit değil.
+ */
 function ortam() {
   const dugumler = {};
-  const byId = (x) => {
-    if (!dugumler[x]) dugumler[x] = sahteDugum(x);
-    return dugumler[x];
+  const kok = {
+    querySelector(sel) {
+      const m = /^#([\w-]+)$/.exec(sel);
+      if (!m) return null;
+      if (!dugumler[m[1]]) dugumler[m[1]] = sahteDugum(m[1]);
+      return dugumler[m[1]];
+    },
   };
-  const setTxt = (id, v) => { byId(id).textContent = v; };
+  const byId = (x) => kok.querySelector('#' + x);
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const kod = panelKodu();
   // eslint-disable-next-line no-new-func
-  const fab = new Function('byId', 'setTxt', 'esc',
+  const fab = new Function('esc',
     'let _grafik = null;\n'
+    + `${fonksiyonKaynagi('function grafikDugumu(', kod)}\n`
+    + `${fonksiyonKaynagi('function grafikMetni(', kod)}\n`
     + `${fonksiyonKaynagi('function grafikSecimiYaz(', kod)}\n`
     + `${fonksiyonKaynagi('function grafikEkseniYaz(', kod)}\n`
-    + 'return { grafikSecimiYaz, grafikEkseniYaz, kur(seri, olcu){ _grafik = { seri, X0:olcu.X0, X1:olcu.X1, Y0:olcu.Y0, Y1:olcu.Y1, secili:null }; grafikEkseniYaz(); } };');
-  return { ...fab(byId, setTxt, esc), dugumler, byId };
+    + 'return { grafikSecimiYaz, grafikEkseniYaz, kur(kok, seri, olcu){ _grafik = { kok, seri, X0:olcu.X0, X1:olcu.X1, Y0:olcu.Y0, Y1:olcu.Y1, secili:null }; grafikEkseniYaz(); } };');
+  const api = fab(esc);
+  return { ...api, kur: (seri, olcu) => api.kur(kok, seri, olcu), dugumler, byId };
 }
 
 const OLCU = { X0: 40, X1: 720, Y0: 40, Y1: 230 };
@@ -195,4 +216,28 @@ test('⚠️ etiketi olmayan hafta için etiket UYDURULMUYOR', () => {
   assert.equal(o.byId('chartX').innerHTML, '', 'etiketsiz seride eksen uydurulmuş');
   o.grafikSecimiYaz(1);
   assert.equal(o.byId('actYol').hidden, true, 'etiket yokken kırılım yolu açılmış');
+});
+
+
+test('⚠️⚠️ GRAFİK FONKSİYONLARI `wireOverviewData`NIN YERELLERİNİ ÇAĞIRMIYOR', () => {
+  /* ⚠️⚠️ CANLIDA ÖLÇÜLEN KUSUR (10-05). `byId` ve `setTxt` o fonksiyonun
+     İÇİNDE tanımlı (`const byId = (id) => root.querySelector('#'+id)`);
+     modül kapsamındaki bir fonksiyon onları çağırırsa ReferenceError atar,
+     veri bağlaması komple düşer ve panel İSKELET EKRANINDA TAKILI KALIR.
+     Masaüstünde de telefonda da belirti aynı: hiç veri gelmiyor.
+     ⚠️ Bu iddia KAYNAK METNE bakıyor, davranışa değil: davranış testi
+        bağımlılığı enjekte edebilir (ilk yazımda tam bu oldu) ve eksiği
+        gizler. */
+  const kod = panelKodu();
+  for (const imza of ['function grafikDugumu(', 'function grafikMetni(',
+    'function grafikSecimiYaz(', 'function grafikEkseniYaz(', 'function grafigiKur(']) {
+    const govde = fonksiyonKaynagi(imza, kod);
+    assert.ok(!/\bbyId\s*\(/.test(govde), `${imza} içinde \`byId\` çağrısı var: o kapalı burada tanımlı değil`);
+    assert.ok(!/\bsetTxt\s*\(/.test(govde), `${imza} içinde \`setTxt\` çağrısı var: o kapalı burada tanımlı değil`);
+  }
+  /* Düğümler kök üzerinden bulunmalı. */
+  assert.match(fonksiyonKaynagi('function grafikDugumu(', kod), /kok\.querySelector/,
+    'grafik düğümleri kök üzerinden aranmıyor');
+  assert.match(fonksiyonKaynagi('function grafigiKur(', kod), /kok: root/,
+    'kök `_grafik`e saklanmıyor: sonraki seçim çağrıları düğümleri bulamaz');
 });
