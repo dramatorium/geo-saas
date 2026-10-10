@@ -257,6 +257,63 @@ test('init, PageView\'den ÖNCE ve revoke\'tan SONRA', () => {
   assert.ok(i('init') < i('track:PageView'), 'PageView init\'ten önce: piksel kimliksiz olay gönderir.');
 });
 
+/* ═══ 4b) ADS "SAYFA GÖRÜNTÜLEME" DÖNÜŞÜMÜ ═══
+   2026-10-10'da eklendi (kullanıcı Ads kurulum bloğunu paylaştı). */
+
+const SAYFA_ETIKETI = 'AW-18344712328/tlWHCMet45YdEIixuKtE';
+
+/** `dataLayer`a düşmüş `gtag('event','conversion',...)` yükleri. */
+function donusumYukleri(o) {
+  return o.dataLayer()
+    .filter((c) => c[0] === 'event' && c[1] === 'conversion' && c[2])
+    .map((c) => c[2]);
+}
+
+test('⚠️⚠️ sayfa görüntüleme dönüşümü RIZA VARKEN gidiyor, SAYFA BAŞINA TEK', () => {
+  /* ⚠️ `tetikle()` iki kez çağrılıyor: `etiketiSimdiYukle` birden fazla yoldan
+     (sıralı yükleme, ilk etkileşim, bir dönüşüm) çağrılabiliyor ve bayrak
+     olmasa aynı görüntüleme birkaç kez sayılırdı. */
+  const o = kos({ cerez: RIZA_VAR });
+  o.tetikle();
+  o.tetikle();
+  const sayfa = donusumYukleri(o).filter((y) => y.send_to === SAYFA_ETIKETI);
+  assert.equal(sayfa.length, 1,
+    `sayfa görüntüleme dönüşümü ${sayfa.length} kez gitti: Ads'te şişmiş dönüşüm demek`);
+});
+
+test('⚠️⚠️ sayfa görüntüleme dönüşümüne TUTAR YAZILMIYOR', () => {
+  /* `donusumGonder` tutar verilmezse 1.0'a düşüyor; bu satın almada makul bir
+     yedek ama sayfa görüntülemede UYDURMA GELİR demek (her görüntüleme ₺1
+     ciro) ve ROAS hesabını bozar. Google'ın kendi bloğunda da `value` yok. */
+  const o = kos({ cerez: RIZA_VAR });
+  o.tetikle();
+  const [yuk] = donusumYukleri(o).filter((y) => y.send_to === SAYFA_ETIKETI);
+  assert.ok(yuk, 'sayfa görüntüleme dönüşümü hiç gitmemiş');
+  assert.equal(yuk.value, undefined, 'sayfa görüntülemeye `value` yazılmış: Ads uydurma ciro görür');
+  assert.equal(yuk.currency, undefined, 'sayfa görüntülemeye `currency` yazılmış');
+});
+
+test('⚠️⚠️ RIZA YOKKEN sayfa görüntüleme dönüşümü GİTMİYOR', () => {
+  const o = kos({ cerez: RIZA_YOK });
+  o.tetikle();
+  assert.equal(donusumYukleri(o).filter((y) => y.send_to === SAYFA_ETIKETI).length, 0,
+    'rıza yokken reklam dönüşümü gönderilmiş');
+});
+
+test('⚠️⚠️ etiket yükleyici ile dönüşüm göndericisi BİRBİRİNİ SONSUZ ÇAĞIRMIYOR', () => {
+  /* ⚠️⚠️ İLK YAZIMDA TAM BU HÂLDEYDİ. `donusumGonder` kendi içinde
+     `etiketiSimdiYukle()` çağırıyor (etiket sırada bekliyorsa öne almak için);
+     sayfa dönüşümünün bayrağı çağrıdan SONRA kalkınca ikisi birbirini sonsuz
+     çağırdı. Yığın taşması çerez betiğini her sayfada komple öldürürdü, yani
+     rıza bandı da ölçüm de giderdi.
+     Bu iddia dosyanın koşmasının kendisidir: özyineleme geri gelirse
+     `tetikle` RangeError ile patlar. */
+  const o = kos({ cerez: RIZA_VAR });
+  assert.doesNotThrow(() => { o.tetikle(); }, 'çerez betiği koşarken patladı (özyineleme?)');
+  assert.ok(o.yuklenenBetikler().some((x) => x.includes('googletagmanager.com')),
+    'etiket inmemiş: dosya yarıda kalmış olabilir');
+});
+
 /* ═══ 5) KAPSAM ═══ */
 
 test('⚠️⚠️ data-piksel="kapali": Google iniyor, Meta hiçbir yolda İNMİYOR', () => {

@@ -68,6 +68,13 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
   if (bostaVar) pencere.requestIdleCallback = (fn) => bosta.push(fn);
 
   const piksel = [];
+  /* ⚠️ Sayfa görüntüleme dönüşümü de aynı zincirin ucunda (2026-10-10):
+     `etiketiSirala` supabı ateşlediğinde yükleyiciyle birlikte çağrılıyor.
+     Gerçek fonksiyon yerine sayacı enjekte ediliyor, `etiketiYukle` ve
+     `pikseliYukle` ile AYNI gerekçeyle: bu süitin konusu ZAMANLAMA. Olayın
+     içeriği ve rıza kapısı `cerez-uctan-uca` süitinde gerçek dosyayla
+     ölçülüyor. */
+  const sayfaDonusumu = [];
   const eleman = (ad) => ({ ad, contains: (d) => d && d.icinde === ad });
   const bant = eleman('bant');
   const dlg = eleman('dlg');
@@ -89,7 +96,7 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
   // eslint-disable-next-line no-new-func
   const sirala = new Function(
     'window', 'document', 'setTimeout', 'etiketiYukle', 'pikseliYukle',
-    'ADS_KIMLIK', 'GA_KIMLIK', 'bant', 'dlg',
+    'sayfaDonusumunuGonder', 'ADS_KIMLIK', 'GA_KIMLIK', 'bant', 'dlg',
     govde,
   )(
     pencere,
@@ -97,6 +104,7 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
     (fn, ms) => { saat.push({ fn, ms }); return saat.length; },
     (liste) => yuklenen.push(liste),
     () => { piksel.push(1); },
+    () => { sayfaDonusumu.push(1); },
     'AW-TEST',
     'G-TEST',
     bant,
@@ -113,6 +121,8 @@ function ortam({ readyState = 'loading', bostaVar = true } = {}) {
     yuklenen,
     /** Meta pikselinin kaç kez yüklenmeye çalışıldığı. */
     pikselSayisi: () => piksel.length,
+    /** Sayfa görüntüleme dönüşümünün kaç kez denendiği. */
+    donusumSayisi: () => sayfaDonusumu.length,
     belge,
     /** `load` olayını ateşler. */
     load: () => dagit(dinWin, 'load'),
@@ -146,6 +156,10 @@ test('asıl yol: load → bekleme → boşta kalma → İKİ ürün birden', () 
   o.bostayaGec();
   assert.deepEqual(o.yuklenen, [['AW-TEST', 'G-TEST']],
     'zincir yüklemeye varmıyor ya da iki ürünü birlikte yapılandırmıyor.');
+  /* ⚠️ Dönüşüm de AYNI zincirin ucunda: ayrı bir yola bağlanırsa rıza veren
+     ziyaretçinin sayfa görüntülemesi Ads'e hiç gitmez. */
+  assert.equal(o.donusumSayisi(), 1,
+    'sayfa görüntüleme dönüşümü zincirin ucunda tetiklenmiyor.');
 });
 
 test('requestIdleCallback yoksa setTimeout yedeği yüklüyor (eski Safari)', () => {

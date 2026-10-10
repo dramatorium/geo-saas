@@ -110,15 +110,12 @@ export function BlogListe({
 
   return (
     <div className="blog-sayfa">
+      {/* ⚠️ ROZET VE SPOT CÜMLE KALDIRILDI (2026-10-10, kullanıcı isteği).
+          Üst blokta artık yalnız başlık ve arama var; `.blog-rozet` ile
+          `.blog-ust > p` kuralları da `blog.css`ten silindi (tek
+          kullanıcıları buydu, bırakılsa ölü kural olurdu). */}
       <div className="ic blog-ust">
-        <span className="blog-rozet">
-          Ölçtüğümüzü yazıyoruz<i aria-hidden="true">→</i>
-        </span>
         <h1>Blog</h1>
-        <p>
-          Neyi nasıl ölçüyoruz, ne işe yarıyor, ne yaramıyor. Bir iddia ölçülmediyse
-          ölçülmediğini söylüyoruz.
-        </p>
 
         {/* ⚠️ `<form>` ve `onSubmit` engelli: suzme zaten her tusta calisiyor,
             gonderim sayfayi yeniden yukleyip sorguyu silerdi. */}

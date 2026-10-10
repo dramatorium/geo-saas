@@ -149,8 +149,18 @@
         kapılı yol hâlâ doğru yol ve sıradaki dönüşüm (kayıt) buradan
         gidecek; `send_to` tablosunun tek yeri de burası. */
   var ADS_DONUSUMLERI = {
-    abonelik: 'AW-18344712328/uDNLCLuFi9wcEIixuKtE'
+    abonelik: 'AW-18344712328/uDNLCLuFi9wcEIixuKtE',
+    /* ⚠️ Ads'teki "Sayfa Görüntüleme" dönüşüm eylemi (2026-10-10'da eklendi).
+       Google'ın verdiği blok her sayfanın head'ine yapıştırılmasını söylüyor;
+       burada rıza kapısının arkasından, sayfa başına BİR KEZ gönderiliyor. */
+    sayfa: 'AW-18344712328/tlWHCMet45YdEIixuKtE'
   };
+  /* ⚠️⚠️ DEĞERSİZ DÖNÜŞÜMLER: `value`/`currency` GÖNDERİLMEZ.
+     `donusumGonder` tutar verilmediğinde 1.0'a düşüyor; bu, satın almada
+     makul bir yedek ama sayfa görüntülemede UYDURMA GELİR demek: her
+     görüntüleme Ads'e ₺1 ciro yazar ve ROAS hesabı bozulur. Google'ın kendi
+     "Sayfa Görüntüleme" bloğunda da `value` YOK, yalnız `send_to` var. */
+  var ADS_DEGERSIZ = { sayfa: true };
   var ADS_PARA_BIRIMI = 'TRY';
 
   /* ——— BANT KAPALI KİPİ ———
@@ -538,6 +548,27 @@
     pikseliYukle();
   }
 
+  /* ——— ADS "SAYFA GÖRÜNTÜLEME" DÖNÜŞÜMÜ (2026-10-10) ———
+     ⚠️⚠️ `etiketiSimdiYukle`İN İÇİNE KOYULAMAZ, İKİ SEBEPLE:
+       1. ÖZYİNELEME. `donusumGonder` kendi içinde `etiketiSimdiYukle()`
+          çağırıyor (etiket sırada bekliyorsa öne almak için). İlk yazımımda
+          dönüşüm yükleyicinin içindeydi ve ikisi birbirini sonsuz çağırdı;
+          yığın taşması çerez betiğini HER SAYFADA komple öldürürdü.
+       2. YALITILMIŞ KAPSAM. `test/etiket-gecikmesi.test.js` bu fonksiyonun
+          KAYNAĞINI kesip ayrı bir kapsamda koşturuyor; oraya dış bağımlılık
+          eklemek o nöbetçiyi ReferenceError ile düşürüyor (düşürdü de,
+          sekiz iddia birden).
+     Yükleyici YALNIZ yüklüyor; dönüşümü rızanın verildiği ya da kayıttan
+     okunduğu iki yol çağırıyor. */
+  var sayfaDonusumuGitti = false;
+
+  function sayfaDonusumunuGonder() {
+    if (sayfaDonusumuGitti) return;
+    /* ⚠️ Rıza yoksa `donusumGonder` `false` dönüyor ve bayrak KALKMIYOR:
+       ziyaretçi sonradan rıza verirse olay o zaman gidiyor. */
+    sayfaDonusumuGitti = donusumGonder('sayfa');
+  }
+
   function etiketiSirala() {
     var bitti = false;
     var OLAYLAR = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
@@ -550,6 +581,7 @@
       }
       document.removeEventListener('visibilitychange', gizlendi, true);
       etiketiSimdiYukle();
+      sayfaDonusumunuGonder();
     }
 
     function etkilesim(e) {
@@ -907,6 +939,7 @@
          `consent update` bir üstteki satırda kuyruğa girdi, yani etiket açılır
          açılmaz doğru sinyalle başlıyor. */
       etiketiSimdiYukle();
+      sayfaDonusumunuGonder();
     } else {
       reklamIzleriniSil();
       /* Etiket bu oturumda yüklendiyse bellekten kaldırılamaz; temiz durum için
@@ -1102,12 +1135,12 @@
     if (!k || !k.reklam) return false;
     if (typeof window.gtag !== 'function') return false;
     var s = secenekler || {};
-    var deger = (typeof s.deger === 'number' && isFinite(s.deger) && s.deger > 0) ? s.deger : 1.0;
-    var yuk = {
-      send_to: hedef,
-      value: deger,
-      currency: s.paraBirimi || ADS_PARA_BIRIMI
-    };
+    var yuk = { send_to: hedef };
+    /* ⚠️ Tutar YALNIZ değer taşıyan dönüşümlerde. Gerekçe `ADS_DEGERSIZ`te. */
+    if (!ADS_DEGERSIZ[ad]) {
+      yuk.value = (typeof s.deger === 'number' && isFinite(s.deger) && s.deger > 0) ? s.deger : 1.0;
+      yuk.currency = s.paraBirimi || ADS_PARA_BIRIMI;
+    }
     /* Google tarafında da yinelenen dönüşümü elemek için (aynı işlem kimliği
        iki kez gelirse Ads ikincisini saymaz). Çağıranın damgası birinci savunma,
        bu ikincisi. */
