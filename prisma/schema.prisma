@@ -118,6 +118,7 @@ model Tenant {
   slug                    String?      @unique // URL'de ham CUID yerine insan-okunur tanımlayıcı
   name                    String
   url                     String
+  logoUrl                 String?
   businessType            BusinessType @default(Organization)
   sector                  String?
   city                    String?

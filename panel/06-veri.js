@@ -283,6 +283,7 @@ async function wireOverviewData(){
     const sf=byId('ovSubFull'); if(sf) sf.hidden=true;
     const se=byId('ovSubEmpty'); if(se) se.hidden=false;
     const tp0=byId('tnPill'); if(tp0) tp0.textContent='site ekle';
+    setTxt('mbSiteAd', 'Site ekle');
     const tbz=byId('tenantBtn'); if(tbz) tbz.style.display='none'; // seçilecek tenant yok
     /* ⚠️ HERO AKSİYONLARI GİZLENİYOR (bulgu 10): "Yeni Tarama", "Dışa Aktar",
        "Yeniden tara", "Rakip ekle" ve Haftalık/Aylık seçicisi tenant olmadan
@@ -370,7 +371,7 @@ async function wireOverviewData(){
      bir sitenin kimliğiyle başka bir sitenin adresini kullanır. */
   selectedTenantUrl = String(primary.url || '');
   const dom = domainLabel(primary.url) || primary.name || 'site';
-  setTxt('tnGreet', dom); setTxt('tnPill', dom);
+  setTxt('tnGreet', dom); setTxt('tnPill', dom); setTxt('mbSiteAd', dom);
   // 6 ekranın hero alt-başlığındaki sabit ".tn-name" → aktif tenant alan adı (sabit bir örnek alan adı değil)
   root.querySelectorAll('.tn-name').forEach(function(el){ el.textContent = dom; });
   // Portföy hero alt-başlığı artık bindPortfolio içinde (boş durumda da doğru olsun diye).
@@ -437,7 +438,7 @@ async function wireOverviewData(){
        vardı ve taraması bitmemiş site listede "%0" görünüyordu, oysa Portföy
        tablosu AYNI alan için dürüstçe tire basıyor (bindPortfolio). İki yüzey
        aynı veriyi farklı anlatıyordu. */
-    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=yuzdeYazi(t.score); const cur=((t.slug||t.id)===curId); return '<div class="trow'+(cur?' on':'')+'" data-tid="'+esc(t.slug||t.id)+'"><span class="tg">'+esc(ini)+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(sectorLabelTR(t.businessType)||t.city||'')+'</span></div><span class="ts"'+(cur?' style="color:var(--accent)"':'')+'>'+sc+'</span></div>'; }).join('');
+    const rows = tenants.map(function(t){ const d=domainLabel(t.url)||t.name||'?'; const ini=String(t.name||d).slice(0,2).toUpperCase(); const sc=yuzdeYazi(t.score); const cur=((t.slug||t.id)===curId); return '<div class="trow'+(cur?' on':'')+'" data-tid="'+esc(t.slug||t.id)+'"><span class="tg">'+(t.logoUrl?'<img src="'+esc(t.logoUrl)+'" alt="" loading="lazy">':esc(ini))+'</span><div class="tn"><b>'+esc(d)+'</b><span>'+esc(sectorLabelTR(t.businessType)||t.city||'')+'</span></div><span class="ts"'+(cur?' style="color:var(--accent)"':'')+'>'+sc+'</span></div>'; }).join('');
     dd.innerHTML = (head?head.outerHTML:'') + rows + (add?add.outerHTML:'');
     // tenant satırına tıkla → aktif tenant değiştir + paneli o tenant için yeniden yükle
     dd.querySelectorAll('.trow[data-tid]').forEach(function(row){
@@ -2324,7 +2325,7 @@ function bindPortfolio(root, tenants){
          ⚠️ `<span>` DEĞİL `<button>`: satır seviyesinde gerçek bir gezinme
             eylemi, klavyeyle de erişilebilmeli. */
       const acId = esc(t.slug || t.id);
-      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+esc(ini)+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
+      return '<tr><td><div class="qcell"><span class="qi" style="font-weight:700;font-size:11px;color:var(--accent)">'+(t.logoUrl?'<img src="'+esc(t.logoUrl)+'" alt="" loading="lazy">':esc(ini))+'</span><div><b>'+esc(dom)+'</b><span>'+esc(sectorLabelTR(t.businessType))+'</span>'+icerikBlokRozeti(t.contentBlock)+'</div></div></td><td><div class="visc"><b>'+sc+'</b></div></td><td>'+d+'</td><td>'+al+'</td><td>'+esc(last)+'</td><td>'+dep+'</td><td style="white-space:nowrap"><button type="button" class="seeall" data-tenant-ac="'+acId+'" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;color:var(--accent)">Aç →</button> <button type="button" class="seeall" data-logo-bul="'+esc(t.id)+'" data-logo-ad="'+esc(dom)+'" style="background:none;border:0;padding:0 0 0 8px;font:inherit;cursor:pointer;color:var(--accent)">Logo bul</button> <button class="btn" data-tenant-del="'+esc(t.id)+'" data-tenant-name="'+esc(dom)+'" title="Siteyi sil" style="font-size:11.5px;color:var(--neg);border:1px solid var(--rule);background:var(--card);margin-left:8px;padding:4px 10px">Sil</button></td></tr>';
     }).join('');
     rowsEl.querySelectorAll('[data-tenant-del]').forEach(function(b){ b.onclick = async function(e){
       e.stopPropagation();
@@ -2333,7 +2334,48 @@ function bindPortfolio(root, tenants){
       try { await api('/api/tenants/'+encodeURIComponent(b.dataset.tenantDel), { method:'DELETE' }); toast('Site silindi.','ok'); location.reload(); }
       catch(err){ toast(err.message,'error'); b.disabled = false; }
     }; });
+    rowsEl.querySelectorAll('[data-logo-bul]').forEach(function(b){ b.onclick = function(e){ e.stopPropagation(); logoBulAc(b.dataset.logoBul, b.dataset.logoAd); }; });
   }
+}
+
+async function logoBulAc(tenantId, siteName){
+  const dialog = document.createElement('dialog');
+  dialog.className = 'logo-bul-dialog';
+  dialog.innerHTML = '<div class="logo-bul-head"><div><span class="logo-bul-eyebrow">MARKA KİMLİĞİ</span><h2>'+esc(siteName)+' logosu</h2><p>Web sitesinde yayınlanan görselleri kontrol edin ve doğru logoyu seçin.</p></div><button type="button" class="logo-bul-kapat" aria-label="Kapat">×</button></div><div class="logo-bul-sonuc" aria-live="polite">Logo adayları aranıyor…</div>';
+  document.body.appendChild(dialog);
+  const close = function(){ dialog.close(); dialog.remove(); };
+  dialog.querySelector('.logo-bul-kapat').onclick = close;
+  dialog.addEventListener('click', function(e){ if (e.target === dialog) close(); });
+  dialog.addEventListener('close', function(){ dialog.remove(); });
+  dialog.showModal();
+  const result = dialog.querySelector('.logo-bul-sonuc');
+  try {
+    const data = await api('/api/tenants/'+encodeURIComponent(tenantId)+'/logo-candidates');
+    if (!dialog.isConnected) return;
+    const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+    result.innerHTML = (candidates.length ? '<div class="logo-bul-grid">'+candidates.map(function(item, index){
+      return '<button type="button" class="logo-bul-aday" data-logo-index="'+index+'"><span class="logo-bul-resim"><img src="'+esc(item.url)+'" alt="" loading="lazy"></span><b>'+esc(item.label)+'</b><small>'+esc(item.url)+'</small></button>';
+    }).join('')+'</div>' : '<p>Bu sitede logo bulunamadı. Site sahibi logo meta verisi veya simge ekleyebilir.</p>')
+      +(data.currentLogoUrl?'<button type="button" class="logo-bul-sil">Kaydedilen logoyu kaldır</button>':'');
+    result.querySelectorAll('[data-logo-index]').forEach(function(button){
+      const image = button.querySelector('img');
+      if (image) image.addEventListener('error', function(){ button.disabled = true; button.querySelector('b').textContent = 'Görsel açılamadı'; });
+      button.onclick = async function(){
+      button.disabled = true;
+      try {
+        const item = candidates[Number(button.dataset.logoIndex)];
+        await api('/api/tenants/'+encodeURIComponent(tenantId)+'/logo', { method:'PATCH', body:{ logoUrl:item.url } });
+        toast('Marka logosu kaydedildi.','ok'); close(); wireOverviewData();
+      } catch(error){ toast(error.message || 'Logo kaydedilemedi.','error'); button.disabled = false; }
+      };
+    });
+    const remove = result.querySelector('.logo-bul-sil');
+    if (remove) remove.onclick = async function(){
+      remove.disabled = true;
+      try { await api('/api/tenants/'+encodeURIComponent(tenantId)+'/logo', { method:'PATCH', body:{ logoUrl:null } }); toast('Logo kaldırıldı.','ok'); close(); wireOverviewData(); }
+      catch(error){ toast(error.message || 'Logo kaldırılamadı.','error'); remove.disabled = false; }
+    };
+  } catch(error){ if (dialog.isConnected) result.textContent = error.message || 'Logo adayları okunamadı.'; }
 }
 
 // Aksiyonlar ekranı ← coaching.actions (+ actionSummary / completedActions). Sahte sayı yok.

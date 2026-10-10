@@ -10,6 +10,7 @@ import { usageGuard } from '../middleware/usageGuard.js';
 import { settleUsage } from '../middleware/usageSettle.js';
 import { requirePlanFeature } from '../middleware/planAccess.js';
 import { USAGE_OPERATIONS } from '../services/billing/usageService.js';
+import { findTenantLogos, saveTenantLogo } from '../controllers/tenantLogoController.js';
 import {
   validateTenantUrl,
   discoverTenantCompetitors,
@@ -93,6 +94,8 @@ router.use(authenticateOnboarding);
 router.use(dashboardLimiter);
 
 router.get('/', asyncHandler(listTenants));
+router.get('/:id/logo-candidates', requireTenantAccess((req) => req.params.id), asyncHandler(findTenantLogos));
+router.patch('/:id/logo', writeLimiter, requireTenantAccess((req) => req.params.id), asyncHandler(saveTenantLogo));
 router.get('/:id/boost-runs', requireTenantAccess((req) => req.params.id), asyncHandler(listBoostRuns));
 router.get('/:id/boost-runs/:runId', requireTenantAccess((req) => req.params.id), asyncHandler(getBoostRun));
 router.post(

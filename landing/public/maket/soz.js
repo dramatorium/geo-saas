@@ -46,10 +46,32 @@
   var GOZ = [0.10, 0.20];
   var AYRAC = [0.44, 0.54];
   var PARA = [0.52, 0.68];
-  /* ⚠️ Cikis 0.72'ye cekildi: pistin son ~%24'u bir sonraki bolum
-     tarafindan ORTULUYOR, yani orada olan biteni kimse gormuyor.
-     Icerik ortulmeden once sonmus olmali. */
-  var CIKIS = 0.72;
+  /* ⚠️⚠️ CIKIS SABIT DEGIL, ORTUYE BAGLI (2026-10-05 duzeltmesi).
+     0,72 degeri pistin son ~%24'u bir sonraki bolum tarafindan ORTULDUGU icin
+     secilmisti: icerik ortulmeden once sonmus olmali. 10-05'te TELEFONDA O
+     ORTU KALDIRILDI (`taban.css` -> `.ustkat` dar ekran blogu) ama buradaki
+     sayi sabit kaldi, yani metin artik hicbir seyin altina girmeden, acikta
+     soniyordu.
+     ⚠️⚠️ OLCULDU (390x844, canli sayfa): paragraf TAM okunur halde yalnizca
+        12 PIKSEL kaliyordu (pist 506px). Bir basparmak hareketi o araligi
+        tamamen atliyor. Kullanici bildirimi: "yazilar hizlica kaybolmasin".
+     ⚠️ ESIK CSS'TEN OKUNUYOR, BURAYA IKINCI BIR KIRILIM YAZILMIYOR. Ayni
+        900px'i iki dosyaya yazmak, birini degistirip otekini unutmanin yolu;
+        bu depoda ayni sinif hata daha once cikti. Olcut ORTUNUN KENDISI:
+        negatif ust pay varsa ortu var. */
+  var ORTULU_CIKIS = 0.72;
+  var ACIK_CIKIS = 0.90;
+  var ustkat = document.querySelector('.ustkat');
+  var CIKIS = ORTULU_CIKIS;
+  function cikisiOlc() {
+    var ortuVar = false;
+    if (ustkat) {
+      var mt = parseFloat(window.getComputedStyle(ustkat).marginTop);
+      ortuVar = !isNaN(mt) && mt < -1;
+    }
+    CIKIS = ortuVar ? ORTULU_CIKIS : ACIK_CIKIS;
+  }
+  cikisiOlc();
 
   function kelepce(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function oran(v, a, b) { return b === a ? 1 : kelepce((v - a) / (b - a), 0, 1); }
@@ -207,7 +229,9 @@
   KISIK.addEventListener('change', videoyuAyarla);
 
   window.addEventListener('scroll', tetikle, { passive: true });
-  window.addEventListener('resize', tetikle);
+  /* ⚠️ Olcum once, cizim sonra: ekran dondugunde ortu gelip gidebiliyor
+     (telefon yatayda 874px, yani 900px kapisinin ALTINDA kaliyor). */
+  window.addEventListener('resize', function () { cikisiOlc(); tetikle(); });
   KISIK.addEventListener('change', uygula);
   uygula();
 })();

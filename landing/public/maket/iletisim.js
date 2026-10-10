@@ -18,8 +18,8 @@
    ⚠️ ILK HATALI ALANA ODAK: kullanici formun neresinde takildigini
       aramasin. Kaynakta da ayni.
 
-   ⚠️ MAKET: gonderme ucu YOK. Canlida `/api/contact`e POST ediliyor;
-      burada aglar cagirilmadan basarili dalin metni gosteriliyor. */
+   Canli form POST /api/contact kullanir; basari yalniz sunucu onayindan
+   sonra gosterilir. */
 
 (function () {
   'use strict';
@@ -88,6 +88,7 @@
   var telefonAlani = kok.querySelector('[data-kanal="telefon"]');
   var durum = kok.querySelector('.iletisim-durum');
   var gonder = kok.querySelector('.iletisim-gonder');
+  var gonderEtiket = gonder.querySelector('.iletisim-gonder-etiket');
 
   function hataYaz(ad, metin) {
     var alan = form.querySelector('[name="' + ad + '"]');
@@ -121,18 +122,18 @@
     var h = {};
     function al(k) { return String(d[k] || '').trim(); }
 
-    if (!al('name')) h.name = 'Adınızı yazın.';
+    if (al('name').length < 2) h.name = 'Adınızı yazın.';
 
     var eposta = al('email');
     var telefon = al('phone');
     if (!eposta && !telefon) {
       if (kanal.value === 'telefon') h.phone = 'Telefon numaranızı yazın.';
       else h.email = 'E-posta adresinizi yazın.';
-    } else if (eposta && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eposta)) {
+    } else if (eposta && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(eposta)) {
       h.email = 'Geçerli bir e-posta adresi yazın.';
     }
 
-    if (!al('message')) h.message = 'Mesajınızı yazın.';
+    if (al('message').length < 10) h.message = 'Mesajınız en az 10 karakter olmalı.';
     if (!d.consent) h.consent = 'Devam etmek için aydınlatma metnini onaylayın.';
     return h;
   }
@@ -146,7 +147,7 @@
   var onay = form.querySelector('[name="consent"]');
   if (onay) onay.addEventListener('change', function () { hataYaz('consent', ''); });
 
-  form.addEventListener('submit', function (e) {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
 
     var veri = {};
@@ -165,18 +166,34 @@
     }
 
     durum.className = 'iletisim-durum';
+    durum.textContent = '';
     gonder.disabled = true;
-    gonder.textContent = 'Gönderiliyor…';
+    gonderEtiket.textContent = 'Gönderiliyor…';
 
-    /* Makette gercek istek yok; canlidaki basarili dalin metni. */
-    setTimeout(function () {
-      gonder.disabled = false;
-      gonder.textContent = 'Gönder';
+    var cerez = window.okamiCerez;
+    var olayKimligi = cerez && cerez.olayKimligi && cerez.olayKimligi();
+    if (olayKimligi) veri.olayKimligi = olayKimligi;
+    try {
+      var yanit = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(veri)
+      });
+      if (!yanit.ok) throw new Error('contact request failed');
       durum.className = 'iletisim-durum olumlu';
       durum.textContent = 'Aldık. En kısa sürede dönüş yapacağız.';
+      if (cerez && cerez.metaOlay) {
+        try { cerez.metaOlay('ilgi', { olayKimligi: olayKimligi }); } catch (_) { /* Olcum gonderimi formu bozamaz. */ }
+      }
       form.reset();
       kanalCiz();
-    }, 600);
+    } catch (hata) {
+      durum.className = 'iletisim-durum olumsuz';
+      durum.textContent = 'Gönderilemedi. Doğrudan info@okamihub.com adresine yazabilirsiniz.';
+    } finally {
+      gonder.disabled = false;
+      gonderEtiket.textContent = 'Gönder';
+    }
   });
 
   kanalCiz();

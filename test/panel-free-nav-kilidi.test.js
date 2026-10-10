@@ -61,18 +61,12 @@ function parcaCikar(baslangicDeseni, bitis) {
       kırmıştı. Desen o günden beri öznitelik kabul etmiyordu; artık ediyor. */
 const NAV = parcaCikar(/<nav class="nav"[ >]/, '</nav>');
 const DRAWER = parcaCikar(/<aside class="drawer"/, '</aside>');
-/* ⚠️ TUTAMAK `data-foot="urun"` (08-30). Footer sütunlarına ad verildi çünkü
-   telefonda "Ürün" ve "Hesap" sütunları GİZLENİYOR: ikisi alt gezinme
-   çubuğunun ve profil menüsünün birebir kopyası ve footer'ı 905px yapıyorlardı
-   (ölçüm ve gerekçe `public/app.html`, telefon bloğu). Bu iddia o adı da
-   sabitliyor: ad değişirse hem CSS kuralı sessizce boşa düşer hem de bu
-   nöbetçi footer'ı hiç göremez. */
-const FOOTER = parcaCikar(/<div class="foot-col" data-foot="urun"><h4>Ürün<\/h4>/, '</div>');
+const TABBAR = parcaCikar(/<nav class="tabbar"[ >]/, '</nav>');
 
 /* ─────────────── minik DOM ─────────────── */
 
 function domKur() {
-  const $ = cheerio.load(`<div id="kok">${NAV}${DRAWER}${FOOTER}</div>`);
+  const $ = cheerio.load(`<div id="kok">${NAV}${DRAWER}${TABBAR}</div>`);
   const sar = (el) => ({
     getAttribute: (ad) => $(el).attr(ad) ?? null,
     remove: () => { $(el).remove(); },
@@ -212,21 +206,17 @@ test('⚠️⚠️ FREE: navbarda Genel Bakis ve Rapor kaliyor', () => {
   assert.deepEqual(navSonucu({ plan: 'FREE' }), FREE_ACIK);
 });
 
-test('⚠️ FREE: MOBIL CEKMECE ve FOOTER da temizleniyor', () => {
-  /* Yalnız üst çubuğu temizlemek kullanıcıya ikinci bir kapı bırakırdı.
-     ⚠️ Beklenen listeler ÜÇ YÜZEYDE AYRI, çünkü üç yüzey aynı bağlantıları
-        taşımıyor: `rapor` nav ve çekmecede var, footer'da yok; `competitors`
-        nav ve footer'da var, çekmecede yok. Liste elle yazılmıyor, açık
-        ekranlarla KESİŞİM alınıyor; yoksa yüzeylerden birine bağlantı
-        eklendiği gün bu test yanlış sebeple kırmızı yanar. */
+test('⚠️ FREE: MOBIL CEKMECE ve ALT ÇUBUK da temizleniyor', () => {
+  /* Üç gezinme yüzeyi aynı bağlantıları taşımıyor. Açık ekranlarla kesişim
+     alınarak her yüzeyde kilitli ekranın kaldırıldığı doğrulanıyor. */
   const o = ortamKur({ plan: 'FREE' });
   const oncekiCekmece = o.dom.kalanlar('.drawer');
-  const oncekiFooter = o.dom.kalanlar('.foot-col');
+  const oncekiAltCubuk = o.dom.kalanlar('.tabbar');
   o.navKilidiniUygula();
   assert.deepEqual(o.dom.kalanlar('.drawer'), oncekiCekmece.filter((k) => FREE_ACIK.includes(k)),
     'cekmece temizlenmemis');
-  assert.deepEqual(o.dom.kalanlar('.foot-col'), oncekiFooter.filter((k) => FREE_ACIK.includes(k)),
-    'footer temizlenmemis');
+  assert.deepEqual(o.dom.kalanlar('.tabbar'), oncekiAltCubuk.filter((k) => FREE_ACIK.includes(k)),
+    'alt cubuk temizlenmemis');
 });
 
 /* ⚠️⚠️ SEO PAKETİ BÖLÜMÜ 2026-09-07'DE KALDIRILDI (kullanıcı kararı: paket

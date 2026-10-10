@@ -231,7 +231,7 @@ export async function getPortfolio(req, res) {
   const tenants = await prisma.tenant.findMany({
     where, orderBy: { createdAt: 'desc' }, take: 200,
     select: {
-      id: true, slug: true, name: true, url: true, businessType: true, trackedQueries: true,
+      id: true, slug: true, name: true, url: true, logoUrl: true, businessType: true, trackedQueries: true,
       /* ⚠️ AÇIK `select` TUZAĞI (08-14): "site değişti ama Boost işlenmedi" kaydı
          yalnız tenant detayında (`GET /insights/:id`) taşınıyordu; portföy LİSTESİ
          bu dört kolonu seçmediği için satır bazında rozet basılamıyordu. Yani
@@ -319,7 +319,7 @@ export async function getPortfolio(req, res) {
     const drift = detectQuerySetDrift(tm, t.trackedQueries);
     const nudge = computeDeployNudge(boostsBy.get(t.id) || []);
     return {
-      id: t.id, slug: t.slug, name: t.name, url: t.url, businessType: t.businessType,
+      id: t.id, slug: t.slug, name: t.name, url: t.url, logoUrl: t.logoUrl, businessType: t.businessType,
       score: latest?.score ?? null,
       lastScanAt: latest?.scannedAt ?? null,
       /* ⚠️ DELTA HÂLÂ TAM ÖLÇÜMLERDEN (`comparableScoreSeries` kendi içinde

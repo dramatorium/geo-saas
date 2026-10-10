@@ -126,7 +126,7 @@ test('⚠️⚠️ KİLİTLİ RAPORDA BULGU BAŞLIKLARI AÇIK, AÇIKLAMALARI Kİ
   assert.match(html, /Karışık içerik/, 'bulgu başlığı gizlenmiş: müşteri neyi alamadığını göremez');
   assert.doesNotMatch(html, /http kaynak yükleniyor/,
     'kilitli bulgunun AÇIKLAMASI sızıyor: ücretli paketin karşılığı boşalır');
-  assert.match(html, /ücretli pakette açılıyor/, 'kilit sebebi yazılmıyor');
+  assert.match(html, /ayrıntılı rapor sunan paketlerde açılıyor/, 'kilit sebebi yazılmıyor');
 });
 
 test('⚠️ İLK İKİ BULGU KİLİTLİ PAKETTE DE AÇIK (örnek, vitrin değil)', () => {

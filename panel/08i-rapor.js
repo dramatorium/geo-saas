@@ -15,7 +15,7 @@
      "gecen kontrol", "iyilestirme" kullaniliyor.
 
    UYARI 3 (EN ONEMLISI): KILITLI BOLUM BIR SAYIYI GIZLIYOR, VARLIGINI DEGIL.
-     Ucretsiz pakette bulgularin SAYISI ve TURU acik, her bulgunun NE OLDUGU ve
+   Temel raporda bulgularin SAYISI ve TURU acik, her bulgunun NE OLDUGU ve
      NASIL DUZELTILECEGI kilitli. Tersi (sayiyi da gizlemek) raporu bos bir
      reklam panosuna cevirirdi; hepsini acmak ise ucretli paketin karsiligini
      bosaltirdi. Kilit bir PAZARLAMA yuzeyi degil, kapsamin durust gosterimi:
@@ -35,6 +35,7 @@
 /* Son okunan rapor: sekme degistirince yeniden istek atmamak icin. */
 var raporSonVeri = null;
 var raporYukleniyor = false;
+function byId(id){ return document.getElementById(id); }
 
 /* ——— BULGU TOPLAYICI ———
    ⚠️⚠️ BULGULAR UC AYRI KAYNAKTAN GELIYOR ve ucu de ayni dilde degil:
@@ -165,7 +166,7 @@ function raporSkorKarti(r){
       Sabit `repeat(3, ...)` dar ekranda kartlari 90px'e sikistiriyordu. */
 function raporSayimKartlari(r){
   const satir = function(ton, sayi, baslik, altMetin){
-    return `<div class="card" style="display:flex;gap:12px;align-items:flex-start;padding:16px">
+    return `<div class="card rapor-sayim-kart" style="display:flex;gap:12px;align-items:flex-start;padding:16px">
       <span class="badge ${ton}" style="flex:none;margin-top:2px"><span class="pt"></span></span>
       <div style="min-width:0">
         <div style="font-weight:700;font-size:15px">${sayi} ${esc(baslik)}</div>
@@ -184,7 +185,7 @@ function raporSayimKartlari(r){
 function raporBulguSatiri(b, kilitli){
   const ton = b.seviye === 'kritik' ? 'no' : (b.seviye === 'gecen' ? 'ok' : 'warn');
   const govde = kilitli
-    ? '<span style="color:var(--sub)">Bu bulgunun ayrıntısı ve düzeltme adımı ücretli pakette açılıyor.</span>'
+    ? '<span style="color:var(--sub)">Bu bulgunun ayrıntısı ve düzeltme adımı ayrıntılı rapor sunan paketlerde açılıyor.</span>'
     : esc(b.aciklama || 'Ayrıntı bildirilmedi.');
   return `<div style="padding:12px 0;border-top:1px solid var(--hair)">
     <div style="display:flex;gap:10px;align-items:flex-start">
@@ -210,8 +211,8 @@ function raporKilitBlogu(kilitliSayi){
   return `<div class="card" style="text-align:center;padding:24px 18px;border-style:dashed">
     <div style="font-weight:700;font-size:16px">${kilitliSayi} bulgunun ayrıntısı kilitli</div>
     <div class="s" style="color:var(--sub);margin-top:6px;max-width:46ch;margin-inline:auto">
-      Ücretsiz pakette bulguların sayısını ve türünü görüyorsunuz. Her bulgunun ne olduğu,
-      neden önemli olduğu ve nasıl düzeltileceği ücretli pakette açılıyor.
+      Temel raporda bulguların sayısını ve türünü görüyorsunuz. Her bulgunun ne olduğu,
+      neden önemli olduğu ve nasıl düzeltileceği ayrıntılı rapor sunan paketlerde açılıyor.
     </div>
     <button class="btn btn-ink" data-screen="billing" style="margin-top:14px">Paketleri görün</button>
   </div>`;
@@ -351,7 +352,7 @@ function raporEkraniAcildi(){
   const rozet = byId('raporPaketRozet');
   if (rozet){
     rozet.className = 'badge ' + (kilitli ? 'no' : 'ok');
-    rozet.innerHTML = '<span class="pt"></span>' + (kilitli ? 'Ücretsiz' : 'Tam rapor');
+    rozet.innerHTML = '<span class="pt"></span>' + (kilitli ? 'Temel rapor' : 'Ayrıntılı rapor');
   }
 
   const adres = raporSeciliAdres();

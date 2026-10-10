@@ -220,20 +220,18 @@ test('⚠️⚠️ çubuğun yüksekliği ile içeriğin alt payı AYNI jetondan
   assert.match(blok, /height:calc\(var\(--tabbar-h\) \+ env\(safe-area-inset-bottom\)\)/, 'çubuk güvenli alanı hesaba katmıyor');
 });
 
-test('⚠️⚠️ alt çubuk plan kilidinin DÖRDÜNCÜ yüzeyi olarak listede', () => {
-  /* ⚠️⚠️ `navKilidiniUygula` plan yüzünden kapalı ekranların bağlantısını üç
-     yüzeyden siliyordu (üst navbar, çekmece, footer). Alt çubuk dördüncü
-     yüzey; listeye eklenmezse kilitli ekrana en görünür kapı açık kalır. */
+test('⚠️⚠️ alt çubuk plan kilidinin gezinme yüzeyleri arasında', () => {
+  /* Panel footer'ında artık bölüm bağlantısı yok. Kilitli ekranlara açılan
+     üç gezinme yüzeyi: masaüstü menüsü, çekmece ve mobil alt çubuk. */
   const kod = kaynak(GENEL);
   const fn = kod.slice(kod.indexOf('function navKilidiniUygula'));
   const govde = fn.slice(0, fn.indexOf('\n}'));
   assert.match(govde, /\.nav a\[data-screen/, 'üst navbar kilit listesinden düşmüş');
   assert.match(govde, /\.drawer a\[data-screen/, 'çekmece kilit listesinden düşmüş');
-  assert.match(govde, /\.foot-col a\[data-screen/, 'footer kilit listesinden düşmüş');
   assert.match(
     govde,
     /\.tabbar a\[data-screen/,
-    'ALT ÇUBUK kilit listesinde yok: plan yüzünden kapalı bir ekrana dördüncü bir kapı açık kalır',
+    'ALT ÇUBUK kilit listesinde yok: plan yüzünden kapalı bir ekrana kapı açık kalır',
   );
 });
 

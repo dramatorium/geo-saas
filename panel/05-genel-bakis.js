@@ -54,7 +54,7 @@ function renderOverview(){
        UYARI: bu yoruma TERS TIRNAK koyma; şablon dizesi erken kapanır. -->
   <aside class="sidebar" id="sidebar">
     <div class="sb-brand">
-      <a href="/dashboard" class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></a>
+      <a href="/dashboard" class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="105" height="40"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="105" height="40"></a>
       <!-- ⚠️⚠️ DARALTMA DÜĞMESİ (referans A1, marka satırının sağ ucu).
            Süs değil: çubuk ikon-only hâline iniyor ve tercih hatırlanıyor.
            ⚠️ ETİKETLER GİZLENİNCE İKONLAR TEK BAŞINA KALIYOR, o yüzden her
@@ -70,9 +70,9 @@ function renderOverview(){
       </button>
     </div>
     <nav class="nav" aria-label="Panel bölümleri">
-      <a href="#" class="active" data-screen="overview" title="Genel Bakış"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span><span class="tx">Genel Bakış</span></a>
+      <a href="#" class="active" data-screen="overview" title="Genel Bakış"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><span class="tx">Genel Bakış</span></a>
       <div class="nav-grp">Ölçüm</div>
-      <a href="#" data-screen="visibility" title="AI Görünürlük"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg></span><span class="tx">AI Görünürlük</span></a>
+      <a href="#" data-screen="visibility" title="AI Görünürlük"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></span><span class="tx">AI Görünürlük</span></a>
       <div class="nav-alt" data-alt="visibility" hidden>
         <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="motorlar" title="Motorlar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="tx">Motorlar</span></a>
         <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="kaybedilen" title="Kaybedilenler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h16.9a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span><span class="tx">Kaybedilenler</span></a>
@@ -84,7 +84,7 @@ function renderOverview(){
         <a href="#" class="nav-alt-item" data-screen="visibility" data-sub="sorgular" title="Sorgular"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><span class="tx">Sorgular</span></a>
       </div>
       <a href="#" data-screen="competitors" title="Rakipler"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 20.5v-6h4.5v6"/><path d="M9.75 20.5V9h4.5v11.5"/><path d="M15.5 20.5v-8H20v8"/><path d="M2.5 20.5h19"/></svg></span><span class="tx">Rakipler</span></a>
-      <a href="#" data-screen="rapor" title="Rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg></span><span class="tx">Rapor</span></a>
+      <a href="#" data-screen="rapor" title="Rapor"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 16v-2M12 16v-5M16 16v-3M7.5 18.5h9"/></svg></span><span class="tx">Rapor</span></a>
       <div class="nav-grp">İyileştirme</div>
       <a href="#" data-screen="seo" title="SEO"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg></span><span class="tx">SEO</span></a>
       <div class="nav-alt" data-alt="seo" hidden>
@@ -336,10 +336,10 @@ function renderOverview(){
        UYARI 5: bu yoruma TERS TIRNAK koyma. -->
   <nav class="tabbar" id="tabbar" aria-label="Bolumler">
     <a href="#" class="active" data-screen="overview">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
       <span>Genel</span></a>
     <a href="#" data-screen="visibility">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M21 6.5h-5"/><path d="M21 6.5v5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
       <span>Görünürlük</span></a>
   <!-- ═══════════ TELEFONDA BİRİNCİL EYLEM (referans E7) ═══════════
        Referansın mobil ekranlarında alt çubuğun ortasında yuvarlak bir birincil
@@ -359,14 +359,14 @@ function renderOverview(){
           (".okp[data-ekran="overview"]"), "ovSwitch" özniteliği yazıyor.
        UYARI: bu yoruma TERS TIRNAK koyma. -->
     <button type="button" class="fab" id="fabTara" aria-label="Yeni tarama başlat" title="Yeni tarama">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M12 8v8M8 12h8"/></svg>
     </button>
     <!-- ⚠️ RAPOR ALT CUBUKTA DA VAR (2026-10-02): telefonda alt cubuk TEK
          gezinme yolu (hamburger ve cekmece gizli), yani buraya yazilmayan bir
          ekrana telefondan ulasilamaz. Nobetci bunu kolluyor
          (test/panel-mobil-uyum.test.js). -->
     <a href="#" data-screen="rapor">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4"/><path d="M9 12.5h6M9 16h4"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8 16v-2M12 16v-5M16 16v-3M7.5 18.5h9"/></svg>
       <span>Rapor</span></a>
     <a href="#" class="tb-ikincil" data-screen="seo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><path d="M8 11.5v2M10.5 8.5v5M13 10v3.5"/></svg>
@@ -400,7 +400,7 @@ function renderOverview(){
             hiçbir şey açmayan bir düğme olurdu.
          UYARI: bu yoruma TERS TIRNAK koyma. -->
     <button type="button" class="tb-daha" id="tbDaha" aria-haspopup="dialog" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
       <!-- ⚠️ "Daha fazla" -> "Diğer" (10-05): etiket yuvasını tamamen
            dolduruyordu ve 375px'te kırpılıyordu. iOS'un karşılığı da tek
            kelime ("More"). -->
@@ -450,7 +450,8 @@ function renderOverview(){
       </div>
         <span class="hero-donem-yuva" id="donemYuvasi"></span>
         </div>
-        <h1>Tekrar hoş geldin 👋</h1>
+        <h1 class="greet-welcome">Tekrar hoş geldin 👋</h1>
+        <h1 class="mobil-ozet-baslik">Genel bakış</h1>
         <div class="sub"><span id="ovSubFull">Son 30 günde AI görünürlük özeti</span><span id="ovSubEmpty" hidden>Henüz veri yok. İlk taramayı başlat, skorun ~2 dakikada hazır</span></div>
       </div>
       <!-- ⚠️⚠️ YUVA METİN BLOĞU İLE EYLEM ŞERİDİ ARASINDA, BİLEREK. Referansın
@@ -2005,44 +2006,18 @@ function renderOverview(){
   </section><!-- /ekran: yakında -->
 </div>
   <footer class="sitefoot">
-    <div class="foot-grid">
-      <div class="foot-brand">
-        <div class="brand"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="79" height="30"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="79" height="30"></div>
-        <!-- 08-12: footer tanitim metni ve "DIAGNOSE -> FIX -> DEPLOY -> SEE
-             THE GROWTH" seridi kullanici istegiyle kaldirildi. Panel oturum
-             acmis musterinin calisma alani; orada urunun satis cumlesini
-             tekrarlamanin isi yok. Geri eklemek istersen once neden gerektigini
-             yaz. -->
-      </div>
-      <div class="foot-col" data-foot="urun"><h4>Ürün</h4><a data-screen="overview">Genel Bakış</a><a data-screen="visibility">AI Görünürlük</a><a data-screen="seo">SEO</a><a data-screen="content">İçerik</a><a data-screen="competitors">Rakipler</a><a data-screen="setup">Kurulum</a></div>
-      <div class="foot-col" data-foot="hesap"><h4>Hesap</h4><a data-screen="portfolio">Portföy</a><a data-screen="billing">Faturalandırma</a><a data-screen="actions">Aksiyonlar</a><a data-screen="profile">Profil</a><a data-screen="settings">Ayarlar</a><a href="#" data-screen="rehber">Rehber</a></div>
-      <!-- ⚠️⚠️ 08-14: 19 ÖLÜ BAĞLANTI KALDIRILDI/GERÇEK ADRESE BAĞLANDI.
-           Hepsi href="#" idi ve panelin global tıklama yakalayıcısı onu
-           /dashboard# diye çözüp preventDefault + navigate('/dashboard')
-           yapıyordu: kullanıcı hangi ekranda olursa olsun Genel Bakış'a
-           düşüyor ve bütün API çağrıları baştan koşuyordu.
-           ⚠️ KARŞILIĞI OLMAYANLAR SİLİNDİ (Dokümanlar, API, Blog, Hakkımızda,
-              Ekip, Kariyer, Ajanslar, KOBİ, E-ticaret, Kurumsal, Twitter,
-              LinkedIn, GitHub, YouTube): var olmayan sayfaya bağlantı,
-              çalışmayan bağlantıdan iyi değil.
-           ⚠️ Yasal metinler Next tarafında YAYINDA (ölçüldü: 200) ve panelden
-              erişilebilir olmak zorunda. Bunlar SPA rotası DEĞİL, tam sayfa
-              gezinme.
-           ⚠️⚠️ BURADAKİ ESKİ İDDİA YANLIŞTI (08-14 denetim bulgusu): yorum
-              "isAppRoutePath onları tanımıyor" diyordu ama APP_ROUTE_PATTERN
-              sozlesme ve rehber'i İÇERİYORDU, yani yakalayıcı /sozlesme
-              tıklamasını yutup Express'teki eski metni basıyordu. Desen
-              düzeltildi (gerekçe tanımının başında); artık gerçekten tam sayfa
-              gezinme oluyor ve Next sürümü açılıyor.
-           UYARI: bu yoruma TERS TIRNAK koyma. -->
-      <div class="foot-col" data-foot="kaynaklar"><h4>Kaynaklar</h4><a href="#" data-screen="rehber">Rehber</a><a href="/llms.txt">llms.txt</a><a href="/sss">Sık sorulanlar</a></div>
-      <div class="foot-col" data-foot="sirket"><h4>Şirket</h4><a href="#" data-screen="iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a></div>
-    </div>
     <div class="foot-legal">
-      <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">
-        <span>© 2026 Okami</span>
+      <div class="foot-meta">
+        <a href="#" data-screen="overview" class="foot-logo" aria-label="Genel Bakış"><img class="logo-swap is-light" src="/img/logo-okami.svg" alt="Okami" width="103" height="39"><img class="logo-swap is-dark" src="/img/logo-okami-light.svg" alt="" aria-hidden="true" width="103" height="39"></a>
+        <span class="foot-copy">© 2026 Okami</span>
       </div>
-      <div class="foot-legal-links"><a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a></div>
+      <nav class="foot-legal-links" aria-label="Panel alt bağlantıları">
+        <a href="#" data-screen="iletisim">İletişim</a><a href="mailto:info@okamihub.com">info@okamihub.com</a>
+        <span class="foot-sep" aria-hidden="true"></span>
+        <a href="/kvkk">KVKK</a><a href="/gizlilik">Gizlilik</a><a href="/sozlesme">Şartlar</a><a href="/cerezler">Çerezler</a><a href="/iade">İptal ve iade</a>
+        <span class="foot-sep" aria-hidden="true"></span>
+        <a href="/sss">Sık sorulanlar</a><a href="/llms.txt">llms.txt</a>
+      </nav>
     </div>
   </footer>
 
@@ -2277,21 +2252,14 @@ function gizliEkranlar(){
   return (kok && PAKET_GIZLI_EKRANLAR[kok]) || [];
 }
 
-/** Kilitli ekranların nav/çekmece/footer bağlantılarını kaldırır. */
+/** Kilitli ekranların gezinme bağlantılarını kaldırır. */
 function navKilidiniUygula(){
   const gizli = gizliEkranlar();
   if (!gizli.length) return;
   const r = view();
   if (!r) return;
-  /* ⚠️ ÜÇ YÜZEY BİRDEN: üst navbar, mobil çekmece ve footer. Üçü de aynı
-     `data-screen` bağlantısını taşıyor; yalnız birini temizlemek kullanıcıya
-     ikinci bir kapı bırakırdı. */
   gizli.forEach(function(ekran){
-    /* ⚠️⚠️ DÖRT YÜZEY (08-29'da üçten dörde çıktı). Alt gezinme çubuğu da aynı
-       `data-screen` bağlantısını taşıyor; listeye eklenmezse plan yüzünden
-       kilitlenmiş bir ekrana DÖRDÜNCÜ bir kapı açık kalırdı ve üstelik en
-       görünür olanı. */
-    const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .foot-col a[data-screen="' + ekran + '"], .tabbar a[data-screen="' + ekran + '"]';
+    const secici = '.nav a[data-screen="' + ekran + '"], .drawer a[data-screen="' + ekran + '"], .tabbar a[data-screen="' + ekran + '"]';
     r.querySelectorAll(secici).forEach(function(a){ a.remove(); });
   });
 }
@@ -2991,6 +2959,23 @@ function wireOverview(){
       + (ikonHtml ? '<span class="cs-ik">' + ikonHtml + '</span>' : '')
       + '<span class="cs-tx">' + metin + '</span></button>';
   };
+  const hesapCekIkonu = function(ad){
+    const cizimler = {
+      share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.3 10.8 7.3-4.4m-7.3 6.8 7.3 4.4"/>',
+      export:'<path d="M12 3v11m-4-4 4 4 4-4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+      scan:'<path d="M8 4H6a2 2 0 0 0-2 2v2m12-4h2a2 2 0 0 1 2 2v2M4 16v2a2 2 0 0 0 2 2h2m12-4v2a2 2 0 0 1-2 2h-2"/><path d="M12 8v8m-4-4h8"/>',
+      new:'<path d="M12 5v14M5 12h14"/>',
+      profile:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+      settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--card)"/><circle cx="16" cy="12" r="2" fill="var(--card)"/><circle cx="10" cy="18" r="2" fill="var(--card)"/>',
+      billing:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-13 5h4"/>',
+      rehber:'<path d="M12 5.5c-2.5-1.6-5.4-1.9-8-1v14c2.6-.9 5.5-.6 8 1 2.5-1.6 5.4-1.9 8-1v-14c-2.6-.9-5.5-.6-8 1Zm0 0v14"/>',
+      logout:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m3-12 4 4-4 4m4-4H9"/>',
+      notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/>',
+      theme:'<path d="M20 14.2A8.5 8.5 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2Z"/>',
+      other:'<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    };
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(cizimler[ad] || cizimler.other)+'</svg>';
+  };
   window.cekIsleriYurut = function(is, deger, satir){
     if (is === 'tikla'){
       const hedef = document.querySelector(deger);
@@ -3074,7 +3059,11 @@ function wireOverview(){
           const ad = (b.textContent || '').trim();
           if (!ad) return;
           if (!b.id) b.id = 'mbEylem' + i + '-' + _acikEkran;
-          html += cekSatir(b.querySelector('svg') ? b.querySelector('svg').outerHTML : '', esc(ad),
+          const ikon = b.dataset.panelAction === 'share' ? 'share'
+            : b.dataset.panelAction === 'export' ? 'export'
+            : b.dataset.panelAction === 'scan' ? 'scan'
+            : /yeni site/i.test(ad) ? 'new' : 'other';
+          html += cekSatir(hesapCekIkonu(ikon), esc(ad),
             'data-cek-is="tikla" data-cek-deger="#' + b.id + '"');
         });
       }
@@ -3089,7 +3078,7 @@ function wireOverview(){
         Array.prototype.slice.call(pmenu.querySelectorAll('.pmenu a[data-screen], .pmenu a#logoutLink')).forEach(function(a){
           const ekran = a.getAttribute('data-screen');
           const ad = (a.textContent || '').trim();
-          const ik = a.querySelector('svg') ? a.querySelector('svg').outerHTML : '';
+          const ik = hesapCekIkonu(ekran || 'logout');
           if (ekran) html += cekSatir(ik, esc(ad), 'data-cek-is="ekran" data-cek-deger="' + ekran + '"');
           else html += cekSatir(ik, esc(ad), 'data-cek-is="tikla" data-cek-deger="#logoutLink"');
         });
@@ -3097,9 +3086,9 @@ function wireOverview(){
       /* ── Bildirimler ve tema: üst çubuktan gelen iki kontrol ── */
       const nokta = document.querySelector('#bellBtn .dot');
       const okunmamis = (nokta && nokta.style.display !== 'none') ? (nokta.textContent || '') : '';
-      html += cekSatir('', 'Bildirimler' + (okunmamis ? ' <span class="cs-sy">' + esc(okunmamis) + '</span>' : ''),
+      html += cekSatir(hesapCekIkonu('notifications'), 'Bildirimler' + (okunmamis ? ' <span class="cs-sy">' + esc(okunmamis) + '</span>' : ''),
         'data-cek-is="tikla" data-cek-deger="#bellBtn"');
-      html += cekSatir('', 'Temayı değiştir', 'data-cek-is="tikla" data-cek-deger="[data-theme-toggle]"');
+      html += cekSatir(hesapCekIkonu('theme'), 'Temayı değiştir', 'data-cek-is="tikla" data-cek-deger="[data-theme-toggle]"');
       window.cekAcKapa.ac('Hesap', html, mbHesap);
     });
   }
@@ -3158,7 +3147,7 @@ function wireOverview(){
             'data-cek-is="site" data-cek-deger="' + esc(r.getAttribute('data-tid')) + '"');
         });
       }
-      if (!html) html = '<div class="cek-bos">Henüz site yok.</div>';
+      html += cekSatir('', '<b>Tüm siteleri yönet</b><span class="cs-alt">Portföy ve marka logoları</span>', 'data-cek-is="ekran" data-cek-deger="portfolio"');
       window.cekAcKapa.ac('Siteler', html, mbSite);
     });
   }
@@ -3183,6 +3172,8 @@ function wireOverview(){
     };
     const cekAc = function(baslik, govdeHtml, acan){
       cekAcan = acan || document.activeElement;
+      cek.classList.toggle('cek-bolumler', baslik === 'Bölümler');
+      cek.classList.toggle('cek-hesap', baslik === 'Hesap');
       const b = document.getElementById('cekBaslik'); if (b) b.textContent = baslik;
       const g = document.getElementById('cekGovde'); if (g) g.innerHTML = govdeHtml;
       cek.hidden = false; cekPerde.hidden = false;
@@ -3716,6 +3707,12 @@ function wireOverview(){
       liste = document.createElement('div');
       liste.className = 'm-liste';
       kap.parentElement.insertBefore(liste, kap.nextSibling);
+      liste.addEventListener('click', function(e){
+        const button = e.target && e.target.closest ? e.target.closest('[data-logo-bul]') : null;
+        if (!button) return;
+        e.stopPropagation();
+        if (typeof logoBulAc === 'function') logoBulAc(button.dataset.logoBul, button.dataset.logoAd);
+      });
     }
     liste.innerHTML = tabloSatirlari(tablo);
   }
@@ -4625,4 +4622,3 @@ function kartVeriDurumu(govdeEl){
   const not = kart.querySelector('[data-bos-durum]');
   if (not) not.style.display = 'none';
 }
-

@@ -271,6 +271,9 @@ const DEMO_KAYITLAR = [
       contentBlock: null,
     }],
   } },
+  { yol: '/api/tenants/:id/logo-candidates', veri: {
+    error: false, siteUrl: D_SITE, currentLogoUrl: null, candidates: [],
+  } },
 
   /* ——— BİLDİRİMLER ———
      ⚠️ `unread` liste uzunluğu DEĞİL gerçek toplam (sunucu notu): rozet
@@ -946,6 +949,7 @@ const DEMO_BICIM = `
   background: #fff; color: #17171a; text-decoration: none; font-weight: 600;
 }
 #demoSerit a:hover { background: #e6e5e1; }
+body.cek-acik #demoSerit { display: none; }
 @media (max-width: 720px) {
   /* ⚠️ Dar ekranda çerez bandı tam eni kaplıyor ve alt-ortada duruyor;
      şerit onun ÜSTÜNE çıkıyor (bandın ölçülen boyu + nefes). Band
@@ -955,6 +959,15 @@ const DEMO_BICIM = `
     border-radius: 18px; padding: 12px; gap: 10px; }
   #demoSerit span { flex: 1 1 auto; min-width: 0; }
   #demoSerit span { flex: 1 1 100%; }
+}
+@media (max-width: 672px) and (pointer: coarse) {
+  /* Mobil gezinme şeridi altta görünür kalmalı. */
+  #demoSerit {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding: 9px 11px; border-radius: 13px; font-size: 11px; line-height: 1.3;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+  #demoSerit a { min-height: 32px; padding: 6px 10px; white-space: nowrap; }
 }
 `;
 

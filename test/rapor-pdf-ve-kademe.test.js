@@ -110,3 +110,11 @@ test('⚠️ kilitli pakette bulguların SAYISI ve TÜRÜ yine açık', () => {
   assert.match(govde, /raporSayimKartlari\(/, 'sayım kartları kilitli pakette de basılmıyor');
   assert.match(govde, /kilitli \? Math\.min\(2, /, 'kilitli pakette hiç açık bulgu kalmamış');
 });
+
+test('Başlangıç paketi temel raporda yanlışlıkla ücretsiz diye adlandırılmıyor', () => {
+  const kod = yorumsuz(RAPOR);
+  assert.match(kod, /kilitli \? 'Temel rapor' : 'Ayrıntılı rapor'/);
+  assert.match(kod, /Temel raporda bulguların sayısını/);
+  assert.doesNotMatch(kod, /ücretli pakette açılıyor/,
+    'Başlangıç ücretli olduğu halde ayrıntıları kilitli; bu metin yanlış yükseltme vaadi verir');
+});
