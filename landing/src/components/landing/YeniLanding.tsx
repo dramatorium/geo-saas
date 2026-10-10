@@ -692,17 +692,28 @@ export function YeniLanding() {
              zaten serbestti. ₺10.000 kartı "Büyüme" oldu, merdiven artık
              Ücretsiz → Başlangıç → Büyüme → Profesyonel → Enterprise.
           ⚠️ FİYAT `config/plans.js` -> `baslangic-paketi` ile EŞİT olmak
-             zorunda (`priceTRY: 4000`, `indirimliTRY: 3600`). Bu depoda fiyat
-             sürüklenmesi iki kez oldu ve ikisi de "ikinci bir yere yazıldığı"
-             için sessizce ilerledi. */}
+             zorunda. Bu depoda fiyat sürüklenmesi iki kez oldu ve ikisi de
+             "ikinci bir yere yazıldığı" için sessizce ilerledi.
+          ⚠️⚠️ ARTIK NÖBETÇİSİ VAR: `test/landing-maket-fiyat.test.js` bu
+             karttaki `data-liste` / `data-ayl` değerlerini katalogla
+             karşılaştırıyor. Eski nöbetçi (`billing-landing-fiyat`) artık
+             SAYFADA ÇİZİLMEYEN `paketler.ts`e bakıyordu, yani görünen rakamı
+             hiçbir şey kollamıyordu (2026-10-10 bulgusu).
+          ⚠️⚠️⚠️ ŞU AN GEÇİCİ TEST FİYATI (2026-10-10): gerçeği ₺4.000 liste /
+             ₺3.600 indirimli. Geri alma listesi `config/plans.js` içinde. */}
       <article className="fkart">
         <div className="fkart-basliklar">
           <h3 className="fkart-ad">Başlangıç</h3>
           <p className="fkart-kitle">Tek siteli işletmeler</p>
         </div>
-        <p className="fkart-liste" data-liste="4000"><s>₺4.000</s></p>
-        <p className="fkart-fiyat"><span className="fkart-tutar" data-ayl="4000">₺3.600</span><span className="fkart-birim">/ay</span></p>
-        <p className="fkart-donem-not" data-ayl="4000">İlk 3 ay, sonra ₺4.000/ay</p>
+        {/* ⚠️ LİSTE SATIRI BOŞ ve NOT "Aylık abonelik": `maket/fiyat.js`
+            `data-ayl < 100` dalında indirim UYGULAMIYOR ve notu böyle
+            yazıyor. ₺1'de üstü çizili ikinci bir ₺1 göstermek de anlamsız
+            olurdu. Gerçek fiyata dönerken bu üç satır da eski hâline
+            (₺4.000 liste + ₺3.600 + "İlk 3 ay, sonra ₺4.000/ay") döner. */}
+        <p className="fkart-liste" data-liste="1"></p>
+        <p className="fkart-fiyat"><span className="fkart-tutar" data-ayl="1">₺1</span><span className="fkart-birim">/ay</span></p>
+        <p className="fkart-donem-not" data-ayl="1">Aylık abonelik</p>
         <p className="fkart-teklif"></p>
         <a className="fkart-cta fkart-cta-ikincil" href="/register?paket=baslangic-paketi">Hemen başla</a>
         <p className="fkart-icerir">Şunları içerir</p>

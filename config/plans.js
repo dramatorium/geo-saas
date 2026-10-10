@@ -457,8 +457,27 @@ export const BILLING_PACKAGES = Object.freeze({
     billingType: 'SUBSCRIPTION',
     interval: 'MONTHLY',
     plan: 'PRO',
-    priceTRY: 4000,
-    indirimliTRY: 3600,
+    /* ⚠️⚠️⚠️ GEÇİCİ TEST FİYATI (2026-10-10, kullanıcı isteği: "en düşük
+       paketin fiyatını test için 1 TL yap"). GERÇEK FİYAT ₺4.000 / indirimli
+       ₺3.600 idi; geri alırken İKİSİNİ BİRDEN yaz.
+       ⚠️⚠️ GERİ ALIRKEN ÜÇ YER + İYZİCO BİRLİKTE DEĞİŞİR:
+            1) buradaki iki satır (4000 / 3600)
+            2) `landing/src/lib/paketler.ts` -> `ayl: 4000`
+            3) `landing/src/components/landing/YeniLanding.tsx` -> kartın
+               `data-liste`, `data-ayl` ve görünen ₺ metinleri
+            4) iyzico'daki PLAN: tutar oradan çekiliyor, koddan değil.
+               `scripts/ops/iyzico-plan-kur.js --kur baslangic-paketi`
+               YENİ plan üretir; eski ₺1 planı iyzico panelinden kapatılmalı
+               ve env referansları yenisine çevrilmeli.
+          Nöbetçi: `test/billing-landing-fiyat.test.js` (katalog = landing)
+          ve `test/landing-maket-fiyat.test.js` (katalog = görünen kart).
+       ⚠️ ADS/META DÖNÜŞÜM DEĞERİ BU SAYIDAN OKUNUYOR (`makbuzHazirla` ->
+          `indirimliTRY`). Test süresince her Başlangıç satışı reklam
+          hesabına `value: 1` gider ve bu depoda yazılı ders şu: sonradan
+          fiyat düzeltilse bile GEÇMİŞ dönüşümler düzelmiyor. Testi kısa
+          tut. */
+    priceTRY: 1,
+    indirimliTRY: 1,
     indirimAySayisi: 3,
     iyzicoGirisPlanRefEnv: 'IYZICO_BASLANGIC_GIRIS_PLAN_REFERENCE',
     iyzicoListePlanRefEnv: 'IYZICO_BASLANGIC_LISTE_PLAN_REFERENCE',

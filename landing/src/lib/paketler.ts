@@ -163,7 +163,9 @@ export const PAKETLER = [
     id: "baslangic-paketi",
     ad: "Başlangıç Paketi",
     kitle: "Tek siteli işletmeler",
-    ayl: 4000,
+    /* ⚠️⚠️ GEÇİCİ TEST FİYATI (2026-10-10), gerçeği 4000. Gerekçe ve geri
+       alma listesi `config/plans.js` -> `baslangic-paketi`. */
+    ayl: 1,
     ikon: "/img/plan-lego-2.webp",
     cta: { et: "Hemen başla", href: "/register?paket=baslangic-paketi" },
     ozet: [
