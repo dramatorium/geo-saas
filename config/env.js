@@ -353,6 +353,25 @@ const SCHEMA = {
     required: false,
     sensitive: true,
   },
+  /* ⚠️⚠️ BAŞLANGIÇ PAKETİ BURAYA HIÇ EKLENMEMİŞTİ (2026-10-10 bulgusu).
+     `config/plans.js` paketi `IYZICO_BASLANGIC_*` anahtarlarına bağlıyordu ama
+     şema onları tanımıyordu; `env` nesnesi yalnız şemadaki anahtarları
+     taşıdığı için değer `.env`e yazılsa bile `undefined` kalıyor ve
+     `billingController` paketi "satın alınamaz" işaretliyordu. Yani paket
+     katalogda görünüp ödeme adımında düşüyordu ve sebebi hiçbir yerde
+     görünmüyordu: `.env` dolu, kod doğru, arada şema eksik.
+     ⚠️ Nöbetçi: `test/plan-referans-semasi.test.js` artık `plans.js`teki her
+        `iyzico*PlanRefEnv` adının burada tanımlı olduğunu şart koşuyor. */
+  IYZICO_BASLANGIC_GIRIS_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
+  IYZICO_BASLANGIC_LISTE_PLAN_REFERENCE: {
+    type: 'string',
+    required: false,
+    sensitive: true,
+  },
   // Opsiyonel: SMTP yoksa link log'a düşer (zarif). Prod boot'u bloklamaz.
   MAIL_HOST: {
     type: 'string',
