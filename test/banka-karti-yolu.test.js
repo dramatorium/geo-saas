@@ -48,24 +48,9 @@ test('⚠️⚠️ YILLIK kardeşler listelenMİYOR (iyzico işlem limiti 20.000
      Katalogda duruyorlar ve uç onları hâlâ kabul ediyor; listelememek bir
      güvenlik kapısı değil, sunum kararı. Limit yükseltilince buraya eklenir. */
   const govde = BILLING_CTRL.match(/function tekCekimKardesleri\(\)[\s\S]*?\n\}/)[0];
-  /* ⚠️ ASIL İDDİA BU: liste filtresi kategorik, fiyata bakmıyor. Aşağıdaki
-     fiyat döngüsü o kararın GEREKÇESİNİ kolluyor, kararın kendisini değil. */
   assert.match(govde, /interval === 'AYLIK'/, 'yıllık kardeşler de listeye giriyor');
   for (const p of Object.values(ONE_TIME_PACKAGES)) {
-    if (p.interval !== 'YILLIK') continue;
-    /* ⚠️⚠️ SEMBOLİK TEST FİYATI MUAF (2026-10-10). Kaynak paket geçici olarak
-       ₺100'ün altına çekildiyse (şu an `baslangic-paketi` ₺1 test fiyatında)
-       yıllık kardeşi de limitin altında kalıyor ve "limiti aştığı için
-       gizli" gerekçesi o paket için geçersiz oluyor.
-       ⚠️ MUAFİYET FİYATA BAĞLI, PAKET KİMLİĞİNE DEĞİL: gerçek fiyata
-          dönüldüğü anda kendiliğinden kalkar ve iddia yine tam güçle işler.
-          Kimliğe bağlasaydım muafiyet fiyat düzeldikten sonra da kalırdı.
-       ⚠️ Gizlilik etkilenmiyor: filtre kategorik, bu paket yine listelenmiyor.
-          (Not: uç yıllık kardeşleri hâlâ kabul ediyor; bu, test fiyatının
-          getirdiği bir açık değil, önceden beri böyle.) */
-    const kaynak = BILLING_PACKAGES[p.kaynakPaketId];
-    if (kaynak && kaynak.priceTRY < 100) continue;
-    assert.ok(p.priceTRY > 20000, `yıllık paket beklenenden ucuz: ${p.id}`);
+    if (p.interval === 'YILLIK') assert.ok(p.priceTRY > 20000, `yıllık paket beklenenden ucuz: ${p.id}`);
   }
 });
 
