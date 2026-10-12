@@ -119,7 +119,18 @@
         transition: 0.15s;
       }
       textarea { resize: vertical; min-height: 84px; line-height: 1.55; }
-      .input:focus, input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+      /* ⚠️⚠️ ODAK HALKASI NÖTR, TERRAKOTA DEĞİL (2026-10-12, kullanıcı:
+         "turuncuyu düzelt"). Bu ekranlar tasarımını `public/app.html`
+         `.okami-auth` bloğundan birebir aldı (dosyanın başındaki nota bak) ama
+         odak halkasında ayrışmıştı: orada halka `#c9d4e3` ailesinden, burada
+         `--accent` (#e8794a) idi ve alan odaklandığında turuncu bir çerçeve
+         çıkıyordu.
+         ⚠️ TERRAKOTA AKSAN KALKMIYOR: düğme dolgusu ve bağlar hâlâ
+            `--accent`/`--accent-fill`. Değişen yalnız ODAK halkası; `.okami-auth`
+            da tam böyle (terrakota düğme + nötr halka).
+         ⚠️ Değerler oradan BİREBİR: kenarlık `#c9d4e3`, halka
+            `rgba(201,212,227,.14)`. Göz kararı değil. */
+      .input:focus, input:focus, textarea:focus, select:focus { border-color: #c9d4e3; box-shadow: 0 0 0 3px rgba(201, 212, 227, 0.14); }
       .input::placeholder, input::placeholder, textarea::placeholder { color: var(--faint); }
 
       .btn {
