@@ -46,7 +46,12 @@ export function YasalSayfa({
           ⚠️ Ust etiket BURADA YOK ve bu bilincli: yasal sayfada basligin
              ustune bir pazarlama etiketi koymak metnin tonunu bozuyor.
              Basligin altinda yalniz GERCEK tarih var. */}
-      <main id="main" className="bg-bg izgara-hafif min-h-svh">
+      {/* ⚠️⚠️ IZGARA DOKUSU YOK (2026-10-11, kullanıcı isteği: "grid olmasın",
+          "resmi bir metin gibi gözüksün"). Kardes alt sayfalar (blog, /sss,
+          rehber, vaka) `izgara-hafif` KULLANMAYA DEVAM EDİYOR; burada
+          kaldırılmasının sebebi yasal metnin belge gibi okunması, genel bir
+          doku kararı değil. Geri isteyen `izgara-hafif` sınıfını geri koyar. */}
+      <main id="main" className="bg-bg min-h-svh">
         <div className="ic">
           <div className="sayfa-ust">
             <h1>{baslik}</h1>
@@ -57,7 +62,11 @@ export function YasalSayfa({
           </div>
 
           {/* ⚠️ GOVDE SOLA YASLI kaliyor: ortali yasal metin okunmuyor. */}
-          <div className="measure-wide sayfa-govde flex flex-col gap-10">{children}</div>
+          {/* ⚠️ OKUMA KOLONU `--prose` (624px ≈ 70 karakter). Önce `measure-wide`
+              (720px ≈ 90 karakter) idi; yasal metin zaten yoğun, uzun satır
+              gözü yoruyor. Boşluk `gap-10` -> `gap-9`: ayraç çizgileri
+              kalkınca bölümleri ayıran tek şey boşluk, ritmi o taşıyor. */}
+          <div className="measure sayfa-govde flex flex-col gap-9">{children}</div>
 
           <YasalAlt />
         </div>
@@ -70,9 +79,9 @@ export function YasalSayfa({
     ("1. İşlenen Kişisel Veriler") — yasal metinde madde numarası referanstır. */
 export function Madde({ baslik, children }: { baslik: string; children: React.ReactNode }) {
   return (
-    <section className="border-line/60 border-t pt-8">
+    <section className="yasal-madde">
       <h2 className="baslik-duz text-h4 text-t1">{baslik}</h2>
-      <div className="text-t2 mt-4 flex flex-col gap-3 text-sm leading-relaxed">{children}</div>
+      <div className="text-t2 yasal-govde mt-3 flex flex-col gap-4">{children}</div>
     </section>
   );
 }

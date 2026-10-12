@@ -20,53 +20,50 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(KOK, 'landing/public/maket', p), 'utf8');
-const KURT = oku('hero-ascii-kurt.js');
 const SOZ = oku('soz.js');
 const SAYFA = oku('sayfa.js');
+const YENI_LANDING = readFileSync(
+  path.join(KOK, 'landing/src/components/landing/YeniLanding.tsx'),
+  'utf8',
+);
+const SAYFA_TSX = readFileSync(path.join(KOK, 'landing/src/app/page.tsx'), 'utf8');
 
-/* ───────── ASCII kurt ───────── */
+/* ───── ASCII kurt: ARTIK YOK ───── */
 
-test('⚠️⚠️ ASCII kurt ZAYIF CİHAZDA dönmüyor', () => {
-  assert.match(KURT, /hardwareConcurrency/, 'çekirdek sayısı okunmuyor');
-  assert.match(KURT, /deviceMemory/, 'bellek okunmuyor');
-  /* Döngüyü yeniden kuran her çağrı kapıdan geçmeli; biri atlanırsa animasyon
-     zayıf cihazda geri döner ve kusur sessiz olur. */
-  const devam = [...KURT.matchAll(/raf\s*=\s*requestAnimationFrame\(frame\)/g)];
-  assert.ok(devam.length >= 2, `beklenen döngü sürdürme sayısı bulunamadı: ${devam.length}`);
-  for (const m of devam) {
-    const satirBasi = KURT.lastIndexOf('\n', m.index);
-    const satir = KURT.slice(satirBasi, m.index + 40);
-    assert.match(satir, /zayifCihaz/, `kapısız döngü sürdürme var: ${satir.trim().slice(0, 80)}`);
-  }
+test('⚠️⚠️ ASCII KURT GERİ GELMİYOR (en ağır ana-iş-parçacığı kalemiydi)', () => {
+  /* ⚠️⚠️ 2026-10-11'de kullanıcı isteğiyle KALDIRILDI ("kurt 3d kafa
+     olmasın"). Buradaki dört iddia onun kare bütçesini, zayıf cihaz kapısını
+     ve string birleştirmesini kolluyordu; kaynak gidince konuları kalmadı.
+     Yerine KALDIRILMIŞ OLMASI kilitleniyor: geri koyan biri o kapıları
+     yeniden yazmak zorunda kalsın, kazara geçmesin.
+     ⚠️ Ölçülmüştü: kare başına 3.650 nokta × ~20 işlem + 4.320 hücrelik
+        metin üretimi, 60 fps'de saniyede ~4,4 milyon işlem. */
+  assert.ok(
+    !existsSync(path.join(KOK, 'landing/public/maket/hero-ascii-kurt.js')),
+    'hero-ascii-kurt.js geri gelmiş: kare bütçesi ve zayıf cihaz kapısı da yeniden yazılmalı',
+  );
+  assert.ok(!/hero-ascii-kurt/.test(SAYFA_TSX), 'sayfa betiiği hala yüklüyor');
+  assert.ok(
+    !/id="hero-ascii-kurt"/.test(YENI_LANDING),
+    'hero markup\'ında ASCII kurt kabı geri gelmiş',
+  );
 });
 
-test('⚠️⚠️ ASCII kurt KARE BÜTÇESİNE bağlı (60 fps değil)', () => {
-  assert.match(KURT, /KARE_ARALIGI/, 'kare bütçesi yok: ekran hızında koşuyor');
-  const m = KURT.match(/const KARE_ARALIGI = 1000 \/ (\d+);/);
-  assert.ok(m, 'kare aralığı okunamadı');
-  const fps = Number(m[1]);
-  assert.ok(fps <= 30, `kare hızı ${fps}: ASCII sahnede 24 yeterli, üstü boşa iş`);
+test('⚠️ HERO SİS VİDEOSU DA YOK (otomatik oynayan üçüncü video)', () => {
+  /* Aynı turda kaldırıldı ("arkaplanda sis falan olmasın"). Otomatik oynayan
+     her video bu dosyanın konusu; geri gelirse görünürlük kapısı da şart. */
+  assert.ok(
+    !/hero-bulut-video/.test(YENI_LANDING),
+    'hero sis videosu geri gelmiş: görünürlük ve sekme kapıları yeniden kurulmalı',
+  );
 });
 
-test('⚠️ ASCII kurt animasyon kapalıyken de BİR KARE çiziyor (sahne kaybolmuyor)', () => {
-  /* Zayıf cihazda döngü durmalı ama ekran BOŞ KALMAMALI: boş bir kutu
-     "bir şey yüklenemedi" izlenimi verir. `frame()` koşulsuz bir kez
-     çağrılıyor. */
-  assert.match(KURT, /\n\s*frame\(\);/, 'açılışta tek kare çizimi yok');
-});
-
-test('⚠️ metin dizi + join ile kuruluyor (kare başına 4.320 string birleştirme yok)', () => {
-  assert.ok(!/ln\s*\+=/.test(KURT), 'satır içi string birleştirme geri gelmiş');
-  assert.match(KURT, /\.join\(''\)/, 'dizi birleştirme yok');
-});
-
-/* ───────── kaydırma animasyonu ───────── */
 
 test('⚠️⚠️ kaydırmada BULANIKLIK zayıf cihazda kapalı', () => {
   const m = SOZ.match(/style\.filter\s*=\s*([^;]+);/);
@@ -83,10 +80,13 @@ test('⚠️ ÇIKIŞ OPAKLIĞI her cihazda AÇIK (kapanan yalnız süsleme)', ()
   assert.ok(!/zayifCihaz/.test(m[1]), 'opaklık da kapatılmış: sahne çıkışta kaybolmaz');
 });
 
-test('⚠️ zayıf cihaz ölçütü İKİ DOSYADA AYNI', () => {
-  const olcut = (s) => (s.match(/cekirdek <= (\d+)/) || [])[1] + '/' + (s.match(/bellek <= (\d+)/) || [])[1];
-  assert.equal(olcut(KURT), olcut(SOZ),
-    'iki dosya farklı eşik kullanıyor: bir cihaz birinde zayıf, ötekinde güçlü sayılır');
+test('⚠️ zayıf cihaz ölçütü TANIMLI duruyor', () => {
+  /* ⚠️ Önce İKİ dosya karşılaştırılıyordu (`hero-ascii-kurt.js` ile `soz.js`);
+     kurt 10-11'de kaldırılınca karşılaştıracak ikinci dosya kalmadı. Ölçütün
+     KENDİSİ hâlâ kilitli: silinirse zayıf cihaz kapısı sessizce açılır.
+     ⚠️ İkinci bir dosya bu ölçütü kullanmaya başlarsa karşılaştırmayı geri koy. */
+  assert.match(SOZ, /cekirdek <= \d+/, 'zayıf cihaz çekirdek eşiği kalkmış');
+  assert.match(SOZ, /bellek <= \d+/, 'zayıf cihaz bellek eşiği kalkmış');
 });
 
 /* ───────── videolar ───────── */

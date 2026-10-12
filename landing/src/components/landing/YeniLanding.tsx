@@ -62,15 +62,21 @@ export function YeniLanding() {
         </span>
       </div>
     </div>
-    <div className="hero-bulut" aria-hidden="true">
-      <video id="hero-bulut-video" muted loop playsInline preload="none" poster="/img/maket/soz-duman-poster.jpg" tabIndex={-1}></video>
-    </div>
+    {/* ⚠️⚠️ SİS KATMANI KALDIRILDI (2026-10-11, kullanıcı: "arkaplanda sis
+        falan olmasın"). Burada `hero-bulut` kabı ve içindeki duman videosu
+        vardı. `maket/sayfa.js` o videoyu `getElementById` ile arıyor ve
+        bulamazsa SESSİZCE çıkıyor (null kapısı 10-05'te eklenmişti), yani
+        betik kırılmıyor.
+        ⚠️ Bu, 09-10'daki "hero arka planı geri gelsin" kararını BİLEREK
+           çeviriyor; kullanıcı 10-11'de tersini istedi. */}
     {/* ⚠️ VERSAL CSS'TEN, KAYNAKTA CUMLE DUZENI: ekran okuyucu BUYUK
          HARFLI yazilmis metni bazen harf harf heceliyor. Bu kural sayfada
          oteki ust etiketlerde de var (akis rozeti, kart gozleri). */}
     <p className="hero-goz">Yapay zeka görünürlüğü yazılımı</p>
     <div className="hero-baslik-katmani" id="hero-baslik-katmani">
-      <pre id="hero-ascii-kurt" aria-hidden="true"></pre>
+      {/* ⚠️ ASCII KURT KAFASI KALDIRILDI (2026-10-11, kullanıcı: "kurt 3d
+          kafa olmasın"). Buradaki boş `<pre>`yi `maket/hero-ascii-kurt.js`
+          dolduruyordu; betik de sayfadan çıkarıldı. */}
       {/* ⚠️ Kivilcim `<span>`, `<button>` DEGIL: artik bir eylem degil sus.
            `aria-hidden` sart, yoksa ekran okuyucu basligin sonuna
            anlamsiz bir oge ekliyor.

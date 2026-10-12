@@ -773,37 +773,13 @@ html { scroll-behavior: smooth; }
   padding: 10px 14px; border-radius: 8px; max-width: 320px; opacity: .92;
 }
 .not b { color: #ffb38a; }
-/* Basligin ustunde koyu, notr bulut videosu. */
-.hero-bulut {
-  position: absolute; z-index: -1; pointer-events: none;
-  top: -150px; left: 50%; transform: translateX(-50%);
-  width: 100%; height: 520px;
-  overflow: hidden; opacity: .12;
-  /* Dumanin koyu zemini kaybolur, acik dokusu RGB isikla kaynasir. */
-  mix-blend-mode: screen;
-  -webkit-mask-image: radial-gradient(ellipse 52% 50% at 50% 45%, #000 10%, rgba(0,0,0,.6) 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 52% 50% at 50% 45%, #000 10%, rgba(0,0,0,.6) 45%, transparent 100%);
-}
-.hero-bulut video {
-  width: 100%; height: 100%; object-fit: cover;
-  filter: grayscale(1) invert(1) brightness(.62) contrast(1.05) blur(2px);
-}
+/* ⚠️ `.hero-bulut` (duman videosu) KURALLARI SİLİNDİ (2026-10-11):
+   markup'tan kalkınca tek kullanıcısı kalmadı, ölü kural olurdu. */
 .hero-baslik-katmani { position: relative; isolation: isolate; }
-#hero-ascii-kurt {
-  position: absolute; z-index: -1; left: 50%; top: 40%;
-  transform: translate(-50%, -50%);
-  margin: 0; padding: 0; width: max-content;
-  font: 9px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  white-space: pre; text-align: left; letter-spacing: 0;
-  /* ⚠️ Opaklik .2 -> .1 (kullanici: "daha az gorunur olsun"): kurt basligin
-     ARKASINDA duruyor ve .2'de harflerin arasindan okunup metni bozuyordu. */
-  color: #dedbd5; opacity: .1; pointer-events: none; user-select: none;
-  transition: opacity .4s ease;
-}
-
-/* ⚠️ Kurt parilti animasyonu KALDIRILDI: onu tetikleyen `hero-kivilcim.js`
-   glow ile birlikte silindi, geriye hic calismayan bir kural kalmisti. */
-@media (max-width: 600px) { #hero-ascii-kurt { font-size: 6px; } }
+/* ⚠️ `#hero-ascii-kurt` KURALLARI SİLİNDİ (2026-10-11, kullanıcı: "kurt 3d
+   kafa olmasın"). Markup ve `hero-ascii-kurt.js` de kaldırıldı.
+   ⚠️ `.hero-baslik-katmani` KALIYOR: kıvılcım `<span>`leri hâlâ onun
+      `isolation: isolate` kapsamına yaslıyor. */
 
 
 /* ═══════════════════════════════════════════════════════════════════

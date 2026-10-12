@@ -69,3 +69,32 @@
   .sayfa-iz { padding-top: 28px; }
   .sayfa-iz + .sayfa-ust { padding-top: 28px; }
 }
+
+
+/* ——— YASAL BELGE DİLİ (2026-10-11) ———
+   Kullanıcı isteği: "grid olmasın", "ayrı ayrı olmasınlar, resmi bir metin gibi
+   gözüksün" (referans olarak Docker Kullanım Şartları sayfası gösterildi).
+   ⚠️ ÜÇ ŞEY DEĞİŞTİ, ÜÇÜ DE AYNI AMACA BAKIYOR:
+     1. Izgara dokusu kalktı (`YasalSayfa.tsx`); zemin düz.
+     2. Bölüm üst çizgileri kalktı: her madde `border-t` taşıyordu ve sayfa
+        ayrı ayrı kutular gibi okunuyordu. Ayıran tek şey artık boşluk.
+     3. Gövde puntosu 14px -> 15.5px, satır aralığı 1.75. Yasal metin uzun
+        okunuyor; 14px/1.6 ekranda sıkışıktı.
+   ⚠️ KOYU TEMA KORUNDU. Referans sayfa açık zeminli ama bu sitenin karanlık
+      teması 09-26 kararı ve nav/footer aynı belgede; yalnız yasal sayfaları
+      açığa çevirmek sayfanın ortasında tema kırılımı üretirdi. Açık zemin
+      istenirse ayrı bir iş. */
+/* ⚠️ KOLON ORTALANIYOR: başlık ortalı, gövde `--prose` ile 624px'e
+   indiğinde sola yaslı kalınca sağda geniş bir boşluk oluşuyor ve sayfa
+   dengesiz okunuyordu (ölçüldü: kap 1130px, kolon 624px). Metnin KENDİSİ
+   sola yaslı kalıyor; ortalanan şey kolonun kendisi. */
+.sayfa-govde.measure { margin-inline: auto; }
+
+.yasal-govde {
+  font-size: 15.5px;
+  line-height: 1.75;
+}
+/* ⚠️ Madde içi listeler de aynı ritimde: `gap` paragraflar için, liste
+   öğeleri kendi aralığını taşımalı. */
+.yasal-govde ul,
+.yasal-govde ol { display: flex; flex-direction: column; gap: 10px; }
