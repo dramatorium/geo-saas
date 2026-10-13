@@ -207,6 +207,73 @@ export async function getAiTrafficSummary(tenantId, { days } = {}) {
     daily,
     lastHitAt: hits.length ? hits[0].createdAt : null,
     conversions,
+    kopru: await getKopruDurumu(tenantId, { hits: hits.length, donusum: conversions.total || 0 }),
+  };
+}
+
+/* ═══════════════ KÖPRÜ DURUMU (2026-10-14) ═══════════════
+ *
+ * ⚠️⚠️ "0 DÖNÜŞÜM" İKİ AYRI ŞEY DEMEK OLABİLİR ve panel bunları ayırt
+ *    edemiyordu: (a) köprü kurulu ama henüz dönüşüm olmadı, (b) köprü hiç
+ *    bağlanmadı, yani ölçüm zaten imkânsız. İkisini aynı sıfırla göstermek, bu
+ *    deponun kaçındığı "veri yokluğunu bulgu gibi sunma" sınıfının tam örneği:
+ *    müşteri "yapay zekâdan hiç müşteri gelmiyor" sanıyordu, oysa ölçen bir şey
+ *    yoktu.
+ *
+ * ⚠️ WordPress eklentisi kuruluysa köprü GERÇEKTEN otomatik: eklenti
+ *    WooCommerce teşekkür sayfasını, yaygın form eklentilerini ve tel/mailto
+ *    tıklamalarını kendi yakalıyor, beacon'ı sunucu tarafında atıyor. WP
+ *    dışındaki kurulumlarda (Cloudflare / elle) dönüşüm ucunu müşterinin
+ *    bağlaması gerekiyor; durum metni bu ayrımı yapıyor.
+ *
+ * ⚠️ "Bağlı" KARARI TEK SİNYALE DAYANMIYOR: eklenti kaydı, edge anahtarının
+ *    gerçekten kullanılmış olması ve pencere içindeki ziyaret sayısı birlikte
+ *    okunuyor. Tek sinyal yanıltır (ör. eklenti kurulu ama devre dışı).
+ */
+export async function getKopruDurumu(tenantId, { hits = 0, donusum = 0 } = {}) {
+  const [wp, anahtar] = await Promise.all([
+    prisma.wordPressInstallation.findFirst({
+      where: { tenantId },
+      orderBy: { lastSeenAt: 'desc' },
+      select: { lastSeenAt: true, pluginVersion: true },
+    }).catch(() => null),
+    prisma.edgeApiKey.findFirst({
+      where: { tenantId, revokedAt: null, lastUsedAt: { not: null } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { lastUsedAt: true },
+    }).catch(() => null),
+  ]);
+
+  const wpKurulu = Boolean(wp);
+  const anahtarKullanildi = Boolean(anahtar?.lastUsedAt);
+  const sinyalVar = wpKurulu || anahtarKullanildi || hits > 0;
+
+  if (!sinyalVar) {
+    return {
+      durum: 'bagli_degil',
+      baslik: 'Dönüşüm ölçümü bağlı değil',
+      aciklama: 'Sitenizden henüz hiçbir sinyal almadık, yani yapay zekâdan gelen ziyaretin satışa dönüşüp dönüşmediğini ölçemiyoruz. Buradaki sıfır "dönüşüm olmadı" demek değil, "ölçüm yok" demek.',
+      neYapmali: 'Kurulum ekranındaki WordPress eklentisini kurun; dönüşümleri kendisi yakalar. WordPress kullanmıyorsanız dönüşüm ucunu sitenize bağlayın.',
+      wpKurulu, anahtarKullanildi,
+    };
+  }
+  if (!donusum) {
+    return {
+      durum: 'bagli_donusum_yok',
+      baslik: 'Bağlı, henüz dönüşüm yok',
+      aciklama: 'Siteniz sinyal gönderiyor ama bu dönemde yapay zekâ kaynaklı bir dönüşüm kaydedilmedi.',
+      neYapmali: wpKurulu
+        ? null
+        : 'WordPress dışı kurulumlarda dönüşüm ucunun ayrıca bağlanması gerekiyor; yalnız ziyaret sinyali geliyorsa dönüşüm tarafı eksik olabilir.',
+      wpKurulu, anahtarKullanildi,
+    };
+  }
+  return {
+    durum: 'calisiyor',
+    baslik: 'Dönüşüm ölçümü çalışıyor',
+    aciklama: null,
+    neYapmali: null,
+    wpKurulu, anahtarKullanildi,
   };
 }
 

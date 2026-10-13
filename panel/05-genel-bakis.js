@@ -1689,6 +1689,17 @@ function renderOverview(){
         <div class="card-h"><div><div class="t">Tamamlanan</div><div class="s">Gözlemlenen skor değişimi: nedensellik ölçümü değil, gözlem</div></div></div>
         <div class="actions-list" id="actDone"></div>
       </div>
+
+      <!-- 10-14: KARSILASTIRMA GRUBU SONUCU. Uc (GET /insights/:id/holdout)
+           uzun suredir canliydi ve panel onu HIC okumuyordu; urunun en guclu
+           parcasi (artis bizden mi, genel trendden mi) musteriye hic
+           gorunmuyordu. Ustteki "Tamamlanan" karti bilerek "gozlem" diyor,
+           bu kart o gozlemin nedensellik tarafini soyluyor.
+           Govdeyi bindHoldout yaziyor. UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div class="card span2" id="holdoutKart">
+        <div class="card-h"><div><div class="t">Karşılaştırma Grubu</div><div class="s" id="holdoutMeta">Artış iyileştirmeden mi geliyor</div></div><span class="badge no" id="holdoutRozet" style="display:none"><span class="pt"></span></span></div>
+        <div id="holdoutGovde"><div class="s" style="color:var(--sub)">Yükleniyor…</div></div>
+      </div>
     </div>
   </section><!-- /ekran: aksiyonlar -->
 
@@ -4326,7 +4337,10 @@ function ekranlariHataylaDoldur(root, tekrarDene){
     kartlar: ['visLost','visTasks','visSources','visQuality','visFunnel','visTraffic','seoOtorite','contentBoost'],
     // ⚠️ `visSorgular` KAP listesinde: içinde tablo değil satırlar var.
     // ⚠️ `heatgrid` listeden çıktı: kartın kendisi markup'tan kaldırıldı (gerekçe orada).
-    kaplar: ['contentDrafts','draftOzet','seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure','billKredi'],
+    // ⚠️ `holdoutGovde` listede: kendi ucundan (/holdout) beslense de açılış
+    //    "Yükleniyor…" ile başlıyor; portföy patlayıp bağlayıcılar hiç
+    //    koşmazsa o metin kalıcı donardı (nöbetçi bunu yakaladı).
+    kaplar: ['contentDrafts','draftOzet','seoBento','compCards','compSov','visEngGrid','visSignals','visMotorSov','ovActList','visTlNotes','actOpen','actDone','holdoutGovde','sovBody','ovEngBars','seoGsc','contentWp','visSorgular','visSorguSurumler','visSorguOneri','billSure','billKredi'],
     kartiAc: true,
   });
   /* Kart başlıklarının yanındaki durum rozetleri de nötre çekiliyor: gövdede

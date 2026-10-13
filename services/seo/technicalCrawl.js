@@ -16,6 +16,7 @@ import { safeGet } from '../ssrfGuard.js';
 import { discoverSitemap } from '../boost/sitemap.js';
 import { htmlWithRenderFallback, isRenderEnabled } from '../render/renderClient.js';
 import { analyzeOnPageSeo } from './onPageAudit.js';
+import { getTenantPlanAccess } from '../billing/planLimits.js';
 import logger from '../logger.js';
 
 const MAX_PAGES = 12;
@@ -370,6 +371,24 @@ export async function crawlTenantSite(tenantId, opts = {}) {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) return { skipped: true, reason: 'no_tenant' };
     if (!tenant.url) return { skipped: true, reason: 'no_url' };
+    /* ⚠️ SAYFA TAVANI ARTIK PAKETTEN (10-14). Eskiden `MAX_PAGES = 12` herkese
+       sabitti: 40 sayfalık bir kurumsal sitede ürün "siteni taradım" derken
+       sayfaların üçte birine bakıyordu ve müşterinin bunu görmesinin bir yolu
+       yoktu. Tavan maliyet kalemi olduğu için PAKETE bağlandı, serbest
+       bırakılmadı (her sayfa bir dış çekim + olası headless render).
+       ⚠️ `opts.maxPages` HÂLÂ ÖNCELİKLİ: destek/ADMIN taraması ve testler
+          tavanı açıkça verebiliyor; paket yalnız VARSAYILANI belirliyor.
+       ⚠️ Plan okunamazsa eski sabit (12) kullanılıyor: sessizce üst pakete
+          davranmak satılmamış kapasiteyi açardı. */
+    let planTavani = null;
+    try {
+      const erisim = await getTenantPlanAccess(tenant);
+      const n = Number(erisim?.limits?.seoTaramaSayfa);
+      if (Number.isFinite(n) && n > 0) planTavani = n;
+    } catch (err) {
+      logger.warn('[tech-crawl] plan tavanı okunamadı, varsayılan kullanılıyor', { tenantId, error: err.message });
+    }
+    if (planTavani && opts.maxPages == null) opts = { ...opts, maxPages: planTavani };
     if (damgaYaz) {
       await prisma.tenant
         .update({ where: { id: tenantId }, data: { technicalCrawlAttemptAt: new Date() } })

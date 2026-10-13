@@ -2215,6 +2215,25 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
     }
     src.innerHTML = html || emptyVis('Alıntı kaynağı verisi için tam kapsamlı bir tarama gerekiyor.');
   }
+  /* ⚠️⚠️ "0 DÖNÜŞÜM" İKİ AYRI ŞEY (10-14). Panel bugüne kadar dönüşüm
+     tarafını HİÇ göstermiyordu; gösterseydi de sıfır, "yapay zekâdan müşteri
+     gelmiyor" diye okunurdu, oysa çoğu kurulumda ölçen bir şey YOK. Sunucu
+     artık köprü durumunu ayırıyor (`services/attribution/aiTraffic.js` →
+     getKopruDurumu); burası yalnız basıyor, kendi cümlesini uydurmuyor. */
+  const koprudurumSatiri = function(t){
+    const k = t && t.kopru;
+    if (!k) return '';
+    if (k.durum === 'calisiyor'){
+      const adet = (t.conversions && Number(t.conversions.total)) || 0;
+      return '<div class="note2" style="margin-bottom:12px">' + esc(k.baslik) + ' · bu dönemde ' + adet + ' dönüşüm.</div>';
+    }
+    const uyari = k.durum === 'bagli_degil';
+    return '<div class="note2" style="margin-bottom:12px' + (uyari ? ';border-color:var(--neg)' : '') + '">'
+      + '<b>' + esc(k.baslik) + '</b> ' + esc(k.aciklama || '')
+      + (k.neYapmali ? ' ' + esc(k.neYapmali) : '')
+      + '</div>';
+  };
+
   // — Trafik: /ai-crawlers (botlar) + /ai-traffic (ziyaretler)
   const trf = root.querySelector('#visTraffic');
   if (trf){
@@ -2237,14 +2256,17 @@ function bindVisibility(root, ins, traf, crawl, pencereGun, trafikHatasi){
          Günlük seçtiğinde kart hâlâ 30 gün diyordu. */
       const pgun = Number(pencereGun) || 7;
       const pencereEtiketi = pgun === 1 ? 'Son 24 saat' : ('Son ' + pgun + ' gün');
-      trf.innerHTML = '<div class="card"><div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI\'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--sub)">'+esc(pencereEtiketi)+'</span></div><div class="aiflow"><div><div class="colh">AI Tarayıcıları · '+cTotal+' çekim</div>'+crawlRows+'</div><div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div><div class="colh">AI\'dan Gelen Trafik · '+vTotal+' ziyaret</div>'+visitRows+'</div></div><div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--sub)">Akış: tarama → dizine girme → anılma/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon\'larından gelir; KVKK dostu (IP / tam URL saklanmaz).</div></div>';
+      trf.innerHTML = '<div class="card">' + koprudurumSatiri(traf) + '<div class="card-h"><div><div class="t">AI Trafiği &amp; Tarayıcıları</div><div class="s">Botlar siteni tarar (öncü gösterge) → kullanıcılar AI\'dan ziyaret eder (sonuç)</div></div><span class="tiny" style="color:var(--sub)">'+esc(pencereEtiketi)+'</span></div><div class="aiflow"><div><div class="colh">AI Tarayıcıları · '+cTotal+' çekim</div>'+crawlRows+'</div><div class="aiarrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><div><div class="colh">AI\'dan Gelen Trafik · '+vTotal+' ziyaret</div>'+visitRows+'</div></div><div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--sub)">Akış: tarama → dizine girme → anılma/ziyaret. Veri WP eklentisi / Cloudflare Worker beacon\'larından gelir; KVKK dostu (IP / tam URL saklanmaz).</div></div>';
     } else if (trafikHatasi){
       /* ⚠️ VERİ YOKLUĞU ≠ UÇ ARIZASI. Bu iki cümleyi karıştırmak kullanıcıyı
          var olmayan bir kurulum sorununu çözmeye yolluyordu. */
       trf.innerHTML = '<div class="card"><div class="s" style="padding:18px 4px;text-align:center;color:var(--sub)">AI trafik ve tarayıcı verileri alınamadı.<br>'
         + '<button type="button" class="hata-tekrar" style="background:none;border:0;padding:0;margin-top:10px;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline">Tekrar dene</button></div></div>';
     } else {
-      trf.innerHTML = emptyVis('Henüz yapay zekâ ziyaret verisi yok. Site bağlantısı (WordPress/Cloudflare) kuruluysa yapay zekâ motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
+      /* ⚠️ Boş durumda da köprü satırı basılıyor: "veri yok" ile "ölçen bir şey
+         yok" farkı tam burada en kritik. */
+      trf.innerHTML = koprudurumSatiri(traf)
+        + emptyVis('Henüz yapay zekâ ziyaret verisi yok. Site bağlantısı (WordPress/Cloudflare) kuruluysa yapay zekâ motorları siteni tarayıp ziyaret geldiğinde burada görünür.');
     }
     /* Kısmi arıza: bir uç geldi diğeri gelmedi. Ekranda gerçek veri var ama
        eksik; sessiz kalmak "hepsi bu kadar" demek olurdu. */
@@ -2420,6 +2442,81 @@ function bindActions(root, ins, tid){
      ekranlarındaki kutucuklar da bu tarama içinde (kök `root`). */
   aksiyonKutucuklariniBagla(root, tid);
   firsatBaslatDugmeleriniBagla(root, tid);
+  bindHoldout(root, tid);
+}
+
+/* ═══════════════ KARSILASTIRMA GRUBU (2026-10-14) ═══════════════
+   `GET /insights/:id/holdout` uzun suredir canliydi ve panel onu HIC
+   okumuyordu. Urunun en savunulabilir parcasi (artis iyilestirmeden mi, genel
+   trendden mi) musteriye hic gorunmuyordu; bu depoda tekrar eden sinifin bir
+   ornegi daha: sunucu uretiyor, panel gostermiyor.
+
+   UYARI HUKUM METNI SUNUCUDAN GELIYOR (`services/boost/holdout.js` ->
+     HUKUM_METNI). Burada yeniden yazilsaydi iki yuzey zamanla ayrisir ve ayni
+     sonuc iki yerde farkli okunurdu. Panel yalniz basiyor.
+
+   UYARI KULLANILAMAZ HALI DE BASILIYOR. Uc "neden" + "ne yapmali" donduruyor;
+     karti gizlemek musteriye sessiz bir cikmaz birakirdi. Ozellikle
+     `no_control_group`: izlenen sorgularin tamami iyilestirilmisse artis
+     ayristirilamaz ve bunun cozumu musterinin elinde. */
+async function bindHoldout(root, tid){
+  const kart = root.querySelector('#holdoutKart');
+  const govde = root.querySelector('#holdoutGovde');
+  if (!kart || !govde || !tid) return;
+
+  let d = null;
+  try { d = await api('/api/v1/insights/'+encodeURIComponent(tid)+'/holdout'); }
+  catch { d = null; }
+
+  const rozet = root.querySelector('#holdoutRozet');
+  const meta = root.querySelector('#holdoutMeta');
+  const rozetYaz = function(metin, sinif){
+    if (!rozet) return;
+    if (!metin){ rozet.style.display = 'none'; return; }
+    rozet.style.display = '';
+    rozet.className = 'badge ' + (sinif || 'no');
+    rozet.innerHTML = '<span class="pt"></span>' + esc(metin);
+  };
+
+  if (!d){
+    rozetYaz(null);
+    govde.innerHTML = '<div class="s" style="color:var(--sub)">Karşılaştırma verisi alınamadı.</div>';
+    return;
+  }
+
+  if (!d.available){
+    rozetYaz(null);
+    /* ⚠️ Sunucunun cumlesi aynen basiliyor; panel kendi gerekcesini uydurmuyor. */
+    const satir = ['<div class="s" style="color:var(--sub)"><b>' + esc(d.baslik || 'Karşılaştırma yapılamadı.') + '</b></div>'];
+    if (d.neYapmali) satir.push('<div class="note2" style="margin-top:10px">' + esc(d.neYapmali) + '</div>');
+    if (d.reason === 'no_control_group' && typeof d.izlenenToplam === 'number'){
+      satir.push('<div class="tiny" style="color:var(--sub);margin-top:8px">İzlenen sorgu: ' + d.izlenenToplam
+        + ' · iyileştirilen: ' + (d.iyilestirilen || 0)
+        + ' · dışarıda kalan: ' + (d.kontrolSayisi || 0) + '</div>');
+    }
+    govde.innerHTML = satir.join('');
+    return;
+  }
+
+  const sinif = d.verdict === 'causal' ? 'ok' : (d.verdict === 'flat' ? 'no' : 'warn');
+  rozetYaz(d.baslik || '', sinif);
+  if (meta) meta.textContent = 'İyileştirilen ' + (d.treatmentCount || 0) + ' sorgu · dışarıda bırakılan ' + (d.controlCount || 0);
+
+  const yuzde = function(n){ return (typeof n === 'number' ? (n > 0 ? '+' : '') + n : '—') + ' puan'; };
+  govde.innerHTML = '<div class="bento">'
+      + '<div class="seo-item"><span class="si ' + (d.treatmentDeltaPct > 0 ? 'ok' : 'warn') + '">' + esc(yuzde(d.treatmentDeltaPct)) + '</span>'
+        + '<div class="sb"><div class="st">İyileştirilen sorgular</div><div class="sd">' + (d.treatmentN || 0) + ' sorguda ölçüldü</div></div></div>'
+      + '<div class="seo-item"><span class="si warn">' + esc(yuzde(d.controlDeltaPct)) + '</span>'
+        + '<div class="sb"><div class="st">Dokunulmayan sorgular</div><div class="sd">' + (d.controlN || 0) + ' sorguda ölçüldü</div></div></div>'
+      + '<div class="seo-item"><span class="si ' + (sinif === 'ok' ? 'ok' : 'warn') + '">' + esc(yuzde(d.diffInDiff)) + '</span>'
+        + '<div class="sb"><div class="st">Aradaki fark</div><div class="sd">İkisi arasındaki ayrım</div></div></div>'
+    + '</div>'
+    + (d.aciklama ? '<div class="note2" style="margin-top:12px">' + esc(d.aciklama) + '</div>' : '')
+    /* ⚠️ ALT SINIR UYARISI: kontrol sorgulari da site geneline yayinlanan
+       varliklardan etkileniyor (llms.txt / JSON-LD site capinda), yani olculen
+       fark gercek etkinin alt siniri. Bu cumle olmadan "nedensel" sonucu
+       oldugundan guclu okunur. */
+    + '<div class="tiny" style="color:var(--sub);margin-top:8px">Dokunulmayan sorgular da site geneline yayınlanan dosyalardan etkilenebildiği için bu fark, etkinin alt sınırıdır.</div>';
 }
 
 // Rakipler ekranı ← ins.competitors + clientScore/clientGap + coaching.failingQueries. Sahte yok.
@@ -3418,7 +3515,15 @@ async function bindSeo(root, tid){
       /* ⚠️ Puan rozeti ve render notu burada: ikisi de EN GÜNCEL taramadan
          geliyor ve bento'yla aynı kaynağı kullanıyor (ayrı istek yok). */
       seoPuanRozetiniYaz(root, L);
-      seoTeknikNotuYaz(root, tid, 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+(L.pagesCrawled||0)+' sayfa'+seoRenderNotu(L));
+      /* ⚠️ TAVAN YAZILIYOR (10-14): "12 sayfa tarandı" tek başına, sitenin
+         tamamı mı yoksa paketin sınırı mı belli değildi. Tavana dayanıldıysa
+         bunu söylemek, müşterinin taramayı yanlış sanmasını engelliyor. */
+      var tavan = (crawl && crawl.taramaTavani) || null;
+      var sayfa = L.pagesCrawled || 0;
+      var sayfaNot = sayfa + ' sayfa';
+      if (tavan && sayfa >= tavan) sayfaNot = sayfa + ' sayfa (paket sınırı ' + tavan + ')';
+      else if (tavan) sayfaNot = sayfa + ' sayfa (sınır ' + tavan + ')';
+      seoTeknikNotuYaz(root, tid, 'Son tarama: '+(L.checkedAt?dateTR(L.checkedAt):'—')+' · '+sayfaNot+seoRenderNotu(L));
       // Tarama yoksa/patladıysa rozet gizli kalır: puan yokluğuna sayı yazmıyoruz.
     } else if (ucHatalari['technical-crawl']){
       seoPuanRozetiniYaz(root, null);

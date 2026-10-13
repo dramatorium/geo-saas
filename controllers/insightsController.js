@@ -1819,7 +1819,14 @@ export async function runCompetitorCrawl(req, res) {
 /** GET /api/v1/insights/:tenantId/technical-crawl — teknik SEO crawl geçmişi (#Faz 4). */
 export async function getTechnicalCrawl(req, res) {
   const { tenantId } = req.params;
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true } });
+  /* ⚠️ `workspaceId` SELECT'TE ŞART. `getTenantPlanAccess` workspace'siz tenant'ı
+     ADMIN/pilot sayıp AGENCY limitlerini döndürüyor; alan select'te olmasaydı
+     HER tenant workspace'siz görünür ve FREE hesaba 100 sayfalık tavan
+     yazardık. Sessiz ve yanlış yönde bir hata olurdu. */
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: { id: true, name: true, workspaceId: true },
+  });
   if (!tenant) throw new AppError('Tenant bulunamadı.', 404);
   const history = await getTechnicalCrawlHistory(tenantId, { limit: 5 });
   // Düzeltme önerileri (#14): en güncel crawl'dan (ucuz — GET'te ek fetch yok;
@@ -1850,6 +1857,11 @@ export async function getTechnicalCrawl(req, res) {
         ve `history` burada hazır; ayrı uç ikinci bir tur + ikinci bir yetki
         kapısı demekti. Kıyas saf fonksiyonda, kural ve sınırları orada yazılı. */
   const kiyas = history.length >= 2 ? taramaKiyasla(history[0], history[1]) : taramaKiyasla(null, null);
+  /* Paketin sayfa tavanı (10-14): panel "12 sayfa tarandı" derken bunun bir
+     SINIR mı yoksa sitenin tamamı mı olduğunu söyleyemiyordu. Sayı sessiz
+     kalırsa müşteri taramayı eksik değil YANLIŞ sanıyor. */
+  const planErisim = await getTenantPlanAccess(tenant).catch(() => null);
+  const taramaTavani = Number(planErisim?.limits?.seoTaramaSayfa) || null;
   res.status(200).json({
     error: false,
     tenant: { id: tenant.id, name: tenant.name },
@@ -1857,6 +1869,7 @@ export async function getTechnicalCrawl(req, res) {
     history,
     fixSuggestions,
     kiyas,
+    taramaTavani,
   });
 }
 

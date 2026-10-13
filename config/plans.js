@@ -281,6 +281,12 @@ export const PLAN_LIMITS = Object.freeze({
        dürüst yazılıyor ("kademede tanımlı olmayan bayrak kapalı sayılır"
        kuralının okunur hâli). */
     otomatikSeoTaramasi: false,
+    /* ⚠️ TEKNİK TARAMADA KAÇ SAYFA (10-14'te eklendi; önceden `MAX_PAGES = 12`
+       olarak kodda SABİTTİ ve hiçbir pakette değişmiyordu). Tavan maliyet
+       kalemidir: her sayfa bir dış çekim, JS ile çizilen sitede ayrıca
+       headless render bütçesi. FREE'de eski değer AYNEN korunuyor, yani bu
+       değişiklik hiçbir ücretsiz hesabın davranışını değiştirmiyor. */
+    seoTaramaSayfa: 12,
     /* FREE'nin tek taraması RAKİPLİ: "rakibin %70, sen %20" karşılaştırması
        dönüşümü sağlayan şey ve ömürde bir kez oluyor (1 rakip × 40 çağrı). */
     rakipAiOlcumu: true,
@@ -318,6 +324,7 @@ export const PLAN_LIMITS = Object.freeze({
        paket kalkınca o ölçüm hiçbir pakette kalmayacaktı. İki bayrak artık
        bağımsız, nöbet ikisini birden koşturabiliyor. */
     otomatikSeoTaramasi: true,
+    seoTaramaSayfa: 40,
     rakipAiOlcumu: true,
     /* ⚠️⚠️ KADEME KREDİ TAVANI (2026-10-02). Paket bunu `aylikKredi` övergüsüyle
        KISABİLİR, büyütemez (`kisitlayiciBirlesim` sayı dalı `Math.min`). Yeni bir
@@ -353,6 +360,7 @@ export const PLAN_LIMITS = Object.freeze({
     aiVisibility: true,
     otomatikAiTaramasi: true,
     otomatikSeoTaramasi: true,
+    seoTaramaSayfa: 100,
     rakipAiOlcumu: true,
     /* Ajans: 25 site × haftalık ölçüm + içerik + iyileştirme. Eski kotanın
        (300 ölçüm + 300 taslak + 300 koşu) kredi karşılığı

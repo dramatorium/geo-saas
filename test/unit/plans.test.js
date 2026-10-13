@@ -90,6 +90,11 @@ test('plan limits match the subscription-only product model', () => {
     /* Haftalık nöbetin İKİNCİ ölçümü; `otomatikAiTaramasi` ile kardeş ve
        bilerek ayrı bayrak (2026-09-07). FREE'de zaten `scheduledScans:false`. */
     otomatikSeoTaramasi: false,
+    /* ⚠️ 10-14'te eklendi: teknik taramanın sayfa tavanı. Önceden
+       `technicalCrawl.js` içinde `MAX_PAGES = 12` olarak SABİTTİ ve hiçbir
+       pakette değişmiyordu. FREE için değer bilerek 12, yani ücretsiz hesabın
+       davranışı birebir aynı kaldı; ayrım ücretli kademelerde açılıyor. */
+    seoTaramaSayfa: 12,
     /* ⚠️ FREE'nin tek taraması RAKİPLİ (1 rakip × 40 çağrı, ömürde bir kez):
        "rakibin %70, sen %20" karşılaştırması dönüşümü sağlayan şey. Aynı satır
        `seo-danismanlik`te AYLIK TEKRARLAYAN maliyet olurdu, orada kapalı. */
