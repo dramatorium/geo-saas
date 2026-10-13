@@ -10,6 +10,7 @@
 
 import env from '../../config/env.js';
 import { deriveCompanyFromUrl } from '../companyName.js';
+import { TENANT_TOOLS, tenantAraciMi, tenantAraciCalistir } from './tenantTools.js';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const SERVER = { name: 'geo-saas', title: 'Okami', version: '1.0.0' };
@@ -28,6 +29,10 @@ const TOOLS = [
       required: ['url'],
     },
   },
+  /* Tenant kapsamlı araçlar (kimlikli). ⚠️ Liste BURADA birleşiyor ama tanımlar
+     `tenantTools.js`te: o dosya DB'ye dokunuyor, bu dosya ise `geo_audit` için
+     saf kalmak zorunda (toplu-istek politikası ağsız test ediliyor). */
+  ...TENANT_TOOLS,
 ];
 
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
@@ -86,7 +91,7 @@ export async function handleRpc(rpc, opts = {}) {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER,
-        instructions: 'geo_audit aracıyla bir web sitesinin yapay zekâ-hazırlığını (GEO) tarayabilirsiniz.',
+        instructions: 'geo_audit aracıyla herhangi bir web sitesinin yapay zekâ-hazırlığını (GEO) tarayabilirsiniz. okami_* araçları kendi sitenizin ÖLÇÜLMÜŞ verisini okur ve kimlik ister: isteğe `x-edge-key` başlığıyla Okami edge anahtarınızı ekleyin.',
       });
     case 'notifications/initialized':
     case 'notifications/cancelled':
@@ -98,6 +103,12 @@ export async function handleRpc(rpc, opts = {}) {
     case 'tools/call': {
       if (isNotification) return null;
       const name = params?.name;
+      /* ⚠️ Tenant araçları kimliği `opts.auth`tan alıyor (taşıma katmanı başlığı
+         oraya koyuyor), ARGÜMANDAN DEĞİL: argüman ajanın geçmişine ve log'lara
+         düşer. Kapı `tenantTools.js` içinde, bu switch yalnız yönlendiriyor. */
+      if (tenantAraciMi(name)) {
+        return rpcResult(id, await tenantAraciCalistir(name, params?.arguments || {}, opts.auth || {}));
+      }
       if (name !== 'geo_audit') return rpcError(id, -32602, `Bilinmeyen araç: ${name}`);
       try {
         const data = await callAudit(params?.arguments || {}, opts.fetchFn || fetch);
@@ -156,13 +167,23 @@ export const MCP_SINIRLARI = Object.freeze({
   MAKS_PAHALI_GIRDI: 1,
 });
 
-/** Bu girdi gerçekten tarama açar mı? (Kapı `handleRpc` ile birebir aynı.) */
+/**
+ * Bu girdi gerçekten tarama açar mı? (Kapı `handleRpc` ile birebir aynı.)
+ *
+ * ⚠️⚠️ YALNIZ `geo_audit` PAHALI (10-13'te daraltıldı). Eskiden HER `tools/call`
+ *    pahalı sayılıyordu, çünkü tek araç vardı ve o araç dış ağa çıkan bir tarama
+ *    açıyordu. Tenant araçları (`okami_*`) salt DB okuması; onları da tarama
+ *    saymak, bir ajanın tek istekte skorunu ve bulgularını birlikte okumasını
+ *    engellerdi. Kovanın koruduğu şey değişmedi: dakikada en fazla 10 istek,
+ *    her istekte en fazla 1 TARAMA.
+ */
 export function pahaliIstekMi(rpc) {
   return Boolean(
     rpc
     && rpc.jsonrpc === '2.0'
     && rpc.method === 'tools/call'
-    && rpc.id !== undefined,
+    && rpc.id !== undefined
+    && rpc.params?.name === 'geo_audit',
   );
 }
 

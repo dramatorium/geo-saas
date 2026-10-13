@@ -2978,6 +2978,85 @@ function seoRenderNotu(tenantCrawl){
   return n;
 }
 
+/* ═══════════════ TARAMA KIYASI (2026-10-13) ═══════════════
+   Iki tarama arasinda hangi bulgu duzeldi, hangisi yeni cikti, hangisi
+   suruyor. Kaynak: technical-crawl yanitindaki `kiyas` alani; hesap sunucuda
+   saf bir fonksiyonda (`services/seo/taramaKiyasi.js`), burasi yalniz cizim.
+
+   UYARI "DUZELDI" KOLONU KOSULLU. Bir bulgunun kaybolmasi duzeldigi anlamina
+     gelmiyor: link kumesi kirpiliyor, yani o link bu turda hic kontrol
+     edilmemis olabilir. Sunucu bunu `duzelenDogrulanabilir` ve `belirsiz` ile
+     ayiriyor; panel ayrimi AYNEN tasiyor. Belirsizi "duzeldi" diye gostermek,
+     musteriye yapilmamis bir isi yapilmis gibi gostermek olurdu.
+
+   UYARI KART VERI YOKSA GIZLENIYOR. Bos bir kiyas karti "hicbir sey
+     degismedi" diye okunur; oysa dogru cumle "kiyas icin iki tarama yok". */
+function seoKiyasiYaz(root, kiyas){
+  var kart = root.querySelector('#seoKiyasKart');
+  var kap = root.querySelector('#seoKiyas');
+  if (!kart || !kap) return;
+  if (!kiyas || !kiyas.kiyaslanabilir){
+    kart.style.display = 'none';
+    return;
+  }
+  kart.style.display = '';
+
+  var meta = root.querySelector('#seoKiyasMeta');
+  if (meta){
+    var sf = kiyas.sayfaFarki || {};
+    meta.textContent = 'Önceki taramaya göre ne değişti'
+      + (sf.guncel != null && sf.onceki != null ? ' · ' + sf.onceki + ' → ' + sf.guncel + ' sayfa' : '');
+  }
+
+  var ozet = kiyas.ozet || {};
+  var rozet = function(sinif, sayi, etiket){
+    return '<div class="seo-item"><span class="si ' + sinif + '">' + (sayi || 0) + '</span>'
+      + '<div class="sb"><div class="st">' + esc(etiket) + '</div></div></div>';
+  };
+  var html = '<div class="bento">'
+    + rozet('ok', ozet.duzelen, 'düzeldi')
+    + rozet('warn', ozet.yeni, 'yeni çıktı')
+    + rozet('warn', ozet.suren, 'sürüyor')
+    + (ozet.belirsiz ? rozet('warn', ozet.belirsiz, 'bu turda kontrol edilmedi') : '')
+    + '</div>';
+
+  var kategoriler = [
+    { ad: 'Kırık link', v: kiyas.kirikLink },
+    { ad: 'Yönlendirme zinciri', v: kiyas.yonlendirme },
+    { ad: 'Kopya içerik', v: kiyas.kopya }
+  ];
+  var satirlar = [];
+  kategoriler.forEach(function(k){
+    var v = k.v || {};
+    var listele = function(dizi, etiket, renk){
+      (dizi || []).slice(0, 5).forEach(function(b){
+        var hedef = b && b.url ? b.url : (b && b.urls ? b.urls.join(' · ') : '');
+        satirlar.push('<tr><td><span style="color:' + renk + '">' + esc(etiket) + '</span></td>'
+          + '<td>' + esc(k.ad) + '</td><td style="word-break:break-all">' + esc(hedef) + '</td></tr>');
+      });
+    };
+    if (v.duzelenDogrulanabilir) listele(v.duzelen, 'düzeldi', 'var(--pos, #16a34a)');
+    listele(v.yeni, 'yeni', 'var(--neg)');
+    listele(v.belirsiz, 'kontrol edilmedi', 'var(--sub)');
+  });
+
+  if (satirlar.length){
+    html += '<div class="tblwrap" style="margin-top:12px"><table>'
+      + '<thead><tr><th>Durum</th><th>Tür</th><th>Adres</th></tr></thead>'
+      + '<tbody>' + satirlar.join('') + '</tbody></table></div>';
+  }
+
+  var notlar = [];
+  if (kiyas.kopyaNedeni) notlar.push(kiyas.kopyaNedeni);
+  if (ozet.belirsiz){
+    notlar.push('"Kontrol edilmedi" satırları önceki taramada bulgu olan ama bu turda taranmayan adresler; düzeldiği söylenemez.');
+  }
+  if (notlar.length){
+    html += '<div class="note2" style="margin-top:12px">' + esc(notlar.join(' ')) + '</div>';
+  }
+  kap.innerHTML = html;
+}
+
 /* ═══════════════ SAYFA DENETIMI (2026-09-20) ═══════════════
    Kullanici istegi: "paneldeki seo kismini seobaz.com/site-ici-seo-analizi
    gibi yap". Referans: bir sayfa adresi girilir, kategorilere bolunmus
@@ -3353,6 +3432,7 @@ async function bindSeo(root, tid){
       seoTeknikNotuYaz(root, tid, ucHatalari['technical-crawl'] ? 'Teknik tarama verisi alınamadı' : 'Teknik tarama bulguları');
     }
   }
+  seoKiyasiYaz(root, crawl && crawl.kiyas);
   // ── SERP tablosu ← serp-rank latest.results (+ önceki tarama trendi)
   const serpEl = root.querySelector('#seoSerp');
   if (serpEl){

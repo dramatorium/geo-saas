@@ -195,8 +195,18 @@ test('ROTA politikayı saf katmana devrediyor (Promise.all geri gelmesin)', () =
      `mcpLimiter` üzerinden Redis'e bağımlı olduğu için ağsız çağrılamıyor.
      Kilitlediği şey, düzeltmenin geri alınmasının en olası biçimi: dizinin
      yeniden rotada ve `Promise.all` ile işlenmesi. */
-  const rota = readFileSync(path.join(ROOT, 'routes/mcp.js'), 'utf8');
-  assert.match(rota, /handleHttpRpc\(req\.body\)/, 'rota toplu politikayı çağırmıyor');
+  /* ⚠️ YORUMLAR AYIKLANIYOR. Bu dosyanın yorumlarında `handleHttpRpc` ve
+     `Promise.all` gibi adlar gerekçe olarak GEÇİYOR; ham metinde aramak, kodu
+     yorum satırına almakla yeşil kalan bir nöbetçi üretirdi (bu depoda daha
+     önce ölçüldü). */
+  const yorumsuz = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const rota = yorumsuz(readFileSync(path.join(ROOT, 'routes/mcp.js'), 'utf8'));
+  /* ⚠️ `req.body` ARGÜMANI SABİT, ikinci argüman SERBEST: 10-13'te rota
+     `handleHttpRpc(req.body, { auth: { rawKey: req.get('x-edge-key') } })`
+     oldu (tenant araçlarının kimliği). Kilitlenen şey argüman sayısı değil,
+     gövdenin DOĞRUDAN saf katmana devredilmesi; dizinin rotada açılmadığını
+     aşağıdaki iki `doesNotMatch` zaten koruyor. */
+  assert.match(rota, /handleHttpRpc\(\s*req\.body\s*[,)]/, 'rota toplu politikayı çağırmıyor');
   assert.doesNotMatch(rota, /Promise\.all/, 'toplu istek yeniden sınırsız eşzamanlı işleniyor');
   assert.doesNotMatch(rota, /body\.map\(/, 'dizi rotada yeniden haritalanıyor');
   assert.match(rota, /router\.use\(mcpLimiter\)/, 'hız sınırı kaldırılmış');

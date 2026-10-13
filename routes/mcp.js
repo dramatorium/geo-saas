@@ -32,7 +32,16 @@ router.use(mcpLimiter);
       sınırlayıcıyı da içe aktarmak gerekir, o yüzden karar saf katmanda. */
 router.post('/', async (req, res) => {
   try {
-    const { status, body } = await handleHttpRpc(req.body);
+    /* ⚠️ KİMLİK BAŞLIKTAN, GÖVDEDEN DEĞİL. `okami_*` araçları tenant'ın kayıtlı
+       ölçümünü okuyor ve `x-edge-key` ile kapıdan geçiyor (doğrulama
+       `services/mcp/tenantTools.js` → `verifyEdgeApiKey`). Anahtarı araç
+       argümanına koymak onu ajanın konuşma geçmişine ve log'lara düşürürdü;
+       başlık `services/observability/urlMask.js` maskeleme listesinde zaten var.
+       ⚠️ Anahtarsız istek REDDEDİLMİYOR: `geo_audit` bilerek herkese açık
+          kalıyor, yalnız tenant araçları kimlik istiyor. */
+    const { status, body } = await handleHttpRpc(req.body, {
+      auth: { rawKey: req.get('x-edge-key') || '' },
+    });
     return body === null ? res.status(status).end() : res.status(status).json(body);
   } catch {
     return res.status(500).json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } });

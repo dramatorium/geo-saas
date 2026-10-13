@@ -301,6 +301,14 @@ async function runSiteCrawl(baseUrl, opts = {}) {
     duplicates,
     pagesCrawled: crawledPages.length,
     linksChecked: linksToCheck.length,
+    /* ⚠️ KONTROL EDİLEN LİNKLERİN KENDİSİ (10-13'te eklendi, sayı YETMİYOR).
+       İki taramayı bulgu seviyesinde kıyaslarken (`services/seo/taramaKiyasi.js`)
+       "bu kırık link düzeldi" demek, o linkin güncel taramada GERÇEKTEN kontrol
+       edilmiş olmasını gerektiriyor; link kümesi `MAX_LINKS` ile kırpıldığı için
+       bulgunun kaybolması tek başına düzeldiği anlamına gelmiyor. Sayı tutmak
+       bunu ayırt ettirmiyordu, liste ettiriyor. Tavan zaten `MAX_LINKS` (40),
+       yani `results` JSON'u şişmiyor. */
+    checkedLinks: linksToCheck,
     onPage,
     render: {
       etkin: isRenderEnabled(),

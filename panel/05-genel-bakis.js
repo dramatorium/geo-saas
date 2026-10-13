@@ -1377,6 +1377,16 @@ function renderOverview(){
              tarama yok" karti basiyor. -->
         <div class="bento" id="seoBento"></div>
       </div>
+      <!-- 10-13: TARAMA KIYASI. Panelde bugune kadar yalniz SKOR farki vardi
+           (comparableDelta); "su kirik link duzeldi" bilgisi hicbir yerde
+           yoktu, oysa urunun anlattigi dongu tam bu: olc, uygula, tekrar olc.
+           Govdeyi bindSeo yaziyor (technical-crawl yanitindaki kiyas alani).
+           Veri yoksa kart kendini gizliyor; bos kart "hicbir sey degismedi"
+           diye okunurdu. UYARI: bu yoruma TERS TIRNAK koyma. -->
+      <div class="card span2" id="seoKiyasKart" style="display:none">
+        <div class="card-h"><div><div class="t">Tarama Kıyası</div><div class="s" id="seoKiyasMeta">Önceki taramaya göre ne değişti</div></div></div>
+        <div id="seoKiyas"></div>
+      </div>
       <!-- 08-20: RAKIP SEO KARSILASTIRMASININ YUZEYI HIC YOKTU. Uc
            (GET /insights/:id/competitor-seo) 08-14'ten beri canli ve
            config/plans.js SEO paketinde rakip AI olcumunu kapatirken

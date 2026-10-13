@@ -63,6 +63,7 @@ import {
   summarizeCompetitorRanks,
 } from '../services/seo/serpRank.js';
 import { crawlTenantSite, crawlCompetitorSite, getTechnicalCrawlHistory, getCompetitorCrawls } from '../services/seo/technicalCrawl.js';
+import { taramaKiyasla } from '../services/seo/taramaKiyasi.js';
 import { assembleEntityAudit } from '../services/seo/entityAudit.js';
 import { buildSectorBenchmark } from '../services/insights/sectorBenchmark.js';
 import { buildHoldoutAnalysis } from '../services/boost/holdout.js';
@@ -1844,12 +1845,18 @@ export async function getTechnicalCrawl(req, res) {
     duplicateCount: c.duplicateCount,
     checkedAt: c.checkedAt,
   } : null);
+  /* Bulgu-seviyesi kıyas (10-13): "hangi bulgu düzeldi, hangisi yeni çıktı".
+     ⚠️ AYNI YANITA EKLENİYOR, yeni uç AÇILMIYOR: panel bu ucu zaten çağırıyor
+        ve `history` burada hazır; ayrı uç ikinci bir tur + ikinci bir yetki
+        kapısı demekti. Kıyas saf fonksiyonda, kural ve sınırları orada yazılı. */
+  const kiyas = history.length >= 2 ? taramaKiyasla(history[0], history[1]) : taramaKiyasla(null, null);
   res.status(200).json({
     error: false,
     tenant: { id: tenant.id, name: tenant.name },
     latest: duzlestir(history[0]),
     history,
     fixSuggestions,
+    kiyas,
   });
 }
 

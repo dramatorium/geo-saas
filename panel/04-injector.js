@@ -349,7 +349,15 @@ function manualEndpointsTemplate(tenant, apiBase, latestRawKey) {
     'AI ziyaret atfi beacon (server-side; ziyaretci Referer bir AI motoru olunca):',
     `curl -X POST -H "x-edge-key: ${edgeKey}" -H "content-type: application/json" -d '{"referrer":"https://chatgpt.com/","path":"/"}' ${apiBase}/api/v1/edge/visit/${tenant.id}`,
     '',
-    'Not: Edge anahtarini client-side kaynak kodunda yayinlamayin; manuel entegrasyonu (asset enjeksiyonu + beacon) server-side yapin. PHP ornegi bunlari hazir icerir.',
+    /* 10-13: MCP yuzeyi. Ayni edge anahtari AI ajanlarina da kapi aciyor; ayri
+       bir anahtar turu uretilmedi (gerekce: services/mcp/tenantTools.js). */
+    'AI ajani baglantisi (MCP, JSON-RPC 2.0 / Streamable HTTP):',
+    `Adres: ${apiBase}/mcp`,
+    `Kimlik: x-edge-key: ${edgeKey}`,
+    'Araclar: okami_visibility (gorunurluk skoru + olcum kunyesi), okami_engines (motor kirilimi), okami_citations (kaynak alan adlari), okami_findings (teknik bulgular + onceki taramayla kiyas). Hepsi tenantId parametresi alir.',
+    `Ornek: curl -X POST -H "x-edge-key: ${edgeKey}" -H "content-type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"okami_visibility","arguments":{"tenantId":"${tenant.id}"}}}' ${apiBase}/mcp`,
+    '',
+    'Not: Edge anahtarini client-side kaynak kodunda yayinlamayin; manuel entegrasyonu (asset enjeksiyonu + beacon) server-side yapin. PHP ornegi bunlari hazir icerir. MCP anahtarini da ajan yapilandirmasinda sakli tutun.',
   ].join('\n');
 }
 
