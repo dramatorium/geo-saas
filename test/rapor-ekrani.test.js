@@ -94,6 +94,12 @@ function cizimKur() {
     ${fonksiyonKaynagi('function raporSayimKartlari(r)')}
     ${fonksiyonKaynagi('function raporBulguSatiri(b, kilitli)')}
     ${fonksiyonKaynagi('function raporKilitBlogu(kilitliSayi)')}
+    /* UYARI raporSerpOnizleme 10-14'te eklendi ve raporCiz onu cagiriyor;
+       listeye yazilmazsa cizim ReferenceError ile patliyor (bu testler
+       yakaladi). Yeni bir cizim yardimcisi eklerken bu listeye de yaz.
+       UYARI BU YORUMA TERS TIRNAK KOYMA: blok bir sablon dizgisinin ICINDE,
+       ters tirnak dizgiyi erken kapatiyor (ilk yazimda tam bu oldu). */
+    ${fonksiyonKaynagi('function raporSerpOnizleme(r)')}
     ${fonksiyonKaynagi('function raporCiz(r, kilitli)')}
     return (r, kilitli) => { raporCiz(r, kilitli); return yazilan; };`)();
 }

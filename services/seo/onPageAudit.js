@@ -11,11 +11,18 @@
  */
 
 import * as cheerio from 'cheerio';
+import { serpKirpma, serpKirp, SERP_OLCU } from './pikselGenisligi.js';
 
 const TITLE_MIN = 30;
-const TITLE_MAX = 60;
+/* ⚠️ `TITLE_MAX` / `META_MAX` KALDIRILDI (10-14): üst sınır kararı artık
+   piksel genişliğinden geliyor (`pikselGenisligi.js`). Sabitleri "ihtimale
+   karşı" bırakmak, iki ayrı üst sınırın birbirinden habersiz yaşadığı o klasik
+   tuzağı kurardı. Alt sınırlar (TITLE_MIN / META_MIN) duruyor: onlar kırpma
+   değil içerik zenginliği ölçüsü.
+   ⚠️ `services/seo/metaTags.js` kendi `TITLE_MAX`ını ÜRETİM için kullanmaya
+      devam ediyor (meta ÜRETİRKEN karakter bütçesi makul bir kısıt); burada
+      kaldırılan DENETİM eşiği. */
 const META_MIN = 120;
-const META_MAX = 160;
 
 function hostOf(url) {
   try {
@@ -47,20 +54,39 @@ export function analyzeOnPageSeo(html, { url } = {}) {
   const title = clean($('head > title').first().text() || $('title').first().text());
   if (!title) {
     add('title', 'Sayfa başlığı (title)', 'critical', 'Sayfada <title> etiketi yok.', 'Her sayfaya 30-60 karakterlik, hedef sorguyu içeren benzersiz bir <title> ekleyin.');
-  } else if (title.length < TITLE_MIN || title.length > TITLE_MAX) {
-    add('title', 'Sayfa başlığı (title)', 'warning', `Başlık ${title.length} karakter (ideal ${TITLE_MIN}-${TITLE_MAX}).`, title.length < TITLE_MIN ? 'Başlığı zenginleştirin: marka + hizmet + konum.' : 'Başlığı kısaltın; arama sonucunda kesilmesin.');
+  } else if (title.length < TITLE_MIN) {
+    add('title', 'Sayfa başlığı (title)', 'warning', `Başlık ${title.length} karakter (ideal en az ${TITLE_MIN}).`, 'Başlığı zenginleştirin: marka + hizmet + konum.');
   } else {
-    add('title', 'Sayfa başlığı (title)', 'good', `Başlık uygun uzunlukta (${title.length} karakter).`);
+    /* ⚠️⚠️ UZUNLUK KARARI ARTIK PİKSELDEN, KARAKTERDEN DEĞİL (10-14). Google
+       sonucu çizilen genişliğe göre kırpıyor; karakter sayısı iki yönde birden
+       yanılıyordu (gerekçe ve ölçüm: `services/seo/pikselGenisligi.js`).
+       ⚠️ ALT SINIR KARAKTERDE KALDI: "çok kısa" bir içerik/zenginlik sorunu,
+          kırpma sorunu değil; onu piksele çevirmek anlamı kaydırırdı. */
+    const k = serpKirpma(title, 'baslik');
+    if (k.kesilir) {
+      add('title', 'Sayfa başlığı (title)', 'warning', `Başlık arama sonucunda kesilir (${k.genislik} px, sınır ${k.sinir} px).`, 'Başlığı kısaltın; en önemli kelimeleri başa alın.');
+    } else if (k.sinirda) {
+      add('title', 'Sayfa başlığı (title)', 'warning', `Başlık kırpılma sınırında (${k.genislik} px, sınır ${k.sinir} px).`, 'Birkaç kelime kısaltmak sonucun tam görünmesini garantiler.');
+    } else {
+      add('title', 'Sayfa başlığı (title)', 'good', `Başlık arama sonucuna sığıyor (${k.genislik} px, sınır ${k.sinir} px).`);
+    }
   }
 
   // 2) Meta description
   const metaDesc = clean($('meta[name="description"]').attr('content'));
   if (!metaDesc) {
     add('metaDescription', 'Meta açıklama', 'critical', 'Meta description yok.', 'Sayfayı özetleyen, çağrı içeren 120-160 karakterlik bir meta description ekleyin (CTR\'yi artırır).');
-  } else if (metaDesc.length < META_MIN || metaDesc.length > META_MAX) {
-    add('metaDescription', 'Meta açıklama', 'warning', `Açıklama ${metaDesc.length} karakter (ideal ${META_MIN}-${META_MAX}).`, metaDesc.length < META_MIN ? 'Açıklamayı genişletin; fayda ve çağrı ekleyin.' : 'Açıklamayı kısaltın; sonuçta kesilmesin.');
+  } else if (metaDesc.length < META_MIN) {
+    add('metaDescription', 'Meta açıklama', 'warning', `Açıklama ${metaDesc.length} karakter (ideal en az ${META_MIN}).`, 'Açıklamayı genişletin; fayda ve çağrı ekleyin.');
   } else {
-    add('metaDescription', 'Meta açıklama', 'good', `Meta açıklama uygun uzunlukta (${metaDesc.length} karakter).`);
+    const k = serpKirpma(metaDesc, 'aciklama');
+    if (k.kesilir) {
+      add('metaDescription', 'Meta açıklama', 'warning', `Açıklama arama sonucunda kesilir (${k.genislik} px, sınır ${k.sinir} px).`, 'Açıklamayı kısaltın; çağrıyı sona değil başa koyun.');
+    } else if (k.sinirda) {
+      add('metaDescription', 'Meta açıklama', 'warning', `Açıklama kırpılma sınırında (${k.genislik} px, sınır ${k.sinir} px).`, 'Birkaç kelime kısaltmak güvenli tarafta kalmanızı sağlar.');
+    } else {
+      add('metaDescription', 'Meta açıklama', 'good', `Meta açıklama arama sonucuna sığıyor (${k.genislik} px, sınır ${k.sinir} px).`);
+    }
   }
 
   // 3) H1 — tam olarak bir tane
@@ -152,10 +178,31 @@ export function analyzeOnPageSeo(html, { url } = {}) {
     : 0;
   const grade = score >= 80 ? 'good' : score >= 50 ? 'warning' : 'critical';
 
+  /* SERP önizlemesi (10-14): sayfanın arama sonucunda NASIL görüneceği.
+     ⚠️ Yeni bir ölçüm değil, zaten hesaplanan kırpma verisinin sunum hâli.
+        Ayrı bir uç/geçiş açmak aynı şeyi iki yerde hesaplatırdı.
+     ⚠️ `kirpilmis` alanı Google'ın göstereceği TAHMİNİ metin; "böyle görünür"
+        değil "böyle görünmesi beklenir" anlamında, sınır değerleriyle birlikte
+        veriliyor ki okuyan ikisini karıştırmasın. */
+  const serpOnizleme = {
+    baslik: {
+      metin: title || null,
+      kirpilmis: title ? serpKirp(title, 'baslik') : null,
+      ...(title ? serpKirpma(title, 'baslik') : { genislik: 0, sinir: SERP_OLCU.baslik.sinir, kesilir: false, sinirda: false, doluluk: 0 }),
+    },
+    aciklama: {
+      metin: metaDesc || null,
+      kirpilmis: metaDesc ? serpKirp(metaDesc, 'aciklama') : null,
+      ...(metaDesc ? serpKirpma(metaDesc, 'aciklama') : { genislik: 0, sinir: SERP_OLCU.aciklama.sinir, kesilir: false, sinirda: false, doluluk: 0 }),
+    },
+    not: 'Genişlikler Arial metriklerinden hesaplanan tahmindir; tarayıcıya ve Google\'ın yazı tipine göre birkaç yüzde oynayabilir.',
+  };
+
   return {
     score,
     grade,
     checks,
+    serpOnizleme,
     summary: {
       total: scored.length,
       good: checks.filter((c) => c.status === 'good').length,

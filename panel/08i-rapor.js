@@ -99,6 +99,10 @@ function raporuCozumle(d){
     adres: d.company || '',
     not: d.note || null,
     cekildi: d.fetched !== false,
+    /* SERP onizlemesi (10-14): sunucu `seo.serpOnizleme` ile gonderiyor
+       (`services/seo/onPageAudit.js`). Burada yalniz tasiniyor; genislik ve
+       kirpma hesabi sunucuda, tek yerde. */
+    serp: (d.seo && d.seo.serpOnizleme) || null,
   };
 }
 
@@ -229,6 +233,39 @@ function raporKilitBlogu(kilitliSayi){
  *    kilit SUNUM seviyesinde: ekrana not dusuldu ki yarin biri bunu yetki
  *    kapisi sanmasin.
  */
+/* ═══════════════ SERP ONIZLEMESI (2026-10-14) ═══════════════
+   Sayfanin Google sonucunda nasil gorunecegi. Kirpma KARAKTERLE DEGIL PIKSEL
+   GENISLIGIYLE hesaplaniyor (`services/seo/pikselGenisligi.js`); karakter
+   saymak iki yonde birden yaniliyordu.
+
+   UYARI OLCUM SUNUCUDA, BURASI YALNIZ CIZIYOR. Ayni hesabi panelde
+     tekrarlamak iki yuzeyin zamanla ayrismasi demekti.
+
+   UYARI TAHMIN OLDUGU YAZILIYOR: genislikler Arial metriklerinden; tarayiciya
+     ve Google'in yazi tipine gore oynayabilir. "Boyle gorunur" degil "boyle
+     gorunmesi beklenir". */
+function raporSerpOnizleme(r){
+  const s = r && r.serp;
+  if (!s || !s.baslik || !s.baslik.metin) return '';
+  const b = s.baslik;
+  const a = s.aciklama || {};
+  const durum = function(x){
+    if (!x || !x.metin) return '';
+    if (x.kesilir) return '<span class="tag" style="background:var(--neg-bg,#fee);color:var(--neg)">kesilir · ' + x.genislik + '/' + x.sinir + ' px</span>';
+    if (x.sinirda) return '<span class="tag">sınırda · ' + x.genislik + '/' + x.sinir + ' px</span>';
+    return '<span class="tag">sığıyor · ' + x.genislik + '/' + x.sinir + ' px</span>';
+  };
+  return '<div class="card" style="margin-top:12px">'
+    + '<div class="card-h"><div><div class="t">Arama Sonucu Önizlemesi</div><div class="s">Google\'da nasıl görünmesi beklenir</div></div></div>'
+    + '<div style="padding:14px;border:1px solid var(--hair);border-radius:10px;background:var(--card,#fff)">'
+      + '<div style="color:#1a0dab;font-size:18px;line-height:1.3">' + esc(b.kirpilmis || b.metin) + '</div>'
+      + (a.metin ? '<div style="color:var(--sub);font-size:13px;line-height:1.5;margin-top:6px">' + esc(a.kirpilmis || a.metin) + '</div>' : '')
+    + '</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + durum(b) + durum(a) + '</div>'
+    + (s.not ? '<div class="note2" style="margin-top:10px">' + esc(s.not) + '</div>' : '')
+  + '</div>';
+}
+
 function raporCiz(r, kilitli){
   const kap = byId('raporGovde');
   if (!kap) return;
@@ -252,6 +289,7 @@ function raporCiz(r, kilitli){
 
   kap.innerHTML = raporSkorKarti(r)
     + '<div style="margin-top:12px">' + raporSayimKartlari(r) + '</div>'
+    + raporSerpOnizleme(r)
     + '<div class="card" style="margin-top:12px">'
       + '<div class="card-h"><div><div class="t">Bulgular</div><div class="s">Önce kritik sorunlar</div></div></div>'
       + sorunlar.map(function(b, i){ return raporBulguSatiri(b, kilitli && i >= acikAdet); }).join('')
