@@ -19,36 +19,6 @@ import { sirTara, auditPolitikasi, izlenenDosyalar, KABUL_EDILEN_YUKSEK } from '
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const oku = (p) => readFileSync(path.join(KOK, p), 'utf8');
 
-/* ═══════════ undici kabul gerekçesini AYAKTA TUTAN nöbetçi ═══════════ */
-
-test('⚠️⚠️ cheerio `fromURL` KULLANILMIYOR (undici kabul gerekçesinin dayanağı)', () => {
-  /* ⚠️⚠️ undici'nin on yüksek açığı (WebSocket DoS, RetryHandler, Set-Cookie
-     önbelleği, TLS doğrulama, chunked yanıt) yalnız HTTP İSTEMCİ yollarında.
-     Bu depo undici'yi doğrudan hiç çağırmıyor; tek getiren cheerio ve cheerio
-     onu YALNIZ `fromURL()` içinde kullanıyor. Kabul gerekçemizin tamamı bu:
-     `fromURL` çağrılmadığı sürece o yollara hiç girilmiyor.
-     `fromURL` bir gün eklenirse kabul SESSİZCE YALANA döner ve açıklar
-     gerçekten ulaşılabilir hâle gelir. */
-  const bakilan = ['services', 'controllers', 'workers', 'middleware', 'scripts', 'lib'];
-  const suclu = [];
-  for (const dizin of bakilan) {
-    let varMi = true;
-    try { readdirSync(path.join(KOK, dizin)); } catch { varMi = false; }
-    if (!varMi) continue;
-    gez(path.join(KOK, dizin), (yol) => {
-      if (!/\.(js|mjs|cjs)$/.test(yol)) return;
-      const kod = readFileSync(yol, 'utf8');
-      if (/\bfromURL\s*\(/.test(kod) || /from\s+['"]undici['"]|require\(\s*['"]undici['"]\s*\)/.test(kod)) {
-        suclu.push(path.relative(KOK, yol));
-      }
-    });
-  }
-  assert.deepEqual(suclu, [],
-    'cheerio `fromURL` ya da doğrudan undici importu eklenmiş: undici açıkları ARTIK ULAŞILABİLİR. '
-    + 'Ya çağrıyı kaldır, ya cheerio aralığını undici@8 alacak şekilde genişletip kabul listesinden çıkar. '
-    + 'Bulunan: ' + suclu.join(', '));
-});
-
 /* ═══════════ tailwind zinciri kabul gerekçesini AYAKTA TUTAN nöbetçi ═══════════ */
 
 test('⚠️⚠️ tailwind zinciri ÇALIŞMA ZAMANINDA import edilmiyor (kabul gerekçesinin dayanağı)', () => {

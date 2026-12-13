@@ -39,20 +39,10 @@ export const KABUL_EDILEN_YUKSEK = Object.freeze({
     nobetci: 'test/guvenlik-sureci.test.js — `raw` sendMail çağrılarına girerse kırmızıya döner.',
     duzeltme: 'nodemailer@9 MAJOR sürüm; ulaşılamaz olduğu için acil değil, planlı yükseltmeye bırakıldı.',
   },
-  undici: {
-    gerekce: 'undici bu depoda DOGRUDAN kullanilmiyor; tek getiren `cheerio` (^7.19.0) ve cheerio onu '
-      + 'YALNIZ `fromURL()` icinde cagiriyor (node_modules/cheerio/dist/commonjs/index.js:210, '
-      + '`undici.Client` + redirect interceptor). Bu kod tabaninda `fromURL` HIC KULLANILMIYOR: iki '
-      + 'calisma zamani cagri yeri de dize ayristiricisi -> services/connectors/liveVerifier.js:49 ve '
-      + 'services/studio/pageAnalyzer.js:88, ikisi de `cheerio.load(String(html))`. Ayrica hicbir dosya '
-      + 'undici\'yi dogrudan import etmiyor ve Node 24\'un global `fetch`i kendi gomulu undici\'sini '
-      + 'kullaniyor, bu npm paketini DEGIL. Acik listesinin tamami (WebSocket DoS, RetryHandler, '
-      + 'Set-Cookie onbellegi, TLS dogrulama, chunked yanit) yalnizca undici\'nin HTTP istemci '
-      + 'yollarinda; hicbiri girilmiyor. Yani ULASILAMAZ.',
-    nobetci: 'test/guvenlik-sureci.test.js - `fromURL` ya da dogrudan undici importu eklenirse kirmiziya doner.',
-    duzeltme: 'Duzeltme undici@8, cheerio\'nun araligi (^7.19.0) kabul etmiyor. cheerio araligini '
-      + 'genisletince kaldirilacak; `npm audit fix` bunu cozemiyor (olculdu).',
-  },
+  /* ⚠️ `undici` SATIRI KALDIRILDI (2026-12-13). Gerekçesi "düzeltme undici@8 ister,
+     cheerio'nun ^7.19.0 aralığı kabul etmez" idi; artık doğru değil: 7.30.5 o
+     aralıkta ve listelenen tüm undici açıklarını kapatıyor. Kilit dosyasında
+     yükseltildi, kabul gereksiz. Gerekçesi çürümüş kabul, kapatılmış kapıdır. */
   prisma: {
     gerekce: 'Zincir: prisma -> @prisma/config -> deepmerge-ts (özyinelemeli nesne grafiğinde yığın tüketimi). '
       + 'Girdi bizim KENDİ config dosyamız, saldırgan kontrolünde değil; ayrıca CLI yalnız açılışta '
